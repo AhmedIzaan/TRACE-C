@@ -1,0 +1,165 @@
+# =========================
+# TRACE-C .gitignore
+# =========================
+
+# -------------------------
+# Project data
+# -------------------------
+data/
+
+# Generated outputs
+outputs/
+
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# PyInstaller
+*.manifest
+*.spec
+
+# -------------------------
+# Testing / coverage
+# -------------------------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+
+# -------------------------
+# Type checking / linting
+# -------------------------
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# -------------------------
+# Jupyter
+# -------------------------
+.ipynb_checkpoints/
+
+# -------------------------
+# Environment / secrets
+# -------------------------
+.env
+.env.*
+!.env.example
+
+# API keys / credentials
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# -------------------------
+# Logs
+# -------------------------
+*.log
+logs/
+
+# -------------------------
+# Temporary files
+# -------------------------
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# -------------------------
+# Generated document artifacts
+# -------------------------
+*.zip
+
+# Ignore PDFs by default so project datasets
+# are not accidentally committed
+*.pdf
+
+# -------------------------
+# Databases / local storage
+# -------------------------
+*.db
+*.sqlite
+*.sqlite3
+
+# -------------------------
+# OS files
+# -------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+
+# -------------------------
+# IDEs / Editors
+# -------------------------
+
+# VS Code
+.vscode/
+
+# PyCharm / IntelliJ
+.idea/
+*.iml
+
+# -------------------------
+# Node / frontend
+# -------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# -------------------------
+# Docker / local overrides
+# -------------------------
+docker-compose.override.yml
+
+# -------------------------
+# Local model / ML artifacts
+# -------------------------
+models/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+
+# -------------------------
+# Miscellaneous
+# -------------------------
+.cache/
+.cache-*/data/
