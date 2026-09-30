@@ -52,7 +52,7 @@ STRUCT_CONCEPTS = {
     "beam": [r"\bbeam\b", r"\b(?:W|HSS)\d+[xX]\d+"],
     "column": [r"\bcolumn\b"],
     "design_load": [r"design\s+load", r"live\s+load", r"dead\s+load", r"wind\s+load", r"seismic\s+load"],
-    "concrete_strength": [r"concrete.{0,40}(?:psi|ksi)", r"f['’]?c"],
+    "concrete_strength": [r"concrete.{0,80}(?:psi|ksi)", r"\bf\s*['’′]\s*c\b"],
     "reinforcement": [r"reinforc", r"#(?:[3-9]|1[0148])\b", r"rebar"],
     "detail_reference": [r"\b(?:detail|section)\b.{0,25}\bS\d[.\d]*\b"],
     "elevation": [r"top\s+of\s+(?:foundation|footing|slab|concrete|steel)", r"\bT\.O\.[A-Z.]"],
@@ -62,7 +62,7 @@ PRESSURE_UNIT_RE = r"pounds?\s+per\s+square\s+foot|psf|psi|ksi|pcf|ksf"
 LENGTH_UNIT_RE = r"inches?|in\.|feet|foot|ft\."
 NUMBER_RE = r"-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
 NUMBER_UNIT_RE = re.compile(
-    rf"(?<![#\w])(?P<value>{NUMBER_RE})\s*(?P<unit>{PRESSURE_UNIT_RE}|{LENGTH_UNIT_RE}|%|g)\b",
+    rf"(?<![#\w])(?P<value>{NUMBER_RE})(?:\s*-\s*|\s*)(?P<unit>{PRESSURE_UNIT_RE}|{LENGTH_UNIT_RE}|%|percent|g)(?=$|[\s,;:.)\]])",
     re.IGNORECASE,
 )
 ARCH_DIM_RE = re.compile(r"(?<![\w#])(?P<value>-?\d+\s*'\s*(?:-\s*\d+(?:\.\d+)?\s*\")?)")
@@ -86,6 +86,7 @@ CANONICAL_UNITS = {
     "pcf": "pcf",
     "ksf": "ksf",
     "%": "%",
+    "percent": "%",
     "g": "g",
 }
 
@@ -102,6 +103,8 @@ class Candidate:
     evidence_type: str
     source_text: str
     bbox: list[float]
+    context_text: str
+    context_bbox: list[float]
     match_text: str
     extracted_values: list[dict]
     candidate_quality: str
@@ -227,7 +230,15 @@ def extract_values(text: str, concept: str) -> list[dict]:
     elif concept == "lateral_earth_pressure":
         values.extend(_number_unit_values(text, {"psf", "pcf"}))
     elif concept == "concrete_strength":
-        values.extend(_number_unit_values(text, {"psi", "ksi"}))
+        # Keep concrete values in their own sentence / numbered note. This
+        # prevents a following rebar-yield value from being assigned to concrete.
+        segments = re.split(r"(?=\b\d+\.\))|(?<=[.;])\s+", text)
+        concrete_segments = [
+            segment for segment in segments
+            if re.search(r"\bconcrete\b|\bf\s*['’′]\s*c\b", segment, re.I)
+        ]
+        for segment in concrete_segments:
+            values.extend(_number_unit_values(segment, {"psi", "ksi"}))
     elif concept == "design_load":
         values.extend(_number_unit_values(text, {"psf", "psi", "ksi"}))
     elif concept == "compaction":
@@ -273,7 +284,45 @@ def detect_sheet(page: fitz.Page, textpage: Optional[fitz.TextPage] = None) -> O
     return token if score >= 6 else None
 
 
-def matching_concepts(text: str, page_type: str) -> Iterator[tuple[str, re.Match[str]]]:
+def _context_allows_match(
+    concept: str,
+    match: re.Match[str],
+    text: str,
+    page_type: str,
+    document_type: str,
+) -> bool:
+    """Reject ambiguous abbreviations unless the page supplies domain context."""
+    matched = match.group(0)
+    if concept == "reinforcement" and matched.startswith("#"):
+        if re.search(r"\b(?:addendum|revision|rev\.?|keynote|note)\s*#?\s*\d+", text, re.I):
+            return False
+        has_rebar_context = bool(re.search(r"reinforc|rebar|bar\s+(?:size|mark|schedule)|dowel|\bO\.?C\.?\b", text, re.I))
+        if page_type != "STRUCTURAL" and not has_rebar_context:
+            return False
+    if concept == "soil_classification" and SOIL_CODE_RE.fullmatch(matched):
+        # Document type is intentionally authoritative here: page type itself
+        # can be pushed toward GEOTECHNICAL by several OCR-generated code tokens.
+        geotechnical_context = document_type == "GEOTECHNICAL"
+        explicit_soil_context = bool(re.search(
+            r"\b(?:USCS|unified\s+soil\s+classification|soil\s+(?:type|classification)|boring|test\s+pit)\b",
+            text,
+            re.I,
+        ))
+        if not geotechnical_context and not explicit_soil_context:
+            return False
+    if concept == "seismic_parameter" and re.fullmatch(r"SDS|SD1|Ss|S1", matched, re.I):
+        has_explicit_seismic_context = bool(re.search(
+            r"\b(?:seismic|spectral|acceleration|site\s+coefficient)\b",
+            text,
+            re.I,
+        ))
+        has_geotechnical_value = document_type == "GEOTECHNICAL" and bool(re.search(rf"{NUMBER_RE}\s*g\b", text, re.I))
+        if not (has_explicit_seismic_context or has_geotechnical_value):
+            return False
+    return True
+
+
+def matching_concepts(text: str, page_type: str, document_type: str = "OTHER") -> Iterator[tuple[str, re.Match[str]]]:
     dictionaries = [GEO_CONCEPTS] if page_type == "GEOTECHNICAL" else [STRUCT_CONCEPTS] if page_type == "STRUCTURAL" else [GEO_CONCEPTS, STRUCT_CONCEPTS]
     seen = set()
     for dictionary in dictionaries:
@@ -282,6 +331,10 @@ def matching_concepts(text: str, page_type: str) -> Iterator[tuple[str, re.Match
                 continue
             matches = [re.search(pattern, text, re.I) for pattern in patterns]
             matches = [match for match in matches if match is not None]
+            matches = [
+                match for match in matches
+                if _context_allows_match(concept, match, text, page_type, document_type)
+            ]
             if matches:
                 seen.add(concept)
                 yield concept, min(matches, key=lambda match: match.start())
@@ -305,6 +358,60 @@ def source_context(text: str, match: re.Match[str], max_chars: int = 700) -> str
         boundary = cleaned.rfind(" ", start, end)
         end = boundary if boundary >= 0 else end
     return cleaned[start:end].strip()
+
+
+def expanded_block_context(
+    blocks: list[tuple[list[float], str]],
+    anchor_index: int,
+    page_width: float,
+    page_height: float,
+    anchor_text: str,
+    *,
+    max_neighbors: int = 4,
+    max_chars: int = 1400,
+) -> tuple[str, list[float]]:
+    """Add nearby blocks when a matched block contains no typed value.
+
+    The original source text and bbox remain unchanged. The returned context has
+    its own union bbox so later semantic extraction can inspect table cells or
+    notes adjacent to the trigger without weakening citation provenance.
+    """
+    anchor_bbox = blocks[anchor_index][0]
+    ax0, ay0, ax1, ay1 = anchor_bbox
+    candidates: list[tuple[float, int]] = []
+    for index, (bbox, _) in enumerate(blocks):
+        if index == anchor_index:
+            continue
+        x0, y0, x1, y1 = bbox
+        dx = max(0.0, x0 - ax1, ax0 - x1)
+        dy = max(0.0, y0 - ay1, ay0 - y1)
+        normalized_dx = dx / max(page_width, 1.0)
+        normalized_dy = dy / max(page_height, 1.0)
+        overlaps_x = not (x1 < ax0 or x0 > ax1)
+        overlaps_y = not (y1 < ay0 or y0 > ay1)
+        is_near = (
+            (overlaps_x and normalized_dy <= 0.08)
+            or (overlaps_y and normalized_dx <= 0.12)
+            or (normalized_dx <= 0.06 and normalized_dy <= 0.05)
+        )
+        if is_near:
+            candidates.append((normalized_dx + normalized_dy, index))
+
+    selected = [anchor_index] + [index for _, index in sorted(candidates)[:max_neighbors]]
+    texts = [anchor_text]
+    for index in selected[1:]:
+        neighbor = blocks[index][1]
+        if neighbor and neighbor not in texts:
+            texts.append(neighbor)
+    context_text = " | ".join(texts)[:max_chars].rstrip()
+    boxes = [blocks[index][0] for index in selected]
+    context_bbox = [
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes),
+    ]
+    return context_text, context_bbox
 
 
 def _pdfs_under(directory: Path) -> list[Path]:
@@ -399,20 +506,34 @@ def process_pdf(
                 if needs_ocr:
                     continue
                 emitted = set()
-                for bbox, block_text in blocks_with_text(page, textpage):
-                    for concept, match in matching_concepts(block_text, page_type):
-                        context = source_context(block_text, match)
-                        duplicate_key = (tuple(round(value, 3) for value in bbox), concept, context)
+                page_blocks = list(blocks_with_text(page, textpage))
+                for block_index, (bbox, block_text) in enumerate(page_blocks):
+                    for concept, match in matching_concepts(block_text, page_type, document_type):
+                        source_text = source_context(block_text, match)
+                        duplicate_key = (tuple(round(value, 3) for value in bbox), concept, source_text)
                         if duplicate_key in emitted:
                             continue
                         emitted.add(duplicate_key)
-                        values = extract_values(context, concept)
+                        values = extract_values(source_text, concept)
+                        context_text = source_text
+                        context_bbox = bbox
+                        if not values:
+                            context_text, context_bbox = expanded_block_context(
+                                page_blocks,
+                                block_index,
+                                float(page.rect.width),
+                                float(page.rect.height),
+                                source_text,
+                            )
+                            values = extract_values(context_text, concept)
                         candidate_number += 1
                         candidate = Candidate(
                             candidate_id=f"{document_id}-p{index + 1:03d}-{candidate_number:05d}",
                             document_id=document_id, document_name=relative_name, document_type=document_type,
                             page_type=page_type, page_number=index + 1, sheet=sheet, evidence_type=concept,
-                            source_text=context, bbox=bbox, match_text=normalize_text(match.group(0)),
+                            source_text=source_text, bbox=bbox,
+                            context_text=context_text, context_bbox=context_bbox,
+                            match_text=normalize_text(match.group(0)),
                             extracted_values=values,
                             candidate_quality="VALUE_BEARING" if values else "MENTION_ONLY",
                             extraction_method=f"{method}+rules",
@@ -440,6 +561,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ocr", action="store_true", help="OCR only pages with insufficient native text (requires Tesseract)")
     parser.add_argument("--ocr-language", default="eng")
     parser.add_argument("--ocr-dpi", type=int, default=300)
+    parser.add_argument("--tessdata", type=Path, help="Directory containing Tesseract .traineddata files")
     parser.add_argument("--native-text-threshold", type=int, default=80)
     parser.add_argument("--strict", action="store_true", help="Stop at the first unreadable PDF instead of continuing")
     return parser
@@ -453,7 +575,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     ocr_backend: Optional[OCRBackend] = None
     if args.ocr:
         try:
-            ocr_backend = TesseractOCRBackend(language=args.ocr_language, dpi=args.ocr_dpi)
+            ocr_backend = TesseractOCRBackend(
+                language=args.ocr_language,
+                dpi=args.ocr_dpi,
+                tessdata=args.tessdata,
+            )
         except RuntimeError as error:
             raise SystemExit(str(error)) from error
     work = Path(tempfile.mkdtemp(prefix="tracec_"))
