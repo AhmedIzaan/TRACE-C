@@ -10,6 +10,7 @@ import pymupdf
 from src.baseline_candidate_extractor import (
     _safe_extract_zip,
     classify_document,
+    classify_document_detailed,
     detect_sheet,
     expanded_block_context,
     extract_values,
@@ -28,6 +29,19 @@ class ClassificationTests(unittest.TestCase):
 
     def test_drawing_filename(self):
         self.assertEqual(classify_document("Compiled Bid Drawings.pdf", ""), "STRUCTURAL_OR_DRAWING_SET")
+
+    def test_conflicting_strong_signals_require_review(self):
+        result = classify_document_detailed(
+            "project.pdf",
+            "Geotechnical engineering report. Subsurface conditions. General structural notes.",
+        )
+        self.assertTrue(result.needs_review)
+        self.assertEqual(result.document_type, "OTHER")
+
+    def test_unlabelled_image_only_document_requires_review(self):
+        result = classify_document_detailed("scan.pdf", "")
+        self.assertTrue(result.needs_review)
+        self.assertEqual(result.confidence, "LOW")
 
 
 class TypedValueTests(unittest.TestCase):
