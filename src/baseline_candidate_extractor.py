@@ -119,6 +119,17 @@ class ProcessResult:
     page_errors: int = 0
 
 
+@dataclass(frozen=True)
+class DocumentClassification:
+    document_type: str
+    confidence: str
+    geotechnical_score: int
+    structural_score: int
+    matched_signals: tuple[str, ...]
+    needs_review: bool = False
+    review_reason: Optional[str] = None
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -127,28 +138,81 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def classify_document(name: str, sample: str) -> str:
-    """Classify conservatively so a single exhibit mention cannot label a document."""
+def classify_document_detailed(name: str, sample: str) -> DocumentClassification:
+    """Classify a document and expose the signals used for auditable separation."""
     filename = Path(name).name.lower()
     text = sample[:30000].lower()
-    if re.search(r"(?:geotech|soil[-_ ]?(?:report|investigation)|subsurface|density[-_ ]?test)", filename):
-        return "GEOTECHNICAL"
-    if re.search(r"(?:drawing|dwg|plans?|as[-_ ]?built|structural)", filename):
-        return "STRUCTURAL_OR_DRAWING_SET"
-    geo_markers = (
-        "geotechnical engineering report", "subsurface investigation", "soil boring",
-        "laboratory testing", "foundation recommendations", "earth systems",
+    signals: list[str] = []
+    geotechnical_score = 0
+    structural_score = 0
+
+    filename_signals = (
+        ("geotechnical", r"(?:geotech|geotechnical|soil[-_ ]?(?:report|investigation)|subsurface|boring[-_ ]?log|density[-_ ]?test)", 7),
+        ("structural", r"(?:structural|drawing|dwg|plans?|as[-_ ]?built|framing|foundation[-_ ]?plan|structural[-_ ]?calc)", 7),
     )
-    structural_markers = (
-        "structural drawings", "structural notes", "foundation plan", "framing plan", "structural engineer",
+    for family, pattern, weight in filename_signals:
+        if re.search(pattern, filename, re.I):
+            if family == "geotechnical":
+                geotechnical_score += weight
+            else:
+                structural_score += weight
+            signals.append(f"filename:{family}:{pattern}")
+
+    content_signals = (
+        # A lone reference to a "geotechnical report" occurs frequently in
+        # contracts and drawing notes. It needs a second geotechnical signal
+        # unless the filename is already decisive.
+        ("geotechnical", r"geotechnical\s+(?:engineering\s+)?(?:report|investigation)", 2, "geotechnical report"),
+        ("geotechnical", r"subsurface\s+(?:conditions|investigation|exploration)", 3, "subsurface"),
+        ("geotechnical", r"\b(?:soil|test)\s+borings?\b|\bboring\s+logs?\b", 3, "borings"),
+        ("geotechnical", r"foundation\s+recommendations?", 3, "foundation recommendations"),
+        ("geotechnical", r"liquefaction\s+(?:analysis|potential)", 2, "liquefaction"),
+        ("geotechnical", r"unified\s+soil\s+classification", 2, "soil classification"),
+        ("geotechnical", r"relative\s+compaction|maximum\s+dry\s+density", 1, "soil compaction"),
+        ("structural", r"general\s+structural\s+notes|structural\s+drawings?", 4, "structural notes/drawings"),
+        ("structural", r"foundation\s+plan", 3, "foundation plan"),
+        ("structural", r"(?:roof|floor)\s+framing\s+plan|framing\s+plan", 3, "framing plan"),
+        ("structural", r"structural\s+(?:engineer|design|calculations?)", 2, "structural design"),
+        ("structural", r"reinforcing\s+steel|reinforcement\s+notes?|rebar", 2, "reinforcement"),
+        ("structural", r"\bdesign\s+loads?\b", 1, "design loads"),
     )
-    geo_score = sum(marker in text for marker in geo_markers)
-    structural_score = sum(marker in text for marker in structural_markers)
-    if geo_score >= 2 and geo_score > structural_score:
-        return "GEOTECHNICAL"
-    if structural_score >= 2 and structural_score >= geo_score:
-        return "STRUCTURAL_OR_DRAWING_SET"
-    return "OTHER"
+    for family, pattern, weight, label in content_signals:
+        if re.search(pattern, text, re.I):
+            if family == "geotechnical":
+                geotechnical_score += weight
+            else:
+                structural_score += weight
+            signals.append(f"content:{family}:{label}")
+
+    margin = abs(geotechnical_score - structural_score)
+    maximum = max(geotechnical_score, structural_score)
+    if geotechnical_score >= 3 and geotechnical_score >= structural_score + 2:
+        document_type = "GEOTECHNICAL"
+    elif structural_score >= 3 and structural_score >= geotechnical_score + 2:
+        document_type = "STRUCTURAL_OR_DRAWING_SET"
+    else:
+        document_type = "OTHER"
+
+    needs_review = maximum >= 3 and margin < 2
+    review_reason = "Conflicting geotechnical and structural classification signals" if needs_review else None
+    if document_type == "OTHER" and len(text.strip()) < 80:
+        needs_review = True
+        review_reason = "Insufficient native text and no decisive filename signal"
+    confidence = "HIGH" if maximum >= 7 and margin >= 4 else "MEDIUM" if maximum >= 3 and margin >= 2 else "LOW"
+    return DocumentClassification(
+        document_type=document_type,
+        confidence=confidence,
+        geotechnical_score=geotechnical_score,
+        structural_score=structural_score,
+        matched_signals=tuple(signals),
+        needs_review=needs_review,
+        review_reason=review_reason,
+    )
+
+
+def classify_document(name: str, sample: str) -> str:
+    """Backward-compatible document-type wrapper."""
+    return classify_document_detailed(name, sample).document_type
 
 
 def classify_page(text: str, document_type: str) -> str:
@@ -323,7 +387,15 @@ def _context_allows_match(
 
 
 def matching_concepts(text: str, page_type: str, document_type: str = "OTHER") -> Iterator[tuple[str, re.Match[str]]]:
-    dictionaries = [GEO_CONCEPTS] if page_type == "GEOTECHNICAL" else [STRUCT_CONCEPTS] if page_type == "STRUCTURAL" else [GEO_CONCEPTS, STRUCT_CONCEPTS]
+    if page_type == "GEOTECHNICAL":
+        dictionaries = [GEO_CONCEPTS]
+    elif page_type == "STRUCTURAL":
+        # Structural notes commonly repeat geotechnical coordination fields
+        # such as compaction, bearing pressure, groundwater, and Site Class.
+        # Searching both dictionaries is required for cross-document inventory.
+        dictionaries = [STRUCT_CONCEPTS, GEO_CONCEPTS]
+    else:
+        dictionaries = [GEO_CONCEPTS, STRUCT_CONCEPTS]
     seen = set()
     for dictionary in dictionaries:
         for concept, patterns in dictionary.items():
@@ -443,13 +515,19 @@ def iter_pdfs(input_path: Path, work: Path) -> Iterable[Path]:
 
 
 def _document_sample(document: fitz.Document) -> str:
+    """Sample first, middle, and final pages without flattening the full PDF."""
+    if document.page_count == 0:
+        return ""
+    indices = sorted({0, 1, 2, document.page_count // 2, document.page_count - 1})
     samples = []
-    for index in range(min(3, document.page_count)):
+    for index in indices:
+        if index < 0 or index >= document.page_count:
+            continue
         try:
-            samples.append(document.load_page(index).get_text())
+            samples.append(document.load_page(index).get_text()[:8000])
         except Exception:
             continue
-    return "\n".join(samples)
+    return "\n".join(samples)[:40000]
 
 
 def process_pdf(
