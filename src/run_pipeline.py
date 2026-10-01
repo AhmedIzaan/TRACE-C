@@ -151,6 +151,7 @@ def run_pipeline(
         "separation": {
             "documents": len(records),
             "selected_documents": len(selected_records),
+            "duplicate_documents": sum(record.separation_category == "DUPLICATE" for record in records),
             "category_counts": dict(sorted(category_counts.items())),
             "review_required": sum(record.needs_review for record in records),
             "errors": sum(bool(record.processing_error) for record in records),
