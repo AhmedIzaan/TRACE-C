@@ -29,6 +29,7 @@ CATEGORY_PATHS = {
     "GEOTECHNICAL": Path("selected/geotechnical"),
     "STRUCTURAL_OR_DRAWING_SET": Path("selected/structural"),
     "OTHER": Path("excluded/other"),
+    "DUPLICATE": Path("excluded/duplicates"),
     "REVIEW_REQUIRED": Path("review_required"),
     "ERROR": Path("review_required/errors"),
 }
@@ -51,6 +52,7 @@ class DocumentRecord:
     file_size_bytes: int
     materialized_path: Optional[str]
     classification_method: str
+    duplicate_of: Optional[str] = None
     processing_error: Optional[str] = None
 
 
@@ -127,10 +129,12 @@ def classify_project(
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=f".{output_dir.name}-", dir=output_dir.parent))
     records: list[DocumentRecord] = []
+    canonical_by_hash: dict[str, str] = {}
     try:
         for path in pdfs:
             relative = path.relative_to(input_dir).as_posix()
-            document_id = sha256(path)[:16]
+            content_hash = sha256(path)
+            document_id = content_hash[:16]
             page_count = None
             processing_error = None
             try:
@@ -156,7 +160,15 @@ def classify_project(
                     reason = classification.review_reason
                     confidence = classification.confidence
                     method = "filename+sampled_native_text_rules"
-                category = "REVIEW_REQUIRED" if needs_review else chosen_type
+                duplicate_of = canonical_by_hash.get(content_hash)
+                if duplicate_of is not None:
+                    category = "DUPLICATE"
+                    needs_review = False
+                    reason = f"Exact content duplicate of {duplicate_of}"
+                    method += "+sha256_duplicate"
+                else:
+                    canonical_by_hash[content_hash] = relative
+                    category = "REVIEW_REQUIRED" if needs_review else chosen_type
                 category_root = CATEGORY_PATHS[category]
                 materialized = category_root / Path(relative) if mode != "manifest" else None
                 if materialized:
@@ -177,6 +189,7 @@ def classify_project(
                     file_size_bytes=path.stat().st_size,
                     materialized_path=materialized.as_posix() if materialized else None,
                     classification_method=method,
+                    duplicate_of=duplicate_of,
                 ))
             except Exception as error:
                 processing_error = str(error)
@@ -224,7 +237,7 @@ def _write_manifests(records: list[DocumentRecord], output_dir: Path) -> None:
         "document_id", "relative_path", "document_name", "document_type", "separation_category",
         "confidence", "needs_review", "review_reason", "geotechnical_score", "structural_score",
         "matched_signals", "page_count", "file_size_bytes", "materialized_path",
-        "classification_method", "processing_error",
+        "classification_method", "duplicate_of", "processing_error",
     ]
     with csv_path.open("w", encoding="utf-8", newline="") as target:
         writer = csv.DictWriter(target, fieldnames=fields)
@@ -238,6 +251,7 @@ def _write_manifests(records: list[DocumentRecord], output_dir: Path) -> None:
         "total_documents": len(records),
         "category_counts": dict(sorted(counts.items())),
         "selected_documents": sum(record.separation_category in {"GEOTECHNICAL", "STRUCTURAL_OR_DRAWING_SET"} for record in records),
+        "duplicate_documents": sum(record.separation_category == "DUPLICATE" for record in records),
         "review_required": sum(record.needs_review for record in records),
         "errors": sum(bool(record.processing_error) for record in records),
     }
