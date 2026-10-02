@@ -1,27 +1,38 @@
 {
-  "annotations": 0,
+  "auto_reference_pages": 4,
+  "automatic_references_complete": true,
+  "benchmark_ready": true,
+  "challenge_pages": 10,
   "errors": [],
-  "ground_truth_complete": false,
-  "pages": 50,
+  "pages": 14,
+  "project_splits": {
+    "oaks_stairway_overlook_project": "HOLDOUT",
+    "san_gabriel": "DEVELOPMENT"
+  },
   "projects": {
-    "oaks_stairway_overlook_project": 22,
-    "san_gabriel": 28
+    "oaks_stairway_overlook_project": 10,
+    "san_gabriel": 4
   },
-  "review_statuses": {
-    "UNLABELED": 50
-  },
-  "reviewed_pages": 0,
+  "reference_annotations": 331,
   "roles": {
-    "NATIVE_TEXT_CONTROL": 10,
-    "OCR_REQUIRED": 35,
-    "POST_OCR_CLASSIFICATION": 5
+    "NATIVE_TEXT_CONTROL": 4,
+    "OCR_REQUIRED": 10
   },
-  "source_documents": 12,
-  "splits": {
-    "DEVELOPMENT": 40,
-    "HOLDOUT": 10
-  },
+  "schema_version": 2,
+  "source_documents": 4,
   "structurally_valid": true,
-  "unreviewed_pages": 50,
+  "synthetic_cases": 10,
+  "synthetic_categories": [
+    "bearing_pressure",
+    "compaction",
+    "concrete_strength",
+    "elevation",
+    "footing_width",
+    "groundwater",
+    "lateral_earth_pressure",
+    "reinforcement",
+    "seismic_parameter",
+    "site_class"
+  ],
   "warnings": []
 }

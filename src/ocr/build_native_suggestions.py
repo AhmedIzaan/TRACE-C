@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract native text blocks as non-authoritative benchmark labeling suggestions."""
+"""Export optional native-text diagnostics; not used as benchmark truth."""
 from __future__ import annotations
 
 import argparse
@@ -33,6 +33,8 @@ def build_suggestions(manifest_path: Path, workspace: Path) -> list[dict]:
             page_suggestions = []
             for block_index, block in enumerate(blocks):
                 x0, y0, x1, y1, text, *_ = block
+                rotated_rect = fitz.Rect(x0, y0, x1, y1) * page.rotation_matrix
+                x0, y0, x1, y1 = rotated_rect
                 normalized = " ".join(text.split())
                 if not normalized:
                     continue
@@ -58,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("benchmarks/ocr/benchmark_manifest.jsonl"))
     parser.add_argument("--workspace", type=Path, default=Path.cwd())
-    parser.add_argument("--output", type=Path, default=Path("benchmarks/ocr/native_text_suggestions.jsonl"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/ocr_native_text_suggestions.jsonl"))
     return parser
 
 

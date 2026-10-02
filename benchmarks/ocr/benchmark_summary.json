@@ -1,18 +1,23 @@
 {
   "counts": {
+    "document_type": {
+      "GEOTECHNICAL": 4,
+      "STRUCTURAL_OR_DRAWING_SET": 10
+    },
     "project": {
-      "oaks_stairway_overlook_project": 22,
-      "san_gabriel": 28
+      "oaks_stairway_overlook_project": 10,
+      "san_gabriel": 4
     },
     "role": {
-      "NATIVE_TEXT_CONTROL": 10,
-      "OCR_REQUIRED": 35,
-      "POST_OCR_CLASSIFICATION": 5
+      "NATIVE_TEXT_CONTROL": 4,
+      "OCR_REQUIRED": 10
     },
     "split": {
-      "DEVELOPMENT": 40,
+      "DEVELOPMENT": 4,
       "HOLDOUT": 10
     }
   },
-  "pages": 50
+  "pages": 14,
+  "schema_version": 2,
+  "synthetic_cases": 10
 }
