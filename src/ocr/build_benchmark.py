@@ -18,89 +18,6 @@ import pymupdf as fitz
 ALLOWED_DOCUMENT_TYPES = {"GEOTECHNICAL", "STRUCTURAL_OR_DRAWING_SET"}
 ALLOWED_ROLES = {"OCR_REQUIRED", "NATIVE_TEXT_CONTROL"}
 
-SYNTHETIC_CASES = (
-    {
-        "case_id": "synthetic-bearing-pressure",
-        "text": "Allowable bearing pressure = 3,000 psf",
-        "category": "bearing_pressure",
-        "expected_numbers": ["3,000"],
-        "expected_units": ["psf"],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-reinforcement-spacing",
-        "text": "#5 @ 12\" O.C.",
-        "category": "reinforcement",
-        "expected_numbers": ["5", "12"],
-        "expected_units": ["inches", "O.C."],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-concrete-strength",
-        "text": "f'c = 4,000 psi",
-        "category": "concrete_strength",
-        "expected_numbers": ["4,000"],
-        "expected_units": ["psi"],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-elevation",
-        "text": "T.O.F. = 102'-6\"",
-        "category": "elevation",
-        "expected_numbers": ["102", "6"],
-        "expected_units": ["feet", "inches"],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-compaction",
-        "text": "Structural fill: 95% relative compaction",
-        "category": "compaction",
-        "expected_numbers": ["95"],
-        "expected_units": ["%"],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-site-class",
-        "text": "Seismic Site Class D",
-        "category": "site_class",
-        "expected_numbers": [],
-        "expected_units": [],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-sds",
-        "text": "SDS = 1.12g",
-        "category": "seismic_parameter",
-        "expected_numbers": ["1.12"],
-        "expected_units": ["g"],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-footing-width",
-        "text": "MINIMUM FOOTING WIDTH = 24 INCHES",
-        "category": "footing_width",
-        "expected_numbers": ["24"],
-        "expected_units": ["inches"],
-        "split": "DEVELOPMENT",
-    },
-    {
-        "case_id": "synthetic-groundwater",
-        "text": "Groundwater encountered at 18 feet below grade",
-        "category": "groundwater",
-        "expected_numbers": ["18"],
-        "expected_units": ["feet"],
-        "split": "HOLDOUT",
-    },
-    {
-        "case_id": "synthetic-lateral-pressure",
-        "text": "Active equivalent fluid pressure = 45 pcf",
-        "category": "lateral_earth_pressure",
-        "expected_numbers": ["45"],
-        "expected_units": ["pcf"],
-        "split": "HOLDOUT",
-    },
-)
-
 
 @dataclass(frozen=True)
 class BenchmarkPage:
@@ -424,6 +341,7 @@ def write_benchmark(
                 )
             legacy_truth.unlink()
         (output_dir / "native_text_suggestions.jsonl").unlink(missing_ok=True)
+        (output_dir / "synthetic_cases.jsonl").unlink(missing_ok=True)
     payloads = [entry.to_dict() for entry in entries]
     _atomic_write(
         output_dir / "benchmark_manifest.jsonl",
@@ -465,14 +383,6 @@ def write_benchmark(
             for item in references
         ),
     )
-    _atomic_write(
-        output_dir / "synthetic_cases.jsonl",
-        "".join(
-            json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n"
-            for item in SYNTHETIC_CASES
-        ),
-    )
-
     counts: dict[str, dict[str, int]] = {
         "role": {},
         "split": {},
@@ -493,7 +403,6 @@ def write_benchmark(
             {
                 "schema_version": 2,
                 "pages": len(entries),
-                "synthetic_cases": len(SYNTHETIC_CASES),
                 "counts": counts,
             },
             indent=2,
@@ -563,7 +472,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     print(f"Built OCR benchmark manifest with {len(entries)} pages")
     print(args.output / "benchmark_manifest.jsonl")
     print(args.output / "ocr_reference.jsonl")
-    print(args.output / "synthetic_cases.jsonl")
     return 0
 
 

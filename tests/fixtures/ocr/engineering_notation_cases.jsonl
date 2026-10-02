@@ -1,0 +1,10 @@
+{"case_id":"fixture-bearing-pressure","category":"bearing_pressure","expected_numbers":["3,000"],"expected_units":["psf"],"text":"Allowable bearing pressure = 3,000 psf"}
+{"case_id":"fixture-reinforcement-spacing","category":"reinforcement","expected_numbers":["5","12"],"expected_units":["inches","O.C."],"text":"#5 @ 12\" O.C."}
+{"case_id":"fixture-concrete-strength","category":"concrete_strength","expected_numbers":["4,000"],"expected_units":["psi"],"text":"f'c = 4,000 psi"}
+{"case_id":"fixture-elevation","category":"elevation","expected_numbers":["102","6"],"expected_units":["feet","inches"],"text":"T.O.F. = 102'-6\""}
+{"case_id":"fixture-compaction","category":"compaction","expected_numbers":["95"],"expected_units":["%"],"text":"Structural fill: 95% relative compaction"}
+{"case_id":"fixture-site-class","category":"site_class","expected_numbers":[],"expected_units":[],"text":"Seismic Site Class D"}
+{"case_id":"fixture-sds","category":"seismic_parameter","expected_numbers":["1.12"],"expected_units":["g"],"text":"SDS = 1.12g"}
+{"case_id":"fixture-footing-width","category":"footing_width","expected_numbers":["24"],"expected_units":["inches"],"text":"MINIMUM FOOTING WIDTH = 24 INCHES"}
+{"case_id":"fixture-groundwater","category":"groundwater","expected_numbers":["18"],"expected_units":["feet"],"text":"Groundwater encountered at 18 feet below grade"}
+{"case_id":"fixture-lateral-pressure","category":"lateral_earth_pressure","expected_numbers":["45"],"expected_units":["pcf"],"text":"Active equivalent fluid pressure = 45 pcf"}

@@ -193,31 +193,6 @@ class OCRBenchmarkValidationTests(unittest.TestCase):
                 any("Project leaks" in error for error in report["errors"])
             )
 
-    def test_missing_synthetic_category_fails_validation(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            benchmark = self.make_benchmark(root)
-            cases = [
-                json.loads(line)
-                for line in (benchmark / "synthetic_cases.jsonl")
-                .read_text()
-                .splitlines()
-            ]
-            cases = [
-                case for case in cases if case["category"] != "bearing_pressure"
-            ]
-            (benchmark / "synthetic_cases.jsonl").write_text(
-                "".join(json.dumps(case) + "\n" for case in cases)
-            )
-            report = validate_benchmark(benchmark, workspace=root)
-            self.assertFalse(report["structurally_valid"])
-            self.assertTrue(
-                any(
-                    "missing categories" in error
-                    for error in report["errors"]
-                )
-            )
-
 
 if __name__ == "__main__":
     unittest.main()

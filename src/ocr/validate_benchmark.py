@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate TRACE-C OCR benchmark sources, references, splits, and controlled cases."""
+"""Validate TRACE-C OCR benchmark sources, references, and project-level splits."""
 from __future__ import annotations
 
 import argparse
@@ -24,18 +24,6 @@ ROLE_CONTRACTS = {
         "reference_kind": "UNSCORED_CHALLENGE",
         "reference_status": "UNSCORED_CHALLENGE",
     },
-}
-REQUIRED_SYNTHETIC_CATEGORIES = {
-    "bearing_pressure",
-    "compaction",
-    "concrete_strength",
-    "elevation",
-    "footing_width",
-    "groundwater",
-    "lateral_earth_pressure",
-    "reinforcement",
-    "seismic_parameter",
-    "site_class",
 }
 
 
@@ -93,7 +81,6 @@ def validate_benchmark(
     try:
         manifest = _load_jsonl(benchmark_dir / "benchmark_manifest.jsonl")
         references = _load_jsonl(benchmark_dir / "ocr_reference.jsonl")
-        synthetic_cases = _load_jsonl(benchmark_dir / "synthetic_cases.jsonl")
     except ValueError as error:
         return {
             "structurally_valid": False,
@@ -352,56 +339,6 @@ def validate_benchmark(
     for page_id in missing_references:
         errors.append(f"{page_id}: missing OCR reference record")
 
-    synthetic_ids: set[str] = set()
-    synthetic_categories: set[str] = set()
-    synthetic_splits: set[str] = set()
-    for index, case in enumerate(synthetic_cases, start=1):
-        required = {
-            "case_id",
-            "text",
-            "category",
-            "expected_numbers",
-            "expected_units",
-            "split",
-        }
-        missing = sorted(required - set(case))
-        if missing:
-            errors.append(f"Synthetic case {index} missing fields: {missing}")
-            continue
-        case_id = case["case_id"]
-        if not isinstance(case_id, str) or not case_id:
-            errors.append(f"Synthetic case {index} has invalid case_id")
-        elif case_id in synthetic_ids:
-            errors.append(f"Duplicate synthetic case_id: {case_id}")
-        synthetic_ids.add(case_id)
-        if not isinstance(case["text"], str) or not case["text"].strip():
-            errors.append(f"{case_id}: synthetic text cannot be empty")
-        category = case["category"]
-        if not isinstance(category, str) or not category:
-            errors.append(f"{case_id}: synthetic category cannot be empty")
-        synthetic_categories.add(category)
-        for field in ("expected_numbers", "expected_units"):
-            if not isinstance(case[field], list) or not all(
-                isinstance(item, str) for item in case[field]
-            ):
-                errors.append(f"{case_id}: {field} must be a string list")
-        split = case["split"]
-        if split not in {"DEVELOPMENT", "HOLDOUT"}:
-            errors.append(f"{case_id}: unsupported synthetic split {split}")
-        synthetic_splits.add(split)
-
-    missing_categories = sorted(
-        REQUIRED_SYNTHETIC_CATEGORIES - synthetic_categories
-    )
-    if missing_categories:
-        errors.append(
-            f"Synthetic benchmark is missing categories: {missing_categories}"
-        )
-    if synthetic_splits != {"DEVELOPMENT", "HOLDOUT"}:
-        errors.append(
-            "Synthetic benchmark must contain development and holdout cases"
-        )
-
     structurally_valid = not errors
     report = {
         "schema_version": 2,
@@ -418,8 +355,6 @@ def validate_benchmark(
         "auto_reference_pages": auto_reference_pages,
         "challenge_pages": challenge_pages,
         "reference_annotations": annotation_count,
-        "synthetic_cases": len(synthetic_cases),
-        "synthetic_categories": sorted(synthetic_categories),
         "source_documents": len(source_cache),
         "errors": errors,
         "warnings": warnings,

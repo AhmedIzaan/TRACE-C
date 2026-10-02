@@ -8,7 +8,6 @@ import pymupdf
 from src.extraction.baseline_candidate_extractor import sha256
 from src.ocr.build_benchmark import (
     BenchmarkPage,
-    SYNTHETIC_CASES,
     assign_project_splits,
     write_benchmark,
 )
@@ -111,7 +110,6 @@ class OCRBenchmarkTests(unittest.TestCase):
             self.assertEqual(payload["source_pdf"], str(pdf))
             self.assertFalse((output / "plans.pdf").exists())
             self.assertTrue((output / "ocr_reference.jsonl").is_file())
-            self.assertTrue((output / "synthetic_cases.jsonl").is_file())
 
     def test_native_control_receives_automatic_text_and_polygon_reference(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -148,16 +146,6 @@ class OCRBenchmarkTests(unittest.TestCase):
                 len(reference["annotations"][0]["polygon_pdf"]),
                 4,
             )
-
-    def test_synthetic_cases_cover_engineering_numbers_and_units(self):
-        categories = {case["category"] for case in SYNTHETIC_CASES}
-        self.assertIn("bearing_pressure", categories)
-        self.assertIn("reinforcement", categories)
-        self.assertIn("seismic_parameter", categories)
-        self.assertEqual(
-            {case["split"] for case in SYNTHETIC_CASES},
-            {"DEVELOPMENT", "HOLDOUT"},
-        )
 
 
 if __name__ == "__main__":

@@ -120,7 +120,6 @@ OCR evaluation separate from engineering evidence validation. The benchmark cont
 
 - Native-text controls with deterministic automatic text/polygon references.
 - OCR-required image or outlined-text pages recorded as unscored challenges.
-- Controlled engineering notation with known text, numbers, units, and splits.
 - Whole-project isolation: San Gabriel development and Oaks holdout.
 - Source hashes, page dimensions, rotation, selection reasons, roles, and content tags.
 
@@ -129,12 +128,13 @@ mechanics. Image-only challenges remain honestly unscored until later independen
 references exist; they are never marked empty merely to pass validation. Engineering
 meaning and cross-document correctness are evaluated after semantic extraction exists.
 
+Controlled engineering notation fixtures live only under `tests/fixtures/ocr/`. They are unit-test inputs, are not part of this real-document benchmark, and must never enter evidence or comparison outputs.
+
 Completion gate:
 
 - Every page comes from exactly one confirmed two-report pair.
 - Every native control has nonempty text and valid page-space polygons.
 - Image-only pages are explicitly marked `UNSCORED_CHALLENGE`.
-- Synthetic cases cover critical engineering notation and both splits.
 - Entire projects are isolated between development and holdout.
 - Deterministic regeneration and `--require-ready` validation pass without warnings.
 
@@ -334,7 +334,7 @@ they must not be relaxed merely to make a model pass.
 
 Module 1 was completed with engine-neutral contracts, deterministic token IDs,
 validation, JSON serialization, and an auditable native-text selection policy.
-Module 2 now uses the confirmed two-report contract and passes strict readiness validation. Its 14-page source corpus contains four automatic native-text controls and ten explicit OCR challenges, plus ten controlled engineering notation cases. San Gabriel is development data and Oaks is a whole-project holdout. Human engineering labeling is intentionally outside this OCR-mechanics benchmark. Development may now proceed to Module 3.
+Module 2 now uses the confirmed two-report contract and passes strict readiness validation. Its 14-page source corpus contains four automatic native-text controls and ten explicit OCR challenges. San Gabriel is development data and Oaks is a whole-project holdout. Human engineering labeling is intentionally outside this OCR-mechanics benchmark. Development may now proceed to Module 3.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

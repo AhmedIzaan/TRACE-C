@@ -109,6 +109,7 @@ TRACE-C/
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
+    └── fixtures/ocr/                    # Artificial OCR unit-test inputs only
 ```
 
 Keep source PDFs under `data/` and generated runs under `outputs/`. Both are ignored
@@ -390,7 +391,6 @@ Current verified corpus:
 | Automatic native controls | 4 |
 | Unscored OCR challenges | 10 |
 | Automatic reference blocks | 331 |
-| Synthetic engineering cases | 10 |
 | Development project | San Gabriel |
 | Holdout project | Oaks |
 
@@ -422,13 +422,11 @@ The expected exit status is `0`, with:
 - no errors or warnings;
 - each project entirely in one split;
 - exactly one geotechnical and one structural source per project;
-- valid hashes, dimensions, rotations, references, and polygons; and
-- complete synthetic category coverage.
+- valid hashes, dimensions, rotations, references, and polygons.
 
-Passing Module 2 means the evaluation corpus is ready. It does not mean OCR is already
-accurate. Module 3 will render the source and synthetic cases; Module 4 will produce
-OCR predictions; later evaluation will measure predictions against the known
-references.
+Passing Module 2 means the real-document evaluation corpus is ready. It does not mean OCR is already accurate. Module 3 will render the genuine source pages; Module 4 will produce OCR predictions; later evaluation will measure predictions against the known references.
+
+Controlled engineering notation exists separately under `tests/fixtures/ocr/`. Those records are artificial unit-test inputs only. They are not part of the benchmark, cannot enter evidence extraction or comparison outputs, and their future metrics must be reported separately from real-document performance.
 
 See [benchmarks/ocr/README.md](benchmarks/ocr/README.md).
 

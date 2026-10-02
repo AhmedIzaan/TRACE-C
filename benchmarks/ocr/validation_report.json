@@ -21,18 +21,5 @@
   "schema_version": 2,
   "source_documents": 4,
   "structurally_valid": true,
-  "synthetic_cases": 10,
-  "synthetic_categories": [
-    "bearing_pressure",
-    "compaction",
-    "concrete_strength",
-    "elevation",
-    "footing_width",
-    "groundwater",
-    "lateral_earth_pressure",
-    "reinforcement",
-    "seismic_parameter",
-    "site_class"
-  ],
   "warnings": []
 }
