@@ -1,18 +1,31 @@
 #!/usr/bin/env python3
-"""Run document separation, candidate retrieval, and comparison inventory building."""
+"""Run the confirmed two-report TRACE-C extraction and comparison pipeline."""
 from __future__ import annotations
 
 import argparse
 import csv
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
 from ..comparison.build_comparison_inventory import build_inventory, load_inputs, write_outputs
 from ..extraction.baseline_candidate_extractor import main as extractor_main
-from ..ingestion.separate_project_documents import classify_project, load_overrides
+from ..ingestion.document_pair import (
+    DocumentPair,
+    DocumentPairResolutionError,
+    create_explicit_pair,
+    direct_pair_records,
+    materialize_pair,
+    resolve_classified_pair,
+)
+from ..ingestion.separate_project_documents import (
+    _write_manifests,
+    classify_project,
+    load_overrides,
+)
 
 
 def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
@@ -38,15 +51,90 @@ def _baseline_summary(page_inventory: Path, candidate_file: Path) -> dict[str, A
         "pages": len(pages),
         "candidates": candidate_count,
         "ocr_pages": sum(row.get("ocr_applied", "").casefold() == "true" for row in pages),
-        "pages_needing_ocr": sum(row.get("needs_ocr", "").casefold() == "true" for row in pages),
-        "page_errors": sum(bool(row.get("processing_error", "").strip()) for row in pages),
+        "pages_needing_ocr": sum(
+            row.get("needs_ocr", "").casefold() == "true" for row in pages
+        ),
+        "page_errors": sum(
+            bool(row.get("processing_error", "").strip()) for row in pages
+        ),
     }
 
 
+def _prepare_pair(
+    project_dir: Optional[Path],
+    separation_dir: Path,
+    *,
+    geotechnical_pdf: Optional[Path],
+    structural_pdf: Optional[Path],
+    project_id: Optional[str],
+    separation_mode: str,
+    overrides_path: Optional[Path],
+    overwrite: bool,
+) -> tuple[DocumentPair, list, str]:
+    explicit = geotechnical_pdf is not None or structural_pdf is not None
+    if explicit:
+        if geotechnical_pdf is None or structural_pdf is None:
+            raise DocumentPairResolutionError(
+                "--geotechnical and --structural must be supplied together"
+            )
+        if project_dir is not None:
+            raise DocumentPairResolutionError(
+                "Use either the project-folder input or the explicit report pair, not both"
+            )
+        if separation_dir.exists():
+            if not overwrite:
+                raise FileExistsError(
+                    f"Separation output already exists: {separation_dir}"
+                )
+            shutil.rmtree(separation_dir)
+        separation_dir.mkdir(parents=True)
+        pair = create_explicit_pair(
+            geotechnical_pdf,
+            structural_pdf,
+            project_id=project_id,
+            workspace=Path.cwd(),
+        )
+        pair = materialize_pair(
+            pair,
+            separation_dir,
+            mode=separation_mode,
+            workspace=Path.cwd(),
+        )
+        records = direct_pair_records(pair)
+        _write_manifests(records, separation_dir)
+        return pair, records, "DIRECT_PAIR"
+
+    if project_dir is None:
+        raise DocumentPairResolutionError(
+            "Provide either a project folder or both --geotechnical and --structural"
+        )
+    project_dir = project_dir.resolve()
+    if not project_dir.is_dir():
+        raise ValueError(f"Project input must be an existing directory: {project_dir}")
+    records = classify_project(
+        project_dir,
+        separation_dir,
+        mode=separation_mode,
+        overrides=load_overrides(overrides_path),
+        overwrite=overwrite,
+    )
+    pair = resolve_classified_pair(records, project_dir, workspace=Path.cwd())
+    pair = materialize_pair(
+        pair,
+        separation_dir,
+        mode=separation_mode,
+        workspace=Path.cwd(),
+    )
+    return pair, records, "FOLDER_FALLBACK"
+
+
 def run_pipeline(
-    project_dir: Path,
+    project_dir: Optional[Path],
     output_dir: Path,
     *,
+    geotechnical_pdf: Optional[Path] = None,
+    structural_pdf: Optional[Path] = None,
+    project_id: Optional[str] = None,
     separation_mode: str = "copy",
     overrides_path: Optional[Path] = None,
     overwrite: bool = False,
@@ -58,12 +146,9 @@ def run_pipeline(
     strict: bool = False,
     max_candidates_per_side: int = 20,
 ) -> dict[str, Any]:
-    """Execute all current deterministic stages and return their run summary."""
-    project_dir = project_dir.resolve()
+    """Execute the pipeline for exactly one confirmed report pair."""
     output_dir = output_dir.resolve()
-    if not project_dir.is_dir():
-        raise ValueError(f"Project input must be an existing directory: {project_dir}")
-    if output_dir == project_dir:
+    if project_dir is not None and output_dir == project_dir.resolve():
         raise ValueError("Pipeline output directory cannot be the project input directory")
     if separation_mode not in {"copy", "hardlink"}:
         raise ValueError("Pipeline separation mode must be copy or hardlink")
@@ -73,31 +158,25 @@ def run_pipeline(
         raise ValueError("Maximum candidates per side must be positive")
     if output_dir.exists() and any(output_dir.iterdir()) and not overwrite:
         raise FileExistsError(
-            f"Output directory is not empty; use --overwrite to replace generated outputs: {output_dir}"
+            "Output directory is not empty; use --overwrite to replace generated "
+            f"outputs: {output_dir}"
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     separation_dir = output_dir / "separated_documents"
-    records = classify_project(
+    pair, records, input_mode = _prepare_pair(
         project_dir,
         separation_dir,
-        mode=separation_mode,
-        overrides=load_overrides(overrides_path),
+        geotechnical_pdf=geotechnical_pdf,
+        structural_pdf=structural_pdf,
+        project_id=project_id,
+        separation_mode=separation_mode,
+        overrides_path=overrides_path,
         overwrite=overwrite,
     )
-    selected_records = [
-        record
-        for record in records
-        if record.separation_category in {"GEOTECHNICAL", "STRUCTURAL_OR_DRAWING_SET"}
-    ]
-    if not selected_records:
-        raise RuntimeError(
-            "No geotechnical or structural PDFs were selected. Review "
-            f"{separation_dir / 'document_manifest.csv'} and supply --overrides if needed."
-        )
 
     extractor_args = [
-        str(separation_dir / "selected"),
+        str(separation_dir / "confirmed_pair"),
         "--output",
         str(output_dir),
         "--native-text-threshold",
@@ -113,26 +192,38 @@ def run_pipeline(
         extractor_args.append("--strict")
     extractor_status = extractor_main(extractor_args)
     if extractor_status != 0:
-        raise RuntimeError(f"Baseline candidate extraction failed with status {extractor_status}")
+        raise RuntimeError(
+            f"Baseline candidate extraction failed with status {extractor_status}"
+        )
 
     page_inventory = output_dir / "page_inventory.csv"
     candidate_file = output_dir / "evidence_candidates.jsonl"
     pages, candidates = load_inputs(page_inventory, candidate_file)
     comparisons = build_inventory(
-        pages, candidates, max_candidates_per_side=max_candidates_per_side
+        pages,
+        candidates,
+        max_candidates_per_side=max_candidates_per_side,
     )
     write_outputs(comparisons, output_dir / "comparisons")
 
     category_counts: dict[str, int] = {}
     for record in records:
-        category_counts[record.separation_category] = category_counts.get(record.separation_category, 0) + 1
+        category_counts[record.separation_category] = (
+            category_counts.get(record.separation_category, 0) + 1
+        )
     status_counts: dict[str, int] = {}
     for comparison in comparisons:
         status = comparison["status"]
         status_counts[status] = status_counts.get(status, 0) + 1
+
     summary = {
-        "project_directory": str(project_dir),
+        "project_id": pair.project_id,
+        "project_directory": str(project_dir.resolve()) if project_dir else None,
         "output_directory": str(output_dir),
+        "input_mode": input_mode,
+        "document_pair_manifest": str(
+            separation_dir / "document_pair_manifest.json"
+        ),
         "settings": {
             "separation_mode": separation_mode,
             "ocr_enabled": ocr,
@@ -141,12 +232,26 @@ def run_pipeline(
             "native_text_threshold": native_text_threshold,
             "strict": strict,
             "max_candidates_per_side": max_candidates_per_side,
-            "overrides_file": str(overrides_path.resolve()) if overrides_path else None,
+            "overrides_file": (
+                str(overrides_path.resolve()) if overrides_path else None
+            ),
+        },
+        "pair": {
+            "selection_method": pair.selection_method,
+            "geotechnical_document_id": pair.geotechnical.document_id,
+            "structural_document_id": pair.structural.document_id,
         },
         "separation": {
             "documents": len(records),
-            "selected_documents": len(selected_records),
-            "duplicate_documents": sum(record.separation_category == "DUPLICATE" for record in records),
+            "selected_documents": 2,
+            "classified_selected_documents": sum(
+                record.separation_category
+                in {"GEOTECHNICAL", "STRUCTURAL_OR_DRAWING_SET"}
+                for record in records
+            ),
+            "duplicate_documents": sum(
+                record.separation_category == "DUPLICATE" for record in records
+            ),
             "category_counts": dict(sorted(category_counts.items())),
             "review_required": sum(record.needs_review for record in records),
             "errors": sum(bool(record.processing_error) for record in records),
@@ -163,12 +268,52 @@ def run_pipeline(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path, help="Project directory containing PDFs in any nested layout")
-    parser.add_argument("--output", type=Path, required=True, help="Directory for all pipeline artifacts")
-    parser.add_argument("--separation-mode", choices=("copy", "hardlink"), default="copy")
-    parser.add_argument("--overrides", type=Path, help="JSON mapping relative PDF paths to document types")
-    parser.add_argument("--overwrite", action="store_true", help="Replace this pipeline's generated outputs")
-    parser.add_argument("--ocr", action="store_true", help="OCR only pages with insufficient native text")
+    parser.add_argument(
+        "input",
+        nargs="?",
+        type=Path,
+        help="Fallback project directory; classification must resolve exactly one pair",
+    )
+    parser.add_argument(
+        "--geotechnical",
+        type=Path,
+        help="Explicit geotechnical report PDF (primary input mode)",
+    )
+    parser.add_argument(
+        "--structural",
+        type=Path,
+        help="Explicit structural report/drawing PDF (primary input mode)",
+    )
+    parser.add_argument(
+        "--project-id",
+        help="Stable project identifier for explicit-pair mode",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="Directory for all pipeline artifacts",
+    )
+    parser.add_argument(
+        "--separation-mode",
+        choices=("copy", "hardlink"),
+        default="copy",
+    )
+    parser.add_argument(
+        "--overrides",
+        type=Path,
+        help="Fallback classifier JSON mapping relative PDF paths to document types",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace this pipeline's generated outputs",
+    )
+    parser.add_argument(
+        "--ocr",
+        action="store_true",
+        help="OCR only pages with insufficient native text",
+    )
     parser.add_argument("--ocr-language", default="eng")
     parser.add_argument("--ocr-dpi", type=int, default=300)
     parser.add_argument("--tessdata", type=Path)
@@ -184,6 +329,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         summary = run_pipeline(
             args.input,
             args.output,
+            geotechnical_pdf=args.geotechnical,
+            structural_pdf=args.structural,
+            project_id=args.project_id,
             separation_mode=args.separation_mode,
             overrides_path=args.overrides,
             overwrite=args.overwrite,
@@ -195,14 +343,20 @@ def main(argv: Optional[list[str]] = None) -> int:
             strict=args.strict,
             max_candidates_per_side=args.max_candidates_per_side,
         )
-    except (ValueError, FileExistsError, RuntimeError) as error:
+    except (
+        DocumentPairResolutionError,
+        ValueError,
+        FileExistsError,
+        RuntimeError,
+    ) as error:
         raise SystemExit(str(error)) from error
     print(
         "Pipeline complete: "
         + json.dumps(
             {
+                "input_mode": summary["input_mode"],
                 "documents": summary["separation"]["documents"],
-                "selected_documents": summary["separation"]["selected_documents"],
+                "pair_documents": summary["separation"]["selected_documents"],
                 "pages": summary["baseline"]["pages"],
                 "candidates": summary["baseline"]["candidates"],
                 "comparison_statuses": summary["comparisons"]["status_counts"],
