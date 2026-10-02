@@ -1,0 +1,339 @@
+# TRACE-C OCR Engine Development Plan
+
+## 1. Goal and boundary
+
+The OCR engine will recover traceable text from construction documents when reliable
+native PDF text is unavailable or incomplete. It must support narrative reports,
+structural notes, schedules, title blocks, plan annotations, sections, and details.
+
+OCR is not the semantic evidence extractor. It reports what text was observed, where
+it was observed, how it was obtained, and how confident the engine was. A later stage
+turns grounded OCR text into evidence candidates and validated evidence.
+
+The engine is successful only when an extracted value can be traced back to a page
+polygon and independently reviewed.
+
+## 2. Non-negotiable design rules
+
+1. Prefer reliable native PDF text; do not OCR every page.
+2. Preserve the original PDF and its coordinate system.
+3. Store text polygons, confidence, engine, version, render settings, and page source.
+4. Never manufacture missing text or engineering values.
+5. Treat low confidence and engine disagreement as reasons to abstain or request review.
+6. Keep OCR, candidate retrieval, semantic extraction, and compliance checking separate.
+7. Make outputs deterministic and machine-readable.
+8. Preserve document versions while suppressing byte-identical duplicates.
+9. Evaluate numeric values, units, and engineering symbols separately from general prose.
+10. Do not optimize only for San Gabriel or Oaks; both projects are development data.
+
+## 3. Target document difficulties
+
+- Large 24-by-36-inch and 30-by-42-inch drawing sheets.
+- Small annotation fonts lost when a whole sheet is downscaled.
+- Horizontal, vertical, rotated, skewed, or outlined text.
+- Text intersecting leaders, grids, dimensions, hatching, and drawing geometry.
+- Raster scans, mixed vector/raster pages, and vector glyphs converted to outlines.
+- General notes, structural schedules, revision tables, and title blocks.
+- Engineering notation such as `#5 @ 12" O.C.`, `f'c = 4,000 psi`, elevations,
+  feet/inch marks, section references, and sheet identifiers.
+- Similar characters such as `0/O`, `1/I/l`, `5/S`, and punctuation used as units.
+
+## 4. Intended processing flow
+
+```text
+PDF ingestion and duplicate control
+        |
+        v
+Native-text quality assessment
+        |
+        +---- reliable ----> normalized native text tokens
+        |
+        +---- unreliable --> page rendering
+                               |
+                               v
+                      page and region analysis
+                               |
+                 +-------------+-------------+
+                 |             |             |
+                 v             v             v
+              notes         tables       plans/details
+                 |             |             |
+                 +------ OCR backends --------+
+                               |
+                               v
+                 coordinate normalization
+                               |
+                               v
+                    tile/engine deduplication
+                               |
+                               v
+                    OCR quality assessment
+                               |
+                 +-------------+-------------+
+                 |                           |
+              accepted                 review/abstain
+                 |                           |
+                 +-------------+-------------+
+                               |
+                               v
+                  traceable OCR page artifact
+                               |
+                               v
+                 evidence candidate retrieval
+                               |
+                               v
+              constrained semantic extraction
+                               |
+                               v
+                    evidence validation
+```
+
+## 5. Modules and implementation order
+
+### Module 1 — Engine-neutral OCR contracts and selection policy
+
+Status: **COMPLETE**
+
+Create typed representations for:
+
+- Page context and OCR request.
+- OCR tokens/lines with PDF-space polygons.
+- Engine identity and render metadata.
+- Page-level OCR result, warnings, and errors.
+- Native-text quality signals and an auditable OCR decision.
+- Deterministic token identifiers and JSON serialization.
+
+Keep the existing Tesseract interface operational during migration.
+
+Completion gate:
+
+- Unit tests cover validation, deterministic identifiers, serialization, and selection.
+- No existing extractor tests regress.
+
+### Module 2 — Reproducible OCR benchmark corpus
+
+Status: **IN PROGRESS — AUTOMATIC VALIDATION PASSED; HUMAN REVIEW 0/50**
+
+Build a manifest, not copied PDFs, of representative pages from San Gabriel and Oaks:
+
+- Native-text control pages.
+- Image-only pages.
+- Oaks outlined-vector plan pages 20–27.
+- Oaks Q&A raster pages.
+- Structural general notes.
+- Foundation plans/details.
+- Schedules and title blocks.
+- Rotated and very small annotations.
+
+Create a small human-reviewed ground-truth format for text, value, unit, polygon, and
+evidence type. Split development and holdout pages by document/project.
+
+Completion gate:
+
+- Every benchmark page has a reason for inclusion.
+- Ground truth records source page and polygon.
+- Holdout pages are not used for tuning.
+
+### Module 3 — High-resolution rendering and coordinate transforms
+
+Status: **NOT STARTED**
+
+Implement deterministic PDF rendering with:
+
+- Configurable DPI, initially 300 and 400.
+- Exact image-pixel to PDF-point transforms.
+- Page rotation handling.
+- Render metadata and stable cache keys.
+- Blank-page and usable-image checks.
+
+Completion gate:
+
+- Round-trip coordinate tests stay within a defined tolerance.
+- Rendering does not mutate source PDFs.
+
+### Module 4 — PaddleOCR primary backend
+
+Status: **NOT STARTED**
+
+Add PaddleOCR as an optional backend. Capture text, recognition confidence, detection
+confidence, quadrilateral polygons, orientation, model name, and model version.
+Dependencies must remain optional so the baseline can run without PaddleOCR.
+
+Completion gate:
+
+- Backend failure is isolated to the affected page.
+- Results conform to Module 1 contracts.
+- Benchmark output is reproducible from a recorded configuration.
+
+### Module 5 — Large-sheet tiling and overlap deduplication
+
+Status: **NOT STARTED**
+
+Render large sheets at high resolution, split them into overlapping tiles, OCR each
+tile, transform polygons to page coordinates, and merge duplicate detections using
+polygon overlap plus normalized text similarity.
+
+Completion gate:
+
+- Small annotation recall improves over whole-page downscaling.
+- No duplicate token IDs remain after tile merging.
+- Border text is retained exactly once.
+
+### Module 6 — Region-aware document processing
+
+Status: **NOT STARTED**
+
+Detect and route:
+
+- General-note blocks.
+- Structural schedules and tables.
+- Title/revision blocks.
+- Plan, detail, and section regions.
+
+Use PP-StructureV3 selectively for tables and text-dense document regions. Do not
+assume its generic layout labels understand structural drawing semantics.
+
+Completion gate:
+
+- Region type and polygon are retained in every derived token.
+- Table cells retain row/column coordinates and page provenance.
+
+### Module 7 — Secondary OCR and disagreement handling
+
+Status: **NOT STARTED**
+
+Add docTR as an optional secondary backend for low-confidence or high-value regions.
+Compare normalized tokens and explicitly record agreement, disagreement, and chosen
+review action. Tesseract remains a lightweight fallback/control.
+
+Completion gate:
+
+- Conflicting numerical readings are never silently resolved.
+- Low-confidence critical values are routed to review.
+
+### Module 8 — Pipeline integration and OCR artifact outputs
+
+Status: **NOT STARTED**
+
+Integrate structured OCR results with the existing page inventory and candidate
+extractor. Produce dedicated outputs such as:
+
+- `ocr_page_inventory.csv`
+- `ocr_tokens.jsonl`
+- `ocr_review_queue.jsonl`
+- `ocr_run_summary.json`
+
+Native and OCR tokens must expose a common downstream representation without losing
+their distinct extraction methods.
+
+Completion gate:
+
+- Existing non-OCR runs remain compatible.
+- OCR evidence coordinates point back to the correct PDF location.
+- Partial failures do not corrupt completed outputs.
+
+### Module 9 — Grounded structural evidence extraction
+
+Status: **NOT STARTED**
+
+Extract normalized candidates for:
+
+- Bearing pressure and foundation criteria.
+- Footing width/embedment and elevations.
+- Compaction.
+- Site class and seismic parameters.
+- Concrete strength.
+- Reinforcement size and spacing.
+- Slab/foundation notes.
+- Sheet, detail, section, and revision references.
+
+Rules or models may interpret OCR text, but every value must cite source token IDs.
+A model-generated value absent from the cited source tokens is rejected.
+
+Completion gate:
+
+- Numeric value and unit grounding are exact.
+- Ambiguous candidates abstain.
+- Geotechnical and structural evidence use the same normalized schema.
+
+### Module 10 — Evaluation, calibration, and hardening
+
+Status: **NOT STARTED**
+
+Measure:
+
+- Text detection recall and polygon overlap.
+- Character and word error rates.
+- Numeric exact-match accuracy.
+- Unit and engineering-symbol accuracy.
+- Evidence candidate recall/precision.
+- OCR confidence calibration and abstention quality.
+- Runtime and memory by page type.
+
+Compare Tesseract, PaddleOCR, docTR, and—if permitted—a small cloud OCR benchmark.
+Test on both projects and a project-level holdout.
+
+Completion gate:
+
+- Thresholds are chosen from measured results.
+- Failure cases are documented.
+- The engine reports what it cannot read reliably.
+
+## 6. Initial dataset observations
+
+San Gabriel:
+
+- 27 pages previously required OCR before fallback was enabled.
+- It contains geotechnical reports, drawing sets, addenda, schedules, and mixed scans.
+
+Oaks:
+
+- Sixteen selected drawing pages currently have zero native text: pages 20–27 in
+  both the original and addendum plan sets.
+- Those pages contain substantial vector drawing geometry with text represented as
+  outlines, making them important render-and-OCR tests.
+- The three-page `Addendums/Q&A.pdf` has no native text and is currently routed to
+  review; it is an image-based OCR and post-OCR classification target.
+- One plan PDF is byte-identical to the addendum plan set and is now excluded from
+  repeated processing while remaining traceable in the manifest.
+
+## 7. Evaluation policy
+
+General OCR accuracy alone is not sufficient. A reading of `8,000 psf` instead of
+`3,000 psf` can have low character error but unacceptable engineering impact.
+Critical metrics therefore prioritize:
+
+1. Exact numerical value.
+2. Exact unit and qualifier.
+3. Correct evidence type.
+4. Correct page/sheet.
+5. Source polygon accuracy.
+6. Calibrated confidence or abstention.
+
+No test page may be counted twice because the same PDF exists under two filenames.
+
+### Preliminary acceptance gates
+
+These are project safety targets, not a claim that any OCR engine can be literally
+perfect. They may be tightened after measuring the first development results, but
+they must not be relaxed merely to make a model pass.
+
+- 100% exact match for accepted critical numeric values on the holdout set.
+- 100% exact match for the unit and qualifier attached to an accepted critical value.
+- No silently accepted disagreement between OCR engines on a critical value.
+- At least 98% recall for labeled critical evidence; missed cases remain reviewable.
+- At least 99% precision for automatically accepted evidence candidates.
+- Every accepted token retains the correct page and a reviewable source polygon.
+- Low-confidence, conflicting, or ungrounded readings abstain instead of guessing.
+- Development tuning never uses holdout ground-truth content.
+
+## 8. Current implementation checkpoint
+
+Module 1 was completed with engine-neutral contracts, deterministic token IDs,
+validation, JSON serialization, and an auditable native-text selection policy.
+Module 2 source integrity, hashes, dimensions, uniqueness, and split isolation pass
+automatic validation. Its strict completion gate currently returns status 2 because
+all 50 pages still require independent human review. Development remains on Module 2.
+Later modules must not be marked complete until
+their completion gate is tested. If implementation findings require changing this
+plan, the reason and effect must be recorded here before changing the architecture.

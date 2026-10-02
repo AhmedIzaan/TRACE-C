@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pymupdf
 
-from src.run_pipeline import run_pipeline
+from src.pipeline.run_pipeline import run_pipeline
 
 
 def make_pdf(path: Path, lines: list[str]) -> None:

@@ -10,14 +10,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
-try:
-    from .baseline_candidate_extractor import main as extractor_main
-    from .build_comparison_inventory import build_inventory, load_inputs, write_outputs
-    from .separate_project_documents import classify_project, load_overrides
-except ImportError:
-    from baseline_candidate_extractor import main as extractor_main
-    from build_comparison_inventory import build_inventory, load_inputs, write_outputs
-    from separate_project_documents import classify_project, load_overrides
+from ..comparison.build_comparison_inventory import build_inventory, load_inputs, write_outputs
+from ..extraction.baseline_candidate_extractor import main as extractor_main
+from ..ingestion.separate_project_documents import classify_project, load_overrides
 
 
 def _atomic_json(path: Path, payload: dict[str, Any]) -> None:

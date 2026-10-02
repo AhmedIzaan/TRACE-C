@@ -14,14 +14,11 @@ from typing import Optional
 
 import pymupdf as fitz
 
-try:
-    from .baseline_candidate_extractor import (
-        _document_sample,
-        classify_document_detailed,
-        sha256,
-    )
-except ImportError:
-    from baseline_candidate_extractor import _document_sample, classify_document_detailed, sha256
+from ..extraction.baseline_candidate_extractor import (
+    _document_sample,
+    classify_document_detailed,
+    sha256,
+)
 
 
 ALLOWED_OVERRIDES = {"GEOTECHNICAL", "STRUCTURAL_OR_DRAWING_SET", "OTHER", "REVIEW_REQUIRED"}

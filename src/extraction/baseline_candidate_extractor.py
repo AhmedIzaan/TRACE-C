@@ -22,10 +22,7 @@ from typing import Iterable, Iterator, Optional, TextIO
 
 import pymupdf as fitz
 
-try:  # Supports both ``python src/...py`` and importing ``src`` in tests.
-    from .ocr_backend import OCRBackend, TesseractOCRBackend
-except ImportError:
-    from ocr_backend import OCRBackend, TesseractOCRBackend
+from ..ocr.backend import OCRBackend, TesseractOCRBackend
 
 
 GEO_CONCEPTS = {

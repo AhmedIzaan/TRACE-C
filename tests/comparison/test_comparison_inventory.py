@@ -1,6 +1,6 @@
 import unittest
 
-from src.build_comparison_inventory import build_inventory
+from src.comparison.build_comparison_inventory import build_inventory
 
 
 def candidate(candidate_id, document_id, evidence_type, values, text=""):

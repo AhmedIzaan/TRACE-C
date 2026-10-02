@@ -16,7 +16,7 @@ On Windows, use `projenv\Scripts\python.exe` in place of `projenv/bin/python`.
 ## Run the San Gabriel baseline
 
 ```bash
-projenv/bin/python src/baseline_candidate_extractor.py \
+projenv/bin/python -m src.extraction.baseline_candidate_extractor \
   data/san_gabriel \
   --output outputs/san_gabriel
 ```
@@ -50,7 +50,7 @@ If the language files are installed outside the usual system or virtual-environm
 locations, pass their directory explicitly with `--tessdata /path/to/tessdata`.
 
 ```bash
-projenv/bin/python src/baseline_candidate_extractor.py \
+projenv/bin/python -m src.extraction.baseline_candidate_extractor \
   data/san_gabriel \
   --output outputs/san_gabriel \
   --ocr
@@ -76,7 +76,7 @@ This step identifies engineering topics that have candidates in both geotechnica
 documents and drawing sets. It does not compare values or determine compliance.
 
 ```bash
-projenv/bin/python src/build_comparison_inventory.py \
+projenv/bin/python -m src.comparison.build_comparison_inventory \
   --page-inventory outputs/san_gabriel/page_inventory.csv \
   --candidates outputs/san_gabriel/evidence_candidates.jsonl \
   --output outputs/san_gabriel/comparisons

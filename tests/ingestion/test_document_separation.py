@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pymupdf
 
-from src.separate_project_documents import classify_project
+from src.ingestion.separate_project_documents import classify_project
 
 
 def make_pdf(path: Path, text: str = "") -> None:
@@ -74,6 +74,28 @@ class DocumentSeparationTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 classify_project(project, output)
             self.assertEqual((output / "keep.txt").read_text(encoding="utf-8"), "user content")
+
+    def test_exact_duplicate_is_preserved_but_not_selected_twice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            project = root / "project"
+            output = root / "separated"
+            first = project / "a/geotechnical_report.pdf"
+            second = project / "b/geotechnical_report_copy.pdf"
+            make_pdf(first, "Geotechnical engineering report. Subsurface conditions.")
+            second.parent.mkdir(parents=True)
+            second.write_bytes(first.read_bytes())
+
+            records = classify_project(project, output)
+            selected = [r for r in records if r.separation_category == "GEOTECHNICAL"]
+            duplicates = [r for r in records if r.separation_category == "DUPLICATE"]
+
+            self.assertEqual(len(selected), 1)
+            self.assertEqual(len(duplicates), 1)
+            self.assertEqual(duplicates[0].duplicate_of, selected[0].relative_path)
+            self.assertTrue(
+                (output / "excluded/duplicates/b/geotechnical_report_copy.pdf").is_file()
+            )
 
 
 if __name__ == "__main__":

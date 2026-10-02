@@ -1,0 +1,18 @@
+{
+  "counts": {
+    "project": {
+      "oaks_stairway_overlook_project": 22,
+      "san_gabriel": 28
+    },
+    "role": {
+      "NATIVE_TEXT_CONTROL": 10,
+      "OCR_REQUIRED": 35,
+      "POST_OCR_CLASSIFICATION": 5
+    },
+    "split": {
+      "DEVELOPMENT": 40,
+      "HOLDOUT": 10
+    }
+  },
+  "pages": 50
+}

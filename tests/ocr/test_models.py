@@ -1,0 +1,102 @@
+import json
+import unittest
+
+from src.ocr.models import (
+    OCRPageContext,
+    OCRPageResult,
+    OCRPageStatus,
+    OCRSource,
+    OCRToken,
+    make_ocr_token_id,
+)
+
+
+POLYGON = ((10.0, 20.0), (80.0, 20.0), (80.0, 35.0), (10.0, 35.0))
+
+
+class OCRModelTests(unittest.TestCase):
+    def context(self):
+        return OCRPageContext(
+            document_id="abc123",
+            document_name="plans.pdf",
+            page_number=20,
+            page_width_points=2592,
+            page_height_points=1728,
+            document_type="STRUCTURAL_OR_DRAWING_SET",
+            sheet="S2.01",
+        )
+
+    def token(self):
+        token_id = make_ocr_token_id(
+            document_id="abc123",
+            page_number=20,
+            text=' #5  @ 12" O.C. ',
+            polygon_pdf=POLYGON,
+            engine="paddleocr",
+        )
+        return OCRToken(
+            token_id=token_id,
+            document_id="abc123",
+            document_name="plans.pdf",
+            page_number=20,
+            text='#5 @ 12" O.C.',
+            polygon_pdf=POLYGON,
+            confidence=0.95,
+            detection_confidence=0.91,
+            engine="paddleocr",
+            engine_version="test",
+            source=OCRSource.OCR,
+            render_dpi=400,
+            region_type="structural_note",
+        )
+
+    def test_token_id_is_deterministic_and_whitespace_normalized(self):
+        first = self.token().token_id
+        second = make_ocr_token_id(
+            document_id="abc123",
+            page_number=20,
+            text='#5 @ 12" O.C.',
+            polygon_pdf=POLYGON,
+            engine="paddleocr",
+        )
+        self.assertEqual(first, second)
+
+    def test_token_json_preserves_polygon_and_bbox(self):
+        payload = self.token().to_dict()
+        self.assertEqual(payload["polygon_pdf"][0], [10.0, 20.0])
+        self.assertEqual(payload["bbox_pdf"], [10.0, 20.0, 80.0, 35.0])
+        json.dumps(payload)
+
+    def test_invalid_confidence_is_rejected(self):
+        values = self.token().to_dict()
+        values.pop("bbox_pdf")
+        values["source"] = OCRSource.OCR
+        values["polygon_pdf"] = tuple(tuple(point) for point in values["polygon_pdf"])
+        values["confidence"] = 1.1
+        with self.assertRaises(ValueError):
+            OCRToken(**values)
+
+    def test_page_result_rejects_mismatched_token_provenance(self):
+        token_values = self.token().to_dict()
+        token_values.pop("bbox_pdf")
+        token_values["source"] = OCRSource.OCR
+        token_values["polygon_pdf"] = tuple(tuple(point) for point in token_values["polygon_pdf"])
+        token_values["page_number"] = 21
+        token = OCRToken(**token_values)
+        with self.assertRaises(ValueError):
+            OCRPageResult(
+                context=self.context(),
+                status=OCRPageStatus.SUCCEEDED,
+                engine="paddleocr",
+                engine_version="test",
+                tokens=(token,),
+            )
+
+    def test_failed_result_requires_error(self):
+        with self.assertRaises(ValueError):
+            OCRPageResult(
+                context=self.context(),
+                status=OCRPageStatus.FAILED,
+                engine="paddleocr",
+                engine_version="test",
+            )

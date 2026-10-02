@@ -1,0 +1,208 @@
+"""Engine-neutral, traceable OCR data contracts for TRACE-C."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from dataclasses import asdict, dataclass
+from enum import Enum
+from typing import Any, Optional
+
+
+Point = tuple[float, float]
+Polygon = tuple[Point, ...]
+
+
+class OCRSource(str, Enum):
+    NATIVE_PDF_TEXT = "NATIVE_PDF_TEXT"
+    OCR = "OCR"
+
+
+class OCRPageStatus(str, Enum):
+    SUCCEEDED = "SUCCEEDED"
+    PARTIAL = "PARTIAL"
+    REVIEW_REQUIRED = "REVIEW_REQUIRED"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True)
+class OCRPageContext:
+    document_id: str
+    document_name: str
+    page_number: int
+    page_width_points: float
+    page_height_points: float
+    document_type: str
+    sheet: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if not self.document_id.strip():
+            raise ValueError("document_id cannot be empty")
+        if not self.document_name.strip():
+            raise ValueError("document_name cannot be empty")
+        if self.page_number <= 0:
+            raise ValueError("page_number must be positive")
+        if self.page_width_points <= 0 or self.page_height_points <= 0:
+            raise ValueError("page dimensions must be positive")
+
+
+@dataclass(frozen=True)
+class OCRRegion:
+    region_id: str
+    region_type: str
+    polygon_pdf: Polygon
+
+    def __post_init__(self) -> None:
+        _validate_polygon(self.polygon_pdf)
+        if not self.region_id.strip() or not self.region_type.strip():
+            raise ValueError("OCR region identifiers and types cannot be empty")
+
+
+@dataclass(frozen=True)
+class OCRPageRequest:
+    context: OCRPageContext
+    reason_codes: tuple[str, ...]
+    render_dpi: int = 300
+    regions: tuple[OCRRegion, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.render_dpi <= 0:
+            raise ValueError("render_dpi must be positive")
+        if not self.reason_codes:
+            raise ValueError("At least one OCR reason code is required")
+
+
+@dataclass(frozen=True)
+class OCRToken:
+    token_id: str
+    document_id: str
+    document_name: str
+    page_number: int
+    text: str
+    polygon_pdf: Polygon
+    confidence: float
+    engine: str
+    engine_version: str
+    source: OCRSource
+    detection_confidence: Optional[float] = None
+    orientation_degrees: Optional[float] = None
+    render_dpi: Optional[int] = None
+    region_id: Optional[str] = None
+    region_type: Optional[str] = None
+    tile_id: Optional[str] = None
+    line_id: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if not self.token_id.strip():
+            raise ValueError("token_id cannot be empty")
+        if not self.document_id.strip() or not self.document_name.strip():
+            raise ValueError("OCR token document fields cannot be empty")
+        if self.page_number <= 0:
+            raise ValueError("page_number must be positive")
+        if not self.text.strip():
+            raise ValueError("OCR token text cannot be empty")
+        _validate_polygon(self.polygon_pdf)
+        _validate_confidence(self.confidence, "confidence")
+        if self.detection_confidence is not None:
+            _validate_confidence(self.detection_confidence, "detection_confidence")
+        if not self.engine.strip() or not self.engine_version.strip():
+            raise ValueError("OCR engine and version cannot be empty")
+        if self.render_dpi is not None and self.render_dpi <= 0:
+            raise ValueError("render_dpi must be positive")
+        if self.orientation_degrees is not None and not math.isfinite(self.orientation_degrees):
+            raise ValueError("orientation_degrees must be finite")
+
+    @property
+    def bbox_pdf(self) -> tuple[float, float, float, float]:
+        xs = [point[0] for point in self.polygon_pdf]
+        ys = [point[1] for point in self.polygon_pdf]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = asdict(self)
+        payload["source"] = self.source.value
+        payload["polygon_pdf"] = [list(point) for point in self.polygon_pdf]
+        payload["bbox_pdf"] = list(self.bbox_pdf)
+        return payload
+
+
+@dataclass(frozen=True)
+class OCRPageResult:
+    context: OCRPageContext
+    status: OCRPageStatus
+    engine: str
+    engine_version: str
+    tokens: tuple[OCRToken, ...] = ()
+    warnings: tuple[str, ...] = ()
+    processing_error: Optional[str] = None
+    elapsed_ms: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if not self.engine.strip() or not self.engine_version.strip():
+            raise ValueError("OCR engine and version cannot be empty")
+        if self.elapsed_ms is not None and (not math.isfinite(self.elapsed_ms) or self.elapsed_ms < 0):
+            raise ValueError("elapsed_ms must be finite and non-negative")
+        if self.status == OCRPageStatus.FAILED and not self.processing_error:
+            raise ValueError("FAILED OCR results require processing_error")
+        for token in self.tokens:
+            if token.document_id != self.context.document_id or token.page_number != self.context.page_number:
+                raise ValueError("OCR token provenance does not match its page result")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "context": asdict(self.context),
+            "status": self.status.value,
+            "engine": self.engine,
+            "engine_version": self.engine_version,
+            "tokens": [token.to_dict() for token in self.tokens],
+            "warnings": list(self.warnings),
+            "processing_error": self.processing_error,
+            "elapsed_ms": self.elapsed_ms,
+        }
+
+
+def make_ocr_token_id(
+    *,
+    document_id: str,
+    page_number: int,
+    text: str,
+    polygon_pdf: Polygon,
+    engine: str,
+    occurrence: int = 0,
+) -> str:
+    """Build a deterministic ID after tile/engine detections have been resolved."""
+    _validate_polygon(polygon_pdf)
+    if page_number <= 0 or occurrence < 0:
+        raise ValueError("page_number must be positive and occurrence cannot be negative")
+    normalized_text = re.sub(r"\s+", " ", text).strip()
+    if not normalized_text:
+        raise ValueError("text cannot be empty")
+    stable_polygon = [[round(x, 3), round(y, 3)] for x, y in polygon_pdf]
+    canonical = json.dumps(
+        {
+            "document_id": document_id,
+            "page_number": page_number,
+            "text": normalized_text,
+            "polygon_pdf": stable_polygon,
+            "engine": engine,
+            "occurrence": occurrence,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return "ocr-" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:20]
+
+
+def _validate_polygon(polygon: Polygon) -> None:
+    if len(polygon) < 4:
+        raise ValueError("A text polygon requires at least four points")
+    for point in polygon:
+        if len(point) != 2 or not all(math.isfinite(value) for value in point):
+            raise ValueError("Polygon coordinates must be finite x/y pairs")
+
+
+def _validate_confidence(value: float, name: str) -> None:
+    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise ValueError(f"{name} must be between 0 and 1")

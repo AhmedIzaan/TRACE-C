@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pymupdf
 
-from src.baseline_candidate_extractor import (
+from src.extraction.baseline_candidate_extractor import (
     _safe_extract_zip,
     classify_document,
     classify_document_detailed,
