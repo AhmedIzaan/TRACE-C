@@ -1,5 +1,19 @@
 # TRACE-C Development Context and Next Steps
 
+> Current architecture clarification (2026-10-02)
+>
+> The core TRACE-C input is exactly one geotechnical report and one structural report
+> for the same project. The structural design is cross-checked directionally against
+> overlapping geotechnical recommendations. Folder classification and separation remain
+> an optional fallback for mistakenly supplied project folders; the core pipeline runs
+> only after exactly one report per role is confirmed. OCR benchmarking tests reading
+> quality and does not require government professionals to label production documents.
+> Later evidence evaluation may still use a small professionally reviewed sample.
+>
+> The historical requirements below are preserved for context. This clarification and
+> the root README govern current implementation where they differ.
+
+
 You are helping me develop my Final Year Project, **TRACE-C (Traceable Regulatory AI for Construction Evaluation and Compliance)**.
 
 For now, do **not** try to build the full TRACE-C system. We are focusing only on the first subsystem:

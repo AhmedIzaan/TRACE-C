@@ -2,8 +2,9 @@
 
 ## 1. Goal and boundary
 
-The OCR engine will recover traceable text from construction documents when reliable
-native PDF text is unavailable or incomplete. It must support narrative reports,
+The core TRACE-C input is one confirmed geotechnical report and one confirmed structural report for the same project. The existing folder classifier remains an optional fallback that must resolve exactly one document per role before extraction begins.
+
+The OCR engine will recover traceable text from those two construction documents when reliable native PDF text is unavailable or incomplete. It must support narrative reports,
 structural notes, schedules, title blocks, plan annotations, sections, and details.
 
 OCR is not the semantic evidence extractor. It reports what text was observed, where
@@ -24,7 +25,7 @@ polygon and independently reviewed.
 7. Make outputs deterministic and machine-readable.
 8. Preserve document versions while suppressing byte-identical duplicates.
 9. Evaluate numeric values, units, and engineering symbols separately from general prose.
-10. Do not optimize only for San Gabriel or Oaks; both projects are development data.
+10. Use San Gabriel for development and preserve Oaks as the whole-project holdout.
 
 ## 3. Target document difficulties
 
@@ -110,29 +111,32 @@ Completion gate:
 - Unit tests cover validation, deterministic identifiers, serialization, and selection.
 - No existing extractor tests regress.
 
-### Module 2 — Reproducible OCR benchmark corpus
+### Module 2 — Reproducible OCR-quality benchmark corpus
 
-Status: **IN PROGRESS — AUTOMATIC VALIDATION PASSED; HUMAN REVIEW 0/50**
+Status: **COMPLETE — STRICT READINESS VALIDATION PASSED**
 
-Build a manifest, not copied PDFs, of representative pages from San Gabriel and Oaks:
+Build a no-copy benchmark from confirmed geotechnical/structural report pairs. Keep
+OCR evaluation separate from engineering evidence validation. The benchmark contains:
 
-- Native-text control pages.
-- Image-only pages.
-- Oaks outlined-vector plan pages 20–27.
-- Oaks Q&A raster pages.
-- Structural general notes.
-- Foundation plans/details.
-- Schedules and title blocks.
-- Rotated and very small annotations.
+- Native-text controls with deterministic automatic text/polygon references.
+- OCR-required image or outlined-text pages recorded as unscored challenges.
+- Controlled engineering notation with known text, numbers, units, and splits.
+- Whole-project isolation: San Gabriel development and Oaks holdout.
+- Source hashes, page dimensions, rotation, selection reasons, roles, and content tags.
 
-Create a small human-reviewed ground-truth format for text, value, unit, polygon, and
-evidence type. Split development and holdout pages by document/project.
+No production professional must label every page. Automatic native references test OCR
+mechanics. Image-only challenges remain honestly unscored until later independent
+references exist; they are never marked empty merely to pass validation. Engineering
+meaning and cross-document correctness are evaluated after semantic extraction exists.
 
 Completion gate:
 
-- Every benchmark page has a reason for inclusion.
-- Ground truth records source page and polygon.
-- Holdout pages are not used for tuning.
+- Every page comes from exactly one confirmed two-report pair.
+- Every native control has nonempty text and valid page-space polygons.
+- Image-only pages are explicitly marked `UNSCORED_CHALLENGE`.
+- Synthetic cases cover critical engineering notation and both splits.
+- Entire projects are isolated between development and holdout.
+- Deterministic regeneration and `--require-ready` validation pass without warnings.
 
 ### Module 3 — High-resolution rendering and coordinate transforms
 
@@ -288,8 +292,7 @@ San Gabriel:
 
 Oaks:
 
-- Sixteen selected drawing pages currently have zero native text: pages 20–27 in
-  both the original and addendum plan sets.
+- The confirmed Oaks structural report has eight zero-native-text pages, pages 20–27. The duplicate addendum copy is excluded from the benchmark.
 - Those pages contain substantial vector drawing geometry with text represented as
   outlines, making them important render-and-OCR tests.
 - The three-page `Addendums/Q&A.pdf` has no native text and is currently routed to
@@ -325,15 +328,13 @@ they must not be relaxed merely to make a model pass.
 - At least 99% precision for automatically accepted evidence candidates.
 - Every accepted token retains the correct page and a reviewable source polygon.
 - Low-confidence, conflicting, or ungrounded readings abstain instead of guessing.
-- Development tuning never uses holdout ground-truth content.
+- Development tuning never uses holdout reference content.
 
 ## 8. Current implementation checkpoint
 
 Module 1 was completed with engine-neutral contracts, deterministic token IDs,
 validation, JSON serialization, and an auditable native-text selection policy.
-Module 2 source integrity, hashes, dimensions, uniqueness, and split isolation pass
-automatic validation. Its strict completion gate currently returns status 2 because
-all 50 pages still require independent human review. Development remains on Module 2.
+Module 2 now uses the confirmed two-report contract and passes strict readiness validation. Its 14-page source corpus contains four automatic native-text controls and ten explicit OCR challenges, plus ten controlled engineering notation cases. San Gabriel is development data and Oaks is a whole-project holdout. Human engineering labeling is intentionally outside this OCR-mechanics benchmark. Development may now proceed to Module 3.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

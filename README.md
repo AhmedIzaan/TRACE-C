@@ -1,38 +1,80 @@
-# TRACE-C: geotechnical and structural evidence extraction
+# TRACE-C: geotechnical-to-structural evidence cross-checking
 
-TRACE-C is an FYP research pipeline for finding traceable, comparable information in
-geotechnical reports and structural drawing sets. It currently:
-
-1. discovers and separates project PDFs by document type;
-2. extracts page-level, source-linked evidence candidates;
-3. builds an inventory of engineering topics that have candidates in the geotechnical
-   documents, structural documents, or both; and
-4. provides the contracts and benchmark corpus needed to develop and evaluate a more
-   reliable structural-drawing OCR engine.
+TRACE-C is an FYP research pipeline that extracts traceable evidence from exactly one
+geotechnical report and one structural report for the same project. It organizes
+overlapping engineering information so working professionals can review whether the
+structural document reflects the geotechnical recommendations.
 
 This README is the main onboarding and operating guide for students, contributors, and
-coding agents. Read it completely before changing or running the repository.
+coding agents. Read it completely before running or changing the repository.
 
-> Important: TRACE-C currently produces **candidates for engineering review**. It does
-> not prove design compliance, replace an engineer, or turn an OCR reading into verified
-> evidence automatically.
+> TRACE-C produces evidence candidates and reviewable comparisons. It does not replace
+> an engineer, certify a design, or make a regulatory compliance decision.
 
-## Current development status
+## Current status
 
-| Area | Status |
+| Capability | Status |
 | --- | --- |
-| Document discovery, classification, and separation | Implemented and tested |
+| Direct two-report input | Implemented and tested |
+| Project-folder document separation | Retained as fallback |
+| Exact-pair resolution and pair manifest | Implemented and tested |
 | Duplicate PDF detection | Implemented and tested |
 | Native-PDF candidate extraction | Implemented and tested |
-| Selective Tesseract fallback in the baseline | Available, but not the final OCR engine |
-| Geotechnical/structural comparison inventory | Implemented and tested |
+| Selective legacy Tesseract fallback | Available; not the final OCR engine |
+| Cross-document comparison inventory | Implemented and tested |
 | OCR Module 1: contracts and selection policy | Complete |
-| OCR Module 2: reproducible benchmark | Automatic validation passes; human review is 0/50 |
-| OCR Modules 3-10 | Not started |
+| OCR Module 2: reproducible OCR-quality benchmark | Complete; strict readiness gate passes |
+| OCR Module 3: deterministic rendering/transforms | Not started |
+| OCR Modules 4–10 | Not started |
 
-Development must remain on OCR Module 2 until its human-reviewed ground truth is
-complete and the strict validator passes. The detailed module plan is in
+The current development boundary is the end of Module 2. Do not implement later OCR
+modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
+
+## Architecture and responsibility boundary
+
+The conceptual input layer contains only:
+
+1. one geotechnical report; and
+2. one structural report or structural drawing set.
+
+The direction of checking is:
+
+```text
+geotechnical recommendations
+            |
+            v
+structural design provisions
+            |
+            v
+traceable comparison inventory
+            |
+            v
+working-professional review
+```
+
+Only overlapping concepts are compared. A structural report contains many items that
+do not originate in the geotechnical report.
+
+If a user mistakenly supplies an entire project folder, TRACE-C can classify and
+separate its PDFs. This is an ingestion fallback, not the core input contract:
+
+```text
+project folder (optional fallback)
+        |
+        v
+classify, hash, and separate PDFs
+        |
+        v
+resolve exactly one geotechnical + one structural document
+        |
+        +---- ambiguous ----> stop and request explicit pair
+        |
+        v
+confirmed two-report core pipeline
+```
+
+The pipeline never silently chooses among multiple report versions or addenda.
 
 ## Repository map
 
@@ -40,190 +82,209 @@ complete and the strict validator passes. The detailed module plan is in
 TRACE-C/
 ├── README.md
 ├── requirements.txt
-├── data/                           # Original project datasets; ignored by Git
-├── outputs/                        # Generated pipeline runs; ignored by Git
+├── data/                              # Original datasets; ignored by Git
+├── outputs/                           # Generated runs; ignored by Git
 ├── benchmarks/
-│   └── ocr/                        # OCR manifests, labels, suggestions, validation
+│   └── ocr/                           # Versioned Module 2 benchmark metadata
 ├── docs/
 │   └── instructions/
-│       ├── project_context.md      # Original project requirements and boundaries
+│       ├── project_context.md
 │       ├── extraction_guidelines.md
 │       └── ocr_development_plan.md
 ├── src/
-│   ├── ingestion/                  # PDF discovery, classification, separation
-│   ├── extraction/                 # Baseline candidate extraction
-│   ├── comparison/                 # Cross-document comparison inventory
-│   ├── ocr/                        # OCR contracts, policy, backend, benchmark tools
-│   └── pipeline/                   # End-to-end orchestration
-└── tests/
-    ├── ingestion/
-    ├── extraction/
-    ├── comparison/
-    ├── ocr/
-    └── pipeline/
+│   ├── ingestion/
+│   │   ├── separate_project_documents.py
+│   │   └── document_pair.py
+│   ├── extraction/
+│   │   └── baseline_candidate_extractor.py
+│   ├── comparison/
+│   │   └── build_comparison_inventory.py
+│   ├── ocr/
+│   │   ├── models.py
+│   │   ├── selection.py
+│   │   ├── backend.py
+│   │   ├── build_benchmark.py
+│   │   ├── build_native_suggestions.py  # Optional diagnostic; not benchmark truth
+│   │   └── validate_benchmark.py
+│   └── pipeline/
+│       └── run_pipeline.py
+└── tests/                              # Mirrors the source responsibilities
 ```
 
-Keep source documents under `data/` and generated project runs under `outputs/`.
-Both directories are intentionally ignored by Git. The small, reviewable benchmark
-manifests under `benchmarks/ocr/` are versioned; the source PDFs are not copied there.
+Keep source PDFs under `data/` and generated runs under `outputs/`. Both are ignored
+by Git. OCR benchmark manifests and automatic references under `benchmarks/ocr/` are
+small and versioned; source PDFs are referenced, not copied.
 
-## How the system flows
+## 1. Environment setup
 
-```text
-project folder containing PDFs
-            |
-            v
-document discovery, hashing, classification, duplicate control
-            |
-            +--> selected/geotechnical/
-            +--> selected/structural/
-            +--> review_required/
-            +--> excluded/other and excluded/duplicates
-            |
-            v
-native PDF text extraction
-            |
-            +--> optional legacy Tesseract fallback on low-text pages
-            |
-            v
-page_inventory.csv + evidence_candidates.jsonl
-            |
-            v
-comparison inventory for 12 engineering coordination topics
-            |
-            v
-human/semantic review (not automated compliance)
-```
-
-The OCR development branch of the flow uses completed pipeline outputs to build a
-representative benchmark. Future OCR modules will render, recognize, evaluate, and
-integrate traceable OCR tokens, but those modules must pass the gates in the OCR plan
-before being called complete.
-
-## 1. Set up a development environment
-
-Run all commands from the repository root.
-
-The repository is currently tested with Python 3.12.3. Create the project environment
-and install the Python dependency:
+Run commands from the repository root. The repository is currently tested with Python
+3.12.3.
 
 ```bash
 python3 -m venv projenv
 projenv/bin/python -m pip install --upgrade pip
 projenv/bin/python -m pip install -r requirements.txt
-```
-
-Confirm the package and test environment:
-
-```bash
-projenv/bin/python --version
 projenv/bin/python -m unittest discover -s tests -v
 ```
 
-The expected current result is **55 passing tests**.
+Linux/macOS commands use `projenv/bin/python`. On Windows, use
+`projenv\Scripts\python.exe`.
 
-The commands in this guide use Linux/macOS paths. On Windows, replace
-`projenv/bin/python` with `projenv\Scripts\python.exe`.
+### Optional Tesseract
 
-### Optional Tesseract requirement
-
-The `--ocr` option in the existing baseline uses Tesseract through PyMuPDF. Tesseract
-is a system dependency and is not installed by `requirements.txt`. Verify it with:
+The current `--ocr` switch uses a legacy selective Tesseract fallback through
+PyMuPDF. Tesseract is a system dependency and is not installed by
+`requirements.txt`.
 
 ```bash
 tesseract --version
 ```
 
-A missing Tesseract installation does not prevent native-text extraction, document
-separation, comparison inventory generation, or OCR benchmark validation.
+Missing Tesseract does not prevent separation, native-text extraction, comparison
+inventory generation, or Module 2 benchmark validation.
 
-## 2. Add a project dataset
+## 2. Organize source data
 
-Create one folder per project and preserve its internal folder structure:
+A clean project can contain the two reports anywhere under its folder:
 
 ```text
-data/
-└── my_project/
-    ├── Plans/
-    │   └── structural_drawings.pdf
-    ├── Specs/
-    │   └── geotechnical_report.pdf
-    └── Addendums/
-        └── addendum.pdf
+data/my_project/
+├── geotechnical_report.pdf
+└── structural_report.pdf
 ```
 
-The input folder may contain PDFs at any nesting depth. ZIP files and individual PDFs
-are supported by the standalone extractor, but the full pipeline expects a project
-directory.
+A messy source folder may contain plans, specifications, addenda, administrative
+files, duplicates, and report revisions. Preserve the received folder unchanged;
+TRACE-C will classify it as a fallback.
 
-Always quote paths containing spaces or shell characters. The current Oaks dataset
-folder also has a trailing space in its name, so use shell tab-completion or copy its
-path exactly:
+Always quote paths containing spaces. The current Oaks dataset directory has a
+trailing space, so use shell tab-completion or copy its path exactly:
 
 ```bash
 "data/Oaks Stairway & Overlook Project "
 ```
 
-## 3. Run the full pipeline — recommended workflow
+## 3. Run the primary two-report pipeline
 
-For a new project:
+Explicit input is the recommended and authoritative mode:
 
 ```bash
-projenv/bin/python -m src.pipeline.run_pipeline "data/my_project" \
+projenv/bin/python -m src.pipeline.run_pipeline \
+  --geotechnical "data/my_project/geotechnical_report.pdf" \
+  --structural "data/my_project/structural_report.pdf" \
+  --project-id my_project \
   --output "outputs/my_project"
 ```
 
-For the two current projects:
+Both report flags are required together. The files must be distinct PDFs and may not
+be byte-identical.
+
+Current development pair examples:
 
 ```bash
-projenv/bin/python -m src.pipeline.run_pipeline data/san_gabriel \
-  --output outputs/san_gabriel_pipeline
+projenv/bin/python -m src.pipeline.run_pipeline \
+  --geotechnical "data/san_gabriel/Specs/EXHIBIT D SGRCG-geotech-rpt.pdf" \
+  --structural "data/san_gabriel/Plans/EXHIBIT B 2026-May-06_SGRCG Compiled Bid Dwgs.pdf" \
+  --project-id san_gabriel \
+  --output outputs/san_gabriel_pair
 
 projenv/bin/python -m src.pipeline.run_pipeline \
-  "data/Oaks Stairway & Overlook Project " \
-  --output outputs/oaks_stairway_overlook
+  --geotechnical "data/Oaks Stairway & Overlook Project /Specs/RMC22022_RFB_2026-01_Exhibit_D_Geotechnical_Reports.pdf" \
+  --structural "data/Oaks Stairway & Overlook Project /Plans/Plans.pdf" \
+  --project-id oaks_stairway_overlook_project \
+  --output outputs/oaks_pair
 ```
 
-A nonempty output directory is rejected by default. Add `--overwrite` only when the
-rerun is intentional:
+These are development benchmark selections, not declarations about which construction
+revision legally governs a project.
 
-```bash
-projenv/bin/python -m src.pipeline.run_pipeline "data/my_project" \
-  --output "outputs/my_project" \
-  --overwrite
-```
-
-The full pipeline performs separation, baseline extraction, and comparison inventory
-construction in one command.
+A nonempty output directory is rejected. Add `--overwrite` only for an intentional
+rerun.
 
 Useful options:
 
 | Option | Meaning |
 | --- | --- |
-| `--separation-mode copy` | Copy selected PDFs; safest default |
-| `--separation-mode hardlink` | Save disk space on the same filesystem |
-| `--overrides FILE.json` | Apply reviewed document-classification overrides |
-| `--native-text-threshold 80` | Mark pages below this text count as needing OCR |
-| `--max-candidates-per-side 20` | Cap references per comparison side |
-| `--strict` | Stop on unreadable PDFs/page failures |
-| `--ocr` | Enable the current selective Tesseract fallback |
-| `--ocr-language eng` | Select the Tesseract language |
-| `--ocr-dpi 300` | Set Tesseract render resolution |
-| `--tessdata PATH` | Point to Tesseract trained-data files |
-| `--overwrite` | Replace artifacts generated by this pipeline |
+| `--geotechnical FILE` | Confirmed geotechnical PDF |
+| `--structural FILE` | Confirmed structural PDF/drawing set |
+| `--project-id ID` | Stable identifier for the explicit pair |
+| `--separation-mode copy` | Copy pair files; safest default |
+| `--separation-mode hardlink` | Save space on the same filesystem |
+| `--native-text-threshold 80` | Mark low-native-text pages as OCR-required |
+| `--max-candidates-per-side 20` | Limit references per comparison side |
+| `--strict` | Stop on unreadable PDF/page failures |
+| `--ocr` | Enable the current Tesseract fallback |
+| `--ocr-language eng` | Tesseract language |
+| `--ocr-dpi 300` | Tesseract render DPI |
+| `--tessdata PATH` | Tesseract trained-data directory |
+| `--overwrite` | Replace generated artifacts |
 
-### Full-pipeline output
+## 4. Use project-folder classification as fallback
+
+When only a project folder is available:
+
+```bash
+projenv/bin/python -m src.pipeline.run_pipeline \
+  "data/my_project" \
+  --output "outputs/my_project"
+```
+
+The existing separator scans nested PDFs, classifies them, detects byte-identical
+duplicates, and writes its complete manifest. The core pipeline continues only if the
+result contains exactly one geotechnical and one structural document.
+
+If it finds zero or multiple candidates for either role, it stops with candidate
+paths. Review:
+
+```text
+outputs/my_project/separated_documents/document_manifest.csv
+```
+
+Then rerun using explicit `--geotechnical` and `--structural` paths. This is the
+preferred resolution for multiple versions because the software must not decide which
+revision governs.
+
+Classification-only operation remains available:
+
+```bash
+projenv/bin/python -m src.ingestion.separate_project_documents \
+  "data/my_project" \
+  --output "outputs/my_project/separated_documents"
+```
+
+Modes:
+
+- `copy`: classify and copy files;
+- `hardlink`: classify and hard-link files;
+- `manifest`: write classification manifests without materializing PDFs.
+
+For a known classification error, an override JSON maps paths relative to the project
+folder:
+
+```json
+{
+  "reports/geotechnical-final.pdf": "GEOTECHNICAL",
+  "plans/structural-final.pdf": "STRUCTURAL_OR_DRAWING_SET",
+  "administration/bid-form.pdf": "OTHER",
+  "scans/unknown.pdf": "REVIEW_REQUIRED"
+}
+```
+
+Valid values are `GEOTECHNICAL`, `STRUCTURAL_OR_DRAWING_SET`, `OTHER`, and
+`REVIEW_REQUIRED`.
+
+## 5. Pipeline outputs
 
 ```text
 outputs/my_project/
 ├── separated_documents/
-│   ├── selected/
+│   ├── confirmed_pair/
 │   │   ├── geotechnical/
 │   │   └── structural/
-│   ├── excluded/
-│   │   ├── other/
-│   │   └── duplicates/
-│   ├── review_required/
+│   ├── selected/                     # Present in folder-fallback mode
+│   ├── excluded/                     # Present in folder-fallback mode
+│   ├── review_required/              # Present in folder-fallback mode
+│   ├── document_pair_manifest.json
 │   ├── document_manifest.csv
 │   ├── document_manifest.jsonl
 │   └── separation_summary.json
@@ -235,93 +296,54 @@ outputs/my_project/
 └── pipeline_summary.json
 ```
 
-After every run, review in this order:
+`document_pair_manifest.json` is the authoritative input record. It stores:
 
-1. `pipeline_summary.json` for counts, errors, review-required files, and settings.
-2. `separated_documents/document_manifest.csv` for classification mistakes.
-3. `page_inventory.csv` for `needs_ocr`, `ocr_applied`, and processing errors.
-4. `evidence_candidates.jsonl` for source text, page, bounding box, and extracted values.
-5. `comparisons/comparison_inventory.csv` for topics ready for human comparison.
+- project identifier;
+- selection method;
+- one document per role;
+- source path;
+- SHA-256 hash;
+- document ID; and
+- materialized pair path.
 
-## 4. Run individual stages
+Review outputs in this order:
 
-Use the full pipeline for normal work. Run stages separately when debugging or
-regenerating one artifact.
+1. `pipeline_summary.json`: input mode, errors, settings, counts.
+2. `document_pair_manifest.json`: confirm the exact two PDFs and hashes.
+3. `document_manifest.csv`: inspect fallback classification if used.
+4. `page_inventory.csv`: inspect OCR need and page errors.
+5. `evidence_candidates.jsonl`: inspect cited text, page, box, and value hints.
+6. `comparison_inventory.csv`: inspect topics available for cross-checking.
 
-### 4.1 Document separation only
+## 6. Run individual processing stages
 
-```bash
-projenv/bin/python -m src.ingestion.separate_project_documents \
-  "data/my_project" \
-  --output "outputs/my_project/separated_documents"
-```
+The full pipeline is recommended. Individual stages are useful for debugging.
 
-Available materialization modes:
+### Baseline extraction
 
-- `copy`: copy categorized PDFs without touching the originals;
-- `hardlink`: create hard links where the filesystem permits it;
-- `manifest`: classify and write manifests without materializing PDFs.
-
-Ambiguous/image-only files without decisive metadata go to `review_required/`.
-Byte-identical files go to `excluded/duplicates/` and reference their canonical file
-in the manifest, so the same PDF is not processed twice.
-
-If a human reviewer knows the correct type, create an override file whose keys are
-paths relative to the project folder:
-
-```json
-{
-  "reports/report-final.pdf": "GEOTECHNICAL",
-  "issued/100-percent-set.pdf": "STRUCTURAL_OR_DRAWING_SET",
-  "administration/bid-form.pdf": "OTHER",
-  "scans/unknown.pdf": "REVIEW_REQUIRED"
-}
-```
-
-Then rerun:
-
-```bash
-projenv/bin/python -m src.ingestion.separate_project_documents \
-  "data/my_project" \
-  --output "outputs/my_project/separated_documents" \
-  --overrides document_overrides.json \
-  --overwrite
-```
-
-Valid override values are `GEOTECHNICAL`, `STRUCTURAL_OR_DRAWING_SET`, `OTHER`,
-and `REVIEW_REQUIRED`.
-
-### 4.2 Baseline candidate extraction only
-
-The standalone extractor accepts a PDF, ZIP, or directory:
+The extractor accepts a PDF, ZIP, or directory:
 
 ```bash
 projenv/bin/python -m src.extraction.baseline_candidate_extractor \
-  "outputs/my_project/separated_documents/selected" \
+  "outputs/my_project/separated_documents/confirmed_pair" \
   --output "outputs/my_project"
 ```
 
-It writes:
+It writes `page_inventory.csv` and `evidence_candidates.jsonl`.
 
-- `page_inventory.csv`: page metadata, native/extracted character counts, OCR need,
-  extraction method, and page errors;
-- `evidence_candidates.jsonl`: candidate type, page/sheet, source text, context,
-  coordinates, candidate quality, and parsed value hints.
-
-Enable the current Tesseract fallback only if Tesseract is installed:
+Optional current Tesseract fallback:
 
 ```bash
 projenv/bin/python -m src.extraction.baseline_candidate_extractor \
-  "outputs/my_project/separated_documents/selected" \
+  "outputs/my_project/separated_documents/confirmed_pair" \
   --output "outputs/my_project" \
   --ocr \
   --ocr-dpi 300
 ```
 
-This fallback is useful for experiments, but it is not the planned robust OCR engine.
-The structured, evaluated OCR pipeline begins in later OCR modules.
+This fallback is not the robust OCR engine planned in Modules 3–8.
 
-### 4.3 Comparison inventory only
+### Comparison inventory
 
 ```bash
 projenv/bin/python -m src.comparison.build_comparison_inventory \
@@ -330,127 +352,95 @@ projenv/bin/python -m src.comparison.build_comparison_inventory \
   --output "outputs/my_project/comparisons"
 ```
 
-The inventory currently covers 12 coordination topics, including bearing pressure,
-footing width/embedment, compaction, site class, seismic parameters, groundwater,
-settlement, expansive soil, lateral pressure, foundation systems, and slab/subgrade
-coordination.
-
-Interpret `status` carefully:
+Current topics include bearing pressure, footing dimensions/embedment, compaction,
+site class, seismic parameters, groundwater, settlement, expansive soil, lateral
+pressure, foundation systems, and slab/subgrade coordination.
 
 | Status | Meaning |
 | --- | --- |
 | `VALUE_CANDIDATES_ON_BOTH_SIDES` | Compatible value hints exist on both sides |
 | `TEXT_CANDIDATES_ON_BOTH_SIDES` | Relevant text exists on both sides |
-| `GEOTECHNICAL_ONLY` | Candidate found only in geotechnical documents |
-| `DRAWING_ONLY` | Candidate found only in structural/drawing documents |
+| `GEOTECHNICAL_ONLY` | Candidate found only in the geotechnical report |
+| `DRAWING_ONLY` | Candidate found only in the structural report |
 | `NOT_FOUND` | No candidate found on either side |
 
-`comparison_possible: true` means there is material for a reviewer to compare. It
-does **not** mean the values agree, that qualifiers match, or that the design complies.
-Every such record still has `requires_semantic_validation: true`.
+`comparison_possible: true` means a professional has material to compare. It does
+not mean the values agree or the design complies.
 
-## 5. OCR development workflow
+## 7. OCR Module 2 benchmark
 
-The OCR architecture and acceptance gates are defined in
-[docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
-Do not skip modules or mark one complete merely because code runs.
+Module 2 evaluates OCR mechanics, not engineering correctness.
 
-### Module 1
+It contains three kinds of test material:
 
-Module 1 provides:
+1. `NATIVE_TEXT_CONTROL`: pages with automatic embedded-text and polygon references.
+2. `OCR_REQUIRED`: difficult pages marked honestly as `UNSCORED_CHALLENGE`.
+3. Synthetic cases: known engineering strings, numbers, symbols, and units.
 
-- engine-neutral page, region, token, and result models;
-- deterministic OCR token IDs;
-- source polygons and provenance;
-- confidence and result validation; and
-- an auditable policy for choosing native text or OCR.
+No government professional must label every production page. Image-only challenge
+pages are not falsely marked empty and do not become fake truth.
 
-Its implementation is in `src/ocr/models.py` and `src/ocr/selection.py`.
+Current verified corpus:
 
-### Module 2 benchmark
+| Item | Count |
+| --- | ---: |
+| Confirmed projects | 2 |
+| Source documents | 4 |
+| Selected source pages | 14 |
+| Automatic native controls | 4 |
+| Unscored OCR challenges | 10 |
+| Automatic reference blocks | 331 |
+| Synthetic engineering cases | 10 |
+| Development project | San Gabriel |
+| Holdout project | Oaks |
 
-The current benchmark contains 50 pages from San Gabriel and Oaks. It includes
-development/holdout splits, OCR-required pages, native-text controls, and
-post-OCR-classification pages. Source PDFs remain under `data/`.
-
-Rebuild the benchmark from the existing pipeline outputs:
+Rebuild after generating both pair outputs:
 
 ```bash
 projenv/bin/python -m src.ocr.build_benchmark \
-  --pipeline-output outputs/san_gabriel_pipeline \
-  --pipeline-output outputs/oaks_stairway_overlook \
+  --pipeline-output outputs/san_gabriel_pair \
+  --pipeline-output outputs/oaks_pair \
+  --holdout-project oaks_stairway_overlook_project \
   --output benchmarks/ocr \
   --overwrite
 ```
 
-Regeneration preserves existing ground-truth records. If a page leaves the manifest,
-its record is retained and marked `orphaned_from_manifest: true`.
-
-Generate non-authoritative native-text suggestions for control pages:
-
-```bash
-projenv/bin/python -m src.ocr.build_native_suggestions \
-  --manifest benchmarks/ocr/benchmark_manifest.jsonl \
-  --workspace . \
-  --output benchmarks/ocr/native_text_suggestions.jsonl
-```
-
-Suggestions reduce transcription effort but are not ground truth. Never fill benchmark
-truth from an OCR engine's own predictions.
-
-Run structural validation:
-
-```bash
-projenv/bin/python -m src.ocr.validate_benchmark \
-  --benchmark benchmarks/ocr \
-  --workspace . \
-  --report benchmarks/ocr/validation_report.json
-```
-
-The current expected result is:
-
-- `structurally_valid: true`;
-- 50 pages;
-- 12 source documents;
-- no structural errors or warnings;
-- `ground_truth_complete: false`; and
-- 50 unreviewed pages.
-
-Run the strict Module 2 completion gate:
+Run the strict readiness gate:
 
 ```bash
 projenv/bin/python -m src.ocr.validate_benchmark \
   --benchmark benchmarks/ocr \
   --workspace . \
   --report benchmarks/ocr/validation_report.json \
-  --require-complete
+  --require-ready
 ```
 
-Exit codes:
+The expected exit status is `0`, with:
 
-| Code | Meaning |
-| --- | --- |
-| `0` | Structurally valid; and, in strict mode, ground truth is complete |
-| `1` | Invalid manifest, source, hash, page, polygon, or annotation structure |
-| `2` | Structurally valid but human ground truth is incomplete |
+- `benchmark_ready: true`;
+- `structurally_valid: true`;
+- no errors or warnings;
+- each project entirely in one split;
+- exactly one geotechnical and one structural source per project;
+- valid hashes, dimensions, rotations, references, and polygons; and
+- complete synthetic category coverage.
 
-Exit code 2 is the expected current strict result. Module 2 is complete only when an
-independent human has reviewed every benchmark page against the rendered source,
-recorded traceable text/value/unit/polygon annotations, and the strict command exits 0.
-Holdout labels must not be used for OCR tuning.
+Passing Module 2 means the evaluation corpus is ready. It does not mean OCR is already
+accurate. Module 3 will render the source and synthetic cases; Module 4 will produce
+OCR predictions; later evaluation will measure predictions against the known
+references.
 
-See [benchmarks/ocr/README.md](benchmarks/ocr/README.md) for the annotation object
-shape and benchmark-specific rules.
+See [benchmarks/ocr/README.md](benchmarks/ocr/README.md).
 
-## 6. Testing and verification
+## 8. Testing and verification
 
-Run the full suite before and after every code change:
+Run all tests before and after every code change:
 
 ```bash
 projenv/bin/python -m unittest discover -s tests -v
 ```
 
-Run one area while developing:
+Run one area:
 
 ```bash
 projenv/bin/python -m unittest discover -s tests/ingestion -v
@@ -460,108 +450,111 @@ projenv/bin/python -m unittest discover -s tests/ocr -v
 projenv/bin/python -m unittest discover -s tests/pipeline -v
 ```
 
-A feature is not verified only because tests pass. For changes involving project PDFs,
-also inspect the relevant manifests/JSONL records and confirm that cited pages and
-coordinates point to the source document.
+For data-affecting changes, also inspect source paths, hashes, pages, rotations, and
+coordinates in generated artifacts.
 
-For OCR, “perfect” cannot be established by visual impression or generic character
-accuracy. It requires the labeled holdout metrics and engineering-critical acceptance
-gates in the OCR development plan, especially exact numeric values, units, qualifiers,
-page identity, polygons, calibrated confidence, and safe abstention.
+OCR reliability cannot be claimed from visual impression or general character
+accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
+page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 7. Common problems
+## 9. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
-Run commands from the repository root and use `python -m ...` exactly as documented.
+Run from the repository root using the documented `python -m ...` commands.
+
+### Both report flags were not supplied
+
+`--geotechnical` and `--structural` are a pair. Supply both or use the folder
+fallback.
+
+### Folder fallback found multiple reports
+
+This is deliberate protection against silently selecting a version. Review the
+classification manifest and rerun with explicit report paths.
 
 ### Output directory is not empty
 
-The pipeline protects existing results. Use a new output directory, or add
-`--overwrite` only after confirming that the generated artifacts should be replaced.
+Use a new directory, or add `--overwrite` only after confirming generated artifacts
+may be replaced.
 
-### No geotechnical or structural PDFs were selected
+### `needs_ocr: true` but `ocr_applied: false`
 
-Review `separated_documents/document_manifest.csv`, then supply a human-reviewed
-override file. Do not force an uncertain classification merely to make the run proceed.
+Expected without `--ocr`. It records the need without manufacturing text.
 
-### Pages show `needs_ocr: true` but `ocr_applied: false`
+### Module 2 validation fails on a polygon or rotation
 
-This is expected when the baseline is run without `--ocr`. It records the need without
-inventing text. If using the legacy fallback, verify Tesseract and its language data.
+Do not bypass validation. Regenerate the benchmark and investigate the source page's
+coordinate system.
 
-### The strict benchmark validator returns 2
+### Paths containing spaces fail
 
-The benchmark structure is valid, but one or more pages remain unlabeled/unreviewed.
-Complete independent human annotation; do not bypass the gate with `--skip-hashes`.
+Quote the complete path. Use tab-completion for the Oaks directory because its name
+ends with a space.
 
-### Paths with spaces fail
-
-Quote the complete path. For the current Oaks folder, remember its trailing space and
-prefer shell tab-completion.
-
-## 8. Rules for contributors and coding agents
+## 10. Rules for contributors and coding agents
 
 Before working:
 
-1. Read this entire README.
+1. Read this README completely.
 2. Read `docs/instructions/project_context.md`.
-3. Read the stage-specific guide or OCR plan relevant to the task.
+3. Read the relevant stage guide or OCR plan.
 4. Check `git status --short` and preserve unrelated work.
-5. Run the relevant tests to establish a clean baseline.
+5. Run relevant tests to establish a baseline.
 
 While working:
 
-- keep ingestion, extraction, comparison, OCR, and orchestration responsibilities in
-  their existing folders;
-- preserve source document, page, sheet, text, and coordinate provenance;
-- do not silently convert candidates into verified evidence;
-- do not tune on OCR holdout labels;
-- add or update tests for behavior changes;
+- preserve the exact two-report core contract;
+- retain folder separation/classification as fallback functionality;
+- never silently select among multiple report versions;
+- keep source, hash, page, sheet, text, and coordinate provenance;
+- do not promote candidates to verified engineering evidence automatically;
+- do not tune against Oaks holdout results;
 - keep `data/` and `outputs/` out of Git;
-- do not delete or overwrite user datasets;
-- update this README whenever a major capability, command, output, dependency, module
-  status, folder, or workflow changes; and
-- update the OCR development plan when an OCR module's status or architecture changes.
+- add tests for behavior changes;
+- update this README whenever commands, architecture, outputs, dependencies, module
+  status, or workflows change; and
+- update the OCR plan when a module status or architecture changes.
 
-Before handing off:
+Before handoff:
 
 1. Run the full test suite.
-2. Run any relevant CLI/benchmark validation.
-3. Review `git diff --check` and `git status`.
-4. Commit all intended changes locally with a descriptive message.
-5. Do **not** push. The repository owner will review and push.
+2. Run relevant CLI and benchmark validation.
+3. Run `git diff --check` and inspect `git status`.
+4. Commit intended changes locally with a descriptive message.
+5. Do not push; the repository owner reviews and pushes.
 
-A major change is not complete until its command, inputs, outputs, limitations, current
-status, verification procedure, and troubleshooting notes are reflected here.
+A major change is incomplete until this README documents its command, inputs, outputs,
+limitations, status, verification, and troubleshooting.
 
-## 9. Git policy
+## 11. Git policy
 
-Use focused, descriptive commits. A typical handoff is:
+Use focused commits:
 
 ```bash
 git status --short
 projenv/bin/python -m unittest discover -s tests -v
 git diff --check
 git add <intended-files>
-git commit -m "type: concise description"
+git commit -m "type(scope): concise description"
 ```
 
 Examples:
 
+- `feat(pipeline): enforce a confirmed document pair`
 - `feat(ocr): add deterministic page renderer`
 - `fix(extraction): preserve rotated-page coordinates`
-- `test(ocr): cover benchmark polygon validation`
-- `docs: update end-to-end project workflow`
+- `test(ocr): reject project split leakage`
+- `docs: update end-to-end workflow`
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 10. Reference documents
+## 12. Reference documents
 
-- [Project context](docs/instructions/project_context.md)
+- [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
-- [OCR benchmark annotation guide](benchmarks/ocr/README.md)
+- [OCR benchmark guide](benchmarks/ocr/README.md)
 
-When this README conflicts with implementation, stop and verify the code and tests.
-Correct the documentation in the same commit as the implementation change.
+If documentation and implementation disagree, stop, verify the code and tests, and
+correct the documentation in the same commit as the implementation change.
