@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 
 from src.ocr.models import (
     OCRPageContext,
@@ -76,6 +77,15 @@ class OCRModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             OCRToken(**values)
 
+    def test_model_name_and_version_are_a_pair(self):
+        values = self.token().to_dict()
+        values.pop("bbox_pdf")
+        values["source"] = OCRSource.OCR
+        values["polygon_pdf"] = tuple(tuple(point) for point in values["polygon_pdf"])
+        values["model_name"] = "PP-OCRv6/en-default"
+        with self.assertRaises(ValueError):
+            OCRToken(**values)
+
     def test_page_result_rejects_mismatched_token_provenance(self):
         token_values = self.token().to_dict()
         token_values.pop("bbox_pdf")
@@ -89,6 +99,21 @@ class OCRModelTests(unittest.TestCase):
                 status=OCRPageStatus.SUCCEEDED,
                 engine="paddleocr",
                 engine_version="test",
+                tokens=(token,),
+            )
+
+    def test_page_result_rejects_mismatched_model_identity(self):
+        token = replace(
+            self.token(), model_name="model-a", model_version="version-a"
+        )
+        with self.assertRaisesRegex(ValueError, "model does not match"):
+            OCRPageResult(
+                context=self.context(),
+                status=OCRPageStatus.SUCCEEDED,
+                engine="paddleocr",
+                engine_version="test",
+                model_name="model-b",
+                model_version="version-a",
                 tokens=(token,),
             )
 

@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# Optional Module 4 CPU inference stack. Keep exact versions for reproducibility.
+paddleocr==3.7.0
+paddlepaddle==3.3.1
+paddlex==3.7.2

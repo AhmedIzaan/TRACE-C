@@ -25,9 +25,10 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 1: contracts and selection policy | Complete |
 | OCR Module 2: reproducible OCR-quality benchmark | Complete; strict readiness gate passes |
 | OCR Module 3: deterministic rendering/transforms | Complete and tested |
-| OCR Modules 4–10 | Not started |
+| OCR Module 4: optional PaddleOCR primary backend | Complete and tested on a development page |
+| OCR Modules 5–10 | Not started |
 
-The current development boundary is the end of Module 3. Do not implement later OCR
+The current development boundary is the end of Module 4. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -82,6 +83,7 @@ The pipeline never silently chooses among multiple report versions or addenda.
 TRACE-C/
 ├── README.md
 ├── requirements.txt
+├── requirements-ocr.txt                # Optional, pinned Module 4 runtime
 ├── data/                              # Original datasets; ignored by Git
 ├── outputs/                           # Generated runs; ignored by Git
 ├── benchmarks/
@@ -107,7 +109,9 @@ TRACE-C/
 │   │   ├── build_native_suggestions.py  # Optional diagnostic; not benchmark truth
 │   │   ├── validate_benchmark.py
 │   │   ├── rendering.py                  # Module 3 renderer and transforms
-│   │   └── render_pages.py               # Direct-PDF/benchmark render CLI
+│   │   ├── render_pages.py               # Direct-PDF/benchmark render CLI
+│   │   ├── paddle_backend.py             # Optional PaddleOCR adapter
+│   │   └── run_paddleocr.py              # Module 4 prediction CLI
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -145,6 +149,19 @@ tesseract --version
 
 Missing Tesseract does not prevent separation, native-text extraction, comparison
 inventory generation, or Module 2 benchmark validation.
+
+### Optional PaddleOCR runtime
+
+The primary Module 4 backend is intentionally separate from the baseline environment:
+
+```bash
+projenv/bin/python -m pip install -r requirements-ocr.txt
+```
+
+This installs the pinned CPU stack: PaddleOCR 3.7.0, PaddlePaddle 3.3.1, and
+PaddleX 3.7.2. The first prediction run downloads the exact configured models to the
+ignored `outputs/paddlex_cache/` directory. The baseline pipeline and tests do not
+require these packages.
 
 ## 2. Organize source data
 
@@ -426,8 +443,8 @@ The expected exit status is `0`, with:
 - valid hashes, dimensions, rotations, references, and polygons.
 
 Passing Module 2 means the real-document evaluation corpus is ready. It does not mean
-OCR is already accurate. Module 3 renders the genuine source pages; Module 4 will
-produce OCR predictions; later evaluation will measure predictions against the known
+OCR is already accurate. Module 3 renders the genuine source pages; Module 4 produces
+OCR predictions; later evaluation will measure predictions against the known
 references.
 
 Controlled engineering notation exists separately under `tests/fixtures/ocr/`. Those records are artificial unit-test inputs only. They are not part of the benchmark, cannot enter evidence extraction or comparison outputs, and their future metrics must be reported separately from real-document performance.
@@ -484,7 +501,51 @@ The default 160-million-pixel limit prevents unexpectedly large in-memory render
 `--max-pixels` may be raised only when the machine has enough memory. Module 5 will
 add tiled processing for very large sheets; it has not been started.
 
-## 9. Testing and verification
+## 9. OCR Module 4 PaddleOCR backend
+
+Module 4 reads only Module 3 render artifacts. It emits contract-valid OCR tokens with
+text, recognition confidence, separately measured detection confidence, quadrilateral
+page polygons, text-line orientation, and exact model/configuration provenance.
+
+Run the development renders:
+
+```bash
+projenv/bin/python -m src.ocr.run_paddleocr \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --workspace . \
+  --device cpu \
+  --model-cache outputs/paddlex_cache \
+  --output outputs/ocr_predictions/development_300
+```
+
+For a bounded smoke test, add `--render-id render-...`; repeat the flag to select
+several pages. Do not run or tune against the Oaks holdout during development.
+
+Each output directory contains:
+
+```text
+paddleocr_page_results.jsonl      # Page status, warnings, and nested tokens
+paddleocr_tokens.jsonl            # Flat token stream for later modules
+paddleocr_run.json                # Config, package/model hashes, inputs, and counts
+```
+
+The frozen default uses `PP-OCRv6_medium_det`, `PP-OCRv6_medium_rec`, and
+`PP-LCNet_x1_0_textline_ori`. PaddleOCR's combined result does not expose a detection
+score in the tested runtime, so TRACE-C performs a second official text-detection pass
+and matches its real scores to recognition polygons. It never invents a missing
+confidence; an unmatched score creates a warning and a `PARTIAL` page result.
+
+CPU oneDNN/MKLDNN is disabled by default because the pinned PaddlePaddle 3.3.1 runtime
+can fail in that path. Use `--enable-mkldnn` only after verifying it on the exact
+machine. Large structural sheets are slow and the whole-page detector is capped at a
+4,000-pixel side. Module 5 tiling is still required for reliable small-annotation
+recall; it has not been started.
+
+Module 4 passing means that prediction, provenance, failure isolation, and repeatability
+work. It does not establish perfect transcription, evidence extraction, comparison
+accuracy, or engineering compliance.
+
+## 10. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -509,7 +570,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 10. Common problems
+## 11. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -545,12 +606,29 @@ The renderer stopped before allocating the full raster. Use 300 DPI, render a sm
 page, or raise `--max-pixels` only after checking available memory. Do not downscale
 silently because small structural annotations may be lost.
 
+### PaddleOCR is not installed
+
+Install `requirements-ocr.txt` into `projenv`. Do not add its packages to the baseline
+requirements merely to make Module 4 available.
+
+### PaddleOCR cannot write its model cache
+
+Pass a writable repository-local location such as
+`--model-cache outputs/paddlex_cache`. Model downloads and generated predictions stay
+outside Git.
+
+### PaddleOCR reports a oneDNN/MKLDNN `ConvertPirAttribute2RuntimeAttribute` error
+
+Leave MKLDNN disabled, which is the Module 4 default. Remove `--enable-mkldnn` and
+rerun the affected page; page-level failures are recorded without discarding other
+page results.
+
 ### Paths containing spaces fail
 
 Quote the complete path. Use tab-completion for the Oaks directory because its name
 ends with a space.
 
-## 11. Rules for contributors and coding agents
+## 12. Rules for contributors and coding agents
 
 Before working:
 
@@ -585,7 +663,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 12. Git policy
+## 13. Git policy
 
 Use focused commits:
 
@@ -607,7 +685,7 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 13. Reference documents
+## 14. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)

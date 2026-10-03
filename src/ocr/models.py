@@ -85,6 +85,8 @@ class OCRToken:
     engine: str
     engine_version: str
     source: OCRSource
+    model_name: Optional[str] = None
+    model_version: Optional[str] = None
     detection_confidence: Optional[float] = None
     orientation_degrees: Optional[float] = None
     render_dpi: Optional[int] = None
@@ -108,6 +110,16 @@ class OCRToken:
             _validate_confidence(self.detection_confidence, "detection_confidence")
         if not self.engine.strip() or not self.engine_version.strip():
             raise ValueError("OCR engine and version cannot be empty")
+        if (self.model_name is None) != (self.model_version is None):
+            raise ValueError("model_name and model_version must be provided together")
+        if self.model_name is not None and (
+            not self.model_name.strip() or not self.model_version.strip()
+        ):
+            raise ValueError("OCR model name and version cannot be empty")
+        if self.model_name is not None and (
+            not self.model_name.strip() or not self.model_version.strip()
+        ):
+            raise ValueError("OCR model name and version cannot be empty")
         if self.render_dpi is not None and self.render_dpi <= 0:
             raise ValueError("render_dpi must be positive")
         if self.orientation_degrees is not None and not math.isfinite(self.orientation_degrees):
@@ -133,6 +145,8 @@ class OCRPageResult:
     status: OCRPageStatus
     engine: str
     engine_version: str
+    model_name: Optional[str] = None
+    model_version: Optional[str] = None
     tokens: tuple[OCRToken, ...] = ()
     warnings: tuple[str, ...] = ()
     processing_error: Optional[str] = None
@@ -141,6 +155,8 @@ class OCRPageResult:
     def __post_init__(self) -> None:
         if not self.engine.strip() or not self.engine_version.strip():
             raise ValueError("OCR engine and version cannot be empty")
+        if (self.model_name is None) != (self.model_version is None):
+            raise ValueError("model_name and model_version must be provided together")
         if self.elapsed_ms is not None and (not math.isfinite(self.elapsed_ms) or self.elapsed_ms < 0):
             raise ValueError("elapsed_ms must be finite and non-negative")
         if self.status == OCRPageStatus.FAILED and not self.processing_error:
@@ -148,6 +164,13 @@ class OCRPageResult:
         for token in self.tokens:
             if token.document_id != self.context.document_id or token.page_number != self.context.page_number:
                 raise ValueError("OCR token provenance does not match its page result")
+            if token.engine != self.engine or token.engine_version != self.engine_version:
+                raise ValueError("OCR token engine does not match its page result")
+            if (token.model_name, token.model_version) != (
+                self.model_name,
+                self.model_version,
+            ):
+                raise ValueError("OCR token model does not match its page result")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -155,6 +178,8 @@ class OCRPageResult:
             "status": self.status.value,
             "engine": self.engine,
             "engine_version": self.engine_version,
+            "model_name": self.model_name,
+            "model_version": self.model_version,
             "tokens": [token.to_dict() for token in self.tokens],
             "warnings": list(self.warnings),
             "processing_error": self.processing_error,

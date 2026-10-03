@@ -92,5 +92,19 @@ projenv/bin/python -m src.ocr.render_pages \
   --output outputs/ocr_renders/development_300
 ```
 
-OCR accuracy can only be measured after Module 4 produces predictions. Do not tune
-against `HOLDOUT` renders or results.
+After installing `requirements-ocr.txt`, Module 4 can produce deterministic
+development predictions from that render manifest:
+
+```bash
+projenv/bin/python -m src.ocr.run_paddleocr \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --workspace . \
+  --device cpu \
+  --model-cache outputs/paddlex_cache \
+  --output outputs/ocr_predictions/development_300
+```
+
+The page, token, and run artifacts record the exact input manifest, configuration,
+package versions, model names, and model-directory hashes. This makes the prediction
+run auditable; it does not by itself measure OCR accuracy. Do not tune against
+`HOLDOUT` renders or results.

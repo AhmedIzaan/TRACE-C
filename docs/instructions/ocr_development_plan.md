@@ -174,7 +174,7 @@ Implementation notes:
 
 ### Module 4 — PaddleOCR primary backend
 
-Status: **NOT STARTED**
+Status: **COMPLETE — DEVELOPMENT BACKEND AND REPRODUCIBILITY GATES PASSED**
 
 Add PaddleOCR as an optional backend. Capture text, recognition confidence, detection
 confidence, quadrilateral polygons, orientation, model name, and model version.
@@ -182,9 +182,39 @@ Dependencies must remain optional so the baseline can run without PaddleOCR.
 
 Completion gate:
 
-- Backend failure is isolated to the affected page.
-- Results conform to Module 1 contracts.
-- Benchmark output is reproducible from a recorded configuration.
+- Backend failure is isolated to the affected page. Automated tests cover predictor
+  failure and render-load failure without discarding successful pages.
+- Results conform to Module 1 contracts. Tests cover geometry conversion, confidence,
+  orientation, malformed-result isolation, blank-page abstention, and model identity.
+- Benchmark output is reproducible from a recorded configuration. Two real runs of
+  one San Gabriel geotechnical development page produced byte-identical page, token,
+  and run artifacts.
+
+Implementation and verification notes:
+
+- `src/ocr/paddle_backend.py` provides a lazy optional PaddleOCR 3.x adapter;
+  `src/ocr/run_paddleocr.py` consumes Module 3 manifests and writes deterministic
+  page, token, and run records.
+- The optional runtime is pinned separately in `requirements-ocr.txt`: PaddleOCR
+  3.7.0, PaddlePaddle 3.3.1, and PaddleX 3.7.2. Exact configured model names and
+  model-directory SHA-256 hashes are recorded in every run summary.
+- The frozen models are `PP-OCRv6_medium_det`, `PP-OCRv6_medium_rec`, and
+  `PP-LCNet_x1_0_textline_ori`. CPU MKLDNN is disabled by default because its tested
+  PaddlePaddle 3.3.1 path failed upstream; the plain CPU path passed.
+- PaddleOCR's combined result omitted detector confidence in the tested runtime.
+  TRACE-C therefore uses the official text detector for a second pass and matches
+  real detection scores to recognition polygons. It warns and marks the page
+  `PARTIAL` rather than fabricating a missing score.
+- A real San Gabriel geotechnical development page completed with 110 tokens; all
+  tokens retained recognition confidence, detection confidence, orientation, and
+  page-space polygons. The Oaks holdout was not accessed.
+- A bounded whole-page attempt on a 12,600-by-9,000-pixel San Gabriel structural
+  render did not finish within a practical CPU smoke-test window and was stopped
+  without claiming a result. This establishes the need for Module 5 tiling; it does
+  not weaken the report-page backend gate above.
+- This gate verifies backend mechanics and repeatability, not OCR accuracy. Whole-page
+  large-sheet processing remains a compatibility smoke test; Module 5 is responsible
+  for tiled small-annotation recall.
 
 ### Module 5 — Large-sheet tiling and overlap deduplication
 
@@ -357,7 +387,10 @@ and ten explicit OCR challenges. San Gabriel is development data and Oaks is a
 whole-project holdout. Human engineering labeling is intentionally outside this
 OCR-mechanics benchmark. Module 3 now provides deterministic 300/400-DPI rendering,
 rotated-page transforms, validated caching, blank-page checks, and memory guards.
-Development is intentionally paused before Module 4.
+Module 4 now provides the optional pinned PaddleOCR backend, full token provenance,
+page-level failure isolation, real detector confidence, and byte-reproducible outputs
+on the San Gabriel development page. Development is intentionally paused before
+Module 5.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.
