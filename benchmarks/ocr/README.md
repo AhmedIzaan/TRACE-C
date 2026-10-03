@@ -23,7 +23,8 @@ Source PDFs remain under `data/`; they are never copied into this directory.
 
 `NATIVE_TEXT_CONTROL` pages use reliable embedded PDF text as an automatic reference.
 Each reference contains normalized text and a polygon in rotated page-point
-coordinates. These pages will be rendered and passed through OCR in Module 3+, allowing
+coordinates. These pages can now be rendered by Module 3 and passed through OCR in
+Module 4+, allowing
 OCR output to be compared with known PDF text without engineering labeling.
 
 `OCR_REQUIRED` pages are `UNSCORED_CHALLENGE` pages. They preserve difficult
@@ -79,5 +80,17 @@ Exit codes:
   readiness condition.
 
 A passing Module 2 benchmark means the OCR evaluation inputs and expected automatic
-references are trustworthy. It does not claim that an OCR engine is accurate; OCR
-accuracy can only be measured after Modules 3 and 4 produce predictions.
+references are trustworthy. It does not claim that an OCR engine is accurate. Module
+3 can render the development split without accessing holdout pages:
+
+```bash
+projenv/bin/python -m src.ocr.render_pages \
+  --benchmark-manifest benchmarks/ocr/benchmark_manifest.jsonl \
+  --workspace . \
+  --split DEVELOPMENT \
+  --dpi 300 \
+  --output outputs/ocr_renders/development_300
+```
+
+OCR accuracy can only be measured after Module 4 produces predictions. Do not tune
+against `HOLDOUT` renders or results.

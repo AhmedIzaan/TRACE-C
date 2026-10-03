@@ -140,7 +140,7 @@ Completion gate:
 
 ### Module 3 — High-resolution rendering and coordinate transforms
 
-Status: **NOT STARTED**
+Status: **COMPLETE — DEVELOPMENT RENDER SMOKE TEST PASSED**
 
 Implement deterministic PDF rendering with:
 
@@ -152,8 +152,25 @@ Implement deterministic PDF rendering with:
 
 Completion gate:
 
-- Round-trip coordinate tests stay within a defined tolerance.
-- Rendering does not mutate source PDFs.
+- Point and polygon round trips stay within `1e-9` PDF points in automated tests.
+- Source SHA-256 values are identical before and after rendering.
+- 300/400-DPI dimensions, all cardinal page rotations, blank-page detection, the
+  pixel guard, stable cache reuse, and benchmark split selection are covered by tests.
+- All four San Gabriel development benchmark pages render at 300 DPI and a repeat
+  run validates four cache hits. The Oaks holdout is not used for this smoke test.
+
+Implementation notes:
+
+- `src/ocr/rendering.py` owns immutable render settings, rotated-page coordinate
+  transforms, source and image hashing, usability checks, atomic PNG/JSON writes,
+  and cache validation.
+- `src/ocr/render_pages.py` renders direct PDFs or Module 2 manifest pages. Benchmark
+  mode defaults to `DEVELOPMENT`, verifies source hashes and rotations, and requires
+  an explicit choice to render `HOLDOUT` or `ALL`.
+- Render metadata uses actual raster dimensions to account for fractional pixel
+  rounding. PDF-space coordinates are `ROTATED_PAGE_POINTS`, matching Module 2.
+- Whole-page rendering is guarded at 160 million pixels by default. This is an
+  explicit safety stop, not silent downscaling; Module 5 will add large-sheet tiling.
 
 ### Module 4 — PaddleOCR primary backend
 
@@ -334,7 +351,13 @@ they must not be relaxed merely to make a model pass.
 
 Module 1 was completed with engine-neutral contracts, deterministic token IDs,
 validation, JSON serialization, and an auditable native-text selection policy.
-Module 2 now uses the confirmed two-report contract and passes strict readiness validation. Its 14-page source corpus contains four automatic native-text controls and ten explicit OCR challenges. San Gabriel is development data and Oaks is a whole-project holdout. Human engineering labeling is intentionally outside this OCR-mechanics benchmark. Development may now proceed to Module 3.
+Module 2 uses the confirmed two-report contract and passes strict readiness
+validation. Its 14-page source corpus contains four automatic native-text controls
+and ten explicit OCR challenges. San Gabriel is development data and Oaks is a
+whole-project holdout. Human engineering labeling is intentionally outside this
+OCR-mechanics benchmark. Module 3 now provides deterministic 300/400-DPI rendering,
+rotated-page transforms, validated caching, blank-page checks, and memory guards.
+Development is intentionally paused before Module 4.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

@@ -24,10 +24,10 @@ coding agents. Read it completely before running or changing the repository.
 | Cross-document comparison inventory | Implemented and tested |
 | OCR Module 1: contracts and selection policy | Complete |
 | OCR Module 2: reproducible OCR-quality benchmark | Complete; strict readiness gate passes |
-| OCR Module 3: deterministic rendering/transforms | Not started |
+| OCR Module 3: deterministic rendering/transforms | Complete and tested |
 | OCR Modules 4–10 | Not started |
 
-The current development boundary is the end of Module 2. Do not implement later OCR
+The current development boundary is the end of Module 3. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -105,7 +105,9 @@ TRACE-C/
 │   │   ├── backend.py
 │   │   ├── build_benchmark.py
 │   │   ├── build_native_suggestions.py  # Optional diagnostic; not benchmark truth
-│   │   └── validate_benchmark.py
+│   │   ├── validate_benchmark.py
+│   │   ├── rendering.py                  # Module 3 renderer and transforms
+│   │   └── render_pages.py               # Direct-PDF/benchmark render CLI
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -372,11 +374,10 @@ not mean the values agree or the design complies.
 
 Module 2 evaluates OCR mechanics, not engineering correctness.
 
-It contains three kinds of test material:
+It contains two kinds of real-document test material:
 
 1. `NATIVE_TEXT_CONTROL`: pages with automatic embedded-text and polygon references.
 2. `OCR_REQUIRED`: difficult pages marked honestly as `UNSCORED_CHALLENGE`.
-3. Synthetic cases: known engineering strings, numbers, symbols, and units.
 
 No government professional must label every production page. Image-only challenge
 pages are not falsely marked empty and do not become fake truth.
@@ -424,13 +425,66 @@ The expected exit status is `0`, with:
 - exactly one geotechnical and one structural source per project;
 - valid hashes, dimensions, rotations, references, and polygons.
 
-Passing Module 2 means the real-document evaluation corpus is ready. It does not mean OCR is already accurate. Module 3 will render the genuine source pages; Module 4 will produce OCR predictions; later evaluation will measure predictions against the known references.
+Passing Module 2 means the real-document evaluation corpus is ready. It does not mean
+OCR is already accurate. Module 3 renders the genuine source pages; Module 4 will
+produce OCR predictions; later evaluation will measure predictions against the known
+references.
 
 Controlled engineering notation exists separately under `tests/fixtures/ocr/`. Those records are artificial unit-test inputs only. They are not part of the benchmark, cannot enter evidence extraction or comparison outputs, and their future metrics must be reported separately from real-document performance.
 
 See [benchmarks/ocr/README.md](benchmarks/ocr/README.md).
 
-## 8. Testing and verification
+## 8. OCR Module 3 rendering
+
+Module 3 converts PDF pages into deterministic, high-resolution RGB PNGs before an
+OCR backend is introduced. It supports 300 and 400 DPI, rotated pages, exact
+pixel-to-PDF transforms, content-addressed caching, source-hash checks, blank-page
+flags, and a configurable pixel-count guard.
+
+Render only the development benchmark at the recommended starting resolution:
+
+```bash
+projenv/bin/python -m src.ocr.render_pages \
+  --benchmark-manifest benchmarks/ocr/benchmark_manifest.jsonl \
+  --workspace . \
+  --split DEVELOPMENT \
+  --dpi 300 \
+  --output outputs/ocr_renders/development_300
+```
+
+`DEVELOPMENT` is the default split. Rendering Oaks requires an explicit
+`--split HOLDOUT`; do not use it for tuning. A repeated identical command reports
+cache hits and verifies each cached PNG hash before reuse.
+
+Render selected pages from one PDF:
+
+```bash
+projenv/bin/python -m src.ocr.render_pages \
+  --pdf "data/my_project/structural_report.pdf" \
+  --page 1 \
+  --page 2 \
+  --dpi 400 \
+  --output outputs/ocr_renders/structural_400
+```
+
+Each output directory contains:
+
+```text
+render_manifest.jsonl             # Run-level records and benchmark provenance
+cache/
+├── render-<stable-key>.png        # OCR-ready page raster
+└── render-<stable-key>.json       # Hashes, geometry, rotation, DPI, and checks
+```
+
+Coordinates use `ROTATED_PAGE_POINTS`: the displayed page's top-left is `(0, 0)`,
+x increases rightward, and y increases downward. Metadata stores the actual raster
+width and height so pixel/PDF transforms account for renderer rounding.
+
+The default 160-million-pixel limit prevents unexpectedly large in-memory renders.
+`--max-pixels` may be raised only when the machine has enough memory. Module 5 will
+add tiled processing for very large sheets; it has not been started.
+
+## 9. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -455,7 +509,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 9. Common problems
+## 10. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -485,12 +539,18 @@ Expected without `--ocr`. It records the need without manufacturing text.
 Do not bypass validation. Regenerate the benchmark and investigate the source page's
 coordinate system.
 
+### A Module 3 render exceeds `max_pixel_count`
+
+The renderer stopped before allocating the full raster. Use 300 DPI, render a smaller
+page, or raise `--max-pixels` only after checking available memory. Do not downscale
+silently because small structural annotations may be lost.
+
 ### Paths containing spaces fail
 
 Quote the complete path. Use tab-completion for the Oaks directory because its name
 ends with a space.
 
-## 10. Rules for contributors and coding agents
+## 11. Rules for contributors and coding agents
 
 Before working:
 
@@ -525,7 +585,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 11. Git policy
+## 12. Git policy
 
 Use focused commits:
 
@@ -547,7 +607,7 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 12. Reference documents
+## 13. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
