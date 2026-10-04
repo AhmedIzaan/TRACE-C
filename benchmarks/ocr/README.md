@@ -139,3 +139,19 @@ when structured table-cell extraction is required. Region and table artifacts ar
 predictions, not reference truth. Controlled PP-StructureV3-schema tests verify the
 conversion contract, but no real structural-table accuracy result is claimed yet.
 Oaks remains untouched until final holdout evaluation.
+
+Module 7 can selectively compare those region predictions with an independent OCR
+reading:
+
+```bash
+projenv/bin/python -m src.ocr.run_secondary_ocr \
+  --regions outputs/ocr_regions/development \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --output outputs/ocr_secondary/development
+```
+
+Install the optional `requirements-ocr-secondary.txt` runtime first. Module 7 produces
+both readings, page polygons, agreement status, and explicit review/abstention actions.
+OCR agreement is not benchmark truth or engineering verification. Conflict/low-score
+mechanics are tested with separate controlled inputs. Holdout rendering/inference
+requires deliberate final evaluation; never tune against Oaks.

@@ -1,0 +1,7 @@
+-r requirements.txt
+
+# Optional Module 7 CPU stack. CPU wheels prevent unnecessary CUDA downloads.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.8.0+cpu
+torchvision==0.23.0+cpu
+python-doctr==1.1.0

@@ -28,9 +28,10 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 4: optional PaddleOCR primary backend | Complete and tested on a development page |
 | OCR Module 5: large-sheet tiling and overlap deduplication | Complete and tested |
 | OCR Module 6: region-aware routing and structured tables | Complete; controlled table gate and real region smoke pass |
-| OCR Modules 7–10 | Not started |
+| OCR Module 7: secondary OCR and disagreement handling | Complete; controlled safety tests and real docTR region checks pass |
+| OCR Modules 8–10 | Not started |
 
-The current development boundary is the end of Module 6. Do not implement later OCR
+The current development boundary is the end of Module 7. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -86,6 +87,7 @@ TRACE-C/
 ├── README.md
 ├── requirements.txt
 ├── requirements-ocr.txt                # Optional, pinned Modules 4–6 runtime
+├── requirements-ocr-secondary.txt      # Optional Module 7 docTR/PyTorch CPU runtime
 ├── data/                              # Original datasets; ignored by Git
 ├── outputs/                           # Generated runs; ignored by Git
 ├── benchmarks/
@@ -118,7 +120,12 @@ TRACE-C/
 │   │   ├── run_tiled_paddleocr.py        # Module 5 large-sheet CLI
 │   │   ├── regions.py                    # Module 6 region contracts/routing
 │   │   ├── pp_structure_backend.py       # Selective table-structure adapter
-│   │   └── run_region_processing.py      # Module 6 CLI
+│   │   ├── run_region_processing.py      # Module 6 CLI
+│   │   ├── secondary_backend.py          # Verified crop/token contracts
+│   │   ├── doctr_backend.py              # Optional lazy docTR backend
+│   │   ├── tesseract_backend.py          # Optional TSV fallback/control
+│   │   ├── disagreement.py               # Spatial alignment and review decisions
+│   │   └── run_secondary_ocr.py           # Module 7 CLI
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -169,6 +176,25 @@ This installs the pinned CPU stack: PaddleOCR 3.7.0, PaddlePaddle 3.3.1, and
 PaddleX 3.7.2. The first prediction run downloads the exact configured models to the
 ignored `outputs/paddlex_cache/` directory. The baseline pipeline and tests do not
 require these packages.
+
+### Optional secondary OCR runtime
+
+Module 7 uses docTR 1.1.0 with CPU PyTorch 2.8.0 and torchvision 0.23.0:
+
+```bash
+projenv/bin/python -m pip install -r requirements-ocr-secondary.txt
+```
+
+The requirements file selects Linux/Windows CPU wheels through the official PyTorch
+index. On macOS, install `python-doctr==1.1.0`, `torch==2.8.0`, and
+`torchvision==0.23.0` without the `+cpu` suffix. Python 3.11 or newer is required
+by this docTR version. PaddleOCR and docTR remain optional and can coexist in `projenv`.
+The verified combined environment passes `pip check`.
+
+The first selected-region run downloads detector, recognizer, and crop/page orientation
+weights into `outputs/doctr_cache/`. Tesseract TSV fallback/control requires the system
+executable and language data; it adds no Python dependency. The old baseline
+`--ocr` switch continues to use its existing PyMuPDF/Tesseract path.
 
 ## 2. Organize source data
 
@@ -505,8 +531,8 @@ x increases rightward, and y increases downward. Metadata stores the actual rast
 width and height so pixel/PDF transforms account for renderer rounding.
 
 The default 160-million-pixel limit prevents unexpectedly large in-memory renders.
-`--max-pixels` may be raised only when the machine has enough memory. Module 5 will
-add tiled processing for very large sheets; it has not been started.
+`--max-pixels` may be raised only when the machine has enough memory. Module 5 provides
+overlapping tiled processing for very large sheets.
 
 ## 9. OCR Module 4 PaddleOCR backend
 
@@ -662,7 +688,95 @@ is currently verified with controlled PP-StructureV3-schema tests; the large off
 table model stack has not yet been run on a real structural schedule. This is not a
 claim of table-extraction accuracy.
 
-## 12. Testing and verification
+## 12. OCR Module 7 secondary readings and review decisions
+
+Module 7 reads a Module 6 output directory together with its matching Module 3 render
+manifest. It selectively rereads regions containing low-confidence text, critical
+numbers/units/symbols, possible site/soil classification codes, engineering criteria,
+or schedules. Ordinary confident prose stays `UNCHECKED`; the secondary engine is
+not loaded when no region is selected.
+This is a standalone OCR stage. Integration into the baseline extractor and full
+pair pipeline is reserved for Module 8.
+
+Run secondary OCR after Modules 4/5 and 6:
+
+```bash
+projenv/bin/python -m src.ocr.run_secondary_ocr \
+  --regions outputs/ocr_regions/development \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --workspace . \
+  --backend doctr \
+  --model-cache outputs/doctr_cache \
+  --region-cache outputs/ocr_region_cache \
+  --output outputs/ocr_secondary/development
+```
+
+For a bounded run, repeat `--region-id region-...` for IDs from `ocr_regions.jsonl`.
+Explicit IDs also force rereading a normally skipped region. Omit the flag for normal
+selective processing. `--low-confidence-only` disables proactive high-value checks,
+but still selects critical tokens below the critical confidence threshold.
+
+Add `--tesseract-fallback` to retry with Tesseract only when docTR fails or returns no
+text. A successful conflicting docTR reading always remains a conflict. To run the
+Tesseract control directly, replace `--backend doctr` with `--backend tesseract`.
+Use `--language eng` and `--tessdata PATH` for nondefault language-data locations.
+
+The alignment compares overlapping page polygons, including one primary line against
+several secondary words. Case and whitespace are normalized; signs, commas, decimals,
+feet/inch marks, units, and engineering punctuation remain significant. Identical text
+at separate locations cannot establish agreement. Every secondary word retains its
+crop-to-page polygon and actual engine recognition score.
+
+| Review action | Meaning |
+| --- | --- |
+| `KEEP_PRIMARY` | Exact normalized agreement and both readings meet the applicable confidence threshold; retain original primary token IDs |
+| `REVIEW` | Conflicting or unmatched readings, or low-confidence agreement; no token is chosen |
+| `ABSTAIN` | Secondary processing failed or neither engine supplied confirmable text; no token is chosen |
+| `UNCHECKED` | Region was skipped; no independent confirmation is claimed |
+
+The default recognition-confidence thresholds are 0.90 for ordinary text and 0.95
+for critical readings. These are conservative development settings, with calibration
+reserved for Module 10. Detector scores are preserved separately when provided.
+Higher confidence never wins a numerical conflict automatically. `KEEP_PRIMARY`
+records an OCR agreement decision, not verified engineering evidence.
+
+Each output directory contains:
+
+```text
+secondary_page_results.jsonl      # Upstream status and secondary check coverage
+secondary_region_results.jsonl    # Selection reasons, attempts, errors, crop hashes
+secondary_tokens.jsonl            # Secondary hypotheses with word/page provenance
+ocr_comparisons.jsonl             # Both readings, token IDs, agreement, review action
+primary_token_decisions.jsonl     # Decision for every primary token, including unchecked
+secondary_run.json                # Input hashes, settings, versions, loaded-model hashes
+```
+
+Review the region attempts first, then `ocr_comparisons.jsonl` for `REVIEW`/`ABSTAIN`.
+The input Module 6 artifacts remain unchanged. Module 6 table-cell structure remains
+authoritative for provenance; secondary words do not invent new cell rows or columns.
+Failures are isolated by region and recorded as partial page coverage. Existing
+upstream failure/review states are preserved.
+
+Holdout renders are skipped before crop creation or model initialization. Only the
+final evaluation stage should use `--allow-holdout`. The default 16-million-pixel crop
+guard stops oversized requests explicitly; use smaller upstream regions instead of
+silently shrinking small drawing annotations.
+
+Real San Gabriel checks used a geotechnical identifier region and the already produced
+structural title-area tokens. The geotechnical check returned seven docTR words:
+one extra-dash conflict and one exact identifier reading with low confidence both
+went to review. The structural title region returned 28 secondary words, with three
+primary-reading agreements retained and ten readings sent to review. The remaining
+three general-note-heading tokens were unchecked by the selective policy. Two repeated
+real identifier runs produced byte-identical artifacts. Local final-check examples are
+under `outputs/module7_geotech_final/` and `outputs/module7_structural_final/` (ignored
+generated artifacts). These are bounded runtime/provenance checks, not corpus-wide
+OCR-accuracy scores. Tesseract TSV
+conversion and fallback behavior are verified with controlled tests; its system
+executable was unavailable for a real Tesseract run on this machine. Oaks was not used
+for secondary inference.
+
+## 13. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -687,7 +801,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 13. Common problems
+## 14. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -765,7 +879,26 @@ object.
 Quote the complete path. Use tab-completion for the Oaks directory because its name
 ends with a space.
 
-## 14. Rules for contributors and coding agents
+### docTR is missing or cannot download model weights
+
+Install `requirements-ocr-secondary.txt` and pass a writable `--model-cache`.
+The first run requires network access to the official docTR weight host. An unavailable
+model produces explicit failed region attempts and abstention; rerun the same region
+after installation/download succeeds. Add `--overwrite` only when replacing the
+generated Module 7 artifacts intentionally.
+
+### Two engines agree but the reading still goes to review
+
+Critical agreement also requires each engine to meet the critical threshold. Inspect
+both confidence scores and `reason_code`; do not lower thresholds to force acceptance.
+
+### Secondary OCR checks fewer regions than expected
+
+Inspect `selection_reasons` and `skip_reason` in `secondary_region_results.jsonl`.
+Normally skipped regions stay `UNCHECKED`. Use explicit `--region-id` values for a
+bounded diagnostic check. Holdout skip protection is deliberate.
+
+## 15. Rules for contributors and coding agents
 
 Before working:
 
@@ -800,7 +933,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 15. Git policy
+## 16. Git policy
 
 Use focused commits:
 
@@ -822,13 +955,15 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 16. Reference documents
+## 17. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
+- [docTR 1.1.0 predictor contract](https://github.com/mindee/doctr/blob/v1.1.0/doctr/models/zoo.py)
+- [docTR 1.1.0 word geometry and confidence contract](https://github.com/mindee/doctr/blob/v1.1.0/doctr/io/elements.py)
 
 If documentation and implementation disagree, stop, verify the code and tests, and
 correct the documentation in the same commit as the implementation change.

@@ -309,7 +309,7 @@ Implementation and verification notes:
 
 ### Module 7 — Secondary OCR and disagreement handling
 
-Status: **NOT STARTED**
+Status: **COMPLETE — CONTROLLED SAFETY GATE AND REAL DOCTR REGION CHECKS PASSED**
 
 Add docTR as an optional secondary backend for low-confidence or high-value regions.
 Compare normalized tokens and explicitly record agreement, disagreement, and chosen
@@ -319,6 +319,38 @@ Completion gate:
 
 - Conflicting numerical readings are never silently resolved.
 - Low-confidence critical values are routed to review.
+
+Implementation notes:
+
+- `secondary_backend.py` verifies crop hashes, dimensions, render/page/region identity,
+  and pixel-to-page transforms before either optional secondary engine runs.
+- `doctr_backend.py` lazily loads pinned docTR 1.1.0, records package versions and a
+  SHA-256 of the actual loaded model state, and preserves word quadrilaterals, real
+  recognition scores, detector scores when available, and crop orientation.
+- `tesseract_backend.py` provides an optional TSV control with actual word recognition
+  scores, a subprocess timeout, and binary/trained-data hashes. It invents no detection
+  score. The baseline's legacy Tesseract adapter remains available.
+- `disagreement.py` selects low-confidence or high-value regions and aligns opposite
+  engines spatially, including line-to-word comparisons. Only case and whitespace are
+  normalized. Numerical/unit/punctuation conflicts always request review; exact
+  low-confidence critical agreement also requests review. Failed checks abstain.
+- `run_secondary_ocr.py` consumes Module 6 artifacts without modifying them, isolates
+  region failures, protects holdout before inference, and produces separate hypotheses,
+  comparisons, per-primary-token decisions, attempt logs, and reproducible run metadata.
+  Tesseract fallback runs only after failure/no text, and cannot vote away disagreement.
+- Default thresholds 0.90/0.95 are conservative development settings. Calibration
+  remains in Module 10. `KEEP_PRIMARY` records retained OCR hypotheses, not accepted
+  semantic engineering evidence. Unchecked tokens are explicitly recorded.
+- Real San Gabriel docTR checks cover a geotechnical identifier region and an existing
+  structural title-area crop. Tesseract runtime inference was unavailable on this
+  machine; its TSV conversion and fallback mechanics are covered by controlled tests.
+  Oaks was not used for secondary inference.
+- The identifier check preserved seven secondary words and routed both an extra-dash
+  conflict and low-confidence exact agreement to review. The structural title check
+  preserved 28 words, retained three primary reading groups, and requested review for
+  ten groups including scale/sheet-reference conflicts. Two repeated real identifier
+  runs produced byte-identical artifacts. These bounded checks establish runtime and
+  provenance behavior; whole-document accuracy is still evaluated in Module 10.
 
 ### Module 8 — Pipeline integration and OCR artifact outputs
 
@@ -451,8 +483,9 @@ on the San Gabriel development page. Module 5 now provides deterministic overlap
 tiles, exact tile-to-page transforms, conservative duplicate merging, unique final
 token IDs, and real structural-tile validation. Module 6 now provides engineering-aware
 region routing, per-token region polygons, selective PP-StructureV3 table processing,
-and structured table-cell provenance. Development is intentionally paused before
-Module 7.
+and structured table-cell provenance. Module 7 now provides optional secondary OCR,
+spatial engine comparison, and explicit review/abstention decisions. Development is
+intentionally paused before Module 8 after the Module 7 verification gate.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.
