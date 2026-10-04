@@ -260,7 +260,7 @@ Implementation and verification notes:
 
 ### Module 6 — Region-aware document processing
 
-Status: **NOT STARTED**
+Status: **COMPLETE — CONTROLLED TABLE GATE AND REAL REGION SMOKE PASSED**
 
 Detect and route:
 
@@ -274,8 +274,38 @@ assume its generic layout labels understand structural drawing semantics.
 
 Completion gate:
 
-- Region type and polygon are retained in every derived token.
-- Table cells retain row/column coordinates and page provenance.
+- Region type, stable region ID, and page-space region polygon are retained in every
+  derived token. Controlled tests cover all four structural region types and generic
+  PP-StructureV3 label mapping.
+- Table cells retain zero-based row/column coordinates, row/column spans, cell and
+  table IDs, page polygons, document/page provenance, and linked OCR token IDs.
+
+Implementation and verification notes:
+
+- `src/ocr/regions.py` owns the engineering-aware region vocabulary, deterministic
+  token clustering, routing policy, stable IDs, and hash-validated region crops.
+  Structural keyword rules are gated by document type so geotechnical prose mentioning
+  a table or plan is not treated as a structural schedule or drawing region.
+- `src/ocr/pp_structure_backend.py` is a lazy PP-StructureV3 3.x adapter with explicit
+  model names and CPU settings. It preserves generic layout labels as source metadata
+  but never treats those labels as engineering truth.
+- Only `TABLE_OR_SCHEDULE` regions are sent through the expensive structure pipeline.
+  Formula, chart, seal, document-unwarping, and general region-detection features are
+  disabled for this selective path.
+- HTML table structure supplies row, column, `rowspan`, and `colspan`; official cell
+  boxes supply geometry; and table OCR supplies text and recognition confidence.
+  Missing or misaligned scores cause warnings and abstention rather than fabricated
+  tokens.
+- `src/ocr/run_region_processing.py` consumes Module 4/5 page-result JSONL and writes
+  deterministic page, region, region-token, table-cell, and run artifacts. Upstream
+  failure/review states are preserved, and an unprocessed routed table is `PARTIAL`.
+- A real San Gabriel structural title-area smoke classified all 16 tokens with region
+  polygons: 13 as title/revision content and three as a general-note heading. A real
+  geotechnical page retained all 110 tokens as ordinary report text after a discovered
+  structural-keyword false positive was corrected. Oaks was not accessed.
+- Row/column extraction and PP-StructureV3 schema conversion pass controlled tests
+  modeled on the official 3.7 result contract. The large PP-StructureV3 model stack
+  has not yet been run on a real structural schedule, so table accuracy is not claimed.
 
 ### Module 7 — Secondary OCR and disagreement handling
 
@@ -419,8 +449,10 @@ Module 4 now provides the optional pinned PaddleOCR backend, full token provenan
 page-level failure isolation, real detector confidence, and byte-reproducible outputs
 on the San Gabriel development page. Module 5 now provides deterministic overlapping
 tiles, exact tile-to-page transforms, conservative duplicate merging, unique final
-token IDs, and real structural-tile validation. Development is intentionally paused
-before Module 6.
+token IDs, and real structural-tile validation. Module 6 now provides engineering-aware
+region routing, per-token region polygons, selective PP-StructureV3 table processing,
+and structured table-cell provenance. Development is intentionally paused before
+Module 7.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

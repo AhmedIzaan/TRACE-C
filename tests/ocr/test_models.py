@@ -68,6 +68,21 @@ class OCRModelTests(unittest.TestCase):
         self.assertEqual(payload["bbox_pdf"], [10.0, 20.0, 80.0, 35.0])
         json.dumps(payload)
 
+    def test_structured_region_token_round_trips(self):
+        structured = replace(
+            self.token(),
+            region_id="region-table",
+            region_type="TABLE_OR_SCHEDULE",
+            region_polygon_pdf=((0.0, 0.0), (100.0, 0.0), (100.0, 50.0), (0.0, 50.0)),
+            table_id="table-one",
+            table_row_index=1,
+            table_column_index=2,
+            table_row_span=1,
+            table_column_span=2,
+        )
+        restored = OCRToken.from_dict(structured.to_dict())
+        self.assertEqual(restored, structured)
+
     def test_invalid_confidence_is_rejected(self):
         values = self.token().to_dict()
         values.pop("bbox_pdf")

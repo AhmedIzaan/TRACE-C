@@ -27,9 +27,10 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 3: deterministic rendering/transforms | Complete and tested |
 | OCR Module 4: optional PaddleOCR primary backend | Complete and tested on a development page |
 | OCR Module 5: large-sheet tiling and overlap deduplication | Complete and tested |
-| OCR Modules 6–10 | Not started |
+| OCR Module 6: region-aware routing and structured tables | Complete; controlled table gate and real region smoke pass |
+| OCR Modules 7–10 | Not started |
 
-The current development boundary is the end of Module 5. Do not implement later OCR
+The current development boundary is the end of Module 6. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -84,7 +85,7 @@ The pipeline never silently chooses among multiple report versions or addenda.
 TRACE-C/
 ├── README.md
 ├── requirements.txt
-├── requirements-ocr.txt                # Optional, pinned Modules 4–5 runtime
+├── requirements-ocr.txt                # Optional, pinned Modules 4–6 runtime
 ├── data/                              # Original datasets; ignored by Git
 ├── outputs/                           # Generated runs; ignored by Git
 ├── benchmarks/
@@ -114,7 +115,10 @@ TRACE-C/
 │   │   ├── paddle_backend.py             # Optional PaddleOCR adapter
 │   │   ├── run_paddleocr.py              # Module 4 prediction CLI
 │   │   ├── tiling.py                     # Module 5 tiling/deduplication
-│   │   └── run_tiled_paddleocr.py        # Module 5 large-sheet CLI
+│   │   ├── run_tiled_paddleocr.py        # Module 5 large-sheet CLI
+│   │   ├── regions.py                    # Module 6 region contracts/routing
+│   │   ├── pp_structure_backend.py       # Selective table-structure adapter
+│   │   └── run_region_processing.py      # Module 6 CLI
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -598,7 +602,67 @@ detection-confidence pass. The attempted full 35-tile verification was deliberat
 stopped rather than reported as complete; on this machine one dense tile took roughly
 90 seconds. This is an operational limitation, not an OCR-accuracy result.
 
-## 11. Testing and verification
+## 11. OCR Module 6 region-aware processing
+
+Module 6 consumes Module 4 or Module 5 page-result JSONL, groups tokens into
+engineering-aware regions, and routes each region as one of:
+
+- `GENERAL_NOTES` → normal PaddleOCR text;
+- `TABLE_OR_SCHEDULE` → selective PP-StructureV3 table processing;
+- `TITLE_OR_REVISION_BLOCK` → normal PaddleOCR text;
+- `PLAN_DETAIL_SECTION` → tiled drawing text; or
+- `OTHER_TEXT` → normal PaddleOCR text.
+
+Run deterministic region detection without loading PP-StructureV3:
+
+```bash
+projenv/bin/python -m src.ocr.run_region_processing \
+  --ocr-pages outputs/ocr_predictions/tiled_development/tiled_page_results.jsonl \
+  --output outputs/ocr_regions/development
+```
+
+Enable table-cell extraction only when routed table/schedule regions exist:
+
+```bash
+projenv/bin/python -m src.ocr.run_region_processing \
+  --ocr-pages outputs/ocr_predictions/tiled_development/tiled_page_results.jsonl \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --workspace . \
+  --enable-pp-structure \
+  --model-cache outputs/paddlex_cache \
+  --region-cache outputs/ocr_region_cache \
+  --output outputs/ocr_regions/development_structured
+```
+
+PP-StructureV3 is lazy: it is not initialized if no table region is routed. Its
+generic labels are preserved as `source_label`, but TRACE-C maps them into its own
+engineering region types. Formula, chart, seal, document-unwarping, and unrelated
+region models are disabled for the selective table path.
+
+Each output directory contains:
+
+```text
+region_page_results.jsonl         # Per-page status, warnings, and counts
+ocr_regions.jsonl                 # Region polygons, routes, source labels, token IDs
+region_tokens.jsonl               # Tokens with region ID/type/polygon provenance
+table_cells.jsonl                 # Cell text, row/column, spans, polygon, token IDs
+region_run.json                   # Frozen settings, hashes, packages, and counts
+```
+
+Table rows and columns are derived from PP-StructureV3's HTML and matched to its real
+cell boxes and OCR scores. Missing or misaligned scores never produce fabricated OCR
+tokens; the page becomes `PARTIAL`. If table processing is not enabled, a routed table
+also receives `TABLE_STRUCTURE_NOT_ENABLED` and cannot be reported as complete.
+
+Real San Gabriel smoke checks classified all 16 title-area tokens with region polygons:
+13 title/revision tokens and three general-note-heading tokens. A real geotechnical
+page retained all 110 tokens as ordinary report text after structural-only `table` and
+`plan` keyword false positives were removed. Structured table row/column preservation
+is currently verified with controlled PP-StructureV3-schema tests; the large official
+table model stack has not yet been run on a real structural schedule. This is not a
+claim of table-extraction accuracy.
+
+## 12. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -623,7 +687,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 12. Common problems
+## 13. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -684,12 +748,24 @@ to make a run finish faster; doing so can erase the small annotations tiling exi
 preserve. Interrupted OCR inference is not currently resumable, although generated
 tile images are reused safely.
 
+### A routed table has no rows or columns
+
+Region detection alone does not run the table models. Rerun with
+`--enable-pp-structure` and the matching Module 3 `--render-manifest`. The first table
+run may download several large official models into `outputs/paddlex_cache`.
+
+### Region processing rejects an OCR input file
+
+Pass a page-result JSONL artifact such as `tiled_page_results.jsonl` or
+`paddleocr_page_results.jsonl`, not the flat token file or a pretty-printed single JSON
+object.
+
 ### Paths containing spaces fail
 
 Quote the complete path. Use tab-completion for the Oaks directory because its name
 ends with a space.
 
-## 13. Rules for contributors and coding agents
+## 14. Rules for contributors and coding agents
 
 Before working:
 
@@ -724,7 +800,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 14. Git policy
+## 15. Git policy
 
 Use focused commits:
 
@@ -746,12 +822,13 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 15. Reference documents
+## 16. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
+- [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
 
 If documentation and implementation disagree, stop, verify the code and tests, and
 correct the documentation in the same commit as the implementation change.

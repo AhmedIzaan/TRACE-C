@@ -41,7 +41,7 @@ def _resolve(path_value: str, workspace: Path) -> Path:
     return (path if path.is_absolute() else workspace / path).resolve()
 
 
-def _hash_directory(path: Path) -> str:
+def hash_directory(path: Path) -> str:
     if not path.is_dir():
         raise FileNotFoundError(f"Expected model directory is missing: {path}")
     digest = hashlib.sha256()
@@ -60,7 +60,7 @@ def _hash_directory(path: Path) -> str:
 def model_artifact_hashes(model_cache: Path, config: PaddleOCRConfig) -> dict[str, str]:
     model_root = model_cache / "official_models"
     return {
-        model_name: _hash_directory(model_root / model_name)
+        model_name: hash_directory(model_root / model_name)
         for model_name in (
             config.text_detection_model_name,
             config.text_recognition_model_name,

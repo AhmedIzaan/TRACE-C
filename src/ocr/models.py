@@ -46,6 +46,10 @@ class OCRPageContext:
         if self.page_width_points <= 0 or self.page_height_points <= 0:
             raise ValueError("page dimensions must be positive")
 
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "OCRPageContext":
+        return cls(**payload)
+
 
 @dataclass(frozen=True)
 class OCRRegion:
@@ -92,8 +96,14 @@ class OCRToken:
     render_dpi: Optional[int] = None
     region_id: Optional[str] = None
     region_type: Optional[str] = None
+    region_polygon_pdf: Optional[Polygon] = None
     tile_id: Optional[str] = None
     line_id: Optional[str] = None
+    table_id: Optional[str] = None
+    table_row_index: Optional[int] = None
+    table_column_index: Optional[int] = None
+    table_row_span: Optional[int] = None
+    table_column_span: Optional[int] = None
 
     def __post_init__(self) -> None:
         if not self.token_id.strip():
@@ -116,16 +126,43 @@ class OCRToken:
             not self.model_name.strip() or not self.model_version.strip()
         ):
             raise ValueError("OCR model name and version cannot be empty")
-        if self.model_name is not None and (
-            not self.model_name.strip() or not self.model_version.strip()
-        ):
-            raise ValueError("OCR model name and version cannot be empty")
         if self.render_dpi is not None and self.render_dpi <= 0:
             raise ValueError("render_dpi must be positive")
         if self.orientation_degrees is not None and not math.isfinite(self.orientation_degrees):
             raise ValueError("orientation_degrees must be finite")
         if self.tile_id is not None and not self.tile_id.startswith("tile-"):
             raise ValueError("tile_id must use the tile- identifier prefix")
+        region_values = (self.region_id, self.region_type, self.region_polygon_pdf)
+        if (self.region_id is not None or self.region_polygon_pdf is not None) and not all(
+            value is not None for value in region_values
+        ):
+            raise ValueError(
+                "region_id, region_type, and region_polygon_pdf must be provided together"
+            )
+        if self.region_id is not None:
+            if not self.region_id.startswith("region-") or not self.region_type.strip():
+                raise ValueError("Invalid OCR region identity")
+            _validate_polygon(self.region_polygon_pdf)
+        table_values = (
+            self.table_id,
+            self.table_row_index,
+            self.table_column_index,
+            self.table_row_span,
+            self.table_column_span,
+        )
+        if any(value is not None for value in table_values) and not all(
+            value is not None for value in table_values
+        ):
+            raise ValueError("Table identity, coordinates, and spans must be provided together")
+        if self.table_id is not None:
+            if self.region_id is None or self.region_type != "TABLE_OR_SCHEDULE":
+                raise ValueError("Structured table tokens require a table region")
+            if not self.table_id.startswith("table-"):
+                raise ValueError("table_id must use the table- identifier prefix")
+            if self.table_row_index < 0 or self.table_column_index < 0:
+                raise ValueError("Table row and column indices cannot be negative")
+            if self.table_row_span <= 0 or self.table_column_span <= 0:
+                raise ValueError("Table row and column spans must be positive")
 
     @property
     def bbox_pdf(self) -> tuple[float, float, float, float]:
@@ -137,8 +174,28 @@ class OCRToken:
         payload = asdict(self)
         payload["source"] = self.source.value
         payload["polygon_pdf"] = [list(point) for point in self.polygon_pdf]
+        if self.region_polygon_pdf is not None:
+            payload["region_polygon_pdf"] = [
+                list(point) for point in self.region_polygon_pdf
+            ]
         payload["bbox_pdf"] = list(self.bbox_pdf)
         return payload
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> "OCRToken":
+        values = dict(payload)
+        values.pop("bbox_pdf", None)
+        values["source"] = OCRSource(values["source"])
+        values["polygon_pdf"] = tuple(
+            tuple(float(coordinate) for coordinate in point)
+            for point in values["polygon_pdf"]
+        )
+        if values.get("region_polygon_pdf") is not None:
+            values["region_polygon_pdf"] = tuple(
+                tuple(float(coordinate) for coordinate in point)
+                for point in values["region_polygon_pdf"]
+            )
+        return cls(**values)
 
 
 @dataclass(frozen=True)

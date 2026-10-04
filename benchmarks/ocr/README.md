@@ -124,3 +124,18 @@ projenv/bin/python -m src.ocr.run_tiled_paddleocr \
 Tiled output remains prediction data, not benchmark truth. Module 5's controlled
 mechanics tests must not be reported as real-document OCR accuracy, and Oaks remains
 untouched until the final holdout evaluation stage.
+
+Module 6 can add deterministic engineering-region provenance to Module 4 or Module 5
+page results without loading the table models:
+
+```bash
+projenv/bin/python -m src.ocr.run_region_processing \
+  --ocr-pages outputs/ocr_predictions/tiled_development/tiled_page_results.jsonl \
+  --output outputs/ocr_regions/development
+```
+
+Use `--enable-pp-structure` together with the matching Module 3 render manifest only
+when structured table-cell extraction is required. Region and table artifacts are
+predictions, not reference truth. Controlled PP-StructureV3-schema tests verify the
+conversion contract, but no real structural-table accuracy result is claimed yet.
+Oaks remains untouched until final holdout evaluation.
