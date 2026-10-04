@@ -1,0 +1,86 @@
+flowchart TD
+    pairInput["One geotechnical report + one structural report"]
+    folderFallback["Optional folder scan: classify PDFs and remove exact duplicates"]
+    confirmPair{"Exactly one report per role?"}
+    pairReview["Resolve missing or ambiguous reports"]
+    moduleOne{"M1 DONE: Is native PDF text reliable?"}
+    nativeText["Reuse native text and page locations"]
+    moduleThree["M3 DONE: Render 300/400 DPI with rotation, hashes and coordinate transforms"]
+    largeSheet{"Large drawing sheet?"}
+    moduleFour["M4 DONE: PaddleOCR text, polygons, scores and model provenance"]
+    moduleFive["M5 DONE: Overlapping tiles + PaddleOCR; restore page coordinates and merge duplicates"]
+    moduleSix["M6 DONE: Group notes, tables, title blocks and plan/detail text into regions"]
+    tableNeeded{"Table structure needed?"}
+    tableStructure["M6 OPTIONAL: PP-StructureV3 rows, columns, spans and cell polygons"]
+    tableReview["Required table not processed: flag for review and retain region"]
+    retainedRegions["Keep original readings and region provenance"]
+    secondaryNeeded{"M7 DONE: Low-confidence or high-value region?"}
+    secondaryRead["M7: docTR rereading; Tesseract fallback only after failure or no text"]
+    compareReadings{"Compare both readings by page location"}
+    keepReading["Exact agreement + sufficient confidence: KEEP_PRIMARY"]
+    reviewReading["Conflicting or low-confidence readings: REVIEW"]
+    abstainReading["Failed or empty reading: ABSTAIN"]
+    uncheckedReading["Unselected readings: UNCHECKED"]
+    moduleEight["M8 PLANNED: Connect native/OCR artifacts to page inventory and candidate retrieval"]
+    artifactOutputs["M8: Page inventory, tokens, review queue and run summary"]
+    moduleNine["M9 PLANNED: Extract values, units and engineering meaning with source token citations"]
+    evidenceGrounded{"Value and unit grounded in cited source?"}
+    normalizedEvidence["Grounded geotechnical and structural evidence"]
+    evidenceReview["Ambiguous or unsupported evidence: REVIEW or ABSTAIN"]
+    professionalReview["Compare overlapping topics; professionals review structural provisions against geotechnical recommendations"]
+    moduleTwo["M2 DONE: Real-document benchmark with automatic native controls and unscored OCR challenges"]
+    moduleTen["M10 PLANNED: Measure text, numeric/unit/symbol accuracy, coordinates, confidence, evidence quality and runtime"]
+    evaluationPolicy["Tune on San Gabriel development; freeze settings; evaluate Oaks holdout at the final stage"]
+    evaluationFeedback["Use measured results to improve settings and document remaining failures"]
+
+    pairInput --> confirmPair
+    folderFallback --> confirmPair
+    confirmPair -->|"Ambiguous"| pairReview
+    pairReview -->|"Confirmed pair"| confirmPair
+    confirmPair -->|"Confirmed"| moduleOne
+    moduleOne -->|"Yes"| nativeText
+    moduleOne -->|"No / incomplete"| moduleThree
+    moduleThree --> largeSheet
+    largeSheet -->|"No"| moduleFour
+    largeSheet -->|"Yes"| moduleFive
+    moduleFour --> moduleSix
+    moduleFive --> moduleSix
+    moduleSix --> tableNeeded
+    tableNeeded -->|"Yes, enabled"| tableStructure
+    tableNeeded -->|"No"| retainedRegions
+    tableNeeded -->|"Needed, disabled"| tableReview
+    tableReview --> retainedRegions
+    tableStructure --> retainedRegions
+    retainedRegions --> secondaryNeeded
+    secondaryNeeded -->|"Yes"| secondaryRead
+    secondaryNeeded -->|"No"| uncheckedReading
+    secondaryRead --> compareReadings
+    compareReadings -->|"High-confidence agreement"| keepReading
+    compareReadings -->|"Conflict / low score"| reviewReading
+    compareReadings -->|"Failure / no text"| abstainReading
+    nativeText -.-> moduleEight
+    keepReading -.-> moduleEight
+    reviewReading -.-> moduleEight
+    abstainReading -.-> moduleEight
+    uncheckedReading -.-> moduleEight
+    moduleEight -.-> artifactOutputs
+    artifactOutputs -.-> moduleNine
+    moduleNine -.-> evidenceGrounded
+    evidenceGrounded -.->|"Yes"| normalizedEvidence
+    evidenceGrounded -.->|"No / ambiguous"| evidenceReview
+    normalizedEvidence -.-> professionalReview
+    confirmPair -.->|"Evaluation corpus"| moduleTwo
+    moduleTwo -.-> moduleTen
+    moduleNine -.->|"Predictions to score"| moduleTen
+    moduleTen -.-> evaluationPolicy
+    evaluationPolicy -.-> evaluationFeedback
+    evaluationFeedback -.->|"Development tuning"| moduleOne
+
+    classDef done fill:#CDF4D3,stroke:#3E9B4B
+    classDef planned fill:#FFECBD,stroke:#C28B00
+    classDef review fill:#FFCDC2,stroke:#DC3009
+    classDef context fill:#C2E5FF,stroke:#007AD2
+    class moduleOne,moduleThree,moduleFour,moduleFive,moduleSix,tableStructure,secondaryNeeded,secondaryRead,compareReadings,moduleTwo done
+    class moduleEight,artifactOutputs,moduleNine,evidenceGrounded,normalizedEvidence,moduleTen,evaluationPolicy,evaluationFeedback planned
+    class pairReview,tableReview,reviewReading,abstainReading,evidenceReview review
+    class pairInput,folderFallback,confirmPair,nativeText,largeSheet,tableNeeded,retainedRegions,keepReading,uncheckedReading,professionalReview context

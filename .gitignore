@@ -100,6 +100,8 @@ temp/
 # Ignore PDFs by default so project datasets
 # are not accidentally committed
 *.pdf
+# Version the workflow poster, not source-document datasets.
+!docs/diagrams/ocr_engine_workflow.pdf
 
 # -------------------------
 # Databases / local storage

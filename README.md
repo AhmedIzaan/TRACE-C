@@ -35,6 +35,18 @@ The current development boundary is the end of Module 7. Do not implement later 
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
+## Complete OCR workflow diagram
+
+View the [complete workflow poster](docs/diagrams/ocr_engine_workflow.svg),
+[PNG image](docs/diagrams/ocr_engine_workflow.png), or
+[printable PDF](docs/diagrams/ocr_engine_workflow.pdf).
+It shows the two-report input, native-text bypass, Modules 1–10, uncertainty/review
+paths, traceable evidence handoff, and the parallel accuracy-evaluation loop.
+Green stages are implemented; amber stages (Modules 8–10) are planned, not runnable.
+See the [diagram guide and editable sources](docs/diagrams/README.md) for a plain-language
+walkthrough and instructions to regenerate it. Keep this diagram synchronized when
+the workflow or module status changes.
+
 ## Architecture and responsibility boundary
 
 The conceptual input layer contains only:
@@ -93,6 +105,7 @@ TRACE-C/
 ├── benchmarks/
 │   └── ocr/                           # Versioned Module 2 benchmark metadata
 ├── docs/
+│   ├── diagrams/                       # Workflow poster, guide, and editable sources
 │   └── instructions/
 │       ├── project_context.md
 │       ├── extraction_guidelines.md

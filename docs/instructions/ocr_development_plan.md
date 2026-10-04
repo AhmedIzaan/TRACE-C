@@ -41,6 +41,12 @@ polygon and independently reviewed.
 
 ## 4. Intended processing flow
 
+The [complete visual workflow](../diagrams/ocr_engine_workflow.svg) shows all ten
+modules, current implementation status, and the separate evaluation loop.
+The [diagram guide](../diagrams/README.md) explains the branches and provides
+editable sources. Modules 8–10 shown there are planned functionality, not implemented
+features. Update the diagram when module status or routing changes.
+
 ```text
 PDF ingestion and duplicate control
         |
