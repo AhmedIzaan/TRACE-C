@@ -7,6 +7,7 @@ import pymupdf
 from src.ocr.models import OCRPageContext, OCRPageStatus
 from src.ocr.paddle_backend import PaddleOCRBackend, PaddleOCRConfig
 from src.ocr.rendering import render_pdf_page
+from src.ocr.tiling import TileConfig, build_tiles
 
 
 class FakePredictor:
@@ -152,6 +153,52 @@ class PaddleOCRBackendTests(unittest.TestCase):
         changed = PaddleOCRConfig(text_det_box_thresh=0.7)
         self.assertEqual(first.config_id, second.config_id)
         self.assertNotEqual(first.config_id, changed.config_id)
+
+    def test_tile_polygon_is_translated_to_page_coordinates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            render = make_render(root)
+            tiled = build_tiles(
+                render.image_path,
+                render.metadata,
+                root / "tiles",
+                TileConfig(tile_width=180, tile_height=180, overlap_x=60, overlap_y=60),
+            )
+            tile = next(value for value in tiled.tiles if value.x > 0)
+            payload = valid_payload()
+            backend = PaddleOCRBackend(
+                predictor=FakePredictor(payload), package_version="3.7.0"
+            )
+            result = backend.process_tile(
+                tiled.image_path(tile),
+                render.metadata,
+                context(render),
+                tile_id=tile.tile_id,
+                tile_sha256=tile.image_sha256,
+                x=tile.x,
+                y=tile.y,
+                width=tile.width,
+                height=tile.height,
+                is_blank=False,
+            )
+            self.assertEqual(result.status, OCRPageStatus.SUCCEEDED)
+            self.assertEqual(result.tokens[0].tile_id, tile.tile_id)
+            expected_x = (tile.x + 30) / render.metadata.pixels_per_point_x
+            self.assertAlmostEqual(result.tokens[0].polygon_pdf[0][0], expected_x)
+            invalid = backend.process_tile(
+                tiled.image_path(tile),
+                render.metadata,
+                context(render),
+                tile_id=tile.tile_id,
+                tile_sha256=tile.image_sha256,
+                x=tile.x,
+                y=tile.y,
+                width=tile.width - 1,
+                height=tile.height,
+                is_blank=False,
+            )
+            self.assertEqual(invalid.status, OCRPageStatus.FAILED)
+            self.assertIn("dimensions do not match", invalid.processing_error)
 
 
 if __name__ == "__main__":

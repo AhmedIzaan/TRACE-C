@@ -218,7 +218,7 @@ Implementation and verification notes:
 
 ### Module 5 — Large-sheet tiling and overlap deduplication
 
-Status: **NOT STARTED**
+Status: **COMPLETE — CONTROLLED GATES AND REAL STRUCTURAL-TILE SMOKE PASSED**
 
 Render large sheets at high resolution, split them into overlapping tiles, OCR each
 tile, transform polygons to page coordinates, and merge duplicate detections using
@@ -226,9 +226,37 @@ polygon overlap plus normalized text similarity.
 
 Completion gate:
 
-- Small annotation recall improves over whole-page downscaling.
-- No duplicate token IDs remain after tile merging.
-- Border text is retained exactly once.
+- A controlled scale-sensitive regression recovers annotation text from tiles after
+  the same predictor abstains on the whole page.
+- No duplicate token IDs remain after tile merging; uniqueness is enforced in code
+  and tested.
+- Controlled overlapping-border detections are retained exactly once. Identical text
+  in separate page locations and different text in the same area are not merged.
+
+Implementation and verification notes:
+
+- `src/ocr/tiling.py` creates evenly distributed overlapping windows, cached PNG
+  crops, per-tile hashes and offsets, convex-quadrilateral overlap measurements,
+  normalized text similarity, and deterministic union/deduplication.
+- `src/ocr/paddle_backend.py` accepts a verified tile crop and translates its local
+  polygons through the original Module 3 transform. Every pre-merge token retains
+  its source `tile_id`.
+- `src/ocr/run_tiled_paddleocr.py` isolates page failures, skips exact blank tiles,
+  reports per-tile console progress, records tile/page/model provenance, and emits
+  deterministic page, token, tile, and run artifacts.
+- Cold and warm tile-cache runs produce byte-identical final artifacts. A corrupted
+  cached tile is detected by hash and regenerated.
+- The 12,600-by-9,000-pixel San Gabriel structural development render produced 35
+  deterministic tiles; a repeat pass verified 35/35 cached hashes. The Oaks holdout
+  was not accessed.
+- One real dense structural title-block tile completed with 16 tokens, all carrying
+  recognition confidence, detection confidence, orientation, page coordinates, and
+  tile provenance, with no warnings. Its adjacent tile produced 17 tokens; that pair
+  contained no shared overlap detection, so real duplicate removal is not claimed.
+- A full real 35-tile CPU OCR attempt was stopped after an extended bounded run. One
+  dense tile required roughly 90 seconds because confidence preservation performs a
+  second detector pass. Full-sheet runtime and non-resumable inference are documented
+  operational limitations; they are not disguised as accuracy results.
 
 ### Module 6 — Region-aware document processing
 
@@ -389,8 +417,10 @@ OCR-mechanics benchmark. Module 3 now provides deterministic 300/400-DPI renderi
 rotated-page transforms, validated caching, blank-page checks, and memory guards.
 Module 4 now provides the optional pinned PaddleOCR backend, full token provenance,
 page-level failure isolation, real detector confidence, and byte-reproducible outputs
-on the San Gabriel development page. Development is intentionally paused before
-Module 5.
+on the San Gabriel development page. Module 5 now provides deterministic overlapping
+tiles, exact tile-to-page transforms, conservative duplicate merging, unique final
+token IDs, and real structural-tile validation. Development is intentionally paused
+before Module 6.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

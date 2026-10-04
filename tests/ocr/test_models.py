@@ -86,6 +86,15 @@ class OCRModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             OCRToken(**values)
 
+    def test_tile_identifier_prefix_is_validated(self):
+        values = self.token().to_dict()
+        values.pop("bbox_pdf")
+        values["source"] = OCRSource.OCR
+        values["polygon_pdf"] = tuple(tuple(point) for point in values["polygon_pdf"])
+        values["tile_id"] = "invalid"
+        with self.assertRaisesRegex(ValueError, "tile- identifier"):
+            OCRToken(**values)
+
     def test_page_result_rejects_mismatched_token_provenance(self):
         token_values = self.token().to_dict()
         token_values.pop("bbox_pdf")

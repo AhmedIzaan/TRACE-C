@@ -7,6 +7,7 @@ import importlib.util
 import json
 import math
 import re
+import struct
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass
 from importlib.metadata import PackageNotFoundError, version
@@ -180,6 +181,14 @@ def _pixel_polygon(value: Any) -> tuple[tuple[float, float], ...]:
     return tuple(polygon)
 
 
+def _png_dimensions(path: Path) -> tuple[int, int]:
+    with path.open("rb") as source:
+        header = source.read(24)
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        raise ValueError("OCR tile must be a valid PNG image")
+    return struct.unpack(">II", header[16:24])
+
+
 def _polygon_key(polygon: tuple[tuple[float, float], ...]) -> tuple[tuple[float, float], ...]:
     return tuple((round(x, 3), round(y, 3)) for x, y in polygon)
 
@@ -291,13 +300,13 @@ class PaddleOCRBackend:
                     OCRPageStatus.REVIEW_REQUIRED,
                     warnings=("RENDER_NOT_USABLE",),
                 )
-            raw_results = list(self.predictor.predict(input=str(image_path)))
-            if len(raw_results) != 1:
-                raise ValueError(
-                    f"Expected one PaddleOCR result for one page, received {len(raw_results)}"
-                )
-            tokens = self._tokens_from_payload(
-                _plain_result(raw_results[0]), render, context, warnings
+            tokens = self._predict_tokens(
+                image_path,
+                render,
+                context,
+                warnings,
+                pixel_width=render.pixel_width,
+                pixel_height=render.pixel_height,
             )
             if not tokens:
                 warnings.append("NO_TEXT_RECOGNIZED")
@@ -315,6 +324,94 @@ class PaddleOCRBackend:
                 processing_error=f"{type(error).__name__}: {error}",
             )
 
+    def process_tile(
+        self,
+        image_path: Path,
+        render: RenderMetadata,
+        context: OCRPageContext,
+        *,
+        tile_id: str,
+        tile_sha256: str,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        is_blank: bool,
+    ) -> OCRPageResult:
+        """OCR one crop while preserving coordinates in the original page space."""
+        warnings: list[str] = []
+        try:
+            self._validate_tile_inputs(
+                image_path,
+                render,
+                context,
+                tile_id=tile_id,
+                tile_sha256=tile_sha256,
+                x=x,
+                y=y,
+                width=width,
+                height=height,
+            )
+            if is_blank:
+                return self._result(
+                    context,
+                    OCRPageStatus.REVIEW_REQUIRED,
+                    warnings=("BLANK_TILE",),
+                )
+            tokens = self._predict_tokens(
+                image_path,
+                render,
+                context,
+                warnings,
+                pixel_width=width,
+                pixel_height=height,
+                pixel_offset=(x, y),
+                tile_id=tile_id,
+            )
+            if not tokens:
+                warnings.append("NO_TEXT_RECOGNIZED")
+                status = OCRPageStatus.REVIEW_REQUIRED
+            elif warnings:
+                status = OCRPageStatus.PARTIAL
+            else:
+                status = OCRPageStatus.SUCCEEDED
+            return self._result(context, status, tokens=tokens, warnings=tuple(warnings))
+        except Exception as error:
+            return self._result(
+                context,
+                OCRPageStatus.FAILED,
+                warnings=tuple(warnings),
+                processing_error=f"{type(error).__name__}: {error}",
+            )
+
+    def _predict_tokens(
+        self,
+        image_path: Path,
+        render: RenderMetadata,
+        context: OCRPageContext,
+        warnings: list[str],
+        *,
+        pixel_width: int,
+        pixel_height: int,
+        pixel_offset: tuple[int, int] = (0, 0),
+        tile_id: str | None = None,
+    ) -> tuple[OCRToken, ...]:
+        raw_results = list(self.predictor.predict(input=str(image_path)))
+        if len(raw_results) != 1:
+            raise ValueError(
+                f"Expected one PaddleOCR result for one image, received {len(raw_results)}"
+            )
+        return self._tokens_from_payload(
+            _plain_result(raw_results[0]),
+            render,
+            context,
+            warnings,
+            pixel_width=pixel_width,
+            pixel_height=pixel_height,
+            pixel_offset=pixel_offset,
+            tile_id=tile_id,
+        )
+
     def _validate_inputs(
         self, image_path: Path, render: RenderMetadata, context: OCRPageContext
     ) -> None:
@@ -331,12 +428,51 @@ class PaddleOCRBackend:
         ):
             raise ValueError("OCR context dimensions do not match render metadata")
 
+    def _validate_tile_inputs(
+        self,
+        image_path: Path,
+        render: RenderMetadata,
+        context: OCRPageContext,
+        *,
+        tile_id: str,
+        tile_sha256: str,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+    ) -> None:
+        if not tile_id.startswith("tile-"):
+            raise ValueError("Invalid tile identifier")
+        if not image_path.is_file():
+            raise FileNotFoundError(f"Tile image is missing: {image_path}")
+        if sha256_file(image_path) != tile_sha256:
+            raise ValueError("Tile image hash does not match its metadata")
+        if x < 0 or y < 0 or width <= 0 or height <= 0:
+            raise ValueError("Invalid tile bounds")
+        if x + width > render.pixel_width or y + height > render.pixel_height:
+            raise ValueError("Tile bounds exceed the rendered page")
+        if _png_dimensions(image_path) != (width, height):
+            raise ValueError("Tile PNG dimensions do not match its metadata")
+        if context.page_number != render.page_number:
+            raise ValueError("OCR context page does not match render metadata")
+        if not math.isclose(
+            context.page_width_points, render.page_width_points, abs_tol=1e-3
+        ) or not math.isclose(
+            context.page_height_points, render.page_height_points, abs_tol=1e-3
+        ):
+            raise ValueError("OCR context dimensions do not match render metadata")
+
     def _tokens_from_payload(
         self,
         payload: Mapping[str, Any],
         render: RenderMetadata,
         context: OCRPageContext,
         warnings: list[str],
+        *,
+        pixel_width: int,
+        pixel_height: int,
+        pixel_offset: tuple[int, int] = (0, 0),
+        tile_id: str | None = None,
     ) -> tuple[OCRToken, ...]:
         texts = _as_list(payload.get("rec_texts"), "rec_texts")
         scores = _as_list(payload.get("rec_scores"), "rec_scores")
@@ -399,8 +535,8 @@ class PaddleOCRBackend:
                 pixel_polygon = _pixel_polygon(raw_polygon)
                 clipped = tuple(
                     (
-                        min(max(x, 0.0), float(render.pixel_width)),
-                        min(max(y, 0.0), float(render.pixel_height)),
+                        min(max(x, 0.0), float(pixel_width)),
+                        min(max(y, 0.0), float(pixel_height)),
                     )
                     for x, y in pixel_polygon
                 )
@@ -422,7 +558,10 @@ class PaddleOCRBackend:
                     if orientations[key]
                     else None
                 )
-                polygon_pdf = render.transform.pixel_to_pdf_polygon(clipped)
+                page_polygon = tuple(
+                    (x + pixel_offset[0], y + pixel_offset[1]) for x, y in clipped
+                )
+                polygon_pdf = render.transform.pixel_to_pdf_polygon(page_polygon)
                 token = OCRToken(
                     token_id=make_ocr_token_id(
                         document_id=context.document_id,
@@ -430,7 +569,8 @@ class PaddleOCRBackend:
                         text=text,
                         polygon_pdf=polygon_pdf,
                         engine=self.method,
-                        occurrence=index,
+                    occurrence=index,
+                    tile_id=tile_id,
                     ),
                     document_id=context.document_id,
                     document_name=context.document_name,
@@ -446,6 +586,7 @@ class PaddleOCRBackend:
                     detection_confidence=detection_confidence,
                     orientation_degrees=orientation,
                     render_dpi=render.dpi,
+                    tile_id=tile_id,
                     line_id=f"line-{index + 1}",
                 )
                 tokens.append(token)

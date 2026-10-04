@@ -124,6 +124,8 @@ class OCRToken:
             raise ValueError("render_dpi must be positive")
         if self.orientation_degrees is not None and not math.isfinite(self.orientation_degrees):
             raise ValueError("orientation_degrees must be finite")
+        if self.tile_id is not None and not self.tile_id.startswith("tile-"):
+            raise ValueError("tile_id must use the tile- identifier prefix")
 
     @property
     def bbox_pdf(self) -> tuple[float, float, float, float]:
@@ -195,6 +197,7 @@ def make_ocr_token_id(
     polygon_pdf: Polygon,
     engine: str,
     occurrence: int = 0,
+    tile_id: Optional[str] = None,
 ) -> str:
     """Build a deterministic ID after tile/engine detections have been resolved."""
     _validate_polygon(polygon_pdf)
@@ -204,15 +207,20 @@ def make_ocr_token_id(
     if not normalized_text:
         raise ValueError("text cannot be empty")
     stable_polygon = [[round(x, 3), round(y, 3)] for x, y in polygon_pdf]
+    identity = {
+        "document_id": document_id,
+        "page_number": page_number,
+        "text": normalized_text,
+        "polygon_pdf": stable_polygon,
+        "engine": engine,
+        "occurrence": occurrence,
+    }
+    if tile_id is not None:
+        if not tile_id.startswith("tile-"):
+            raise ValueError("tile_id must use the tile- identifier prefix")
+        identity["tile_id"] = tile_id
     canonical = json.dumps(
-        {
-            "document_id": document_id,
-            "page_number": page_number,
-            "text": normalized_text,
-            "polygon_pdf": stable_polygon,
-            "engine": engine,
-            "occurrence": occurrence,
-        },
+        identity,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),

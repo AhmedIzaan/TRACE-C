@@ -108,3 +108,19 @@ The page, token, and run artifacts record the exact input manifest, configuratio
 package versions, model names, and model-directory hashes. This makes the prediction
 run auditable; it does not by itself measure OCR accuracy. Do not tune against
 `HOLDOUT` renders or results.
+
+For a large development structural sheet, use Module 5 instead of whole-page OCR:
+
+```bash
+projenv/bin/python -m src.ocr.run_tiled_paddleocr \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --render-id render-... \
+  --workspace . \
+  --model-cache outputs/paddlex_cache \
+  --tile-cache outputs/ocr_tile_cache \
+  --output outputs/ocr_predictions/tiled_development
+```
+
+Tiled output remains prediction data, not benchmark truth. Module 5's controlled
+mechanics tests must not be reported as real-document OCR accuracy, and Oaks remains
+untouched until the final holdout evaluation stage.

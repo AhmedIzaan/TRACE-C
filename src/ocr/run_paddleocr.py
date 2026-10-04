@@ -69,7 +69,7 @@ def model_artifact_hashes(model_cache: Path, config: PaddleOCRConfig) -> dict[st
     }
 
 
-def _load_render(record: dict[str, Any], workspace: Path) -> tuple[Path, RenderMetadata]:
+def load_render(record: dict[str, Any], workspace: Path) -> tuple[Path, RenderMetadata]:
     image_path = _resolve(record["image_path"], workspace)
     metadata_path = _resolve(record["metadata_path"], workspace)
     payload = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -81,7 +81,7 @@ def _load_render(record: dict[str, Any], workspace: Path) -> tuple[Path, RenderM
     return image_path, metadata
 
 
-def _context(record: dict[str, Any], render: RenderMetadata) -> OCRPageContext:
+def context_from_render(record: dict[str, Any], render: RenderMetadata) -> OCRPageContext:
     source_pdf = str(record.get("source_pdf") or render.source_pdf)
     return OCRPageContext(
         document_id=str(
@@ -127,8 +127,8 @@ def run_render_manifest(
     results = []
     for record in sorted(records, key=lambda item: item["render_id"]):
         try:
-            image_path, render = _load_render(record, workspace)
-            context = _context(record, render)
+            image_path, render = load_render(record, workspace)
+            context = context_from_render(record, render)
             result = backend.process_page(image_path, render, context)
         except Exception as error:
             context = OCRPageContext(

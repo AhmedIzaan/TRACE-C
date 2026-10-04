@@ -26,9 +26,10 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 2: reproducible OCR-quality benchmark | Complete; strict readiness gate passes |
 | OCR Module 3: deterministic rendering/transforms | Complete and tested |
 | OCR Module 4: optional PaddleOCR primary backend | Complete and tested on a development page |
-| OCR Modules 5–10 | Not started |
+| OCR Module 5: large-sheet tiling and overlap deduplication | Complete and tested |
+| OCR Modules 6–10 | Not started |
 
-The current development boundary is the end of Module 4. Do not implement later OCR
+The current development boundary is the end of Module 5. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -83,7 +84,7 @@ The pipeline never silently chooses among multiple report versions or addenda.
 TRACE-C/
 ├── README.md
 ├── requirements.txt
-├── requirements-ocr.txt                # Optional, pinned Module 4 runtime
+├── requirements-ocr.txt                # Optional, pinned Modules 4–5 runtime
 ├── data/                              # Original datasets; ignored by Git
 ├── outputs/                           # Generated runs; ignored by Git
 ├── benchmarks/
@@ -111,7 +112,9 @@ TRACE-C/
 │   │   ├── rendering.py                  # Module 3 renderer and transforms
 │   │   ├── render_pages.py               # Direct-PDF/benchmark render CLI
 │   │   ├── paddle_backend.py             # Optional PaddleOCR adapter
-│   │   └── run_paddleocr.py              # Module 4 prediction CLI
+│   │   ├── run_paddleocr.py              # Module 4 prediction CLI
+│   │   ├── tiling.py                     # Module 5 tiling/deduplication
+│   │   └── run_tiled_paddleocr.py        # Module 5 large-sheet CLI
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -538,14 +541,64 @@ confidence; an unmatched score creates a warning and a `PARTIAL` page result.
 CPU oneDNN/MKLDNN is disabled by default because the pinned PaddlePaddle 3.3.1 runtime
 can fail in that path. Use `--enable-mkldnn` only after verifying it on the exact
 machine. Large structural sheets are slow and the whole-page detector is capped at a
-4,000-pixel side. Module 5 tiling is still required for reliable small-annotation
-recall; it has not been started.
+4,000-pixel side. Use Module 5 tiling for large drawings and small annotations.
 
 Module 4 passing means that prediction, provenance, failure isolation, and repeatability
 work. It does not establish perfect transcription, evidence extraction, comparison
 accuracy, or engineering compliance.
 
-## 10. Testing and verification
+## 10. OCR Module 5 large-sheet tiling
+
+Module 5 divides each verified Module 3 raster into deterministic overlapping tiles,
+runs Module 4 on each nonblank tile, translates every polygon back to the original
+page coordinates, and conservatively merges overlap duplicates. The default is
+2048-by-2048 pixels with 256-pixel overlap in both directions.
+
+Run tiled OCR on one or more development renders:
+
+```bash
+projenv/bin/python -m src.ocr.run_tiled_paddleocr \
+  --render-manifest outputs/ocr_renders/development_300/render_manifest.jsonl \
+  --render-id render-... \
+  --workspace . \
+  --device cpu \
+  --model-cache outputs/paddlex_cache \
+  --tile-cache outputs/ocr_tile_cache \
+  --output outputs/ocr_predictions/tiled_development
+```
+
+Omit `--render-id` only when every page in the manifest should be processed. The CLI
+prints each tile before inference so a long CPU run remains observable. Tile images
+and metadata are content-addressed and hash-validated on reuse.
+
+Each output directory contains:
+
+```text
+tiled_page_results.jsonl          # Merged page results and duplicate groups
+tiled_tokens.jsonl                # Final unique page-coordinate tokens
+tile_results.jsonl                # Per-tile status, bounds, hashes, and counts
+tiled_run.json                    # Frozen tile/OCR settings and model provenance
+```
+
+Two detections are merged only when normalized text similarity and quadrilateral
+overlap pass their configured thresholds. The higher-confidence source token is
+retained with its `tile_id`; duplicate source IDs remain recorded for audit. Final
+token IDs are regenerated deterministically and checked for uniqueness.
+
+On the 12,600-by-9,000-pixel San Gabriel structural development sheet, Module 5
+created 35 tiles and verified all 35 cache hashes. A real dense title-block tile
+completed with 16 tokens; every token retained detection confidence, orientation,
+page coordinates, and its source tile ID, with no warnings. An adjacent tile produced
+17 tokens but contained no shared overlap detection, so no real duplicate-removal
+claim is made from that pair. Controlled tests verify improved small-annotation recall
+and exactly-once border retention.
+
+CPU inference remains expensive because each tile uses recognition plus a separate
+detection-confidence pass. The attempted full 35-tile verification was deliberately
+stopped rather than reported as complete; on this machine one dense tile took roughly
+90 seconds. This is an operational limitation, not an OCR-accuracy result.
+
+## 11. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -570,7 +623,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 11. Common problems
+## 12. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -623,12 +676,20 @@ Leave MKLDNN disabled, which is the Module 4 default. Remove `--enable-mkldnn` a
 rerun the affected page; page-level failures are recorded without discarding other
 page results.
 
+### Tiled structural OCR is slow
+
+Use `--render-id` to select one development sheet and keep the default tile cache.
+Watch the per-tile progress messages. Do not reduce resolution or enlarge tiles merely
+to make a run finish faster; doing so can erase the small annotations tiling exists to
+preserve. Interrupted OCR inference is not currently resumable, although generated
+tile images are reused safely.
+
 ### Paths containing spaces fail
 
 Quote the complete path. Use tab-completion for the Oaks directory because its name
 ends with a space.
 
-## 12. Rules for contributors and coding agents
+## 13. Rules for contributors and coding agents
 
 Before working:
 
@@ -663,7 +724,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 13. Git policy
+## 14. Git policy
 
 Use focused commits:
 
@@ -685,7 +746,7 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 14. Reference documents
+## 15. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
