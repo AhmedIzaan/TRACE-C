@@ -44,7 +44,7 @@ polygon and independently reviewed.
 The [complete visual workflow](../diagrams/ocr_engine_workflow.svg) shows all ten
 modules, current implementation status, and the separate evaluation loop.
 The [diagram guide](../diagrams/README.md) explains the branches and provides
-editable sources. Modules 8–10 shown there are planned functionality, not implemented
+editable sources. Modules 9–10 shown there are planned functionality, not implemented
 features. Update the diagram when module status or routing changes.
 
 ```text
@@ -360,7 +360,21 @@ Implementation notes:
 
 ### Module 8 — Pipeline integration and OCR artifact outputs
 
-Status: **NOT STARTED**
+Status: **COMPLETE — CONTROLLED INTEGRATION GATES AND BOUNDED REAL PAIR RUN PASSED**
+
+Implementation approach (2026-10-05): opt-in integrated PaddleOCR processing on a
+confirmed pair, reusing Modules 3–7 rather than replacing them. Preserve the existing
+native-only and legacy Tesseract commands. Reliable native tokens carry null OCR
+confidence (embedded text has no measured OCR score), and all integrated geometry
+uses rotated-page PDF points. Keep primary and secondary hypotheses separate;
+review/abstain readings cannot supply comparison value hints. Protect benchmark
+holdout documents by source hash before rendering/inference. Bounded explicit page
+selection must record skipped OCR-required pages rather than implying completeness.
+Modules 9–10 and VLM reasoning remain out of scope.
+
+Real integration finding: native glyph boxes can cross a displayed page edge.
+Retain their original bounds in `native_unclipped_polygon_pdf`, clip only the
+visible polygon, and request token-level review; never discard the entire page.
 
 Integrate structured OCR results with the existing page inventory and candidate
 extractor. Produce dedicated outputs such as:
@@ -378,6 +392,40 @@ Completion gate:
 - Existing non-OCR runs remain compatible.
 - OCR evidence coordinates point back to the correct PDF location.
 - Partial failures do not corrupt completed outputs.
+
+Implementation and verification notes:
+
+- `src/ocr/integration.py` orchestrates a confirmed pair through native selection,
+  rendering, whole-page/tiled PaddleOCR, regions/tables and optional secondary checks.
+  `src/ocr/artifacts.py` exports common observations and baseline-rule candidates
+  with token/polygon citations. `--ocr-engine paddle` enables this in the existing
+  pair pipeline; native-only and legacy `--ocr` commands remain available.
+- Common tokens distinguish primary, secondary and unreliable native fragments.
+  Native confidence is null. No secondary hypothesis replaces primary text, table
+  cells retain rows/columns/spans, and review/abstain candidates expose no comparison
+  value hints. Comparison JSON preserves source-token citations and review states.
+- 27 controlled Module 8 tests cover lazy native bypass, shared provenance, all-page
+  inventory, rotation, source/hash validation, failed pages and dependencies, stage
+  failures, strict failure publication, disagreements, confidence, native clipping,
+  optional table cells, tile provenance, deterministic reruns, safe overwrites,
+  explicit selection and whole-document holdout protection. The full 163-test suite
+  passes. Strict benchmark readiness validation remains error/warning-free.
+- A real San Gabriel pair run (`outputs/module8_san_gabriel_final/`) inventories all
+  165 pages while forcing only geotechnical page 3 through primary and secondary OCR.
+  It exports 14,774 observations and 581 rule candidates. The selected page retains
+  110 primary tokens and 169 secondary words: 31 comparison groups KEEP_PRIMARY and
+  66 REVIEW. Other OCR-required pages 2 and 29 are explicitly not selected; native
+  edge labels on page 36 request review. Final page status is 161 SUCCEEDED and
+  four REVIEW_REQUIRED, with no failed pages and no hidden completeness claim.
+- Every exported token polygon was checked against its original displayed page;
+  candidate/review IDs resolve to actual observations; input/output SHA-256 values
+  match; and unresolved readings do not supply value hints. Optional dependencies
+  remain isolated and the installed combined runtime passes `pip check`.
+- The real run is bounded integration verification, not a whole-project OCR accuracy
+  result. Structural tiling and table integration have controlled gates; full-sheet
+  runtime, real table/Tesseract accuracy, threshold calibration and evidence metrics
+  remain later evaluation work. Oaks was not used for OCR. Interrupted inference
+  cannot resume, though render/tile/region caches can be reused safely.
 
 ### Module 9 — Grounded structural evidence extraction
 
@@ -490,8 +538,10 @@ tiles, exact tile-to-page transforms, conservative duplicate merging, unique fin
 token IDs, and real structural-tile validation. Module 6 now provides engineering-aware
 region routing, per-token region polygons, selective PP-StructureV3 table processing,
 and structured table-cell provenance. Module 7 now provides optional secondary OCR,
-spatial engine comparison, and explicit review/abstention decisions. Development is
-intentionally paused before Module 8 after the Module 7 verification gate.
+spatial engine comparison, and explicit review/abstention decisions. Module 8 joins
+the confirmed-pair workflow, preserves native/primary/secondary provenance, writes
+common OCR artifacts and cited rule candidates, and passes controlled and bounded
+real integration gates. Development stops at Module 8 until Module 9 is authorized.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

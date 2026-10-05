@@ -85,7 +85,7 @@ class OCRToken:
     page_number: int
     text: str
     polygon_pdf: Polygon
-    confidence: float
+    confidence: Optional[float]
     engine: str
     engine_version: str
     source: OCRSource
@@ -104,6 +104,7 @@ class OCRToken:
     table_column_index: Optional[int] = None
     table_row_span: Optional[int] = None
     table_column_span: Optional[int] = None
+    native_unclipped_polygon_pdf: Optional[Polygon] = None
 
     def __post_init__(self) -> None:
         if not self.token_id.strip():
@@ -115,7 +116,15 @@ class OCRToken:
         if not self.text.strip():
             raise ValueError("OCR token text cannot be empty")
         _validate_polygon(self.polygon_pdf)
-        _validate_confidence(self.confidence, "confidence")
+        if self.native_unclipped_polygon_pdf is not None:
+            if self.source != OCRSource.NATIVE_PDF_TEXT:
+                raise ValueError("Unclipped native geometry is only valid for native PDF text")
+            _validate_polygon(self.native_unclipped_polygon_pdf)
+        if self.confidence is None:
+            if self.source != OCRSource.NATIVE_PDF_TEXT:
+                raise ValueError("Only native PDF text may have no OCR confidence")
+        else:
+            _validate_confidence(self.confidence, "confidence")
         if self.detection_confidence is not None:
             _validate_confidence(self.detection_confidence, "detection_confidence")
         if not self.engine.strip() or not self.engine_version.strip():
@@ -178,6 +187,8 @@ class OCRToken:
             payload["region_polygon_pdf"] = [
                 list(point) for point in self.region_polygon_pdf
             ]
+        if self.native_unclipped_polygon_pdf is not None:
+            payload["native_unclipped_polygon_pdf"] = [list(point) for point in self.native_unclipped_polygon_pdf]
         payload["bbox_pdf"] = list(self.bbox_pdf)
         return payload
 
@@ -195,6 +206,9 @@ class OCRToken:
                 tuple(float(coordinate) for coordinate in point)
                 for point in values["region_polygon_pdf"]
             )
+        if values.get("native_unclipped_polygon_pdf") is not None:
+            values["native_unclipped_polygon_pdf"] = tuple(tuple(float(coordinate) for coordinate in point)
+                                                           for point in values["native_unclipped_polygon_pdf"])
         return cls(**values)
 
 

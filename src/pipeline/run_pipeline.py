@@ -13,6 +13,9 @@ from typing import Any, Optional
 
 from ..comparison.build_comparison_inventory import build_inventory, load_inputs, write_outputs
 from ..extraction.baseline_candidate_extractor import main as extractor_main
+from ..ocr.integration import IntegratedOCRConfig, run_pair_ocr
+from ..ocr.rendering import RenderConfig
+from ..ocr.selection import OCRSelectionPolicy
 from ..ingestion.document_pair import (
     DocumentPair,
     DocumentPairResolutionError,
@@ -145,17 +148,26 @@ def run_pipeline(
     native_text_threshold: int = 80,
     strict: bool = False,
     max_candidates_per_side: int = 20,
+    integrated_ocr: Optional[IntegratedOCRConfig] = None,
+    ocr_cache: Optional[Path] = None,
 ) -> dict[str, Any]:
     """Execute the pipeline for exactly one confirmed report pair."""
     output_dir = output_dir.resolve()
-    if project_dir is not None and output_dir == project_dir.resolve():
-        raise ValueError("Pipeline output directory cannot be the project input directory")
+    if project_dir is not None and (output_dir == project_dir.resolve() or output_dir in project_dir.resolve().parents):
+        raise ValueError("Pipeline output directory cannot be or contain the project input directory")
+    for source in (geotechnical_pdf, structural_pdf):
+        if source is not None and output_dir in source.resolve().parents:
+            raise ValueError("Pipeline output must not contain original input PDFs; choose a separate output")
     if separation_mode not in {"copy", "hardlink"}:
         raise ValueError("Pipeline separation mode must be copy or hardlink")
     if native_text_threshold < 0:
         raise ValueError("Native text threshold must be non-negative")
     if max_candidates_per_side <= 0:
         raise ValueError("Maximum candidates per side must be positive")
+    if ocr and integrated_ocr is not None:
+        raise ValueError("Choose legacy --ocr or --ocr-engine paddle, not both")
+    if integrated_ocr is None and (output_dir / "ocr_stages").exists():
+        raise ValueError("Use a fresh output directory when switching away from integrated OCR")
     if output_dir.exists() and any(output_dir.iterdir()) and not overwrite:
         raise FileExistsError(
             "Output directory is not empty; use --overwrite to replace generated "
@@ -190,10 +202,18 @@ def run_pipeline(
             extractor_args.extend(["--tessdata", str(tessdata)])
     if strict:
         extractor_args.append("--strict")
-    extractor_status = extractor_main(extractor_args)
-    if extractor_status != 0:
-        raise RuntimeError(
-            f"Baseline candidate extraction failed with status {extractor_status}"
+    ocr_summary = None
+    if integrated_ocr is None:
+        extractor_status = extractor_main(extractor_args)
+        if extractor_status != 0:
+            raise RuntimeError(
+                f"Baseline candidate extraction failed with status {extractor_status}"
+            )
+    else:
+        ocr_summary = run_pair_ocr(
+            pair, output_dir, workspace=Path.cwd(), config=integrated_ocr,
+            cache_root=ocr_cache or Path("outputs/ocr_engine_cache"),
+            overwrite=overwrite, progress=True,
         )
 
     page_inventory = output_dir / "page_inventory.csv"
@@ -226,10 +246,11 @@ def run_pipeline(
         ),
         "settings": {
             "separation_mode": separation_mode,
-            "ocr_enabled": ocr,
-            "ocr_language": ocr_language if ocr else None,
-            "ocr_dpi": ocr_dpi if ocr else None,
-            "native_text_threshold": native_text_threshold,
+            "ocr_enabled": ocr or integrated_ocr is not None,
+            "ocr_engine": "paddle" if integrated_ocr is not None else "legacy_tesseract" if ocr else None,
+            "ocr_language": integrated_ocr.language if integrated_ocr else ocr_language if ocr else None,
+            "ocr_dpi": integrated_ocr.render.dpi if integrated_ocr else ocr_dpi if ocr else None,
+            "native_text_threshold": integrated_ocr.selection.min_native_text_chars if integrated_ocr else native_text_threshold,
             "strict": strict,
             "max_candidates_per_side": max_candidates_per_side,
             "overrides_file": (
@@ -262,7 +283,15 @@ def run_pipeline(
             "status_counts": dict(sorted(status_counts.items())),
         },
     }
+    if ocr_summary is not None:
+        summary["ocr"] = {
+            "run_summary": str(output_dir / "ocr_run_summary.json"),
+            "page_count": ocr_summary["page_count"], "token_count": ocr_summary["token_count"],
+            "review_count": ocr_summary["review_count"], "status_counts": ocr_summary["status_counts"],
+        }
     _atomic_json(output_dir / "pipeline_summary.json", summary)
+    if strict and ocr_summary is not None and ocr_summary["status_counts"].get("FAILED", 0):
+        raise RuntimeError("Integrated OCR has failed pages; completed artifacts and summary were preserved")
     return summary
 
 
@@ -317,6 +346,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ocr-language", default="eng")
     parser.add_argument("--ocr-dpi", type=int, default=300)
     parser.add_argument("--tessdata", type=Path)
+    parser.add_argument("--ocr-engine", choices=("paddle",), help="Opt-in integrated Modules 3–8; separate from legacy --ocr")
+    parser.add_argument("--ocr-secondary", choices=("doctr", "tesseract", "none"), default="doctr")
+    parser.add_argument("--ocr-tables", action="store_true", help="Enable optional PP-StructureV3 for routed tables")
+    parser.add_argument("--ocr-tesseract-fallback", action="store_true")
+    parser.add_argument("--ocr-page", action="append", default=[], help="Bound/force OCR to role:N, e.g. geotechnical:14; repeatable")
+    parser.add_argument("--ocr-cache", type=Path, default=Path("outputs/ocr_engine_cache"))
+    parser.add_argument("--ocr-paddle-cache", type=Path, default=Path("outputs/paddlex_cache"))
+    parser.add_argument("--ocr-doctr-cache", type=Path, default=Path("outputs/doctr_cache"))
+    parser.add_argument("--ocr-max-pixels", type=int, default=160_000_000)
+    parser.add_argument("--ocr-max-crop-pixels", type=int, default=16_000_000)
+    parser.add_argument("--ocr-allow-holdout", action="store_true", help="Final evaluation only; do not use for development")
     parser.add_argument("--native-text-threshold", type=int, default=80)
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--max-candidates-per-side", type=int, default=20)
@@ -326,6 +366,18 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if not args.ocr_engine and (args.ocr_page or args.ocr_tables or args.ocr_tesseract_fallback or args.ocr_allow_holdout):
+            raise ValueError("Integrated OCR options require --ocr-engine paddle")
+        integrated_config = IntegratedOCRConfig(
+            render=RenderConfig(dpi=args.ocr_dpi, max_pixel_count=args.ocr_max_pixels),
+            selection=OCRSelectionPolicy(min_native_text_chars=args.native_text_threshold),
+            secondary=args.ocr_secondary, enable_tables=args.ocr_tables,
+            tesseract_fallback=args.ocr_tesseract_fallback, language=args.ocr_language,
+            tessdata=str(args.tessdata.resolve()) if args.tessdata else None,
+            selected_pages=tuple(args.ocr_page), allow_holdout=args.ocr_allow_holdout,
+            max_crop_pixels=args.ocr_max_crop_pixels,
+            paddle_cache=str(args.ocr_paddle_cache), doctr_cache=str(args.ocr_doctr_cache),
+        ) if args.ocr_engine else None
         summary = run_pipeline(
             args.input,
             args.output,
@@ -342,6 +394,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             native_text_threshold=args.native_text_threshold,
             strict=args.strict,
             max_candidates_per_side=args.max_candidates_per_side,
+            integrated_ocr=integrated_config, ocr_cache=args.ocr_cache,
         )
     except (
         DocumentPairResolutionError,

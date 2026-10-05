@@ -3,7 +3,7 @@
 Open the [SVG poster](ocr_engine_workflow.svg) for zoomable text,
 [PNG image](ocr_engine_workflow.png) for sharing, or
 [PDF](ocr_engine_workflow.pdf) for printing. Each contains the complete workflow
-on one page. The status snapshot is the end of Module 7, 4 October 2026.
+on one page. The status snapshot is Module 8, 5 October 2026.
 
 ![Complete OCR workflow, with implemented and planned modules](ocr_engine_workflow.svg)
 
@@ -25,8 +25,8 @@ track, not as additional steps that must run on every input page.
    Matching, sufficiently confident readings retain the primary OCR hypothesis.
    Conflicts or low scores request review; failed/empty readings abstain.
    Unselected regions remain explicitly unchecked.
-5. Planned Module 8 joins these currently separate stages and exports uniform,
-   traceable OCR artifacts. Planned Module 9 interprets engineering values and
+5. Module 8 joins these stages through opt-in `--ocr-engine paddle` and exports
+   uniform, traceable OCR artifacts. Planned Module 9 interprets engineering values and
    units only when the cited source supports them. Unsupported or ambiguous
    evidence goes to review or abstention.
 6. Working professionals can compare overlapping structural provisions against
@@ -46,7 +46,7 @@ track, not as additional steps that must run on every input page.
 | 5 | Large-sheet overlap tiling, original-coordinate recovery and border deduplication | Implemented |
 | 6 | Region grouping/routing and optional PP-StructureV3 table structure | Implemented |
 | 7 | Selective independent OCR, spatial alignment and keep/review/abstain decisions | Implemented |
-| 8 | Integrate native/OCR paths with inventory and candidate retrieval; export page inventory, tokens, review queue and run summary without corrupting successful partial results | Planned |
+| 8 | Integrate native/OCR paths with inventory and candidate retrieval; export page inventory, tokens, review queue and run summary without corrupting successful partial results | Implemented |
 | 9 | Extract and normalize grounded engineering evidence; validate exact values/units, source-token citations and a common geotechnical/structural schema | Planned |
 | 10 | Measure text/polygon, numeric/unit/symbol and evidence accuracy; calibrate confidence/abstention; compare backends, document failures and harden runtime | Planned |
 

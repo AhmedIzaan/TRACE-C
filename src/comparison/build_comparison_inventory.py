@@ -202,6 +202,8 @@ def _matches_selector(candidate: dict[str, Any], selector: SideSelector) -> bool
 
 
 def _candidate_values(candidate: dict[str, Any], units: tuple[Optional[str], ...]) -> list[dict[str, Any]]:
+    if candidate.get("ocr_review_action") in {"REVIEW", "ABSTAIN"}:
+        return []
     if not units:
         return []
     source = str(candidate.get("source_text") or "").replace(",", "").casefold()
@@ -216,7 +218,7 @@ def _candidate_values(candidate: dict[str, Any], units: tuple[Optional[str], ...
 
 
 def _candidate_summary(candidate: dict[str, Any], units: tuple[Optional[str], ...]) -> dict[str, Any]:
-    return {
+    summary = {
         "candidate_id": candidate.get("candidate_id"),
         "document_name": candidate.get("document_name"),
         "page_number": candidate.get("page_number"),
@@ -224,12 +226,17 @@ def _candidate_summary(candidate: dict[str, Any], units: tuple[Optional[str], ..
         "evidence_type": candidate.get("evidence_type"),
         "candidate_quality": candidate.get("candidate_quality"),
         "compatible_values": _candidate_values(candidate, units),
-        "all_extracted_values": candidate.get("extracted_values", []),
+        "all_extracted_values": [] if candidate.get("ocr_review_action") in {"REVIEW", "ABSTAIN"} else candidate.get("extracted_values", []),
         "source_text": candidate.get("source_text"),
         "bbox": candidate.get("bbox"),
         "context_bbox": candidate.get("context_bbox", candidate.get("bbox")),
         "extraction_method": candidate.get("extraction_method"),
     }
+    for key in ("source_token_ids", "source_polygons_pdf", "document_sha256", "source_path",
+                "coordinate_frame", "ocr_review_action", "requires_semantic_validation"):
+        if key in candidate:
+            summary[key] = candidate[key]
+    return summary
 
 
 def _status(

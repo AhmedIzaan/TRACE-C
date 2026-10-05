@@ -29,9 +29,10 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 5: large-sheet tiling and overlap deduplication | Complete and tested |
 | OCR Module 6: region-aware routing and structured tables | Complete; controlled table gate and real region smoke pass |
 | OCR Module 7: secondary OCR and disagreement handling | Complete; controlled safety tests and real docTR region checks pass |
-| OCR Modules 8–10 | Not started |
+| OCR Module 8: integrated pair workflow and OCR artifacts | Complete; controlled integration gates and bounded real pair run pass |
+| OCR Modules 9–10 | Not started |
 
-The current development boundary is the end of Module 7. Do not implement later OCR
+The current development boundary is the end of Module 8. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -42,7 +43,7 @@ View the [complete workflow poster](docs/diagrams/ocr_engine_workflow.svg),
 [printable PDF](docs/diagrams/ocr_engine_workflow.pdf).
 It shows the two-report input, native-text bypass, Modules 1–10, uncertainty/review
 paths, traceable evidence handoff, and the parallel accuracy-evaluation loop.
-Green stages are implemented; amber stages (Modules 8–10) are planned, not runnable.
+Green stages are implemented; amber stages (Modules 9–10) are planned, not runnable.
 See the [diagram guide and editable sources](docs/diagrams/README.md) for a plain-language
 walkthrough and instructions to regenerate it. Keep this diagram synchronized when
 the workflow or module status changes.
@@ -138,7 +139,9 @@ TRACE-C/
 │   │   ├── doctr_backend.py              # Optional lazy docTR backend
 │   │   ├── tesseract_backend.py          # Optional TSV fallback/control
 │   │   ├── disagreement.py               # Spatial alignment and review decisions
-│   │   └── run_secondary_ocr.py           # Module 7 CLI
+│   │   ├── run_secondary_ocr.py           # Module 7 CLI
+│   │   ├── artifacts.py                   # Common token artifacts and cited rule candidates
+│   │   └── integration.py                 # Module 8 confirmed-pair orchestrator
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -166,7 +169,7 @@ Linux/macOS commands use `projenv/bin/python`. On Windows, use
 
 ### Optional Tesseract
 
-The current `--ocr` switch uses a legacy selective Tesseract fallback through
+The legacy `--ocr` switch uses a selective Tesseract fallback through
 PyMuPDF. Tesseract is a system dependency and is not installed by
 `requirements.txt`.
 
@@ -280,6 +283,13 @@ Useful options:
 | `--max-candidates-per-side 20` | Limit references per comparison side |
 | `--strict` | Stop on unreadable PDF/page failures |
 | `--ocr` | Enable the current Tesseract fallback |
+| `--ocr-engine paddle` | Run the integrated Modules 3–8 workflow (separate from legacy `--ocr`) |
+| `--ocr-secondary doctr` | Selective secondary engine; `doctr` is the integrated default, with `tesseract` or `none` alternatives |
+| `--ocr-tables` | Enable optional PP-StructureV3 table cells |
+| `--ocr-page ROLE:N` | Force and bound OCR to explicit 1-based pages; repeatable; omitted OCR-required pages go to review |
+| `--ocr-cache PATH` | Render/tile/region cache; default `outputs/ocr_engine_cache` |
+| `--ocr-paddle-cache PATH` | Primary/table models; default `outputs/paddlex_cache` |
+| `--ocr-doctr-cache PATH` | Secondary models; default `outputs/doctr_cache` |
 | `--ocr-language eng` | Tesseract language |
 | `--ocr-dpi 300` | Tesseract render DPI |
 | `--tessdata PATH` | Tesseract trained-data directory |
@@ -708,8 +718,8 @@ manifest. It selectively rereads regions containing low-confidence text, critica
 numbers/units/symbols, possible site/soil classification codes, engineering criteria,
 or schedules. Ordinary confident prose stays `UNCHECKED`; the secondary engine is
 not loaded when no region is selected.
-This is a standalone OCR stage. Integration into the baseline extractor and full
-pair pipeline is reserved for Module 8.
+This remains usable as a standalone OCR stage. Module 8 also invokes it from the
+confirmed-pair pipeline when `--ocr-engine paddle` is enabled.
 
 Run secondary OCR after Modules 4/5 and 6:
 
@@ -789,7 +799,136 @@ conversion and fallback behavior are verified with controlled tests; its system
 executable was unavailable for a real Tesseract run on this machine. Oaks was not used
 for secondary inference.
 
-## 13. Testing and verification
+## 13. OCR Module 8 integrated workflow
+
+Module 8 joins reliable native text and Modules 3–7 for the confirmed report pair.
+It reuses the baseline concept/value rules for candidate retrieval and the existing
+comparison inventory. It does not implement Module 9 semantic extraction, VLM
+reasoning, engineering validation or Module 10 accuracy calibration.
+
+First install the optional primary and secondary runtimes described in Section 1.
+The recommended integrated command is:
+
+```bash
+projenv/bin/python -m src.pipeline.run_pipeline \
+  --geotechnical "data/my_project/geotechnical_report.pdf" \
+  --structural "data/my_project/structural_report.pdf" \
+  --project-id my_project \
+  --output outputs/my_project_ocr \
+  --ocr-engine paddle
+```
+
+The folder-classification fallback accepts the same integrated flags once it resolves
+exactly one document per role. Do not combine `--ocr-engine paddle` with legacy `--ocr`.
+Omitting both retains the original native-only extraction behavior and baseline
+CSV/candidate schema.
+
+Processing order:
+
+1. Confirm original source hashes and authoritative document roles.
+2. Assess native text per page using Module 1. Reliable embedded text skips rendering
+   and optional model initialization. Its tokens have `confidence: null`; an OCR
+   confidence score cannot be invented for native text.
+3. Render selected unreliable pages at 300/400 DPI with Module 3. Sheets whose longest
+   displayed side is at least 1,440 PDF points use Module 5 tiling; other pages use
+   Module 4 whole-page OCR. Actual scores, engine/model identity and geometry survive.
+4. Run Module 6 region grouping, optional tables, and Module 7 independent readings.
+5. Export common observations and rule-based candidates with source token IDs; feed
+   those candidates into the existing comparison inventory.
+
+For a bounded real development check:
+
+```bash
+projenv/bin/python -m src.pipeline.run_pipeline \
+  --geotechnical "data/san_gabriel/Specs/EXHIBIT D SGRCG-geotech-rpt.pdf" \
+  --structural "data/san_gabriel/Plans/EXHIBIT B 2026-May-06_SGRCG Compiled Bid Dwgs.pdf" \
+  --project-id san_gabriel \
+  --output outputs/module8_san_gabriel_check \
+  --ocr-engine paddle \
+  --ocr-page geotechnical:3
+```
+
+An explicit `--ocr-page` both forces that page (including a reliable native control)
+and restricts expensive OCR to selected pages. Other reliable pages still use native
+text; other OCR-required pages are `OCR_PAGE_NOT_SELECTED`, not successful OCR.
+Repeat the flag for more pages. Omit it for automatic processing of every eligible
+page. Full structural sheets can be very slow on CPU: one sheet can require dozens
+of tiles and selective secondary regions. A bounded check is not a full-project run.
+
+Optional settings:
+
+- `--ocr-secondary none`: primary/region-only run; readings remain `UNCHECKED`,
+  and low-confidence tokens still go to review.
+- `--ocr-secondary tesseract`: use the installed Tesseract control instead of docTR.
+- `--ocr-tesseract-fallback`: retry docTR failures/empty readings with Tesseract;
+  never retry a successful conflict merely to find a preferred value.
+- `--ocr-tables`: process routed schedules/tables with PP-StructureV3. Unstructured
+  table readings stay reviewable even when table-cell hypotheses also exist.
+- `--ocr-max-pixels` / `--ocr-max-crop-pixels`: explicit allocation guards; no silent
+  downscaling. Defaults are 160 million page pixels and 16 million crop pixels.
+- `--ocr-allow-holdout`: final evaluation only. Known holdout source hashes are
+  protected across the whole document before rendering or inference, even if the
+  file is renamed. Protection uses the repository benchmark manifest; new projects
+  are not automatically designated holdout. Do not use this flag during development.
+
+Integrated output adds these files beside the compatible baseline outputs:
+
+```text
+ocr_page_inventory.csv          # Page selection, source hash, status and warnings
+ocr_tokens.jsonl                # Native + primary + secondary observed hypotheses
+ocr_review_queue.jsonl          # Page/token/reading failures and disagreements
+ocr_run_summary.json            # Frozen settings, counts, models and artifact hashes
+ocr_stages/
+├── render_manifest.jsonl
+├── primary_page_results.jsonl
+├── page_runs/                  # Page results, tile results and duplicate audit
+├── regions/                    # Module 6 regions, token and table-cell artifacts
+└── secondary/                  # Module 7 artifacts, when enabled and applicable
+```
+
+Coordinates consistently use `ROTATED_PAGE_POINTS`, including native PDF blocks on
+rotated sheets. Native glyph boxes can extend beyond a page edge: the visible polygon
+is clipped to the page, `native_unclipped_polygon_pdf` preserves the original bounds,
+and affected tokens request review rather than failing or losing the whole page.
+Tokens retain original source paths, SHA-256, role, document/page,
+engine/model, polygon, and available region/tile/table identity. `hypothesis_role`
+distinguishes `PRIMARY`, `SECONDARY`, and unreliable `NATIVE_FALLBACK` fragments.
+Fallback native fragments are inspectable but are not fed into value retrieval.
+Secondary hypotheses do not replace primary text or invent table rows/columns.
+
+Candidates remain `CANDIDATE` with `requires_semantic_validation: true`, including
+`KEEP_PRIMARY` OCR agreement. `REVIEW`/`ABSTAIN` candidates retain text and citations
+but expose no `extracted_values` to the comparison inventory. High-confidence
+`UNCHECKED` readings may supply provisional rule value hints; this is not independent
+confirmation. Unprocessed tables and low-confidence unchecked tokens cannot supply
+value hints. Comparison JSON preserves token IDs, polygons and review actions.
+
+Read `ocr_run_summary.json` first, then the review queue and page inventory. Inspect
+Module 7 attempts and both readings before trusting numerical text. `needs_ocr` stays
+true for failed, partial or review-required OCR pages; character count alone cannot
+clear an unresolved failure. Successful files are atomically written even when other
+pages/regions fail. `--strict` returns failure for failed pages after preserving
+completed artifacts, comparisons and summaries. Review/partial status must still be
+inspected separately. Interrupted inference is not resumable; cached raster/tile
+images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
+fresh output when switching from integrated OCR back to the legacy/native path.
+
+Verification: the full suite passes **163 tests**, including 27 controlled Module 8
+tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
+165 page records, 14,774 observations and 581 rule candidates. One forced development
+page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
+retained primary OCR and 66 requested review. Two other OCR-required pages were
+explicitly skipped, and page-edge native labels remained reviewable without losing
+their page. There were no failed pages. All token/candidate/review citations, visible
+page bounds, original-source hashes and exported artifact hashes were checked.
+The benchmark readiness gate also passes with no errors or warnings. These results
+verify integration and traceability, not transcription/evidence accuracy or complete
+structural-sheet OCR. Real structured-table and Tesseract accuracy remain unevaluated.
+
+Detailed verification status and real-run limits are recorded in the OCR development plan.
+Oaks remains untouched by development OCR. Modules 9–10 are intentionally not started.
+
+## 14. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -814,7 +953,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 14. Common problems
+## 15. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -837,7 +976,9 @@ may be replaced.
 
 ### `needs_ocr: true` but `ocr_applied: false`
 
-Expected without `--ocr`. It records the need without manufacturing text.
+Expected without either OCR mode. In integrated mode, inspect `ocr_status`, warnings
+and the review queue: the page may be skipped, protected, blank or failed. A partial
+or disputed reading can retain `needs_ocr: true` even when OCR produced text.
 
 ### Module 2 validation fails on a polygon or rotation
 
@@ -911,7 +1052,7 @@ Inspect `selection_reasons` and `skip_reason` in `secondary_region_results.jsonl
 Normally skipped regions stay `UNCHECKED`. Use explicit `--region-id` values for a
 bounded diagnostic check. Holdout skip protection is deliberate.
 
-## 15. Rules for contributors and coding agents
+## 16. Rules for contributors and coding agents
 
 Before working:
 
@@ -946,7 +1087,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 16. Git policy
+## 17. Git policy
 
 Use focused commits:
 
@@ -968,7 +1109,7 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 17. Reference documents
+## 18. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)

@@ -40,9 +40,9 @@ def main() -> None:
         "read by PaddleOCR, and grouped into regions with optional table structure. "
         "docTR rereads low-confidence or high-value regions; failures can use Tesseract. "
         "Agreement retains primary readings; conflicts and low scores request review; "
-        "failures abstain. Planned Module 8 integrates artifacts, Module 9 extracts grounded "
+        "failures abstain. Implemented Module 8 integrates artifacts, planned Module 9 extracts grounded "
         "evidence, and Module 10 evaluates accuracy and calibrates settings using the "
-        "Module 2 benchmark. Green modules 1–7 are implemented; amber modules 8–10 are planned."
+        "Module 2 benchmark. Green modules 1–8 are implemented; amber modules 9–10 are planned."
     )
     defs = ET.SubElement(svg, tag("defs"))
     for name, color in (("arrow", "#526276"), ("evalArrow", "#AC7310")):
@@ -112,8 +112,8 @@ def main() -> None:
     # Heading and legend: status appears in words as well as color.
     text(nodes, 60, 64, "TRACE-C · COMPLETE OCR ENGINE WORKFLOW", 36, "#17344E", "700")
     text(nodes, 60, 103, "Read the main path from top to bottom. The right column evaluates and improves it.", 24)
-    text(nodes, 60, 140, "Status: end of Module 7 · 04 October 2026 · final integration and evidence stages are still planned", 20, "#5C6B7C")
-    for x, kind, label in ((60, "done", "IMPLEMENTED: M1–M7"), (620, "planned", "PLANNED: M8–M10"),
+    text(nodes, 60, 140, "Status: Module 8 · 05 October 2026 · evidence extraction and final accuracy evaluation are still planned", 20, "#5C6B7C")
+    for x, kind, label in ((60, "done", "IMPLEMENTED: M1–M8"), (620, "planned", "PLANNED: M9–M10"),
                            (1110, "review", "REVIEW / ABSTAIN"), (1560, "context", "INPUT / HANDOFF")):
         fill, stroke = PALETTE[kind]
         ET.SubElement(nodes, tag("rect"), {"x": str(x), "y": "166", "width": "20", "height": "20",
@@ -164,16 +164,16 @@ def main() -> None:
     edge([(825, 2040), (880, 2040), (880, 2110)], "Conflict / low score", (705, 2081))
     edge([(1000, 1990), (1190, 1990), (1190, 2110)], "Failure / no text", (1090, 1974))
 
-    box("moduleEight", 60, 2360, 1270, 153, "M8 · PLANNED — JOIN THE FULL PIPELINE AND EXPORT OCR ARTIFACTS", [
+    box("moduleEight", 60, 2360, 1270, 153, "M8 · INTEGRATED PAIR PIPELINE AND TRACEABLE OCR ARTIFACTS", [
         "Connect native and OCR results to page inventory and existing candidate retrieval; preserve source methods",
         "Export ocr_page_inventory.csv, ocr_tokens.jsonl, ocr_review_queue.jsonl and ocr_run_summary.json",
         "Carry checked / unchecked / review / abstain status; keep successful work when another region fails",
-    ], "planned", 20)
+    ], "done", 20)
     # Native and unchecked paths bypass only work they do not require.
-    edge([(215, 900), (215, 2360)], "Native text", (78, 2295), planned=True)
-    edge([(1330, 1800), (1365, 1800), (1365, 2320), (1230, 2320), (1230, 2360)], planned=True)
+    edge([(215, 900), (215, 2360)], "Native text", (78, 2295))
+    edge([(1330, 1800), (1365, 1800), (1365, 2320), (1230, 2320), (1230, 2360)])
     for x in (565, 880, 1190):
-        edge([(x, 2272), (x, 2360)], planned=True)
+        edge([(x, 2272), (x, 2360)])
     box("moduleNine", 60, 2570, 1270, 167, "M9 · PLANNED — EXTRACT AND VALIDATE GROUNDED ENGINEERING EVIDENCE", [
         "Retrieve candidates, interpret values/units, and cite source token IDs, page polygons and sheet/detail references",
         "Bearing, footing dimensions/elevations, compaction, site class/seismic data, concrete, reinforcement and slab notes",
@@ -213,10 +213,10 @@ def main() -> None:
         "Input/configuration/model hashes", "Visible errors, uncertainty and review",
     ], "context", 20)
     box("scope", 1445, 2210, 485, 285, "HOW TO READ THE STATUS", [
-        "M1–M7 code is implemented", "Real checks are bounded smoke tests",
+        "M1–M8 code is implemented", "Real checks are bounded smoke tests",
         "Table and Tesseract paths also have", "controlled conversion/fallback tests",
-        "M8–M10 are future functionality", "Existing stages run separately today",
-        "Automatic full integration awaits M8",
+        "M9–M10 are future functionality", "M8 joins stages with an opt-in flag",
+        "Full-corpus accuracy is not yet proven",
     ], "context", 20)
     text(nodes, 60, 2940, "OCR observes text. Evidence extraction interprets it. Working professionals perform the engineering cross-check.", 23, "#17344E", "700")
 
