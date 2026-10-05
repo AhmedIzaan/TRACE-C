@@ -23,7 +23,7 @@ flowchart TD
     uncheckedReading["Unselected readings: UNCHECKED"]
     moduleEight["M8 DONE: Connect native/OCR artifacts to page inventory and candidate retrieval"]
     artifactOutputs["M8: Page inventory, tokens, review queue and run summary"]
-    moduleNine["M9 PLANNED: Extract values, units and engineering meaning with source token citations"]
+    moduleNine["M9 DONE: Explicit-text extraction; exact normalization and token citations; no spatial inference"]
     evidenceGrounded{"Value and unit grounded in cited source?"}
     normalizedEvidence["Grounded geotechnical and structural evidence"]
     evidenceReview["Ambiguous or unsupported evidence: REVIEW or ABSTAIN"]
@@ -64,11 +64,11 @@ flowchart TD
     abstainReading --> moduleEight
     uncheckedReading --> moduleEight
     moduleEight --> artifactOutputs
-    artifactOutputs -.-> moduleNine
-    moduleNine -.-> evidenceGrounded
-    evidenceGrounded -.->|"Yes"| normalizedEvidence
-    evidenceGrounded -.->|"No / ambiguous"| evidenceReview
-    normalizedEvidence -.-> professionalReview
+    artifactOutputs -->|"Opt-in extraction"| moduleNine
+    moduleNine --> evidenceGrounded
+    evidenceGrounded -->|"Yes"| normalizedEvidence
+    evidenceGrounded -->|"No / ambiguous"| evidenceReview
+    normalizedEvidence --> professionalReview
     confirmPair -.->|"Evaluation corpus"| moduleTwo
     moduleTwo -.-> moduleTen
     moduleNine -.->|"Predictions to score"| moduleTen
@@ -80,7 +80,7 @@ flowchart TD
     classDef planned fill:#FFECBD,stroke:#C28B00
     classDef review fill:#FFCDC2,stroke:#DC3009
     classDef context fill:#C2E5FF,stroke:#007AD2
-    class moduleOne,moduleThree,moduleFour,moduleFive,moduleSix,tableStructure,secondaryNeeded,secondaryRead,compareReadings,moduleTwo,moduleEight,artifactOutputs done
-    class moduleNine,evidenceGrounded,normalizedEvidence,moduleTen,evaluationPolicy,evaluationFeedback planned
+    class moduleOne,moduleThree,moduleFour,moduleFive,moduleSix,tableStructure,secondaryNeeded,secondaryRead,compareReadings,moduleTwo,moduleEight,artifactOutputs,moduleNine,evidenceGrounded,normalizedEvidence done
+    class moduleTen,evaluationPolicy,evaluationFeedback planned
     class pairReview,tableReview,reviewReading,abstainReading,evidenceReview review
     class pairInput,folderFallback,confirmPair,nativeText,largeSheet,tableNeeded,retainedRegions,keepReading,uncheckedReading,professionalReview context

@@ -429,7 +429,16 @@ Implementation and verification notes:
 
 ### Module 9 — Grounded structural evidence extraction
 
-Status: **NOT STARTED**
+Status: **COMPLETE — explicit-text grounding gates verified; spatial reasoning is not implemented**
+
+Implementation decision: use deterministic, local, explicit-text rules first. Read
+the hash-verified Module 8 artifacts without rerunning OCR. Both document roles
+share one schema; literal values, units, qualifiers and token character spans are
+retained. Unsafe OCR, ambiguous statements and unsupported spatial associations
+abstain. No cloud/model inference or engineering compliance decision is introduced.
+The existing candidate comparison inventory remains a separate retrieval artifact.
+The shared record contract uses standard-library validation, consistent with the
+current dependency-light OCR contracts; no new schema framework is required.
 
 Extract normalized candidates for:
 
@@ -450,6 +459,29 @@ Completion gate:
 - Numeric value and unit grounding are exact.
 - Ambiguous candidates abstain.
 - Geotechnical and structural evidence use the same normalized schema.
+
+Verified implementation (2026-10-05):
+
+- `src/evidence/` implements explicit-text rules, the shared schema, token character
+  spans/polygons, independent literal checks, extraction and verification CLIs.
+  `--extract-evidence` integrates it after Module 8; standalone extraction reuses
+  completed Module 8 artifacts without OCR/model calls.
+- 25 controlled tests verify all listed evidence families, exact normalization,
+  ambiguous/conditional/negated statements, missing units, invented values/units,
+  unsafe OCR, cross-line/cell associations, source/artifact tampering, deterministic
+  output, protected holdout and safe overwrite behavior. The full suite passes
+  188 tests. Test fixtures never enter production output or the real benchmark.
+- The existing bounded San Gabriel run yields 648 records: 81 FOUND and 567 ABSTAIN.
+  Eleven FOUND records are numeric/category observations, two are quoted foundation
+  notes and 68 are explicit references. Every FOUND value/unit and citation passes
+  the verification CLI. Repeated extraction is byte-identical. No Oaks inference or
+  evidence extraction was performed.
+- FOUND means literal source support, not correct OCR, resolved engineering scope,
+  applicability or professional approval. Unsupported baseline topics remain
+  abstentions. The review queue preserves all unresolved records. Missing table
+  associations, architectural marks/fractions, signed/mixed dimensions and drawing
+  geometry are intentionally unsupported rather than guessed. No VLM/cloud call,
+  cross-document compliance judgment or Module 10 calibration is implemented.
 
 ### Module 10 — Evaluation, calibration, and hardening
 
@@ -541,7 +573,10 @@ and structured table-cell provenance. Module 7 now provides optional secondary O
 spatial engine comparison, and explicit review/abstention decisions. Module 8 joins
 the confirmed-pair workflow, preserves native/primary/secondary provenance, writes
 common OCR artifacts and cited rule candidates, and passes controlled and bounded
-real integration gates. Development stops at Module 8 until Module 9 is authorized.
+real integration gates. Module 9 adds a shared normalized evidence schema, explicit
+text extraction, exact decimal/unit grounding, citation verification and review
+artifacts, with controlled and real San Gabriel grounding gates. Development stops
+at Module 9 until Module 10 is explicitly authorized.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.

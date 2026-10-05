@@ -16,6 +16,7 @@ from ..extraction.baseline_candidate_extractor import main as extractor_main
 from ..ocr.integration import IntegratedOCRConfig, run_pair_ocr
 from ..ocr.rendering import RenderConfig
 from ..ocr.selection import OCRSelectionPolicy
+from ..evidence.extract_evidence import extract_run
 from ..ingestion.document_pair import (
     DocumentPair,
     DocumentPairResolutionError,
@@ -150,6 +151,7 @@ def run_pipeline(
     max_candidates_per_side: int = 20,
     integrated_ocr: Optional[IntegratedOCRConfig] = None,
     ocr_cache: Optional[Path] = None,
+    extract_evidence: bool = False,
 ) -> dict[str, Any]:
     """Execute the pipeline for exactly one confirmed report pair."""
     output_dir = output_dir.resolve()
@@ -166,6 +168,10 @@ def run_pipeline(
         raise ValueError("Maximum candidates per side must be positive")
     if ocr and integrated_ocr is not None:
         raise ValueError("Choose legacy --ocr or --ocr-engine paddle, not both")
+    if extract_evidence and integrated_ocr is None:
+        raise ValueError("--extract-evidence requires --ocr-engine paddle and its token citations")
+    if not extract_evidence and (output_dir / "normalized_evidence").exists():
+        raise ValueError("Use a fresh output directory when disabling evidence extraction")
     if integrated_ocr is None and (output_dir / "ocr_stages").exists():
         raise ValueError("Use a fresh output directory when switching away from integrated OCR")
     if output_dir.exists() and any(output_dir.iterdir()) and not overwrite:
@@ -225,6 +231,9 @@ def run_pipeline(
         max_candidates_per_side=max_candidates_per_side,
     )
     write_outputs(comparisons, output_dir / "comparisons")
+    evidence_summary = extract_run(
+        output_dir, output_dir / "normalized_evidence", workspace=Path.cwd(), overwrite=overwrite,
+    ) if extract_evidence else None
 
     category_counts: dict[str, int] = {}
     for record in records:
@@ -253,6 +262,7 @@ def run_pipeline(
             "native_text_threshold": integrated_ocr.selection.min_native_text_chars if integrated_ocr else native_text_threshold,
             "strict": strict,
             "max_candidates_per_side": max_candidates_per_side,
+            "extract_evidence": extract_evidence,
             "overrides_file": (
                 str(overrides_path.resolve()) if overrides_path else None
             ),
@@ -288,6 +298,12 @@ def run_pipeline(
             "run_summary": str(output_dir / "ocr_run_summary.json"),
             "page_count": ocr_summary["page_count"], "token_count": ocr_summary["token_count"],
             "review_count": ocr_summary["review_count"], "status_counts": ocr_summary["status_counts"],
+        }
+    if evidence_summary is not None:
+        summary["evidence"] = {
+            "run_summary": str(output_dir / "normalized_evidence/evidence_extraction_summary.json"),
+            "record_count": evidence_summary["record_count"],
+            "status_counts": evidence_summary["status_counts"],
         }
     _atomic_json(output_dir / "pipeline_summary.json", summary)
     if strict and ocr_summary is not None and ocr_summary["status_counts"].get("FAILED", 0):
@@ -347,6 +363,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ocr-dpi", type=int, default=300)
     parser.add_argument("--tessdata", type=Path)
     parser.add_argument("--ocr-engine", choices=("paddle",), help="Opt-in integrated Modules 3–8; separate from legacy --ocr")
+    parser.add_argument("--extract-evidence", action="store_true", help="Module 9: grounded explicit-text evidence; requires integrated OCR")
     parser.add_argument("--ocr-secondary", choices=("doctr", "tesseract", "none"), default="doctr")
     parser.add_argument("--ocr-tables", action="store_true", help="Enable optional PP-StructureV3 for routed tables")
     parser.add_argument("--ocr-tesseract-fallback", action="store_true")
@@ -395,6 +412,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             strict=args.strict,
             max_candidates_per_side=args.max_candidates_per_side,
             integrated_ocr=integrated_config, ocr_cache=args.ocr_cache,
+            extract_evidence=args.extract_evidence,
         )
     except (
         DocumentPairResolutionError,

@@ -30,9 +30,10 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 6: region-aware routing and structured tables | Complete; controlled table gate and real region smoke pass |
 | OCR Module 7: secondary OCR and disagreement handling | Complete; controlled safety tests and real docTR region checks pass |
 | OCR Module 8: integrated pair workflow and OCR artifacts | Complete; controlled integration gates and bounded real pair run pass |
-| OCR Modules 9–10 | Not started |
+| OCR Module 9: grounded evidence extraction | Implemented; explicit-text rules, common schema and literal-grounding gates pass |
+| OCR Module 10: accuracy evaluation/calibration | Not started |
 
-The current development boundary is the end of Module 8. Do not implement later OCR
+The current development boundary is the end of Module 9. Do not implement later OCR
 modules without following
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -43,7 +44,7 @@ View the [complete workflow poster](docs/diagrams/ocr_engine_workflow.svg),
 [printable PDF](docs/diagrams/ocr_engine_workflow.pdf).
 It shows the two-report input, native-text bypass, Modules 1–10, uncertainty/review
 paths, traceable evidence handoff, and the parallel accuracy-evaluation loop.
-Green stages are implemented; amber stages (Modules 9–10) are planned, not runnable.
+Green stages are implemented; amber Module 10 is planned, not runnable.
 See the [diagram guide and editable sources](docs/diagrams/README.md) for a plain-language
 walkthrough and instructions to regenerate it. Keep this diagram synchronized when
 the workflow or module status changes.
@@ -142,6 +143,12 @@ TRACE-C/
 │   │   ├── run_secondary_ocr.py           # Module 7 CLI
 │   │   ├── artifacts.py                   # Common token artifacts and cited rule candidates
 │   │   └── integration.py                 # Module 8 confirmed-pair orchestrator
+│   ├── evidence/
+│   │   ├── rules.py                       # Explicit-text semantic rules; no spatial inference
+│   │   ├── grounding.py                   # Source spans and independent literal checks
+│   │   ├── schema.py                      # Shared geotechnical/structural record contract
+│   │   ├── extract_evidence.py            # Module 9 CLI, integrity checks and review output
+│   │   └── validate_evidence.py           # Recheck grounding and artifact integrity
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -803,8 +810,9 @@ for secondary inference.
 
 Module 8 joins reliable native text and Modules 3–7 for the confirmed report pair.
 It reuses the baseline concept/value rules for candidate retrieval and the existing
-comparison inventory. It does not implement Module 9 semantic extraction, VLM
-reasoning, engineering validation or Module 10 accuracy calibration.
+comparison inventory. Module 9 is a separate opt-in stage described below; Module 8
+alone does not perform semantic extraction, VLM reasoning, engineering validation
+or Module 10 accuracy calibration.
 
 First install the optional primary and secondary runtimes described in Section 1.
 The recommended integrated command is:
@@ -913,7 +921,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **163 tests**, including 27 controlled Module 8
+Verification: the full suite passes **188 tests**, including 27 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -926,9 +934,118 @@ verify integration and traceability, not transcription/evidence accuracy or comp
 structural-sheet OCR. Real structured-table and Tesseract accuracy remain unevaluated.
 
 Detailed verification status and real-run limits are recorded in the OCR development plan.
-Oaks remains untouched by development OCR. Modules 9–10 are intentionally not started.
+Oaks remains untouched by development OCR/evidence extraction. Module 10 is not started.
 
-## 14. Testing and verification
+## 14. OCR Module 9 grounded evidence extraction
+
+Module 9 consumes a completed integrated Module 8 run, not legacy candidates alone.
+It turns explicit statements into normalized, source-cited observations using local
+rules. It uses only the base dependencies: no new models, paid API or VLM is called.
+Both report roles share the same JSON record contract.
+
+To use the existing development artifacts without rerunning expensive OCR:
+
+```bash
+projenv/bin/python -m src.evidence.extract_evidence \
+  outputs/module8_san_gabriel_final \
+  --output outputs/module9_san_gabriel
+
+projenv/bin/python -m src.evidence.validate_evidence \
+  outputs/module9_san_gabriel
+```
+
+These local output folders are ignored by Git and may not exist on another machine.
+First run Section 13's bounded San Gabriel command to create your own Module 8
+artifacts, then pass that output directory to this command. Run from the repo root
+or supply `--workspace /absolute/path/to/TRACE-C` to resolve original source paths
+and the benchmark manifest. Original PDFs must remain available and hash-identical.
+Use a fresh destination or intentional `--overwrite` to rerun. Unrelated files,
+symlinks, source PDFs and overlapping input/output directories are protected.
+
+For a new end-to-end run, append `--extract-evidence` to the integrated command:
+
+```bash
+projenv/bin/python -m src.pipeline.run_pipeline \
+  --geotechnical "data/my_project/geotechnical_report.pdf" \
+  --structural "data/my_project/structural_report.pdf" \
+  --project-id my_project \
+  --output outputs/my_project_evidence \
+  --ocr-engine paddle \
+  --extract-evidence
+```
+
+The folder-classification fallback also accepts this flag. It requires
+`--ocr-engine paddle` because legacy outputs lack the required token citations.
+Module 9 does not authorize processing the Oaks holdout; its original document
+hashes remain protected even if files are renamed. Disabling Module 9 on a rerun
+requires a fresh destination so old evidence cannot appear current.
+
+Standalone output, or `normalized_evidence/` inside an end-to-end pipeline output:
+
+```text
+normalized_evidence.jsonl          # FOUND, AMBIGUOUS and ABSTAIN records
+evidence_review_queue.jsonl        # Exactly the unresolved records
+evidence_extraction_summary.json   # Source pair, input/output hashes, counts and limits
+```
+
+Supported explicit-text families are bearing pressure, minimum footing width,
+footing embedment, foundation elevation, compaction, site class, seismic parameters
+(`Ss`, `S1`, `SDS`, `SD1` with explicit `g`), concrete strength, reinforcement bar size
+and spacing, slab thickness, quoted slab/foundation instructions, and explicit
+sheet/detail/section/revision references. Reference labels are also searched within
+primary tokens because they often have no baseline candidate. Repeated section
+references may identify standards or report sections, not necessarily drawing cuts;
+their target/applicability is not inferred.
+
+Each record preserves project/role, document/source SHA-256, page/sheet when known,
+source candidate/token IDs, original context, a literal quote, raw value/unit and
+qualifier, normalized value/unit, and token character-span/polygon citations. Span
+offsets refer to each token after whitespace normalization, not the original PDF
+byte stream. Polygons locate whole source tokens, not individual glyphs. Native
+confidence remains `null`. Canonical numeric values are exact decimal strings:
+feet become inches, ksi becomes psi, percentages use `%`, and `#` bar sizes use
+`US_bar_number`. Other supported pressure units remain distinct; no kPa/psi
+approximation is introduced. Source notation and precision remain in `raw_value`.
+
+Status meanings:
+
+- `FOUND`: explicit wording passed literal grounding and upstream reading checks.
+  It does **not** mean verified engineering evidence or guaranteed correct OCR.
+- `AMBIGUOUS`: competing values need context resolution. Normalized value/unit are
+  `null`; cited raw proposals remain reviewable.
+- `ABSTAIN`: missing/unsupported statements, units or provenance; conditional,
+  negated or unsafe readings; or unsupported associations. Normalized value/unit
+  are `null` with an explicit reason. Broad baseline topics outside Module 9's
+  families also remain visible as unsupported abstentions.
+
+Unresolved `REVIEW`/`ABSTAIN`/`UNCHECKED` OCR and secondary/native-fallback hypotheses
+cannot become `FOUND`. Multi-token claims require an explicit common line or table
+cell; nearby text is not sufficient. Header-only table text, unlabelled dimensions,
+architectural feet/inch marks, fractions, mixed dimensions, signed elevations and
+spatial footing/grid/detail associations currently abstain. An OCR region with no
+reliable line/cell identity may therefore abstain even when its words look readable.
+Quoted notes are text evidence, not quantities. `comparison_ready` identifies a
+supported grounded value that can be considered for comparison; applicability still
+requires engineering review. It never means documents match or comply. The existing
+`comparisons/` inventory still consumes baseline retrieval candidates; it is not
+silently replaced with normalized evidence or automatic PASS/FAIL decisions.
+
+Verification: 25 controlled Module 9 tests cover all supported families, exact unit
+conversion, tampered values/units/citations, competing values, unsafe hypotheses,
+cross-line association, hash/source/holdout/overwrite guards, reproducibility and
+pipeline integration. Artificial cases stay exclusively in tests. A real extraction
+from the existing San Gabriel Module 8 artifacts produced **648 records: 81 FOUND
+and 567 ABSTAIN**. The FOUND set contains 11 numeric/category observations, two
+quoted foundation notes and 68 explicit references. It correctly retains the
+structural page 14 concrete strength of 4500 psi separately from rebar yield
+strength, and geotechnical bearing statements of 1500/2000 psf with their own
+citations/context. Those different criteria are not automatically contradictory.
+All FOUND values/units/citations and artifact/source hashes pass the verification
+command; repeated extraction is byte-reproducible. This is a grounding gate, not
+evidence precision/recall or full structural-drawing accuracy. Module 10 stays
+unstarted, and VLM/spatial reasoning remains unimplemented.
+
+## 15. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -943,6 +1060,7 @@ projenv/bin/python -m unittest discover -s tests/ingestion -v
 projenv/bin/python -m unittest discover -s tests/extraction -v
 projenv/bin/python -m unittest discover -s tests/comparison -v
 projenv/bin/python -m unittest discover -s tests/ocr -v
+projenv/bin/python -m unittest discover -s tests/evidence -v
 projenv/bin/python -m unittest discover -s tests/pipeline -v
 ```
 
@@ -953,7 +1071,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 15. Common problems
+## 16. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -1052,7 +1170,7 @@ Inspect `selection_reasons` and `skip_reason` in `secondary_region_results.jsonl
 Normally skipped regions stay `UNCHECKED`. Use explicit `--region-id` values for a
 bounded diagnostic check. Holdout skip protection is deliberate.
 
-## 16. Rules for contributors and coding agents
+## 17. Rules for contributors and coding agents
 
 Before working:
 
@@ -1087,7 +1205,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 17. Git policy
+## 18. Git policy
 
 Use focused commits:
 
@@ -1109,7 +1227,7 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 18. Reference documents
+## 19. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)

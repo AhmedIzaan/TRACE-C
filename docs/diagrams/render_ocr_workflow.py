@@ -40,9 +40,9 @@ def main() -> None:
         "read by PaddleOCR, and grouped into regions with optional table structure. "
         "docTR rereads low-confidence or high-value regions; failures can use Tesseract. "
         "Agreement retains primary readings; conflicts and low scores request review; "
-        "failures abstain. Implemented Module 8 integrates artifacts, planned Module 9 extracts grounded "
-        "evidence, and Module 10 evaluates accuracy and calibrates settings using the "
-        "Module 2 benchmark. Green modules 1–8 are implemented; amber modules 9–10 are planned."
+        "failures abstain. Implemented Module 8 integrates artifacts, Module 9 extracts token-grounded "
+        "explicit-text evidence without spatial inference, and planned Module 10 evaluates accuracy "
+        "and calibrates settings using Module 2. Green modules 1–9 are implemented; amber Module 10 is planned."
     )
     defs = ET.SubElement(svg, tag("defs"))
     for name, color in (("arrow", "#526276"), ("evalArrow", "#AC7310")):
@@ -112,8 +112,8 @@ def main() -> None:
     # Heading and legend: status appears in words as well as color.
     text(nodes, 60, 64, "TRACE-C · COMPLETE OCR ENGINE WORKFLOW", 36, "#17344E", "700")
     text(nodes, 60, 103, "Read the main path from top to bottom. The right column evaluates and improves it.", 24)
-    text(nodes, 60, 140, "Status: Module 8 · 05 October 2026 · evidence extraction and final accuracy evaluation are still planned", 20, "#5C6B7C")
-    for x, kind, label in ((60, "done", "IMPLEMENTED: M1–M8"), (620, "planned", "PLANNED: M9–M10"),
+    text(nodes, 60, 140, "Status: Module 9 · 05 October 2026 · explicit-text evidence implemented; final accuracy evaluation remains planned", 20, "#5C6B7C")
+    for x, kind, label in ((60, "done", "IMPLEMENTED: M1–M9"), (620, "planned", "PLANNED: M10"),
                            (1110, "review", "REVIEW / ABSTAIN"), (1560, "context", "INPUT / HANDOFF")):
         fill, stroke = PALETTE[kind]
         ET.SubElement(nodes, tag("rect"), {"x": str(x), "y": "166", "width": "20", "height": "20",
@@ -174,16 +174,16 @@ def main() -> None:
     edge([(1330, 1800), (1365, 1800), (1365, 2320), (1230, 2320), (1230, 2360)])
     for x in (565, 880, 1190):
         edge([(x, 2272), (x, 2360)])
-    box("moduleNine", 60, 2570, 1270, 167, "M9 · PLANNED — EXTRACT AND VALIDATE GROUNDED ENGINEERING EVIDENCE", [
-        "Retrieve candidates, interpret values/units, and cite source token IDs, page polygons and sheet/detail references",
+    box("moduleNine", 60, 2570, 1270, 167, "M9 · IMPLEMENTED — EXPLICIT-TEXT EXTRACTION + LITERAL GROUNDING", [
+        "Opt-in rules normalize exact values/units; retain literal quotes, token character spans, polygons and references",
         "Bearing, footing dimensions/elevations, compaction, site class/seismic data, concrete, reinforcement and slab notes",
-        "Use one geotechnical/structural evidence schema; reject values or units unsupported by the cited source",
-    ], "planned", 20)
-    edge([(695, 2513), (695, 2570)], planned=True)
+        "One geotech/structural schema; unsafe or unsupported text abstains; no VLM, spatial inference or compliance decision",
+    ], "done", 20)
+    edge([(695, 2513), (695, 2570)], "Opt-in extraction", (712, 2550))
     box("groundedEvidence", 60, 2790, 645, 111, "GROUNDED EVIDENCE → PROFESSIONAL REVIEW", ["Compare overlapping structural provisions against geotechnical recommendations"], "context", 17)
     box("evidenceReview", 745, 2790, 585, 111, "AMBIGUOUS / UNSUPPORTED → REVIEW OR ABSTAIN", ["Retain citations and uncertainty; no unsupported evidence value"], "review", 17)
-    edge([(380, 2737), (380, 2790)], "Grounding passes", (398, 2773), planned=True)
-    edge([(1020, 2737), (1020, 2790)], "Grounding fails / ambiguous", (825, 2773), planned=True)
+    edge([(380, 2737), (380, 2790)], "Grounding passes", (398, 2773))
+    edge([(1020, 2737), (1020, 2790)], "Grounding fails / ambiguous", (825, 2773))
 
     # Parallel benchmark and final evaluation path; never imply M2 runs on every page.
     text(nodes, 1445, 563, "PARALLEL QUALITY / EVALUATION TRACK", 21, "#17344E", "700")
@@ -213,9 +213,9 @@ def main() -> None:
         "Input/configuration/model hashes", "Visible errors, uncertainty and review",
     ], "context", 20)
     box("scope", 1445, 2210, 485, 285, "HOW TO READ THE STATUS", [
-        "M1–M8 code is implemented", "Real checks are bounded smoke tests",
+        "M1–M9 code is implemented", "Real OCR checks are bounded smoke tests",
         "Table and Tesseract paths also have", "controlled conversion/fallback tests",
-        "M9–M10 are future functionality", "M8 joins stages with an opt-in flag",
+        "M9 checks explicit text, not geometry", "M10 accuracy evaluation is planned",
         "Full-corpus accuracy is not yet proven",
     ], "context", 20)
     text(nodes, 60, 2940, "OCR observes text. Evidence extraction interprets it. Working professionals perform the engineering cross-check.", 23, "#17344E", "700")
