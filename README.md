@@ -1175,6 +1175,13 @@ original 100% critical/99% precision/98% recall targets to declare success.
 
 ## 16. Testing and verification
 
+Before the next thorough real-document testing campaign, follow
+[System testing plan](docs/instructions/system_testing_plan.md). It defines the
+test order, independently source-checked QA references, bounded and full-project
+runs, accuracy versus integrity checks, regression versus new blind testing, and
+the separate decisions for Module 10 readiness and a limited VLM pilot. This plan
+is documentation only: testing and VLM development have not started under it.
+
 Run all tests before and after every code change:
 
 ```bash
@@ -1361,6 +1368,7 @@ Never push from an agent session unless the repository owner explicitly requests
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
+- [System testing plan](docs/instructions/system_testing_plan.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
 - [docTR 1.1.0 predictor contract](https://github.com/mindee/doctr/blob/v1.1.0/doctr/models/zoo.py)
