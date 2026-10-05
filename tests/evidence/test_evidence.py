@@ -236,6 +236,12 @@ class ArtifactTests(unittest.TestCase):
             self.run_extract()
         self.assertFalse(self.output.exists())
 
+    def test_explicit_final_evaluation_preserves_holdout_authorization(self):
+        self.manifest.write_text("document_sha256,split\n" + self.pair.structural.document_sha256 + ",HOLDOUT\n")
+        summary = self.run_extract(allow_holdout=True)
+        self.assertTrue(summary["holdout_evaluation"])
+        self.assertTrue(validate_run(self.output, workspace=self.root)["valid"])
+
     def test_overwrite_guard_preserves_unrelated_file(self):
         self.output.mkdir()
         unrelated = self.output / "notes.txt"

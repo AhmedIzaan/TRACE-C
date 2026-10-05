@@ -233,6 +233,7 @@ def run_pipeline(
     write_outputs(comparisons, output_dir / "comparisons")
     evidence_summary = extract_run(
         output_dir, output_dir / "normalized_evidence", workspace=Path.cwd(), overwrite=overwrite,
+        allow_holdout=bool(integrated_ocr and integrated_ocr.allow_holdout),
     ) if extract_evidence else None
 
     category_counts: dict[str, int] = {}

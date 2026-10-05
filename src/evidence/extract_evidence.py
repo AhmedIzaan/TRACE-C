@@ -39,7 +39,7 @@ def read_jsonl(path: Path) -> list[dict]:
     return records
 
 
-def load_run(input_dir: Path, workspace: Path) -> tuple[dict, dict[str, dict], list[dict], dict]:
+def load_run(input_dir: Path, workspace: Path, *, allow_holdout: bool = False) -> tuple[dict, dict[str, dict], list[dict], dict]:
     summary = json.loads((input_dir / "ocr_run_summary.json").read_text())
     if summary.get("result_schema") != "TRACE_C_INTEGRATED_OCR_V1":
         raise ValueError("Module 9 requires a completed Module 8 integrated run")
@@ -60,8 +60,8 @@ def load_run(input_dir: Path, workspace: Path) -> tuple[dict, dict[str, dict], l
     hashes["benchmark_manifest.csv"] = digest(manifest)
     for role in ("geotechnical", "structural"):
         document = pair[role]
-        if document["role"] != role or document["document_sha256"] in holdouts:
-            raise ValueError("Invalid role or protected holdout document; Module 10 is not authorized")
+        if document["role"] != role or (document["document_sha256"] in holdouts and not allow_holdout):
+            raise ValueError("Invalid role or protected holdout document; use explicit final-evaluation mode, never development tuning")
         source = workspace / document["source_path"]
         if digest(source) != document["document_sha256"]:
             raise ValueError(f"Source PDF hash mismatch: {role}")
@@ -158,11 +158,11 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
     return result
 
 
-def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = None, overwrite: bool = False) -> dict:
+def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = None, overwrite: bool = False, allow_holdout: bool = False) -> dict:
     input_dir, output_dir, workspace = input_dir.resolve(), output_dir.resolve(), (workspace or Path.cwd()).resolve()
     if output_dir == input_dir or output_dir in input_dir.parents:
         raise ValueError("Evidence output cannot replace or contain Module 8 inputs")
-    summary, tokens, candidates, hashes = load_run(input_dir, workspace)
+    summary, tokens, candidates, hashes = load_run(input_dir, workspace, allow_holdout=allow_holdout)
     for role in ("geotechnical", "structural"):
         if output_dir in (workspace / summary["pair"][role]["source_path"]).resolve().parents:
             raise ValueError("Evidence output must not contain source PDFs")
@@ -201,6 +201,7 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
         if digest(workspace / doc["source_path"]) != doc["document_sha256"]:
             raise ValueError("Source PDF changed during evidence extraction")
     result = {"schema_version": 1, "module": 9, "project_id": summary["project_id"],
+              "holdout_evaluation": allow_holdout,
               "input_directory": str(input_dir), "output_directory": str(output_dir), "input_sha256": hashes,
               "pair": summary["pair"], "candidate_count": len(candidates), "record_count": len(ordered),
               "status_counts": dict(sorted(Counter(r["status"] for r in ordered).items())),
@@ -225,9 +226,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="Repository root for relative source paths and holdout manifest")
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--allow-holdout", action="store_true", help="Explicit final evaluation only; never use for development tuning")
     args = parser.parse_args(argv)
     try:
-        result = extract_run(args.input, args.output, workspace=args.workspace, overwrite=args.overwrite)
+        result = extract_run(args.input, args.output, workspace=args.workspace, overwrite=args.overwrite, allow_holdout=args.allow_holdout)
     except (ValueError, KeyError, OSError) as error:
         parser.exit(1, f"Evidence extraction failed: {error}\n")
     print(json.dumps({"records": result["record_count"], "statuses": result["status_counts"]}, sort_keys=True))

@@ -3,7 +3,7 @@
 Open the [SVG poster](ocr_engine_workflow.svg) for zoomable text,
 [PNG image](ocr_engine_workflow.png) for sharing, or
 [PDF](ocr_engine_workflow.pdf) for printing. Each contains the complete workflow
-on one page. The status snapshot is Module 9, 5 October 2026.
+on one page. The status snapshot is Module 10 in progress, 5 October 2026.
 
 ![Complete OCR workflow, with implemented and planned modules](ocr_engine_workflow.svg)
 
@@ -32,9 +32,10 @@ track, not as additional steps that must run on every input page.
    evidence goes to review or abstention.
 6. Working professionals can compare overlapping structural provisions against
    geotechnical recommendations. The engine does not certify a design.
-7. Module 2 supplies the reference benchmark. Planned Module 10 measures accuracy,
-   confidence and runtime, then improves settings using San Gabriel. Freeze settings
-   before the final Oaks holdout test; do not tune on that holdout.
+7. Module 2 supplies the reference benchmark. Module 10's tools measure bounded
+   native-control crops, confidence and runtime. San Gabriel is evaluated before a
+   frozen Oaks holdout run. Missing references and insufficient calibration remain
+   visible; full accuracy gates have not passed. Never tune on the holdout.
 
 ## Module functions and status
 
@@ -49,7 +50,7 @@ track, not as additional steps that must run on every input page.
 | 7 | Selective independent OCR, spatial alignment and keep/review/abstain decisions | Implemented |
 | 8 | Integrate native/OCR paths with inventory and candidate retrieval; export page inventory, tokens, review queue and run summary without corrupting successful partial results | Implemented |
 | 9 | Explicit-text normalized evidence; exact values/units, source-token spans/polygons and shared schema; no spatial inference | Implemented |
-| 10 | Measure text/polygon, numeric/unit/symbol and evidence accuracy; calibrate confidence/abstention; compare backends, document failures and harden runtime | Planned |
+| 10 | Frozen native-control crop tests, text/polygon/critical metrics, confidence and runtime diagnostics; independent evidence scoring when references exist | In progress: tools implemented, completion gates not met |
 
 Implemented means code and its recorded verification gates exist, not that all
 documents have proven accuracy. Real OCR checks so far are bounded San Gabriel
@@ -57,8 +58,10 @@ smoke tests. Table conversion and Tesseract fallback also have controlled tests;
 real Tesseract inference was unavailable locally. Artificial fixtures are kept
 separate from the real-document benchmark. Unknown OCR text is not treated as
 ground truth. Module 9 passes controlled and real San Gabriel literal-grounding
-checks, not full-document evidence accuracy. Final accuracy evaluation remains
-Module 10 work.
+checks, not full-document evidence accuracy. Module 10 now has real bounded
+development/holdout measurements, but OCR-only references, independent evidence
+truth, full-page evaluation and sufficient calibration support are still missing.
+Amber therefore means unmet completion gates, not that no evaluation code exists.
 
 ## Editable sources and regeneration
 

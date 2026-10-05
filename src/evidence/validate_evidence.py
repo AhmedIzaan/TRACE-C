@@ -15,7 +15,7 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
     workspace = (workspace or Path.cwd()).resolve()
     summary = json.loads((output_dir / OUTPUTS[2]).read_text())
     input_dir = Path(summary["input_directory"])
-    source_summary, tokens, candidates, hashes = load_run(input_dir, workspace)
+    source_summary, tokens, candidates, hashes = load_run(input_dir, workspace, allow_holdout=summary.get("holdout_evaluation", False))
     if hashes != summary["input_sha256"] or summary["pair"] != source_summary["pair"]:
         raise ValueError("Evidence inputs no longer match the recorded run")
     for name in OUTPUTS[:2]:

@@ -31,10 +31,12 @@ coding agents. Read it completely before running or changing the repository.
 | OCR Module 7: secondary OCR and disagreement handling | Complete; controlled safety tests and real docTR region checks pass |
 | OCR Module 8: integrated pair workflow and OCR artifacts | Complete; controlled integration gates and bounded real pair run pass |
 | OCR Module 9: grounded evidence extraction | Implemented; explicit-text rules, common schema and literal-grounding gates pass |
-| OCR Module 10: accuracy evaluation/calibration | Not started |
+| OCR Module 10: accuracy evaluation/calibration | Evaluation tools implemented; bounded measurements available; completion/release gates not met |
 
-The current development boundary is the end of Module 9. Do not implement later OCR
-modules without following
+Module 10 is authorized and its evaluation tooling is available. Do not describe
+the OCR engine as accuracy-validated: its Module 10 completion gates remain unmet.
+Do not start VLM/spatial reasoning or subsequent milestones without authorization.
+Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
 ## Complete OCR workflow diagram
@@ -44,7 +46,8 @@ View the [complete workflow poster](docs/diagrams/ocr_engine_workflow.svg),
 [printable PDF](docs/diagrams/ocr_engine_workflow.pdf).
 It shows the two-report input, native-text bypass, Modules 1–10, uncertainty/review
 paths, traceable evidence handoff, and the parallel accuracy-evaluation loop.
-Green stages are implemented; amber Module 10 is planned, not runnable.
+Green stages are implemented; amber Module 10 has evaluation tools but unresolved
+accuracy/calibration gates.
 See the [diagram guide and editable sources](docs/diagrams/README.md) for a plain-language
 walkthrough and instructions to regenerate it. Keep this diagram synchronized when
 the workflow or module status changes.
@@ -148,7 +151,11 @@ TRACE-C/
 │   │   ├── grounding.py                   # Source spans and independent literal checks
 │   │   ├── schema.py                      # Shared geotechnical/structural record contract
 │   │   ├── extract_evidence.py            # Module 9 CLI, integrity checks and review output
-│   │   └── validate_evidence.py           # Recheck grounding and artifact integrity
+│   │   ├── validate_evidence.py           # Recheck grounding and artifact integrity
+│   │   └── evaluate_evidence.py           # Module 10 independent-reference precision/recall
+│   ├── evaluation/
+│   │   ├── metrics.py                    # Text, polygon, critical-sequence and calibration metrics
+│   │   └── run_evaluation.py             # Frozen development/holdout OCR comparison
 │   └── pipeline/
 │       └── run_pipeline.py
 └── tests/                              # Mirrors the source responsibilities
@@ -921,7 +928,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **188 tests**, including 27 controlled Module 8
+Verification: the full suite passes **220 tests**, including 27 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -934,7 +941,8 @@ verify integration and traceability, not transcription/evidence accuracy or comp
 structural-sheet OCR. Real structured-table and Tesseract accuracy remain unevaluated.
 
 Detailed verification status and real-run limits are recorded in the OCR development plan.
-Oaks remains untouched by development OCR/evidence extraction. Module 10 is not started.
+Oaks remains excluded from development tuning. Module 10 now permits a bounded,
+frozen-settings final holdout evaluation; this is separate from full-project OCR.
 
 ## 14. OCR Module 9 grounded evidence extraction
 
@@ -976,8 +984,12 @@ projenv/bin/python -m src.pipeline.run_pipeline \
 
 The folder-classification fallback also accepts this flag. It requires
 `--ocr-engine paddle` because legacy outputs lack the required token citations.
-Module 9 does not authorize processing the Oaks holdout; its original document
-hashes remain protected even if files are renamed. Disabling Module 9 on a rerun
+Oaks document hashes remain protected by default, even if files are renamed.
+For explicitly authorized final evaluation only, standalone Module 9 accepts
+`--allow-holdout`, and the integrated pipeline passes `--ocr-allow-holdout` through
+to evidence extraction. The evidence summary records that authorization; its
+validator can then recheck the same run. Never use either flag for tuning.
+Disabling Module 9 on a rerun
 requires a fresh destination so old evidence cannot appear current.
 
 Standalone output, or `normalized_evidence/` inside an end-to-end pipeline output:
@@ -1030,7 +1042,7 @@ requires engineering review. It never means documents match or comply. The exist
 `comparisons/` inventory still consumes baseline retrieval candidates; it is not
 silently replaced with normalized evidence or automatic PASS/FAIL decisions.
 
-Verification: 25 controlled Module 9 tests cover all supported families, exact unit
+Verification: 26 controlled Module 9 tests cover all supported families, exact unit
 conversion, tampered values/units/citations, competing values, unsafe hypotheses,
 cross-line association, hash/source/holdout/overwrite guards, reproducibility and
 pipeline integration. Artificial cases stay exclusively in tests. A real extraction
@@ -1042,10 +1054,126 @@ strength, and geotechnical bearing statements of 1500/2000 psf with their own
 citations/context. Those different criteria are not automatically contradictory.
 All FOUND values/units/citations and artifact/source hashes pass the verification
 command; repeated extraction is byte-reproducible. This is a grounding gate, not
-evidence precision/recall or full structural-drawing accuracy. Module 10 stays
-unstarted, and VLM/spatial reasoning remains unimplemented.
+evidence precision/recall or full structural-drawing accuracy. Module 10's evaluation
+tools are described below; VLM/spatial reasoning remains unimplemented.
 
-## 15. Testing and verification
+## 15. OCR Module 10 evaluation, calibration and hardening
+
+This stage measures what the available references actually support. It does not
+turn unknown OCR output or Module 9 predictions into ground truth. The two-report
+production input contract is unchanged; evaluation references are development QA
+assets, not documents that government users must label during operation.
+
+Run development first, then the holdout using its completed freeze:
+
+```bash
+projenv/bin/python -m src.evaluation.run_evaluation \
+  --phase DEVELOPMENT \
+  --output outputs/module10/development_final
+
+projenv/bin/python -m src.evaluation.run_evaluation \
+  --phase HOLDOUT \
+  --frozen-policy outputs/module10/development_final/frozen_policy.json \
+  --output outputs/module10/holdout_final
+```
+
+Use fresh directories if these local runs already exist. The optional primary and
+secondary runtimes from Section 1 are needed for real inference; the evaluator
+reports a missing backend rather than silently replacing it. No cloud service is
+called and Tesseract is not automatically installed. `--benchmark` selects an
+existing validated real-document corpus. `--controls-per-page` defaults to eight
+annotations selected by annotation ID, not text or confidence. Use the same setting
+in both phases. The current policy freezes 300-DPI rendering, four-point crop
+padding, a four-million-pixel crop budget, model configurations, comparison
+thresholds, source/reference hashes and OCR/evaluation code hashes. The completed
+development freeze also binds actual backend versions and model-weight hashes.
+Changing any of these invalidates the freeze; holdout results must not guide tuning.
+
+Outputs:
+
+```text
+evaluation_policy.json        # Settings/hashes established before inference
+evaluation_cases.jsonl        # Scores, references, predictions, failures and timings
+evaluation_tokens.jsonl       # Original-coordinate OCR observations for each attempt
+evaluation_report.json       # Coverage, backend metrics, limitations and release gate
+frozen_policy.json            # Development only: completed report + model provenance
+development_freeze.json       # Holdout only: copy of the required development freeze
+renders/ and crops/           # Hash-checked real-source raster artifacts
+```
+
+The final report is written last. An interrupted directory without it is not a
+completed evaluation and cannot freeze a policy. Completed attempts are preserved;
+restart in a fresh directory. A render failure or over-budget crop remains visible
+instead of crashing the entire corpus or silently reducing image resolution.
+
+Metrics include weighted character/word error rates, literal ordered number,
+unit, symbol and qualifier exact-match rates, convex-polygon IoU/localization,
+confidence bins/Brier/ECE diagnostics, threshold/abstention trade-offs, timing and
+memory grouped by document role (the report's `page_type` field). Rates have explicit
+denominators and are conditional on scored crops; unavailable/failed/over-budget
+attempts remain separate counts. Empty support is `null`, never 100%. Missing text
+on a successfully attempted crop counts as an error. Confidence means the minimum
+token score for a crop, not a calibrated probability of engineering correctness.
+Memory is the cumulative process high-water RSS, not incremental page/model memory;
+inference timing includes cold initialization on the first attempt.
+
+These are **reference-localized native-control crops**, not whole-page detection
+tests. Geometry compares the reference block with the enclosing polygon of returned
+tokens. Nearby text in the padded crop may produce insertions, and TOC dot leaders
+can dominate CER. Numbers may be dates, page numbers or labels rather than actual
+engineering criteria. Do not present these diagnostics as full-document OCR or
+critical engineering-evidence accuracy. The ten image/vector-text OCR challenges
+remain explicitly unscored because their transcription references are absent.
+
+Calibration scans 0.90/0.95/0.98/1.00 on development results only. It recommends no
+threshold unless there are at least 299 error-free accepted critical samples.
+That support corresponds to a one-sided 95% binomial lower bound above 99% under
+independent-sample assumptions; these correlated crop samples are diagnostic only.
+Neither calibration nor holdout evaluation changes production thresholds. All
+current proposals are `null` because safe support is insufficient.
+
+Independent evidence precision/recall is supported separately:
+
+```bash
+projenv/bin/python -m src.evidence.evaluate_evidence \
+  --references benchmarks/evidence/reviewed_reference.json \
+  --evidence-run outputs/module9_san_gabriel \
+  --output outputs/module10/evidence_metrics.json
+```
+
+The reference file above does **not** exist yet; do not create it by copying
+extractor predictions or inventing cases. Its JSON contract is:
+
+- `schema_version: 1` and `reference_status: "INDEPENDENT_REVIEWED"`.
+- `scopes`: unique objects with original `document_sha256`, `page_number`,
+  `coverage: "EXHAUSTIVE_INCLUDED_KINDS"`, and `included_kinds`.
+- `evidence`: independently checked objects with `reference_id`, document hash,
+  page, role, kind, parameter, canonical value/unit, literal qualifier, actual
+  `source_text` and four-point `polygon_pdf` in `ROTATED_PAGE_POINTS`.
+
+Scopes must declare every reviewed occurrence of the included families on each
+page; sparse positive examples cannot establish precision. Matching requires exact
+family/value/unit/qualifier/role and overlapping source location, with maximum
+one-to-one assignment. Duplicate predictions count as false positives; abstained or
+missing known evidence counts as false negatives. Unscoped pages/families are not
+scored. The prediction run must first pass Module 9 integrity/grounding validation.
+Until genuine references exist, evidence precision and recall remain `null` in the
+OCR report. The script trusts the independent-review declaration; it cannot itself
+prove a reference was professionally reviewed.
+
+Current results and failure cases are recorded in
+[ocr_evaluation_findings.md](docs/instructions/ocr_evaluation_findings.md).
+The completed local runs scored 11 controls per installed reader on San Gabriel;
+Oaks scored 15 with PaddleOCR and 14 with docTR, plus one explicit docTR runtime
+failure. Tesseract was unavailable. No production confidence threshold changed.
+Oaks is now an exposed evaluation dataset, so future improvements require a new
+untouched project for a fresh blind test; do not call a later Oaks rerun unseen.
+The software/tests exist, but **Module 10's completion gate is not met**: whole-page
+detection and OCR-only critical accuracy are unmeasured, evidence references are
+missing, and no safe calibrated threshold has been justified. Do not relax the
+original 100% critical/99% precision/98% recall targets to declare success.
+
+## 16. Testing and verification
 
 Run all tests before and after every code change:
 
@@ -1061,6 +1189,7 @@ projenv/bin/python -m unittest discover -s tests/extraction -v
 projenv/bin/python -m unittest discover -s tests/comparison -v
 projenv/bin/python -m unittest discover -s tests/ocr -v
 projenv/bin/python -m unittest discover -s tests/evidence -v
+projenv/bin/python -m unittest discover -s tests/evaluation -v
 projenv/bin/python -m unittest discover -s tests/pipeline -v
 ```
 
@@ -1071,7 +1200,7 @@ OCR reliability cannot be claimed from visual impression or general character
 accuracy. Later evaluation must prioritize exact critical numbers, units, qualifiers,
 page identity, polygon provenance, calibrated confidence, and safe abstention.
 
-## 16. Common problems
+## 17. Common problems
 
 ### `ModuleNotFoundError: No module named 'src'`
 
@@ -1170,7 +1299,7 @@ Inspect `selection_reasons` and `skip_reason` in `secondary_region_results.jsonl
 Normally skipped regions stay `UNCHECKED`. Use explicit `--region-id` values for a
 bounded diagnostic check. Holdout skip protection is deliberate.
 
-## 17. Rules for contributors and coding agents
+## 18. Rules for contributors and coding agents
 
 Before working:
 
@@ -1205,7 +1334,7 @@ Before handoff:
 A major change is incomplete until this README documents its command, inputs, outputs,
 limitations, status, verification, and troubleshooting.
 
-## 18. Git policy
+## 19. Git policy
 
 Use focused commits:
 
@@ -1227,7 +1356,7 @@ Examples:
 
 Never push from an agent session unless the repository owner explicitly requests it.
 
-## 19. Reference documents
+## 20. Reference documents
 
 - [Project context and architecture clarification](docs/instructions/project_context.md)
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)

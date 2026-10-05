@@ -41,8 +41,8 @@ def main() -> None:
         "docTR rereads low-confidence or high-value regions; failures can use Tesseract. "
         "Agreement retains primary readings; conflicts and low scores request review; "
         "failures abstain. Implemented Module 8 integrates artifacts, Module 9 extracts token-grounded "
-        "explicit-text evidence without spatial inference, and planned Module 10 evaluates accuracy "
-        "and calibrates settings using Module 2. Green modules 1–9 are implemented; amber Module 10 is planned."
+        "explicit-text evidence without spatial inference. Module 10 has bounded evaluation tools, "
+        "but full accuracy/calibration gates are unmet. Green modules 1–9 are implemented; amber Module 10 is in progress."
     )
     defs = ET.SubElement(svg, tag("defs"))
     for name, color in (("arrow", "#526276"), ("evalArrow", "#AC7310")):
@@ -112,8 +112,8 @@ def main() -> None:
     # Heading and legend: status appears in words as well as color.
     text(nodes, 60, 64, "TRACE-C · COMPLETE OCR ENGINE WORKFLOW", 36, "#17344E", "700")
     text(nodes, 60, 103, "Read the main path from top to bottom. The right column evaluates and improves it.", 24)
-    text(nodes, 60, 140, "Status: Module 9 · 05 October 2026 · explicit-text evidence implemented; final accuracy evaluation remains planned", 20, "#5C6B7C")
-    for x, kind, label in ((60, "done", "IMPLEMENTED: M1–M9"), (620, "planned", "PLANNED: M10"),
+    text(nodes, 60, 140, "Status: Module 10 · 05 October 2026 · evaluation tools available; full accuracy/calibration gates are NOT MET", 20, "#5C6B7C")
+    for x, kind, label in ((60, "done", "IMPLEMENTED: M1–M9"), (620, "planned", "IN PROGRESS: M10"),
                            (1110, "review", "REVIEW / ABSTAIN"), (1560, "context", "INPUT / HANDOFF")):
         fill, stroke = PALETTE[kind]
         ET.SubElement(nodes, tag("rect"), {"x": str(x), "y": "166", "width": "20", "height": "20",
@@ -190,20 +190,20 @@ def main() -> None:
     box("moduleTwo", 1445, 650, 485, 300, "M2 · REAL-DOCUMENT BENCHMARK", [
         "Confirm source pairs and page hashes", "Native controls: known text + polygons",
         "OCR challenges: unknown text stays", "explicitly UNSCORED",
-        "San Gabriel = development", "Oaks = isolated final holdout", "Artificial test fixtures stay separate",
+        "San Gabriel = development", "Oaks = evaluated frozen holdout", "Artificial test fixtures stay separate",
     ], size=20)
     edge([(1110, 470), (1395, 470), (1395, 800), (1445, 800)], "Evaluation inputs", (1140, 455), planned=True)
-    box("moduleTen", 1445, 1090, 485, 400, "M10 · PLANNED — MEASURE + HARDEN", [
-        "Compare predictions with references", "Text detection and page/polygon accuracy",
-        "Character and word error rates", "Exact numbers, units and symbols",
-        "Evidence precision and recall", "Confidence calibration and abstention",
-        "Runtime and memory by page type", "Compare PaddleOCR, docTR, Tesseract",
-        "Optional approved cloud benchmark", "Document failures and choose settings",
+    box("moduleTen", 1445, 1090, 485, 400, "M10 · IN PROGRESS — GATES NOT MET", [
+        "Frozen native-control crop evaluation", "CER/WER, polygon and critical sequences",
+        "Confidence / abstention diagnostics", "Timing + process memory by report role",
+        "Compare PaddleOCR and docTR", "Tesseract: unavailable locally",
+        "Unknown OCR challenges: UNSCORED", "Independent evidence truth: missing",
+        "No safe threshold recommendation", "Full accuracy/calibration still unproven",
     ], "planned", 20)
     edge([(1685, 950), (1685, 1090)], "Reference corpus", (1700, 1025), planned=True)
     edge([(1330, 2650), (1395, 2650), (1395, 1380), (1445, 1380)], "Predictions", (1340, 2618), planned=True)
     box("evaluationPolicy", 1445, 1570, 485, 158, "M10 · DEVELOPMENT → FINAL TEST", [
-        "Improve settings on San Gabriel only", "Freeze settings before testing Oaks", "Feed measured fixes back to the engine",
+        "Improve settings on development only", "Freeze before evaluation; never tune", "Oaks exposed: new blind project needed",
     ], "planned", 20)
     edge([(1685, 1490), (1685, 1570)], planned=True)
     edge([(1930, 1649), (1970, 1649), (1970, 608), (1110, 608)], "Measured settings", (1570, 592), planned=True)
@@ -215,7 +215,7 @@ def main() -> None:
     box("scope", 1445, 2210, 485, 285, "HOW TO READ THE STATUS", [
         "M1–M9 code is implemented", "Real OCR checks are bounded smoke tests",
         "Table and Tesseract paths also have", "controlled conversion/fallback tests",
-        "M9 checks explicit text, not geometry", "M10 accuracy evaluation is planned",
+        "M9 checks explicit text, not geometry", "M10 tools exist; accuracy gates unmet",
         "Full-corpus accuracy is not yet proven",
     ], "context", 20)
     text(nodes, 60, 2940, "OCR observes text. Evidence extraction interprets it. Working professionals perform the engineering cross-check.", 23, "#17344E", "700")

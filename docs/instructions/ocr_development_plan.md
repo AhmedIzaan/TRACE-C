@@ -485,7 +485,17 @@ Verified implementation (2026-10-05):
 
 ### Module 10 — Evaluation, calibration, and hardening
 
-Status: **NOT STARTED**
+Status: **IMPLEMENTED IN PART — evaluation tooling available; completion/calibration gates NOT MET**
+
+Implementation decision (2026-10-05): evaluate only against genuine automatic
+native-text controls; the ten OCR-only challenges remain explicitly unscored.
+Add reusable geometry/text/critical-sequence metrics, confidence/abstention
+diagnostics and a frozen, hash-bound evaluation policy. Compare installed local
+backends on deterministic reference-localized crops from both projects, with
+development evaluated before holdout and no post-holdout tuning. Crop-localized
+results are not whole-page detection recall. Missing Tesseract, absent independent
+evidence truth and insufficient calibration samples must remain visible blockers,
+not fabricated reference cases or passing accuracy gates. Cloud OCR is not enabled.
 
 Measure:
 
@@ -505,6 +515,42 @@ Completion gate:
 - Thresholds are chosen from measured results.
 - Failure cases are documented.
 - The engine reports what it cannot read reliably.
+
+Implemented checks:
+
+- `src/evaluation/` provides character/word edit distance, exact ordered critical
+  sequences, convex-polygon overlap, explicit-support aggregate metrics, confidence
+  diagnostics and development-only threshold scans. A frozen evaluation runner
+  compares installed PaddleOCR/docTR/Tesseract backends on deterministic native
+  control crops. Settings/code/reference hashes and actual model provenance bind
+  the completed development freeze to the holdout evaluation.
+- Page rendering failures and four-million-pixel crop-budget limits are visible;
+  successful attempts survive interruptions. Missing backends and references are
+  never scored as successes. The final report is written last. Cloud OCR is disabled.
+- `src/evidence/evaluate_evidence.py` supplies independently referenced, scoped,
+  one-to-one evidence precision/recall. It rejects unverified/sparse reference
+  declarations. No production reference cases have been fabricated. Module 9 now
+  permits explicitly flagged final holdout evaluation, retaining that authorization
+  in its summary; development defaults still protect original holdout hashes.
+- Controlled tests cover metric exactness, empty support, high-confidence errors,
+  abstention denominators, one-to-one evidence matching, freeze/settings/reference/
+  model tampering and failure isolation. The full suite passes 220 tests.
+
+Remaining completion blockers: ten OCR-only pages have no reference transcription;
+the four available native controls do not provide independent engineering evidence
+truth or full-page detection evaluation. Calibration support is insufficient, so
+no production threshold was changed. Real bounded development/holdout findings and
+failure cases are documented in `ocr_evaluation_findings.md`. These limitations
+prevent a truthful claim that Module 10's stated acceptance gates have passed.
+
+Measured runs: San Gabriel scores 11 controls per installed reader plus one budget
+omission; Oaks scores 15 PaddleOCR and 14 docTR controls plus one visible docTR
+negative-stride runtime failure. Tesseract is unavailable. Numeric-sequence exact
+matches are 7/8 (Paddle) and 4/8 (docTR) on development, 7/12 and 6/12 on holdout.
+These crop diagnostics include TOC numbering and cannot establish engineering
+evidence accuracy. Settings/code/reference/model hashes remained frozen across
+both runs. Oaks is now exposed; later changes need a new untouched project for a
+fresh blind test. No threshold or backend behavior was changed after holdout.
 
 ## 6. Initial dataset observations
 
@@ -575,8 +621,10 @@ the confirmed-pair workflow, preserves native/primary/secondary provenance, writ
 common OCR artifacts and cited rule candidates, and passes controlled and bounded
 real integration gates. Module 9 adds a shared normalized evidence schema, explicit
 text extraction, exact decimal/unit grounding, citation verification and review
-artifacts, with controlled and real San Gabriel grounding gates. Development stops
-at Module 9 until Module 10 is explicitly authorized.
+artifacts, with controlled and real San Gabriel grounding gates. Module 10 is now
+authorized and has measured-evaluation tooling and explicit fail-closed reporting;
+its accuracy/calibration completion gates remain unmet. Do not proceed to later
+milestones or claim production readiness without resolving the documented gaps.
 Later modules must not be marked complete until
 their completion gate is tested. If implementation findings require changing this
 plan, the reason and effect must be recorded here before changing the architecture.
