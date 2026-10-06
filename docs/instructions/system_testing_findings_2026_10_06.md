@@ -4,7 +4,8 @@ Status: **INITIAL AGGRESSIVE CAMPAIGN CONCLUDED; readiness gates NOT MET**.
 This is not completion of the entire testing plan or production validation. It
 records current-engine testing, not a VLM or compliance implementation.
 
-Follow-up: ST-001, ST-005 and ST-002 were subsequently fixed and regression-tested on 6 October.
+Follow-up: ST-001, ST-005, ST-002 and the explicit-text ST-003 cases were subsequently
+fixed and regression-tested on 6 October.
 The historical results below describe the pre-fix campaign. See the
 [reliability fix log](reliability_fix_log.md) for verification and remaining issues.
 

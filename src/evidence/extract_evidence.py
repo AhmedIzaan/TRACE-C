@@ -15,6 +15,7 @@ from src.ocr.run_region_processing import _atomic_write
 from .grounding import cite, passage, safety_reason, verify_claim
 from .rules import observations
 from .schema import validate_record
+from .continuations import continuation_candidates
 
 
 OUTPUTS = ("normalized_evidence.jsonl", "evidence_review_queue.jsonl", "evidence_extraction_summary.json")
@@ -176,7 +177,8 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
         if any(p.name not in OUTPUTS or p.is_symlink() or not p.is_file() for p in entries):
             raise ValueError("Refusing to overwrite unrelated files or symlinks")
     records = {}
-    for candidate in candidates:
+    derived_candidates = continuation_candidates(tokens)
+    for candidate in candidates + derived_candidates:
         for record in extract_candidate(candidate, tokens):
             if record["evidence_id"] in records:
                 records[record["evidence_id"]]["source_candidate_ids"].extend(record["source_candidate_ids"])
@@ -207,6 +209,7 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
               "holdout_evaluation": allow_holdout,
               "input_directory": str(input_dir), "output_directory": str(output_dir), "input_sha256": hashes,
               "pair": summary["pair"], "candidate_count": len(candidates), "record_count": len(ordered),
+              "continuation_candidate_count": len(derived_candidates),
               "status_counts": dict(sorted(Counter(r["status"] for r in ordered).items())),
               "found_by_kind": dict(sorted(Counter(r["kind"] for r in ordered if r["status"] == "FOUND").items())),
               "reason_counts": dict(sorted(Counter(reason for r in ordered for reason in r["reason_codes"]).items())),

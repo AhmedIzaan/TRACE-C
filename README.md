@@ -48,7 +48,9 @@ ST-005 is also fixed: the current pixel budget is enforced before cache lookup,
 rendering or OCR initialization. Valid cached images are retained for later use
 with a sufficient budget. ST-002 is fixed for explicit compaction text: approximation
 and bound qualifiers are cited, and laboratory/sample-preparation readings stay in
-review rather than becoming construction comparison values. Other findings remain open. Follow the
+review rather than becoming construction comparison values. ST-003 now supports
+explicit foundation embedment wording and narrowly verified two-block native footing
+width continuations. Applicability and recoverable inference still need work. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -163,6 +165,7 @@ TRACE-C/
 │   ├── evidence/
 │   │   ├── rules.py                       # Explicit-text semantic rules; no spatial inference
 │   │   ├── grounding.py                   # Source spans and independent literal checks
+│   │   ├── continuations.py                # Narrow native footing sentence continuations
 │   │   ├── schema.py                      # Shared geotechnical/structural record contract
 │   │   ├── extract_evidence.py            # Module 9 CLI, integrity checks and review output
 │   │   ├── validate_evidence.py           # Recheck grounding and artifact integrity
@@ -945,7 +948,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **234 tests**, including 28 controlled Module 8
+Verification: the full suite passes **241 tests**, including 28 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1049,7 +1052,8 @@ Status meanings:
 
 Unresolved `REVIEW`/`ABSTAIN`/`UNCHECKED` OCR and secondary/native-fallback hypotheses
 cannot become `FOUND`. Multi-token claims require an explicit common line or table
-cell; nearby text is not sufficient. Header-only table text, unlabelled dimensions,
+cell, except the narrowly supported native footing continuation described below;
+nearby text alone is not sufficient. Header-only table text, unlabelled dimensions,
 architectural feet/inch marks, fractions, mixed dimensions, signed elevations and
 spatial footing/grid/detail associations currently abstain. An OCR region with no
 reliable line/cell identity may therefore abstain even when its words look readable.
@@ -1059,7 +1063,7 @@ requires engineering review. It never means documents match or comply. The exist
 `comparisons/` inventory still consumes baseline retrieval candidates; it is not
 silently replaced with normalized evidence or automatic PASS/FAIL decisions.
 
-Verification: 37 controlled Module 9 tests cover all supported families, exact unit
+Verification: 44 controlled Module 9 tests cover all supported families, exact unit
 conversion, tampered values/units/citations, competing values, unsafe hypotheses,
 cross-line association, hash/source/holdout/overwrite guards, reproducibility and
 pipeline integration. Artificial cases stay exclusively in tests. A real extraction
@@ -1105,6 +1109,28 @@ the Oaks page-17 backfill requirement is retained. Both runs pass integrity vali
 not independent accuracy evaluation. The baseline `comparisons/` inventory still
 contains provisional retrieval candidates; this change does not turn it into a
 normalized-evidence comparison engine.
+
+Footing hardening recognizes explicit wording such as `foundations should be embedded`
+and `isolated pad foundations should be a minimum ... in width`. It also retrieves
+the specific compound sentence `foundations ... embedded ... below adjacent grade
+... and be a minimum ... in width` when that sentence is split into two adjacent,
+same-page geotechnical native-text blocks. The full explicit grammar must span the
+boundary; page/source identity, aligned columns and a small vertical gap are required.
+Both token IDs, character spans and original polygons remain cited; line IDs are not
+invented. Tables, OCR hypotheses, uncertain readings, cross-page joins, intervening
+blocks and unrelated/new paragraphs are excluded. This is not a general paragraph
+stitcher: unsupported split layouts still abstain. The validator independently
+reconstructs permitted continuation candidates from source tokens.
+
+Fresh downstream regression runs at `outputs/system_testing/reliability_st003_san_gabriel/`
+and `outputs/system_testing/reliability_st003_oaks/` retain the compaction fixes and pass
+integrity validation. San Gabriel now yields 649 records (85 FOUND / 564 ABSTAIN),
+including page-20 isolated-pad embedment of 12 inches and width of 24 inches, and
+page-19 continuous-foundation embedment/width of 12 inches each. Oaks yields 677
+records (154 FOUND / 523 ABSTAIN), recovering explicit embedment on pages 15 and 54.
+Two San Gabriel continuation candidates were generated from real tokens; Oaks used
+none. These are source-backed regression checks, not measured full-document recall.
+No OCR inference or original-source/benchmark change was required.
 
 ## 15. OCR Module 10 evaluation, calibration and hardening
 

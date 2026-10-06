@@ -46,10 +46,14 @@ def safety_reason(tokens: list[dict]) -> str | None:
             return "OCR_NOT_INDEPENDENTLY_CHECKED"
     if len(tokens) > 1:
         # Never borrow an adjacent row/column/line's label or units. Native text
-        # blocks are individual tokens, so inter-block inference is disallowed.
+        # blocks are individual tokens; only the narrow explicit native footing
+        # continuation below may cross a block boundary.
         line_keys = {(t.get("line_id"), t.get("region_id"), t.get("table_id"),
                       t.get("table_row_index"), t.get("table_column_index")) for t in tokens}
         if len(line_keys) != 1 or (tokens[0].get("line_id") is None and tokens[0].get("table_id") is None):
+            from .continuations import supported_continuation
+            if supported_continuation(tokens):
+                return None
             return "UNSUPPORTED_CROSS_TOKEN_ASSOCIATION"
     return None
 
@@ -72,6 +76,10 @@ def verify_claim(claim: dict, text: str, tokens: dict[str, dict]) -> bool:
         identity_fields = ("project_id", "role", "document_id", "document_name",
                            "document_sha256", "source_path", "page_number", "coordinate_frame")
         if any(any(claim[k] != token[k] for k in identity_fields) for token in source_tokens):
+            return False
+        from .continuations import continuation_candidates, supported_continuation
+        if supported_continuation(source_tokens) and not any(
+                c["source_token_ids"] == ids for c in continuation_candidates(tokens)):
             return False
         start, end = claim["start"], claim["end"]
         if type(start) is not int or type(end) is not int:

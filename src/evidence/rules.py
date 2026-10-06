@@ -12,6 +12,13 @@ PRESSURE = r"(?:pounds\s+per\s+square\s+foot(?:\s*\(psf\))?|psf|psi|ksi|kpa)\b"
 QUALIFIER = r"(?:at least|not less than|minimum(?: of)?|maximum(?: of)?|approximately|approx\.?|about|roughly)"
 LAB_CONTEXT = re.compile(
     r"\b(?:laboratory|lab\s+(?:tests?|testing)|direct\s+shear|remou?lded|specimens?)\b", re.I)
+FOUNDATION_SUBJECT = r"\b(?:(?:isolated\s+pad|spread|strip|continuous|pad)\s+)?(?:footings?|foundations?)\b"
+EMBED_VERB = r"\s+(?:(?:shall|must|should)\s+)?(?:extend|be\s+embedded)\s+(?:at\s+least\s+|a\s+minimum\s+of\s+)?"
+COMPOUND_FOOTING_WIDTH = (
+    rf"{FOUNDATION_SUBJECT}{EMBED_VERB}{NUMBER}\s*{LENGTH}\s+"
+    r"below\s+adjacent\s+grade(?:\s+of\s+the\s+recommended\s+bearing\s+material)?"
+    rf"\s+and\s+be\s+(?:a\s+)?minimum\s+(?:of\s+)?(?P<number>{NUMBER})\s*"
+    rf"(?P<unit>{LENGTH})\s+(?:in\s+)?(?:width|wide)\b")
 
 
 @dataclass(frozen=True)
@@ -25,8 +32,9 @@ class Rule:
 RULES = (
     Rule("bearing_pressure", rf"allowable\s+(?:[\"']?net[\"']?\s+)?bearing\s+(?:capacity|pressure)\s+(?:of\s+|shall\s+be\s+|is\s+|=\s*)?(?P<number>{NUMBER})\s*(?P<unit>{PRESSURE})", ("allowable_bearing_pressure", "foundation_note")),
     Rule("footing_width", rf"minimum\s+footing\s+width\s*(?:is\s+|of\s+|=\s*|:\s*)?(?P<number>{NUMBER})\s*(?P<unit>{LENGTH})", ("footing_width", "footing", "foundation_note")),
-    Rule("footing_width", rf"footings?\s+(?:shall\s+be\s+|must\s+be\s+|are\s+)?(?:a\s+)?minimum\s+(?:of\s+)?(?P<number>{NUMBER})\s*(?P<unit>{LENGTH})\s+(?:in\s+)?(?:width|wide)", ("footing_width", "footing", "foundation_note")),
-    Rule("footing_embedment", rf"footings?\s+(?:shall\s+|must\s+)?(?:extend|be\s+embedded)\s+(?:at\s+least\s+|a\s+minimum\s+of\s+)?(?P<number>{NUMBER})\s*(?P<unit>{LENGTH})\s+(?:into|below)", ("footing_embedment", "footing", "foundation_note")),
+    Rule("footing_width", rf"{FOUNDATION_SUBJECT}\s+(?:shall\s+be\s+|must\s+be\s+|should\s+be\s+|are\s+)?(?:a\s+)?minimum\s+(?:of\s+)?(?P<number>{NUMBER})\s*(?P<unit>{LENGTH})\s+(?:in\s+)?(?:width|wide)", ("footing_width", "footing", "foundation_note")),
+    Rule("footing_embedment", rf"{FOUNDATION_SUBJECT}{EMBED_VERB}(?P<number>{NUMBER})\s*(?P<unit>{LENGTH})\s+(?:into|below)", ("footing_embedment", "footing", "foundation_note")),
+    Rule("footing_width", COMPOUND_FOOTING_WIDTH, ("footing_width", "footing", "foundation_note")),
     Rule("foundation_elevation", rf"(?:footing|foundation)\s+(?:bottom\s+)?elevation\s*(?:is\s+|=\s*|:\s*)?(?P<number>{NUMBER})\s*(?P<unit>{LENGTH})", ("elevation", "foundation_note", "footing")),
     Rule("compaction", rf"(?P<number>{NUMBER})\s*(?P<unit>%|percent)\s+(?:of\s+(?:the\s+)?)?(?:maximum\s+dry\s+density|relative\s+compaction)", ("compaction", "foundation_note", "earthwork_fill")),
     Rule("site_class", r"site\s+class\s*(?:is\s+|=\s*|:\s*)?[\"']?(?P<number>[A-F])[\"']?\b", ("site_class", "seismic_parameter", "foundation_note"), False),
@@ -80,6 +88,12 @@ def observations(text: str, concept: str) -> list[dict]:
             # Do not reinterpret conditional alternatives, ranges or a partial
             # mixed dimension. Unsupported notation stays in the review queue.
             sentence_start = max(text.rfind(";", 0, start), text.rfind("\n", 0, start)) + 1
+            if rule.kind in {"footing_width", "footing_embedment"}:
+                # Sentence/list boundaries must not carry an earlier condition
+                # into an independent footing recommendation (e.g. item b.).
+                boundaries = list(re.finditer(r"[.!?;]\s+(?=[A-Za-z])", text[:start]))
+                if boundaries:
+                    sentence_start = max(sentence_start, boundaries[-1].end())
             prefix = text[sentence_start:start]
             tail = text[end:end + 35]
             # Qualifiers are part of the cited span, never borrowed from an

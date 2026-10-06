@@ -9,6 +9,7 @@ from pathlib import Path
 from .extract_evidence import OUTPUTS, digest, load_run, read_jsonl
 from .grounding import passage, verify_claim
 from .schema import validate_record
+from .continuations import continuation_candidates
 
 
 def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
@@ -23,7 +24,7 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
             raise ValueError(f"Evidence output hash mismatch: {name}")
     records = read_jsonl(output_dir / OUTPUTS[0])
     ids = set()
-    candidate_ids = {c["candidate_id"] for c in candidates}
+    candidate_ids = {c["candidate_id"] for c in candidates + continuation_candidates(tokens)}
     for record in records:
         validate_record(record)
         if record["evidence_id"] in ids:

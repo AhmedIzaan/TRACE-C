@@ -106,13 +106,57 @@ validator; re-extract to a fresh output using unchanged Module 8 observations.
 No new ground-truth/independent accuracy claims or confidence threshold changes.
 The baseline comparison inventory remains provisional candidate retrieval.
 
+## 4. ST-003 — Explicit footing language and safe split text (6 October 2026)
+
+Status: **reported explicit-text cases fixed and regression-tested**. General
+paragraph stitching, drawing relations and full-document recall are not claimed.
+
+The rules now recognize foundations/footings with `should`, `shall` or `must`,
+including isolated-pad, continuous and spread foundation wording. A full compound
+sentence explicitly connects embedment below adjacent grade to minimum width.
+Footing sentence/list boundaries prevent a condition in a previous independent
+sentence from suppressing the recommendation; a condition on the actual clause
+still abstains.
+
+`src/evidence/continuations.py` supports only that explicit compound width sentence
+split across two adjacent native-text blocks. It requires the same original source,
+page and geotechnical role, primary safe native readings, no table/region association,
+aligned right edges, substantial column overlap and a 0–6-point vertical gap.
+The sentence grammar must span the boundary. An intervening primary block prevents
+the join. No source text is invented and no line IDs are assigned. Derived retrieval
+IDs are deterministic; the validator recomputes them from authoritative tokens and
+checks both character-span citations. Geometry excludes bad joins; it does not infer
+a footing relation on its own. Other split forms remain unsupported and reviewable.
+
+Verification:
+
+- Full controlled suite: 241 tests pass; evidence suite: 44 tests.
+- Seven new tests cover subject/modal variants, complete compound sentences,
+  conditional clauses, deterministic two-token citations, cross-page/source/column/
+  paragraph/table/uncertain-token rejection, intervening blocks and unlabelled width.
+- Re-extraction from unchanged Module 8 observations: San Gabriel 649 records,
+  85 FOUND / 564 ABSTAIN; Oaks 677 records, 154 FOUND / 523 ABSTAIN.
+- San Gabriel page 20: isolated-pad embedment 12 inches and width 2 feet → 24 inches;
+  the width retains both actual source token citations. Page 19 also recovers
+  continuous-foundation embedment and width of 12 inches each. Two native continuation
+  candidates are generated; the separate page-20 interior-footing embedment is retained.
+- Oaks pages 15 and 54: explicit foundation embedment of 12 inches recovered without
+  any native continuation candidates. Oaks is an exposed regression set, not tuning
+  truth or a fresh blind test.
+- Both downstream runs pass integrity/grounding validation; benchmark remains ready
+  with 14 pages and 331 native annotations. Outputs are under
+  `outputs/system_testing/reliability_st003_{san_gabriel,oaks}/`.
+
+No OCR inference, confidence/model changes, source edits or fabricated QA references.
+Applicability still requires engineering review; this fix does not make the different
+foundation types interchangeable or validate complete document accuracy.
+
 ## Remaining sequence
 
-1. ST-003: recover explicit readable footing criteria without unsafe text joining.
-2. ST-004: retain structured applicability/section conditions for bearing criteria.
-3. ST-006: incremental checkpoints, safe resume and explicit interruption handling;
+1. ST-004: retain structured applicability/section conditions for bearing criteria.
+2. ST-006: incremental checkpoints, safe resume and explicit interruption handling;
    investigate the known docTR runtime failure separately.
-4. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
+3. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
    accuracy references and a new untouched blind-test project remain necessary.
 
-No remaining issue is considered fixed by completing ST-001/ST-005/ST-002.
+No remaining issue is considered fixed by completing ST-001/ST-005/ST-002/ST-003.
