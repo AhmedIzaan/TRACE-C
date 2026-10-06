@@ -9,6 +9,9 @@ import re
 NUMBER = r"(?<![\w.,])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\d.,])"
 LENGTH = r"(?:inches|inch|in\.?|feet|foot|ft\.?)\b"
 PRESSURE = r"(?:pounds\s+per\s+square\s+foot(?:\s*\(psf\))?|psf|psi|ksi|kpa)\b"
+QUALIFIER = r"(?:at least|not less than|minimum(?: of)?|maximum(?: of)?|approximately|approx\.?|about|roughly)"
+LAB_CONTEXT = re.compile(
+    r"\b(?:laboratory|lab\s+(?:tests?|testing)|direct\s+shear|remou?lded|specimens?)\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -82,10 +85,13 @@ def observations(text: str, concept: str) -> list[dict]:
             # Qualifiers are part of the cited span, never borrowed from an
             # unrelated sentence or from 'maximum dry density' (the test basis).
             qualifier = re.search(r"\b(?:minimum|maximum|shall|must|allowable|to be|at least)\b", text[start:match.start("number")], re.I)
-            adjacent = re.search(r"\b(?:at least|not less than|minimum(?: of)?|maximum(?: of)?)\s*$", text[:start], re.I)
+            adjacent = re.search(rf"\b(?:{QUALIFIER}\s+)+$", text[:start], re.I)
             if adjacent:
                 start = adjacent.start()
                 qualifier = adjacent
+                # A supported lower-bound qualifier is not a negated statement.
+                offset = max(0, adjacent.start() - sentence_start)
+                prefix = prefix[:offset] + " " * len(prefix[offset:])
             reason = None
             if re.search(r"\b(?:if|when|where|unless|except|alternatively|additional|increase|provided)\b", prefix, re.I):
                 reason = "CONDITIONAL_CONTEXT"
@@ -95,6 +101,11 @@ def observations(text: str, concept: str) -> list[dict]:
                 reason = "RANGE_OR_ALTERNATIVE_OR_MIXED_DIMENSION"
             if rule.kind == "site_class" and re.search(r"\b(?:if|when)\b", prefix, re.I):
                 reason = "CONDITIONAL_SITE_CLASS"
+            if rule.kind == "compaction" and LAB_CONTEXT.search(text):
+                # A remolded specimen's density is not a construction criterion.
+                # Keep the raw reading and qualifier in review; mixed lab/design
+                # blocks also abstain rather than assuming which context governs.
+                reason = "NON_DESIGN_LABORATORY_CONTEXT"
             if rule.kind.endswith("_reference"):
                 reason = None
                 qualifier = None

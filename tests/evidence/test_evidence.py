@@ -225,6 +225,67 @@ class GroundedRulesTests(unittest.TestCase):
         record = self.extract("Compact to 90% of the maximum dry density", "compaction")[0]
         self.assertIsNone(record["qualifier"])
 
+    def test_compaction_approximation_and_bounds_remain_in_citations(self):
+        for qualifier in ("approximately", "approx.", "about", "roughly", "minimum of",
+                          "maximum of", "at least", "not less than",
+                          "minimum of approximately"):
+            with self.subTest(qualifier=qualifier):
+                record = self.extract(f"Compact to {qualifier} 90% relative compaction.", "compaction")[0]
+                self.assertEqual(record["status"], "FOUND")
+                self.assertEqual(record["qualifier"], qualifier)
+                self.assertIn(qualifier, record["quote"])
+                self.assertIn(qualifier, record["citations"][0]["text"])
+                self.assertEqual(record["value"], "90")
+
+    def test_lab_compaction_is_preserved_for_review_not_construction_comparison(self):
+        for text in ("The compacted sample was remolded to approximately 90% of the maximum dry density.",
+                     "The soil specimen used in the shear box was a ring sample remolded to approximately 90% relative compaction.",
+                     "A remoulded sample had approximately 90% relative compaction.",
+                     "Laboratory testing: compact to 90% relative compaction.",
+                     "Direct shear tests used samples at 90% relative compaction.",
+                     "Lab tests used 90% relative compaction."):
+            with self.subTest(text=text):
+                candidate, tokens = fixture(text, "compaction")
+                record = extract_candidate(candidate, tokens)[0]
+                self.assertEqual(record["status"], "ABSTAIN")
+                self.assertEqual(record["raw_value"], "90")
+                self.assertEqual(record["raw_unit"], "%")
+                self.assertIsNone(record["value"])
+                self.assertIsNone(record["unit"])
+                self.assertFalse(record["comparison_ready"])
+                self.assertEqual(record["reason_codes"], ["NON_DESIGN_LABORATORY_CONTEXT"])
+                self.assertEqual(record["applicability"], "LABORATORY_OBSERVATION_NOT_DESIGN_REQUIREMENT")
+                self.assertEqual(record["source_context"], text)
+                if "approximately" in text:
+                    self.assertEqual(record["qualifier"], "approximately")
+                forged = {**record, "value": "90", "unit": "%", "status": "FOUND", "reason_codes": []}
+                self.assertFalse(verify_claim(forged, text, tokens))
+
+    def test_field_testing_does_not_turn_construction_requirement_into_lab_result(self):
+        record = self.extract("Fill shall be compacted to at least 95% relative compaction. Field density testing is required.", "compaction")[0]
+        self.assertEqual(record["status"], "FOUND")
+        self.assertEqual(record["qualifier"], "at least")
+        self.assertTrue(record["comparison_ready"])
+
+    def test_qualifier_handling_does_not_borrow_an_unrelated_backfill_limit(self):
+        text = ("Retaining wall backfill should be placed in lifts no greater than eight (8) "
+                "inches in thickness and compacted to a minimum of 90% relative compaction.")
+        record = self.extract(text, "compaction")[0]
+        self.assertEqual(record["status"], "FOUND")
+        self.assertEqual(record["qualifier"], "minimum of")
+
+    def test_mixed_lab_and_construction_block_is_conservatively_reviewed(self):
+        records = self.extract("Laboratory specimen: 90% relative compaction. Compact fill to at least 95% relative compaction.", "compaction")
+        self.assertTrue(all(r["status"] == "ABSTAIN" and not r["comparison_ready"]
+                            and r["reason_codes"] == ["NON_DESIGN_LABORATORY_CONTEXT"] for r in records))
+
+    def test_approximate_claim_cannot_be_relabelled_as_exact(self):
+        candidate, tokens = fixture("Compact to approximately 90% relative compaction.", "compaction")
+        record = extract_candidate(candidate, tokens)[0]
+        self.assertTrue(verify_claim(record, record["source_context"], tokens))
+        for qualifier in (None, "minimum", "maximum"):
+            self.assertFalse(verify_claim({**record, "qualifier": qualifier}, record["source_context"], tokens))
+
     def test_several_independent_references_are_not_conflicting_values(self):
         records = self.extract("See detail 1 and detail 2 on sheet S-1.", "reference")
         self.assertEqual(len(records), 3)

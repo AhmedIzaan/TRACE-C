@@ -141,7 +141,8 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
     for observation in found:
         claim = {**base, **observation, "citations": cite(text, spans, observation["start"], observation["end"])}
         reason = observation["reason"]
-        ambiguous = len(grouped[(observation["kind"], observation["parameter"])]) > 1
+        ambiguous = (len(grouped[(observation["kind"], observation["parameter"])]) > 1
+                     and reason != "NON_DESIGN_LABORATORY_CONTEXT")
         if ambiguous:
             reason = "MULTIPLE_VALUES_REQUIRE_CONTEXT_RESOLUTION"
         if reason is None and not verify_claim(claim, text, token_map):
@@ -149,6 +150,8 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
         claim["evidence_id"] = "evidence-" + hashlib.sha256(json.dumps([ids, observation["kind"], observation["start"], observation["end"]]).encode()).hexdigest()[:20]
         claim["status"] = "AMBIGUOUS" if ambiguous else "ABSTAIN" if reason else "FOUND"
         claim["reason_codes"] = [reason] if reason else []
+        if reason == "NON_DESIGN_LABORATORY_CONTEXT":
+            claim["applicability"] = "LABORATORY_OBSERVATION_NOT_DESIGN_REQUIREMENT"
         claim["comparison_ready"] = reason is None and observation["kind"] not in {"foundation_note", "slab_note"} and not observation["kind"].endswith("_reference")
         # Proposed interpretations cannot leak as accepted normalized values.
         if reason:

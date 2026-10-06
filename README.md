@@ -46,7 +46,9 @@ character spans to authoritative source tokens. Saved San Gabriel/Oaks evidence
 still validates; the previously accepted forged-version fixture is rejected.
 ST-005 is also fixed: the current pixel budget is enforced before cache lookup,
 rendering or OCR initialization. Valid cached images are retained for later use
-with a sufficient budget. Other findings remain open. Follow the
+with a sufficient budget. ST-002 is fixed for explicit compaction text: approximation
+and bound qualifiers are cited, and laboratory/sample-preparation readings stay in
+review rather than becoming construction comparison values. Other findings remain open. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -943,7 +945,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **228 tests**, including 28 controlled Module 8
+Verification: the full suite passes **234 tests**, including 28 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1057,7 +1059,7 @@ requires engineering review. It never means documents match or comply. The exist
 `comparisons/` inventory still consumes baseline retrieval candidates; it is not
 silently replaced with normalized evidence or automatic PASS/FAIL decisions.
 
-Verification: 31 controlled Module 9 tests cover all supported families, exact unit
+Verification: 37 controlled Module 9 tests cover all supported families, exact unit
 conversion, tampered values/units/citations, competing values, unsafe hypotheses,
 cross-line association, hash/source/holdout/overwrite guards, reproducibility and
 pipeline integration. Artificial cases stay exclusively in tests. A real extraction
@@ -1067,8 +1069,8 @@ quoted foundation notes and 68 explicit references. It correctly retains the
 structural page 14 concrete strength of 4500 psi separately from rebar yield
 strength, and geotechnical bearing statements of 1500/2000 psf with their own
 citations/context. Those different criteria are not automatically contradictory.
-All FOUND values/units/citations and artifact/source hashes pass the verification
-command; repeated extraction is byte-reproducible. This is a grounding gate, not
+At initial Module 9 verification, all FOUND values/units/citations and artifact/source
+hashes passed; repeated extraction was byte-reproducible. This is a grounding gate, not
 evidence precision/recall or full structural-drawing accuracy. Module 10's evaluation
 tools are described below; VLM/spatial reasoning remains unimplemented.
 
@@ -1079,6 +1081,30 @@ match. Altered metadata is rejected even when output hashes are recomputed.
 This is provenance validation, not proof that OCR or engineering interpretation is
 correct. Existing legitimate artifacts remain compatible; no OCR rerun is required
 to recheck them with the validation command above.
+
+Compaction hardening now preserves adjacent `approximately`, `approx.`, `about`,
+`roughly`, minimum/maximum and lower-bound qualifiers in the literal quote/citations.
+It never turns `maximum dry density` (the test basis) into a maximum requirement.
+Explicit laboratory, direct-shear, remolded/remoulded-sample or specimen context
+causes `ABSTAIN` with `NON_DESIGN_LABORATORY_CONTEXT`, null normalized value/unit,
+`comparison_ready: false`, and
+`applicability: LABORATORY_OBSERVATION_NOT_DESIGN_REQUIREMENT`. Raw values, qualifiers
+and original context remain visible in the review queue. Mixed lab/design text within
+one source passage conservatively goes to review; field density testing alone does
+not exclude a construction requirement. This local rule is not complete semantic
+context understanding, and missing context in another block is not inferred.
+
+Regenerate Module 9 into a fresh destination from the same Module 8 observations
+to apply these new rules; no OCR rerun is needed. Historical evidence that accepted
+laboratory compaction as FOUND will now fail validation and must not be reused as
+current evidence. Local regression outputs are
+`outputs/system_testing/reliability_st002_san_gabriel/` (648 records, 80 FOUND /
+568 ABSTAIN) and `outputs/system_testing/reliability_st002_oaks/` (677 records,
+152 FOUND / 525 ABSTAIN). The four reported approximate lab cases move to review;
+the Oaks page-17 backfill requirement is retained. Both runs pass integrity validation,
+not independent accuracy evaluation. The baseline `comparisons/` inventory still
+contains provisional retrieval candidates; this change does not turn it into a
+normalized-evidence comparison engine.
 
 ## 15. OCR Module 10 evaluation, calibration and hardening
 
