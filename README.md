@@ -53,7 +53,8 @@ explicit foundation embedment wording and narrowly verified two-block native foo
 width continuations. ST-004 now preserves source-cited bearing applicability context,
 but never resolves governing applicability automatically. ST-006 now checkpoints
 completed pages and secondary regions and can resume them into a fresh output.
-The docTR runtime failure and remaining validation still need work. Follow the
+The reproduced docTR negative-stride crash is fixed at the array-layout boundary;
+remaining accuracy/full-project validation still needs work. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -964,7 +965,7 @@ write a new failure record, but earlier atomic checkpoints survive. Use a fresh
 output or intentional `--overwrite` for a full rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **255 tests**, including 28 controlled Module 8
+Verification: the full suite passes **259 tests**, including 28 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1237,6 +1238,17 @@ on a successfully attempted crop counts as an error. Confidence means the minimu
 token score for a crop, not a calibrated probability of engineering correctness.
 Memory is the cumulative process high-water RSS, not incremental page/model memory;
 inference timing includes cold initialization on the first attempt.
+
+The previously observed docTR negative-stride crash was separately reproduced on
+the archived Oaks page-17 `SITE LOCATION` crop and fixed in TRACE-C's adapter.
+NumPy can mark a negative-stride singleton-axis array contiguous, so
+`ascontiguousarray` alone does not protect Torch. Scoped preprocessor guards copy
+negative-stride/read-only arrays without changing pixels, shape, orientation,
+geometry, model weights or confidence policy. Third-party installed code is not
+modified. Two real post-fix attempts on that crop complete with identical tokens,
+but the label remains fragmented and extra low-confidence marks are recognized.
+This fixes a crash, not transcription accuracy; historical evaluation reports are
+not replaced and new freezes/evaluations are required for changed OCR code.
 
 These are **reference-localized native-control crops**, not whole-page detection
 tests. Geometry compares the reference block with the enclosing polygon of returned

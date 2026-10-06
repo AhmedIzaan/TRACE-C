@@ -223,16 +223,54 @@ completed other pages; these are safety/resume checks, not full OCR accuracy tes
 
 Limitations: unfinished page tiles and optional table enrichment are not separately
 checkpointed; they can repeat inference. Standalone Module 7 CLI resume is not added.
-SIGKILL/power loss cannot write a failure event, but earlier atomic checkpoints
-survive. Older runs made before checkpoints existed cannot be resumed. A final
+SIGKILL cannot write a failure event, but earlier completed checkpoints remain
+available. Power-loss/filesystem durability is not certified. Older runs made before
+checkpoints existed cannot be resumed. A final
 Module 8 summary is still required before Module 9 evidence extraction.
 Changing OCR code for the subsequent docTR fix invalidates these earlier checkpoints
 as intended; do not reuse an older code version's observations as new-engine inference.
 
+## 7. Separate docTR negative-stride runtime failure (6 October 2026)
+
+Status: **reproduced, fixed and regression-tested**. This is a runtime safety fix,
+not a claim of correct OCR on the troublesome crop.
+
+The original archived Oaks structural page-17 `SITE LOCATION` control reproduces
+the exact failure in docTR recognition preprocessing at `torch.from_numpy`, even
+though docTR calls `np.ascontiguousarray`. A negative stride on a singleton axis can
+still be marked C-contiguous, so that operation may return the unsafe view unchanged.
+
+TRACE-C now wraps the actual detector/recognizer/orientation preprocessors with
+scoped layout guards. Negative-stride or read-only arrays are copied in C order;
+pixels, shapes, dtype, orientation, preprocessing attributes and model evaluation
+mode are preserved. Torch child-module registration is retained. No global
+monkeypatch, installed-package edit, orientation disabling, model change or preferred
+reading fallback is used. The policy is recorded in backend provenance.
+
+Verification:
+
+- Four controlled regressions cover singleton negative strides despite contiguous
+  flags, all cardinal rotations, read-only arrays, idempotent scoped wrapping and a
+  real Torch child-module bridge. Full controlled suite: 259 tests pass.
+- Original failing crop: `crop-516398136ed8467b37abd065`, SHA-256
+  `71bda7706a71b5210acf83b93ff01643cadb74b4190b31bd968958b630eb7536`, 427 × 99 pixels.
+  Cached model files were already present; no downloads/dependency installs.
+- Two post-fix real attempts complete without the exception and return identical
+  token records. They return nine tokens, including `SITE`, `LC`, `OCATION`, `I`
+  and five dash-like marks, several at low confidence. The crop is **not** perfectly
+  transcribed; normal disagreement/review logic must still decide whether to retain
+  any reading. No normalized engineering evidence is inferred from this diagnostic.
+- Source PDFs, archived crops, model weights and historical evaluation outputs are
+  unchanged. OCR code changes invalidate earlier freezes and checkpoints as intended.
+
+The preceding real guard/resume checks reused 164 San Gabriel and 154 Oaks pages,
+kept the one expected budget failure in each, passed evidence integrity validation,
+and produced byte-identical normalized evidence/review JSONL between guard and
+resumed runs. Those checks remain historical tests of the checkpoint commit.
+
 ## Remaining sequence
 
-1. Fix the separately reproduced docTR negative-stride runtime failure.
-2. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
+1. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
    accuracy references and a new untouched blind-test project remain necessary.
 
 No remaining issue is considered fixed by the context-preservation change.

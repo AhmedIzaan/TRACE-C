@@ -14,6 +14,55 @@ from .secondary_backend import SecondaryRegionInput, SecondaryRegionResult
 from .rendering import sha256_file
 
 
+class _PositiveStridePreprocessor:
+    """Keep pixels/shape/orientation unchanged at docTR's NumPy→Torch boundary."""
+    def __init__(self, delegate):
+        self.delegate = delegate
+
+    def __getattr__(self, name):
+        return getattr(self.delegate, name)
+
+    def __call__(self, images):
+        numpy = importlib.import_module("numpy")
+        def safe(array):
+            if not isinstance(array, numpy.ndarray):
+                return array
+            # ascontiguousarray alone is insufficient: a negative stride on a
+            # singleton dimension can still be marked C_CONTIGUOUS by NumPy.
+            if any(stride < 0 for stride in array.strides) or not array.flags.writeable:
+                return array.copy(order="C")
+            return numpy.ascontiguousarray(array)
+        converted = [safe(array) for array in images] if isinstance(images, (list, tuple)) else safe(images)
+        return self.delegate(converted)
+
+
+def _guard_preprocessors(predictor):
+    for name in ("det_predictor", "reco_predictor", "crop_orientation_predictor", "page_orientation_predictor"):
+        node = getattr(predictor, name, None)
+        preprocessor = getattr(node, "pre_processor", None)
+        if preprocessor is None or isinstance(preprocessor, _PositiveStridePreprocessor) or getattr(preprocessor, "_trace_c_layout_guard", False):
+            continue
+        if hasattr(preprocessor, "_modules"):
+            # docTR registers real preprocessors as Torch child modules; the
+            # scoped guard must also be a Module, not a plain callable replacement.
+            torch = importlib.import_module("torch")
+            class LayoutGuard(torch.nn.Module):
+                _trace_c_layout_guard = True
+                def __init__(self, delegate):
+                    super().__init__()
+                    self.delegate = delegate
+                def forward(self, images):
+                    return _PositiveStridePreprocessor(self.delegate)(images)
+                def __getattr__(self, attribute):
+                    try:
+                        return super().__getattr__(attribute)
+                    except AttributeError:
+                        return getattr(self.delegate, attribute)
+            node.pre_processor = LayoutGuard(preprocessor).train(preprocessor.training)
+        else:
+            node.pre_processor = _PositiveStridePreprocessor(preprocessor)
+
+
 @dataclass(frozen=True)
 class DocTRConfig:
     detection_model: str = "db_resnet50"
@@ -89,6 +138,7 @@ class DocTRBackend:
             digest.update(str(array.dtype).encode() + str(array.shape).encode())
             digest.update(array.tobytes())
         self.model_sha256["loaded_state_dict"] = digest.hexdigest()
+        _guard_preprocessors(predictor)
         self.predictor = predictor
 
     def process_region(self, request: SecondaryRegionInput) -> SecondaryRegionResult:
@@ -155,6 +205,7 @@ class DocTRBackend:
             "config": asdict(self.config), "config_id": self.config.config_id,
             "runtime_versions": self.runtime_versions,
             "model_sha256": self.model_sha256,
+            "numpy_layout_policy": "COPY_NEGATIVE_STRIDES_OR_READ_ONLY_WITHOUT_PIXEL_TRANSFORM",
             "cached_weight_sha256": {
                 path.relative_to(self.model_cache).as_posix(): sha256_file(path)
                 for path in sorted(self.model_cache.rglob("*.pt"))

@@ -7,6 +7,9 @@ records current-engine testing, not a VLM or compliance implementation.
 Follow-up: ST-001, ST-005, ST-002 and the explicit-text ST-003 cases were subsequently
 fixed and regression-tested on 6 October. ST-004 subsequently gained source-cited
 context preservation with governing applicability explicitly unresolved.
+ST-006 subsequently gained scoped page/secondary-region checkpoints, and the
+separate docTR negative-stride failure was reproduced and fixed. Full-run and
+independent accuracy gates remain unmet; follow the fix log for current limitations.
 The historical results below describe the pre-fix campaign. See the
 [reliability fix log](reliability_fix_log.md) for verification and remaining issues.
 
