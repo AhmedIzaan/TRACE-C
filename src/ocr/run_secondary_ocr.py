@@ -83,6 +83,7 @@ def run_secondary_regions(
     fallback_factory: Callable[[], SecondaryOCRBackend] | None = None,
     selected_region_ids: set[str] | None = None, allow_holdout: bool = False,
     max_crop_pixels: int = 16_000_000, progress: bool = False,
+    checkpoints=None,
 ) -> dict:
     if max_crop_pixels <= 0:
         raise ValueError("max_crop_pixels must be positive")
@@ -95,7 +96,17 @@ def run_secondary_regions(
                         for region in regions}
     region_results, comparisons, secondary_tokens = [], [], []
     backend = fallback = None
+    restored_backends = []
     for region in sorted(regions, key=lambda value: (value.document_id, value.page_number, value.region_id)):
+        restored = checkpoints.load(region.region_id) if checkpoints is not None else None
+        if restored is not None:
+            region_results.append(restored["record"])
+            comparisons.extend(restored["comparisons"])
+            secondary_tokens.extend(OCRToken.from_dict(t) for t in restored["tokens"])
+            restored_backends.extend(restored["backends"])
+            checkpoints.save(region.region_id, restored, reusable=True)
+            continue
+        c0, t0 = len(comparisons), len(secondary_tokens)
         primary = tokens_by_region[region.region_id]
         page = page_map[(region.document_id, region.page_number)]
         reasons = selection_reasons(region, primary, config, forced=selected_region_ids is not None and region.region_id in selected_region_ids)
@@ -171,11 +182,22 @@ def run_secondary_regions(
                 )
                 if record["warnings"] and record["status"] == "SUCCEEDED":
                     record["status"] = "PARTIAL"
+            except (KeyboardInterrupt, SystemExit) as error:
+                record["status"] = "FAILED"
+                record["warnings"].append(f"INTERRUPTED:{type(error).__name__}")
+                if checkpoints is not None:
+                    checkpoints.save(region.region_id, {"record": record, "comparisons": [], "tokens": [], "backends": []}, reusable=False)
+                raise
             except Exception as error:
                 record["status"] = "FAILED"
                 record["warnings"].append(f"SECONDARY_REGION_FAILED:{type(error).__name__}:{error}")
                 comparisons.extend(compare_region_tokens(region, primary, (), config, secondary_failed=True))
         region_results.append(record)
+        if checkpoints is not None:
+            checkpoints.save(region.region_id, {"record": record, "comparisons": comparisons[c0:],
+                "tokens": [t.to_dict() for t in secondary_tokens[t0:]],
+                "backends": [item.provenance() for item in (backend, fallback) if item is not None]},
+                reusable=record["status"] != "FAILED")
     decisions_by_token = {
         identifier: comparison for comparison in comparisons for identifier in comparison["primary_token_ids"]
     }
@@ -209,7 +231,8 @@ def run_secondary_regions(
                              "unchecked_region_count": sum(record["status"] == "SKIPPED" for record in matches)})
     return {"pages": page_results, "regions": region_results, "tokens": [token.to_dict() for token in secondary_tokens],
             "comparisons": comparisons, "decisions": primary_decisions,
-            "backends": [item.provenance() for item in (backend, fallback) if item is not None]}
+            "backends": list({json.dumps(item, sort_keys=True): item for item in
+                restored_backends + [item.provenance() for item in (backend, fallback) if item is not None]}.values())}
 
 
 def validate_output(output: Path, directory: Path, overwrite: bool) -> None:

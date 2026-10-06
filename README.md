@@ -51,8 +51,9 @@ and bound qualifiers are cited, and laboratory/sample-preparation readings stay 
 review rather than becoming construction comparison values. ST-003 now supports
 explicit foundation embedment wording and narrowly verified two-block native footing
 width continuations. ST-004 now preserves source-cited bearing applicability context,
-but never resolves governing applicability automatically. Recoverable inference and
-remaining validation still need work. Follow the
+but never resolves governing applicability automatically. ST-006 now checkpoints
+completed pages and secondary regions and can resume them into a fresh output.
+The docTR runtime failure and remaining validation still need work. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -322,6 +323,7 @@ Useful options:
 | `--ocr-tables` | Enable optional PP-StructureV3 table cells |
 | `--ocr-page ROLE:N` | Force and bound OCR to explicit 1-based pages; repeatable; omitted OCR-required pages go to review |
 | `--ocr-cache PATH` | Render/tile/region cache; default `outputs/ocr_engine_cache` |
+| `--ocr-resume-from PATH` | Reuse matching page/secondary checkpoints from a prior integrated run into a fresh output |
 | `--ocr-paddle-cache PATH` | Primary/table models; default `outputs/paddlex_cache` |
 | `--ocr-doctr-cache PATH` | Secondary models; default `outputs/doctr_cache` |
 | `--ocr-language eng` | Tesseract language |
@@ -947,11 +949,22 @@ true for failed, partial or review-required OCR pages; character count alone can
 clear an unresolved failure. Successful files are atomically written even when other
 pages/regions fail. `--strict` returns failure for failed pages after preserving
 completed artifacts, comparisons and summaries. Review/partial status must still be
-inspected separately. Interrupted inference is not resumable; cached raster/tile
-images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
+inspected separately. Completed pages and secondary-region attempts are saved
+incrementally under `ocr_stages/checkpoints/`. To restart, keep exactly the same
+pair/settings/cache and add `--ocr-resume-from outputs/previous_run` with a fresh
+`--output outputs/restarted_run`. Do not overwrite the resume source. Original PDFs,
+cached raster files and models must remain available. Input/config/code/runtime/
+model changes invalidate checkpoints. Successful inference is reused even when
+its OCR agreement requires review; failed/interrupted attempts are recorded but retried.
+Native/skipped pages are also checkpointed. The final summary records reused pages.
+An interrupted directory without the final summary is not a completed evidence run.
+An incomplete current page's tile inference and optional table enrichment are not
+yet independently resumable; they can run again. Forced process termination cannot
+write a new failure record, but earlier atomic checkpoints survive. Use a fresh
+output or intentional `--overwrite` for a full rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **250 tests**, including 28 controlled Module 8
+Verification: the full suite passes **255 tests**, including 28 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1378,8 +1391,9 @@ page results.
 Use `--render-id` to select one development sheet and keep the default tile cache.
 Watch the per-tile progress messages. Do not reduce resolution or enlarge tiles merely
 to make a run finish faster; doing so can erase the small annotations tiling exists to
-preserve. Interrupted OCR inference is not currently resumable, although generated
-tile images are reused safely.
+preserve. Integrated runs can resume completed pages and secondary regions with
+`--ocr-resume-from` into a fresh output. A page interrupted midway through its tiles
+still repeats its tile inference; tile images are reused safely.
 
 ### A routed table has no rows or columns
 

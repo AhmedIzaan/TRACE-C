@@ -32,6 +32,7 @@ from .run_tiled_paddleocr import run_tiled_manifest
 from .selection import NativeTextSignals, OCRSelectionPolicy, decide_ocr
 from .tesseract_backend import TesseractConfig, TesseractRegionBackend
 from .tiling import TileConfig
+from .checkpoints import Checkpoints
 
 if TYPE_CHECKING:
     from ..ingestion.document_pair import DocumentPair
@@ -108,7 +109,7 @@ def run_pair_ocr(
     cache_root: Path, overwrite: bool = False, progress: bool = False,
     primary_factory: Callable[[], PaddleOCRBackend] | None = None,
     secondary_factory: Callable | None = None, structure_factory: Callable | None = None,
-    fallback_factory: Callable | None = None,
+    fallback_factory: Callable | None = None, resume_from: Path | None = None,
 ) -> dict:
     """Process every pair page; isolate page/region failures and retain both hypotheses.
 
@@ -117,6 +118,12 @@ def run_pair_ocr(
     other unreliable pages remain reviewable rather than silently disappearing.
     """
     workspace, output, cache_root = workspace.resolve(), output.resolve(), cache_root.resolve()
+    if resume_from is not None:
+        resume_from = resume_from.resolve()
+        if resume_from == output or output in resume_from.parents or resume_from in output.parents:
+            raise ValueError("Resume into a fresh, non-overlapping output directory")
+        if not (resume_from / "ocr_stages/checkpoints/pages").is_dir():
+            raise ValueError("Resume source has no compatible page checkpoints")
     paddle_cache = _resolve(config.paddle_cache, workspace) if config.paddle_cache else cache_root / "paddle"
     doctr_cache = _resolve(config.doctr_cache, workspace) if config.doctr_cache else cache_root / "doctr"
     stages = output / "ocr_stages"
@@ -142,7 +149,7 @@ def run_pair_ocr(
         if int(number) > counts[role]:
             raise ValueError(f"OCR page selector exceeds source page count: {selector}")
     if stages.exists() and overwrite:
-        expected = {"render_manifest.jsonl", "primary_page_results.jsonl", "page_runs", "regions", "secondary"}
+        expected = {"render_manifest.jsonl", "primary_page_results.jsonl", "page_runs", "regions", "secondary", "checkpoints"}
         if any(entry.name not in expected or entry.is_symlink() for entry in stages.iterdir()):
             raise ValueError("Refusing to overwrite OCR stages containing unrelated or symlinked entries")
         # Only this orchestrator's validated generated-stage directory is replaced.
@@ -156,6 +163,19 @@ def run_pair_ocr(
     selected = {(selector.split(":")[0], int(selector.split(":")[1])) for selector in config.selected_pages}
     holdout = _holdout_hashes(workspace)
     stages.mkdir(parents=True, exist_ok=True)
+    weight_roots = (paddle_cache, doctr_cache, Path.home() / ".cache/doctr",
+                    Path(config.tessdata) if config.tessdata else Path("/usr/share/tesseract-ocr/5/tessdata"))
+    checkpoint_pair = pair.to_dict()
+    for role in ("geotechnical", "structural"):
+        checkpoint_pair[role].pop("materialized_path", None)
+    checkpoint_policy = {"pair": checkpoint_pair, "config": asdict(config),
+                         "benchmark": sha256_file(workspace / "benchmarks/ocr/benchmark_manifest.csv")
+                         if (workspace / "benchmarks/ocr/benchmark_manifest.csv").exists() else None}
+    checkpoints = Checkpoints(stages / "checkpoints/pages", checkpoint_policy,
+                              resume=resume_from / "ocr_stages/checkpoints/pages" if resume_from else None,
+                              weight_roots=weight_roots)
+    resumed_pages = 0
+    restored_provenance = {}
     primary_factory = primary_factory or (lambda: PaddleOCRBackend(config.paddle))
     secondary_factory = secondary_factory or (
         (lambda: DocTRBackend(DocTRConfig(), model_cache=doctr_cache)) if config.secondary == "doctr"
@@ -171,6 +191,22 @@ def run_pair_ocr(
     for item in documents:
         with fitz.open(paths[item.role]) as document:
             for index in range(document.page_count):
+                checkpoint_key = f"{item.document_id}:{index + 1}"
+                restored = checkpoints.load(checkpoint_key)
+                if restored is not None:
+                    for record in restored["renders"]:
+                        if sha256_file(Path(record["image_path"])) != record["image_sha256"]:
+                            raise ValueError("Checkpoint render image changed")
+                    rows.append(restored["row"])
+                    native_records.extend(restored["native"])
+                    primary_records.extend(restored["primary"])
+                    render_records.extend(restored["renders"])
+                    reviews.extend(restored["reviews"])
+                    restored_provenance.update(restored.get("primary_provenance", {}))
+                    checkpoints.save(checkpoint_key, restored, reusable=True)
+                    resumed_pages += 1
+                    continue
+                n0, p0, r0, v0 = len(native_records), len(primary_records), len(render_records), len(reviews)
                 page = document[index]
                 context = OCRPageContext(item.document_id, item.document_name, index + 1,
                                          float(page.rect.width), float(page.rect.height), item.document_type)
@@ -273,6 +309,11 @@ def run_pair_ocr(
                         row.update(ocr_applied=rendered.metadata.is_usable and result.status != OCRPageStatus.FAILED, ocr_status=result.status.value,
                                    text_extraction_method=result.engine, processing_error=result.processing_error or "",
                                    warnings=row["warnings"] + list(result.warnings))
+                except (KeyboardInterrupt, SystemExit) as error:
+                    row["processing_error"] = f"INTERRUPTED:{type(error).__name__}"
+                    checkpoints.save(checkpoint_key, {"row": row, "native": native_records[n0:],
+                        "primary": primary_records[p0:], "renders": render_records[r0:], "reviews": reviews[v0:]}, reusable=False)
+                    raise
                 except Exception as error:
                     row["processing_error"] = f"{type(error).__name__}: {error}"
                     row["ocr_status"] = "FAILED"
@@ -281,6 +322,11 @@ def run_pair_ocr(
                                for record in primary_records):
                         primary_records.append({**_failure(context, error), "render_id": row["render_id"]})
                 rows.append(row)
+                checkpoints.save(checkpoint_key, {"row": row, "native": native_records[n0:],
+                    "primary": primary_records[p0:], "renders": render_records[r0:], "reviews": reviews[v0:],
+                    "primary_provenance": {"runtime_versions": getattr(backend, "runtime_versions", {}),
+                        "engine_version": getattr(backend, "engine_version", None)} if primary_records[p0:] else {}},
+                    reusable=row["ocr_status"] != "FAILED" and all(r["status"] == "SUCCEEDED" for r in primary_records[p0:]))
 
     render_manifest = stages / "render_manifest.jsonl"
     primary_path = stages / "primary_page_results.jsonl"
@@ -288,6 +334,10 @@ def run_pair_ocr(
     _atomic_write(primary_path, jsonl(primary_records))
     primary_provenance = {"config": asdict(config.paddle), "runtime_versions": getattr(backend, "runtime_versions", {}),
                           "engine_version": getattr(backend, "engine_version", None), "model_artifact_sha256": {}}
+    if backend is None and restored_provenance:
+        primary_provenance.update(restored_provenance)
+        if primary_provenance["engine_version"] not in {None, "test-double"}:
+            primary_provenance["model_artifact_sha256"] = model_artifact_hashes(paddle_cache, config.paddle)
     if backend is not None and getattr(backend, "engine_version", "test-double") != "test-double":
         try:
             primary_provenance["model_artifact_sha256"] = model_artifact_hashes(paddle_cache, config.paddle)
@@ -331,7 +381,12 @@ def run_pair_ocr(
                 secondary_result = run_secondary_regions(regions_dir, render_manifest, workspace=workspace,
                                                           crop_cache=cache_root / "regions", backend_factory=secondary_factory,
                                                           config=config.comparison, fallback_factory=fallback_factory,
-                                                          allow_holdout=config.allow_holdout, max_crop_pixels=config.max_crop_pixels, progress=progress)
+                                                          allow_holdout=config.allow_holdout, max_crop_pixels=config.max_crop_pixels, progress=progress,
+                                                          checkpoints=Checkpoints(stages / "checkpoints/secondary",
+                                                            {**checkpoint_policy, "regions": {name: sha256_file(regions_dir / name)
+                                                              for name in ("region_page_results.jsonl", "ocr_regions.jsonl", "region_tokens.jsonl")}},
+                                                            resume=resume_from / "ocr_stages/checkpoints/secondary" if resume_from else None,
+                                                            weight_roots=weight_roots))
             except Exception as error:
                 # A stage-level validation/provenance failure must not erase primary work.
                 secondary_result["decisions"] = [
@@ -409,6 +464,7 @@ def run_pair_ocr(
         "ocr_page_count": sum(row["ocr_applied"] for row in rows),
         "status_counts": dict(sorted(Counter(row["ocr_status"] for row in rows).items())),
         "primary": primary_provenance, "structure": structure_provenance, "secondary": secondary_result["backends"],
+        "resume": {"source": str(resume_from) if resume_from else None, "reused_pages": resumed_pages},
         "render_manifest_sha256": sha256_file(render_manifest), "primary_page_results_sha256": sha256_file(primary_path),
         "benchmark_manifest_sha256": sha256_file(workspace / "benchmarks/ocr/benchmark_manifest.csv")
         if (workspace / "benchmarks/ocr/benchmark_manifest.csv").exists() else None,

@@ -151,6 +151,7 @@ def run_pipeline(
     max_candidates_per_side: int = 20,
     integrated_ocr: Optional[IntegratedOCRConfig] = None,
     ocr_cache: Optional[Path] = None,
+    ocr_resume_from: Optional[Path] = None,
     extract_evidence: bool = False,
 ) -> dict[str, Any]:
     """Execute the pipeline for exactly one confirmed report pair."""
@@ -168,6 +169,13 @@ def run_pipeline(
         raise ValueError("Maximum candidates per side must be positive")
     if ocr and integrated_ocr is not None:
         raise ValueError("Choose legacy --ocr or --ocr-engine paddle, not both")
+    if ocr_resume_from is not None and integrated_ocr is None:
+        raise ValueError("OCR resume requires integrated OCR")
+    if ocr_resume_from is not None:
+        previous = ocr_resume_from.resolve()
+        destination = output_dir.resolve()
+        if previous == destination or previous in destination.parents or destination in previous.parents:
+            raise ValueError("Resume requires a fresh non-overlapping output")
     if extract_evidence and integrated_ocr is None:
         raise ValueError("--extract-evidence requires --ocr-engine paddle and its token citations")
     if not extract_evidence and (output_dir / "normalized_evidence").exists():
@@ -219,7 +227,7 @@ def run_pipeline(
         ocr_summary = run_pair_ocr(
             pair, output_dir, workspace=Path.cwd(), config=integrated_ocr,
             cache_root=ocr_cache or Path("outputs/ocr_engine_cache"),
-            overwrite=overwrite, progress=True,
+            overwrite=overwrite, progress=True, resume_from=ocr_resume_from,
         )
 
     page_inventory = output_dir / "page_inventory.csv"
@@ -370,6 +378,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ocr-tesseract-fallback", action="store_true")
     parser.add_argument("--ocr-page", action="append", default=[], help="Bound/force OCR to role:N, e.g. geotechnical:14; repeatable")
     parser.add_argument("--ocr-cache", type=Path, default=Path("outputs/ocr_engine_cache"))
+    parser.add_argument("--ocr-resume-from", type=Path, help="Reuse policy-matching checkpoints from a previous run into a fresh output")
     parser.add_argument("--ocr-paddle-cache", type=Path, default=Path("outputs/paddlex_cache"))
     parser.add_argument("--ocr-doctr-cache", type=Path, default=Path("outputs/doctr_cache"))
     parser.add_argument("--ocr-max-pixels", type=int, default=160_000_000)
@@ -384,7 +393,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if not args.ocr_engine and (args.ocr_page or args.ocr_tables or args.ocr_tesseract_fallback or args.ocr_allow_holdout):
+        if not args.ocr_engine and (args.ocr_page or args.ocr_tables or args.ocr_tesseract_fallback or args.ocr_allow_holdout or args.ocr_resume_from):
             raise ValueError("Integrated OCR options require --ocr-engine paddle")
         integrated_config = IntegratedOCRConfig(
             render=RenderConfig(dpi=args.ocr_dpi, max_pixel_count=args.ocr_max_pixels),
@@ -412,7 +421,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             native_text_threshold=args.native_text_threshold,
             strict=args.strict,
             max_candidates_per_side=args.max_candidates_per_side,
-            integrated_ocr=integrated_config, ocr_cache=args.ocr_cache,
+            integrated_ocr=integrated_config, ocr_cache=args.ocr_cache, ocr_resume_from=args.ocr_resume_from,
             extract_evidence=args.extract_evidence,
         )
     except (

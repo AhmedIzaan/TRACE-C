@@ -195,10 +195,43 @@ OCR inference, governing-version choice or compliance/VLM implementation. Histor
 bearing evidence without the new context must be re-extracted from Module 8 into a
 fresh destination to pass current validation.
 
+## 6. ST-006 — Page and secondary-region restart support (6 October 2026)
+
+Status: **implemented with scoped resume support**. The separate docTR runtime fix
+and complete real-project inference/accuracy tests remain pending.
+
+Each completed native/primary page and each integrated secondary-region attempt is
+saved atomically under `ocr_stages/checkpoints/`. Failures and caught interruptions
+are retained but retried. Successful region inference remains reusable when reading
+agreement requests review; disagreement is not discarded or upgraded to acceptance.
+
+`--ocr-resume-from PREVIOUS_OUTPUT` restarts into a fresh, non-overlapping destination
+with matching original pair, benchmark, settings, OCR code, package versions and
+cached model/configuration file hashes. Output materialization paths are excluded
+from pair identity; original paths/hashes/roles remain bound. Checkpoint payload
+hashes and reused raster hashes are verified. Models need not be initialized to
+reuse successful page/region observations; engine provenance is retained. Changed
+policies/models or corrupted checkpoints fail safely rather than silently reuse.
+
+Verification: 255 controlled tests pass, including primary interruption, secondary
+interruption, lazy complete resume, failure retry, changed settings/model rejection
+and checkpoint corruption rejection. Both datasets have real impossible-budget
+guard runs and fresh resumed guard runs under
+`outputs/system_testing/reliability_st006_{san,oaks}_{guard,resumed}/`.
+They intentionally return strict failure for the one over-budget page and reuse
+completed other pages; these are safety/resume checks, not full OCR accuracy tests.
+
+Limitations: unfinished page tiles and optional table enrichment are not separately
+checkpointed; they can repeat inference. Standalone Module 7 CLI resume is not added.
+SIGKILL/power loss cannot write a failure event, but earlier atomic checkpoints
+survive. Older runs made before checkpoints existed cannot be resumed. A final
+Module 8 summary is still required before Module 9 evidence extraction.
+Changing OCR code for the subsequent docTR fix invalidates these earlier checkpoints
+as intended; do not reuse an older code version's observations as new-engine inference.
+
 ## Remaining sequence
 
-1. ST-006: incremental checkpoints, safe resume and explicit interruption handling;
-   investigate the known docTR runtime failure separately.
+1. Fix the separately reproduced docTR negative-stride runtime failure.
 2. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
    accuracy references and a new untouched blind-test project remain necessary.
 
