@@ -36,6 +36,11 @@ coding agents. Read it completely before running or changing the repository.
 Module 10 is authorized and its evaluation tooling is available. Do not describe
 the OCR engine as accuracy-validated: its Module 10 completion gates remain unmet.
 Do not start VLM/spatial reasoning or subsequent milestones without authorization.
+The 6 October aggressive testing campaign found citation-metadata validation and
+warm-cache render-budget gaps, approximation/context risks, and missed readable
+footing criteria. Full-project OCR completion and independent accuracy remain
+unverified. See [system testing findings](docs/instructions/system_testing_findings_2026_10_06.md)
+before treating an implementation or passing unit suite as readiness approval.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -1180,7 +1185,10 @@ Before the next thorough real-document testing campaign, follow
 test order, independently source-checked QA references, bounded and full-project
 runs, accuracy versus integrity checks, regression versus new blind testing, and
 the separate decisions for Module 10 readiness and a limited VLM pilot. This plan
-is documentation only: testing and VLM development have not started under it.
+has now been executed in part. See
+[6 October findings](docs/instructions/system_testing_findings_2026_10_06.md) for
+completed checks, new failures, and interrupted/partial coverage. VLM development
+has not started, and the system's readiness gates remain unmet.
 
 Run all tests before and after every code change:
 
@@ -1369,6 +1377,7 @@ Never push from an agent session unless the repository owner explicitly requests
 - [Extraction guidelines](docs/instructions/extraction_guidelines.md)
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
 - [System testing plan](docs/instructions/system_testing_plan.md)
+- [System testing findings — 6 October 2026](docs/instructions/system_testing_findings_2026_10_06.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
 - [docTR 1.1.0 predictor contract](https://github.com/mindee/doctr/blob/v1.1.0/doctr/models/zoo.py)

@@ -1,6 +1,14 @@
 # TRACE-C system testing plan
 
-Prepared: 6 October 2026. Status: **PLANNED — this document does not start testing**.
+Prepared: 6 October 2026. Status: **EXECUTED IN PART — readiness gates NOT MET**.
+
+The user authorized aggressive testing after this plan was written. The initial
+campaign is recorded in [6 October findings](system_testing_findings_2026_10_06.md).
+It ran the suite, source/reference checks, folder ambiguity checks, real-source
+spot audits, deterministic extraction, adversarial citation checks, and bounded
+OCR/resource tests on San Gabriel and Oaks. It uncovered two validation/resource
+gaps plus extraction/context and runtime limitations. It did not complete full
+accuracy validation or start VLM development.
 
 ## Purpose and boundaries
 
@@ -291,6 +299,26 @@ If fixes are later authorized, add regression tests, update README/findings, com
 locally without pushing, and rerun the affected checks. A changed OCR/evaluation
 configuration invalidates its old freeze; retain it as historical evidence.
 
-Update this plan as steps are actually completed. For now **all new steps remain
-pending**; historical Module 10 results are starting evidence, not completion of
-this testing campaign.
+## Execution checkpoint — 6 October 2026
+
+- Steps 1–2: completed current-suite/source/reference checks and both folder
+  classifications; ambiguous folder pairs safely refused.
+- Step 3: agent source spot-checks performed; independent exhaustive references
+  remain pending. No unreviewed examples were promoted to QA truth.
+- Steps 4–5: real OCR/native-output and adversarial checks performed in part. Oaks
+  deliberate failure artifacts and deterministic evidence validate, but extended
+  citation metadata attacks expose a validator gap. Cached render budgets also
+  behave inconsistently. Full automatic San Gabriel and bounded Oaks TOC runs did
+  not complete; a selected Oaks drawing tile completed, not the entire sheet.
+- Step 6: prior frozen diagnostic hashes/metrics rechecked, not newly rerun as an
+  accuracy campaign. Independent full-page/evidence scoring remains pending.
+- Step 7: attempted full automatic San Gabriel processing hit the 15-minute outer
+  test budget during secondary OCR. Partial checkpoints preserved. Full-project
+  completion, reliable restart, and full Oaks coverage remain pending.
+- Step 8: Oaks used only as exposed-project regression; a fresh blind project has
+  not been supplied.
+
+The initial campaign is concluded with readiness gates NOT MET; the broader plan
+remains incomplete. Fixes, new evaluation tooling, independent reference review,
+and longer full-project runs are separate next actions. Update this checkpoint
+after subsequent authorized testing; never convert partial runs into passed gates.
