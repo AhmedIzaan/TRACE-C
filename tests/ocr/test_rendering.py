@@ -2,7 +2,9 @@ import hashlib
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pymupdf
 
@@ -150,6 +152,51 @@ class PDFRenderingTests(unittest.TestCase):
                     config=RenderConfig(dpi=300, max_pixel_count=100),
                 )
             self.assertFalse((root / "renders").exists())
+
+    def test_current_pixel_budget_applies_before_cache_lookup_or_render(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pdf = root / "page.pdf"
+            for rotation in (0, 90, 180, 270):
+                for dpi in (300, 400):
+                    with self.subTest(rotation=rotation, dpi=dpi):
+                        pdf = root / f"page-{rotation}-{dpi}.pdf"
+                        make_pdf(pdf, rotation=rotation)
+                        first = render_pdf_page(pdf, 1, root / "warm", config=RenderConfig(dpi=dpi))
+                        before = {p.name: p.read_bytes() for p in (root / "warm").iterdir()}
+                        pixels = first.metadata.pixel_width * first.metadata.pixel_height
+                        for cache, refresh in ((root / "cold", False), (root / "warm", False),
+                                               (root / "warm", True)):
+                            with patch("src.ocr.rendering._load_cache") as load_cache, \
+                                 patch("src.ocr.rendering._blank_check") as blank_check, \
+                                 patch("src.ocr.rendering.fitz.Page.get_pixmap") as rasterize:
+                                with self.assertRaisesRegex(ValueError, "exceeds max_pixel_count"):
+                                    render_pdf_page(pdf, 1, cache, refresh=refresh,
+                                                    config=RenderConfig(dpi=dpi, max_pixel_count=pixels - 1))
+                                load_cache.assert_not_called()
+                                blank_check.assert_not_called()
+                                rasterize.assert_not_called()
+                        self.assertFalse((root / "cold").exists())
+                        self.assertEqual(before, {p.name: p.read_bytes() for p in (root / "warm").iterdir()})
+                        # Equal and increased limits reuse the original content key.
+                        for limit in (pixels, pixels + 1):
+                            reused = render_pdf_page(pdf, 1, root / "warm",
+                                                     config=RenderConfig(dpi=dpi, max_pixel_count=limit))
+                            self.assertTrue(reused.cache_hit)
+                            self.assertEqual(first.metadata.render_id, reused.metadata.render_id)
+
+    def test_cached_actual_dimensions_also_obey_budget(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pdf = root / "page.pdf"
+            make_pdf(pdf)
+            first = render_pdf_page(pdf, 1, root / "warm")
+            oversized = replace(first, metadata=replace(first.metadata, pixel_width=601), cache_hit=True)
+            with patch("src.ocr.rendering._load_cache", return_value=oversized), \
+                 patch("src.ocr.rendering._blank_check") as blank_check:
+                with self.assertRaisesRegex(ValueError, "Cached image.*max_pixel_count"):
+                    render_pdf_page(pdf, 1, root / "warm", config=RenderConfig(max_pixel_count=180000))
+                blank_check.assert_not_called()
 
 
 if __name__ == "__main__":

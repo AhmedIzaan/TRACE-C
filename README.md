@@ -44,7 +44,9 @@ before treating an implementation or passing unit suite as readiness approval.
 The first reliability fix (ST-001) now binds complete citation metadata and exact
 character spans to authoritative source tokens. Saved San Gabriel/Oaks evidence
 still validates; the previously accepted forged-version fixture is rejected.
-Other findings remain open. Follow the
+ST-005 is also fixed: the current pixel budget is enforced before cache lookup,
+rendering or OCR initialization. Valid cached images are retained for later use
+with a sufficient budget. Other findings remain open. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -580,6 +582,9 @@ width and height so pixel/PDF transforms account for renderer rounding.
 The default 160-million-pixel limit prevents unexpectedly large in-memory renders.
 `--max-pixels` may be raised only when the machine has enough memory. Module 5 provides
 overlapping tiled processing for very large sheets.
+The limit applies equally to fresh, cached and `refresh` renders. An over-budget
+request fails before cache lookup or raster allocation; it does not erase an existing
+cached image. A sufficient later limit reuses the same content-addressed image.
 
 ## 9. OCR Module 4 PaddleOCR backend
 
@@ -938,7 +943,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **225 tests**, including 27 controlled Module 8
+Verification: the full suite passes **228 tests**, including 28 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1106,6 +1111,10 @@ padding, a four-million-pixel crop budget, model configurations, comparison
 thresholds, source/reference hashes and OCR/evaluation code hashes. The completed
 development freeze also binds actual backend versions and model-weight hashes.
 Changing any of these invalidates the freeze; holdout results must not guide tuning.
+The ST-005 renderer fix changes an OCR code hash, so previously saved development
+freezes cannot authorize evaluation of the changed engine. Keep historical results;
+create a new completed development freeze before another authorized regression
+evaluation. Oaks is already exposed and cannot become a fresh blind test again.
 
 Outputs:
 

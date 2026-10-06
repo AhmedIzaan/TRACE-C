@@ -404,6 +404,20 @@ def render_pdf_page(
         image_path = output_path / f"{render_id}.png"
         metadata_path = output_path / f"{render_id}.json"
 
+        # The current resource policy applies even when pixels already exist in
+        # the cache: downstream OCR still needs to load that full-size raster.
+        # Keep the budget out of the content key so a valid image remains reusable
+        # when the caller intentionally supplies a sufficient limit later.
+        estimated_width = math.ceil(page_width * config.dpi / 72.0)
+        estimated_height = math.ceil(page_height * config.dpi / 72.0)
+        estimated_pixels = estimated_width * estimated_height
+        if estimated_pixels > config.max_pixel_count:
+            raise ValueError(
+                "Render exceeds max_pixel_count: "
+                f"{estimated_width}x{estimated_height}={estimated_pixels:,} > "
+                f"{config.max_pixel_count:,}"
+            )
+
         if not refresh:
             cached = _load_cache(
                 image_path=image_path,
@@ -418,17 +432,13 @@ def render_pdf_page(
                 config=config,
             )
             if cached is not None:
+                cached_pixels = cached.metadata.pixel_width * cached.metadata.pixel_height
+                if cached_pixels > config.max_pixel_count:
+                    raise ValueError(
+                        f"Cached image has {cached_pixels:,} pixels, exceeding "
+                        f"max_pixel_count {config.max_pixel_count:,}"
+                    )
                 return cached
-
-        estimated_width = math.ceil(page_width * config.dpi / 72.0)
-        estimated_height = math.ceil(page_height * config.dpi / 72.0)
-        estimated_pixels = estimated_width * estimated_height
-        if estimated_pixels > config.max_pixel_count:
-            raise ValueError(
-                "Render exceeds max_pixel_count: "
-                f"{estimated_width}x{estimated_height}={estimated_pixels:,} > "
-                f"{config.max_pixel_count:,}"
-            )
 
         ink_fraction, is_blank = _blank_check(page, config)
         scale = config.dpi / 72.0

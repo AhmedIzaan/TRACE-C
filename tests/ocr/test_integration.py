@@ -14,7 +14,7 @@ from src.ocr.artifacts import native_tokens, validate_page_tokens
 from src.ocr.integration import IntegratedOCRConfig, run_pair_ocr
 from src.ocr.models import OCRPageContext, OCRSource, OCRToken
 from src.ocr.paddle_backend import PaddleOCRBackend
-from src.ocr.rendering import RenderConfig
+from src.ocr.rendering import RenderConfig, render_pdf_page
 from src.ocr.tiling import TileConfig
 from src.pipeline.run_pipeline import main as pipeline_main, run_pipeline
 from src.comparison.build_comparison_inventory import _candidate_summary
@@ -84,6 +84,23 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(all(token["source"] == "NATIVE_PDF_TEXT" and token["confidence"] is None for token in tokens))
         self.assertTrue(all(token["review_action"] == "NATIVE_NOT_SCORED" for token in tokens))
         self.assertFalse((self.root / "cache/renders").exists())
+
+    def test_warm_render_over_budget_fails_without_loading_ocr(self):
+        pair = self.pair(structural=["Foundation"])
+        render_pdf_page(self.structural, 1, self.root / "cache/renders",
+                        source_label=pair.structural.source_path)
+        def forbidden():
+            self.fail("An over-budget cached page must not initialize OCR")
+        summary = run_pair_ocr(
+            pair, self.output, workspace=self.root,
+            config=IntegratedOCRConfig(secondary="none", render=RenderConfig(max_pixel_count=1)),
+            cache_root=self.root / "cache", primary_factory=forbidden, secondary_factory=forbidden)
+        self.assertEqual(summary["status_counts"], {"FAILED": 1, "SUCCEEDED": 1})
+        self.assertEqual(summary["ocr_page_count"], 0)
+        with (self.output / "ocr_page_inventory.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        failed = next(row for row in rows if row["ocr_status"] == "FAILED")
+        self.assertIn("max_pixel_count", failed["processing_error"])
 
     def test_mixed_native_and_ocr_preserve_candidate_token_citations(self):
         pair = self.pair(structural=["Foundation"])
