@@ -41,6 +41,11 @@ warm-cache render-budget gaps, approximation/context risks, and missed readable
 footing criteria. Full-project OCR completion and independent accuracy remain
 unverified. See [system testing findings](docs/instructions/system_testing_findings_2026_10_06.md)
 before treating an implementation or passing unit suite as readiness approval.
+The first reliability fix (ST-001) now binds complete citation metadata and exact
+character spans to authoritative source tokens. Saved San Gabriel/Oaks evidence
+still validates; the previously accepted forged-version fixture is rejected.
+Other findings remain open. Follow the
+[reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -933,7 +938,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **220 tests**, including 27 controlled Module 8
+Verification: the full suite passes **225 tests**, including 27 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1047,7 +1052,7 @@ requires engineering review. It never means documents match or comply. The exist
 `comparisons/` inventory still consumes baseline retrieval candidates; it is not
 silently replaced with normalized evidence or automatic PASS/FAIL decisions.
 
-Verification: 26 controlled Module 9 tests cover all supported families, exact unit
+Verification: 31 controlled Module 9 tests cover all supported families, exact unit
 conversion, tampered values/units/citations, competing values, unsafe hypotheses,
 cross-line association, hash/source/holdout/overwrite guards, reproducibility and
 pipeline integration. Artificial cases stay exclusively in tests. A real extraction
@@ -1061,6 +1066,14 @@ All FOUND values/units/citations and artifact/source hashes pass the verificatio
 command; repeated extraction is byte-reproducible. This is a grounding gate, not
 evidence precision/recall or full structural-drawing accuracy. Module 10's evaluation
 tools are described below; VLM/spatial reasoning remains unimplemented.
+
+Citation hardening reconstructs the exact ordered citation list from the declared
+source tokens and observation span. All copied fields (including null model/region/
+table metadata), character offsets, polygons and document/page identities must
+match. Altered metadata is rejected even when output hashes are recomputed.
+This is provenance validation, not proof that OCR or engineering interpretation is
+correct. Existing legitimate artifacts remain compatible; no OCR rerun is required
+to recheck them with the validation command above.
 
 ## 15. OCR Module 10 evaluation, calibration and hardening
 
@@ -1378,6 +1391,7 @@ Never push from an agent session unless the repository owner explicitly requests
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
 - [System testing plan](docs/instructions/system_testing_plan.md)
 - [System testing findings — 6 October 2026](docs/instructions/system_testing_findings_2026_10_06.md)
+- [Reliability fix log](docs/instructions/reliability_fix_log.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
 - [docTR 1.1.0 predictor contract](https://github.com/mindee/doctr/blob/v1.1.0/doctr/models/zoo.py)

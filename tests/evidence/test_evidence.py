@@ -133,6 +133,67 @@ class GroundedRulesTests(unittest.TestCase):
             candidate.update(updates)
             self.assertEqual(extract_candidate(candidate, tokens)[0]["status"], "ABSTAIN")
 
+    def test_all_citation_metadata_is_bound_to_authoritative_tokens(self):
+        metadata = {"source": "NATIVE_PDF_TEXT", "engine_version": "1.0",
+                    "model_name": "fixture", "model_version": "v1", "region_id": "r1",
+                    "line_id": "l1", "tile_id": "tile1", "table_id": "table1",
+                    "table_row_index": 0, "table_column_index": 0,
+                    "table_row_span": 1, "table_column_span": 1}
+        for populated in (False, True):
+            candidate, tokens = fixture("Concrete strength is 4500 psi", "concrete_strength",
+                                        **(metadata if populated else {}))
+            record = extract_candidate(candidate, tokens)[0]
+            self.assertTrue(verify_claim(record, record["source_context"], tokens))
+            for key in record["citations"][0]:
+                for remove in (False, True):
+                    with self.subTest(populated=populated, key=key, remove=remove):
+                        altered = copy.deepcopy(record)
+                        if remove:
+                            del altered["citations"][0][key]
+                        else:
+                            altered["citations"][0][key] = "FORGED_TEST_ONLY"
+                        self.assertFalse(verify_claim(altered, record["source_context"], tokens))
+
+    def test_claim_cannot_borrow_identical_text_from_another_source(self):
+        candidate, tokens = fixture("Concrete strength is 4500 psi", "concrete_strength")
+        record = extract_candidate(candidate, tokens)[0]
+        for key, value in (("page_number", 2), ("document_sha256", "b" * 64),
+                           ("role", "structural"), ("source_path", "other.pdf")):
+            with self.subTest(key=key):
+                tokens["t2"] = {**tokens["t1"], "token_id": "t2", key: value}
+                altered = copy.deepcopy(record)
+                altered["source_token_ids"] = ["t2"]
+                self.assertFalse(verify_claim(altered, record["source_context"], tokens))
+                altered["citations"][0]["token_id"] = "t2"
+                self.assertFalse(verify_claim(altered, record["source_context"], tokens))
+        for ids in ([], ["t1", "t1"], ["missing"]):
+            altered = {**record, "source_token_ids": ids}
+            self.assertFalse(verify_claim(altered, record["source_context"], tokens))
+
+    def test_repeated_text_cannot_substitute_another_span_or_duplicate_citation(self):
+        text = "Concrete strength is 4500 psi; concrete strength is 4500 psi"
+        candidate, tokens = fixture(text, "concrete_strength")
+        records = extract_candidate(candidate, tokens)
+        self.assertEqual([r["status"] for r in records], ["FOUND", "FOUND"])
+        altered = copy.deepcopy(records[0])
+        altered["citations"] = records[1]["citations"]
+        self.assertFalse(verify_claim(altered, text, tokens))
+        altered = copy.deepcopy(records[0])
+        altered["citations"] *= 2
+        self.assertFalse(verify_claim(altered, text, tokens))
+
+    def test_boolean_cannot_impersonate_numeric_citation_metadata(self):
+        candidate, tokens = fixture("Concrete strength is 4500 psi", "concrete_strength",
+                                    table_row_span=1)
+        record = extract_candidate(candidate, tokens)[0]
+        for field in ("table_row_span", "normalized_character_start"):
+            altered = copy.deepcopy(record)
+            altered["citations"][0][field] = bool(altered["citations"][0][field])
+            self.assertFalse(verify_claim(altered, record["source_context"], tokens))
+        altered = copy.deepcopy(record)
+        altered["citations"][0]["polygon_pdf"][0][0] = False
+        self.assertFalse(verify_claim(altered, record["source_context"], tokens))
+
     def test_no_cross_line_or_cross_cell_unit_borrowing(self):
         candidate, tokens = fixture("Concrete strength is", "concrete_strength", source="OCR", review_action="KEEP_PRIMARY", line_id="line1")
         tokens["t2"] = {**tokens["t1"], "token_id": "t2", "text": "4500 psi", "line_id": "line2"}
@@ -217,6 +278,25 @@ class ArtifactTests(unittest.TestCase):
         (self.output / "normalized_evidence.jsonl").write_text("{}\n")
         with self.assertRaisesRegex(ValueError, "output hash"):
             validate_run(self.output, workspace=self.root)
+
+    def test_validator_rejects_forged_metadata_even_with_recomputed_hashes(self):
+        self.run_extract()
+        path = self.output / "normalized_evidence.jsonl"
+        original = path.read_text()
+        summary_path = self.output / "evidence_extraction_summary.json"
+        summary = json.loads(summary_path.read_text())
+        for key in ("source", "engine_version", "model_name", "model_version", "region_id",
+                    "line_id", "tile_id", "table_id", "table_row_index", "table_column_index",
+                    "table_row_span", "table_column_span"):
+            with self.subTest(key=key):
+                rows = [json.loads(s) for s in original.splitlines()]
+                found = next(r for r in rows if r["status"] == "FOUND")
+                found["citations"][0][key] = "FORGED_TEST_ONLY"
+                path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+                summary["output_sha256"][path.name] = digest(path)
+                summary_path.write_text(json.dumps(summary))
+                with self.assertRaisesRegex(ValueError, "Literal grounding failed"):
+                    validate_run(self.output, workspace=self.root)
 
     def test_artifact_hash_tampering_fails_before_output(self):
         (self.input / "evidence_candidates.jsonl").write_text("{}\n")

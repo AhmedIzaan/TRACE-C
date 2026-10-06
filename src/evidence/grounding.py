@@ -1,6 +1,8 @@
 """Independent literal citation checks on Module 8 token observations."""
 from __future__ import annotations
 
+import json
+
 def passage(tokens: list[dict]) -> tuple[str, list[tuple[int, int, dict]]]:
     parts, spans, offset = [], [], 0
     for token in tokens:
@@ -60,22 +62,35 @@ def verify_claim(claim: dict, text: str, tokens: dict[str, dict]) -> bool:
     """
     from .rules import observations
     try:
+        ids = claim["source_token_ids"]
+        if not ids or len(ids) != len(set(ids)):
+            return False
+        source_tokens = [tokens[i] for i in ids]
+        source_text, spans = passage(source_tokens)
+        if text != source_text or claim["source_context"] != source_text:
+            return False
+        identity_fields = ("project_id", "role", "document_id", "document_name",
+                           "document_sha256", "source_path", "page_number", "coordinate_frame")
+        if any(any(claim[k] != token[k] for k in identity_fields) for token in source_tokens):
+            return False
+        start, end = claim["start"], claim["end"]
+        if type(start) is not int or type(end) is not int:
+            return False
         cited = claim["citations"]
-        pieces = []
-        cited_tokens = []
-        for c in cited:
-            token = tokens[c["token_id"]]
-            normalized = " ".join(token["text"].split())
-            a, b = c["normalized_character_start"], c["normalized_character_end"]
-            if not (0 <= a < b <= len(normalized)) or normalized[a:b] != c["text"]:
-                return False
-            if any(c[k] != token[k] for k in ("polygon_pdf", "confidence", "engine", "review_action")):
-                return False
-            pieces.append(c["text"])
-            cited_tokens.append(token)
+        # Reconstruct the exact cited span from authoritative source observations.
+        # This binds every copied metadata field, token order and identity, and
+        # optional null fields, rather than trusting self-consistent output hashes.
+        expected = cite(source_text, spans, start, end)
+        # JSON distinguishes booleans from numbers (Python equality does not).
+        if json.dumps(cited, sort_keys=True, allow_nan=False) != json.dumps(expected, sort_keys=True, allow_nan=False):
+            return False
+        if any(type(c[k]) is not int for c in cited
+               for k in ("normalized_character_start", "normalized_character_end")):
+            return False
+        cited_tokens = [tokens[c["token_id"]] for c in cited]
         if safety_reason(cited_tokens) is not None:
             return False
-        if " ".join(pieces) != claim["quote"] or claim["quote"] not in text:
+        if " ".join(c["text"] for c in cited) != claim["quote"] or text[start:end] != claim["quote"]:
             return False
         proposed = observations(text, claim["source_concept"])
         alternatives = {(o["value"], o["unit"]) for o in proposed
