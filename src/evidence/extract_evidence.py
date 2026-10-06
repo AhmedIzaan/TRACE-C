@@ -141,6 +141,9 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
     result = []
     for observation in found:
         claim = {**base, **observation, "citations": cite(text, spans, observation["start"], observation["end"])}
+        if observation["kind"] == "bearing_pressure":
+            from .applicability import bearing_context
+            claim["applicability_context"] = bearing_context(claim, token_map)
         reason = observation["reason"]
         ambiguous = (len(grouped[(observation["kind"], observation["parameter"])]) > 1
                      and reason != "NON_DESIGN_LABORATORY_CONTEXT")
@@ -154,6 +157,8 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
         if reason == "NON_DESIGN_LABORATORY_CONTEXT":
             claim["applicability"] = "LABORATORY_OBSERVATION_NOT_DESIGN_REQUIREMENT"
         claim["comparison_ready"] = reason is None and observation["kind"] not in {"foundation_note", "slab_note"} and not observation["kind"].endswith("_reference")
+        if observation["kind"] == "bearing_pressure":
+            claim["comparison_ready"] = False  # Governing applicability is not resolved.
         # Proposed interpretations cannot leak as accepted normalized values.
         if reason:
             claim["value"] = claim["unit"] = None

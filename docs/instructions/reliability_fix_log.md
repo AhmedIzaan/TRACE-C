@@ -151,12 +151,55 @@ No OCR inference, confidence/model changes, source edits or fabricated QA refere
 Applicability still requires engineering review; this fix does not make the different
 foundation types interchangeable or validate complete document accuracy.
 
+## 5. ST-004 — Preserve bearing applicability context (6 October 2026)
+
+Status: **literal context preservation implemented and regression-tested**.
+Governing applicability is explicitly unresolved, not automatically determined.
+
+Bearing records now retain `applicability_context` with exact character-span/token/
+polygon citations for section labels, safe same-page native header dates, foundation
+type mentions in the bearing design clause, design clauses (including dimensions
+and load wording) and immediately attached adjustment clauses. A new numbered
+subsection stops capture. No neighboring paragraph/page's type or condition is
+borrowed; header dates are observations, not governing revision selections.
+Conflicting dates remain listed without choosing the newest.
+
+All bearing records remain review-only: `status: UNRESOLVED` in their context,
+`comparison_ready: false`, and explicit reasons for missing/truncated/unsafe context.
+The base numeric evidence can still be FOUND. No increments/caps are applied and
+no global bearing value is selected. The validator reconstructs the complete context
+from authoritative tokens for both FOUND and unresolved bearing observations;
+altered context cannot pass with recomputed artifact hashes.
+
+Verification:
+
+- Full suite: 250 tests pass; evidence suite: 53 tests. New cases cover section/date/
+  foundation/dimension/adjustment capture, subsection boundaries, conflicting dates,
+  unsafe/cross-page/cross-document/body-date exclusion, decimal-versus-section labels,
+  tampered context/citations, conditional values and comparison-readiness rejection.
+- Regeneration from unchanged Module 8 observations: San Gabriel 649 records,
+  85 FOUND / 564 ABSTAIN; Oaks 677 records, 154 FOUND / 523 ABSTAIN.
+- Oaks page 14: 4,000 psf with section 5.3.1.1, October 11, 2016 header date,
+  continuous/perimeter and pad footing mentions, dimensions and two adjustment clauses.
+- Oaks page 53: 3,000 psf with its separate section 5.3.1.1, September 11, 2019 header
+  date, design dimensions and two adjustment clauses; section 5.3.1.2 passive-pressure
+  text is excluded from bearing conditions.
+- San Gabriel pages 19/20: March 31, 2022 header date and `a. Design Values:` retained.
+  Foundation type and complete load conditions are not explicit in the split bearing
+  source passages, so missing/truncated context stays unresolved.
+- Both new outputs at `outputs/system_testing/reliability_st004_{san_gabriel,oaks}/`
+  pass full integrity validation. These are regression checks, not accuracy metrics.
+
+Original PDFs, benchmark references and historical evidence remain untouched. No
+OCR inference, governing-version choice or compliance/VLM implementation. Historical
+bearing evidence without the new context must be re-extracted from Module 8 into a
+fresh destination to pass current validation.
+
 ## Remaining sequence
 
-1. ST-004: retain structured applicability/section conditions for bearing criteria.
-2. ST-006: incremental checkpoints, safe resume and explicit interruption handling;
+1. ST-006: incremental checkpoints, safe resume and explicit interruption handling;
    investigate the known docTR runtime failure separately.
-3. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
+2. Rerun bounded then full San Gabriel/Oaks regression checks; independently reviewed
    accuracy references and a new untouched blind-test project remain necessary.
 
-No remaining issue is considered fixed by completing ST-001/ST-005/ST-002/ST-003.
+No remaining issue is considered fixed by the context-preservation change.

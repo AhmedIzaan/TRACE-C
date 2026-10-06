@@ -33,6 +33,10 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
         if any(i not in candidate_ids and not (i.startswith("reference-") and i[len("reference-"):] in tokens)
                for i in record["source_candidate_ids"]):
             raise ValueError("Unknown source candidate")
+        if record["kind"] == "bearing_pressure":
+            from .applicability import bearing_context
+            if json.dumps(record.get("applicability_context"), sort_keys=True, allow_nan=False) != json.dumps(bearing_context(record, tokens), sort_keys=True, allow_nan=False):
+                raise ValueError("Bearing applicability context differs from authoritative source tokens")
         if record["status"] != "FOUND":
             continue
         cited_tokens = [tokens[i] for i in record["source_token_ids"]]

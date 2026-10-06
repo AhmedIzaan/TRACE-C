@@ -101,6 +101,10 @@ def verify_claim(claim: dict, text: str, tokens: dict[str, dict]) -> bool:
         if " ".join(c["text"] for c in cited) != claim["quote"] or text[start:end] != claim["quote"]:
             return False
         proposed = observations(text, claim["source_concept"])
+        if claim["kind"] == "bearing_pressure":
+            from .applicability import bearing_context
+            if json.dumps(claim.get("applicability_context"), sort_keys=True, allow_nan=False) != json.dumps(bearing_context(claim, tokens), sort_keys=True, allow_nan=False):
+                return False
         alternatives = {(o["value"], o["unit"]) for o in proposed
                         if (o["kind"], o["parameter"]) == (claim["kind"], claim["parameter"])}
         if len(alternatives) > 1 and not claim["kind"].endswith(("_note", "_reference")):

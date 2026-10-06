@@ -50,7 +50,9 @@ with a sufficient budget. ST-002 is fixed for explicit compaction text: approxim
 and bound qualifiers are cited, and laboratory/sample-preparation readings stay in
 review rather than becoming construction comparison values. ST-003 now supports
 explicit foundation embedment wording and narrowly verified two-block native footing
-width continuations. Applicability and recoverable inference still need work. Follow the
+width continuations. ST-004 now preserves source-cited bearing applicability context,
+but never resolves governing applicability automatically. Recoverable inference and
+remaining validation still need work. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -166,6 +168,7 @@ TRACE-C/
 │   │   ├── rules.py                       # Explicit-text semantic rules; no spatial inference
 │   │   ├── grounding.py                   # Source spans and independent literal checks
 │   │   ├── continuations.py                # Narrow native footing sentence continuations
+│   │   ├── applicability.py                # Literal bearing context; no governing-value choice
 │   │   ├── schema.py                      # Shared geotechnical/structural record contract
 │   │   ├── extract_evidence.py            # Module 9 CLI, integrity checks and review output
 │   │   ├── validate_evidence.py           # Recheck grounding and artifact integrity
@@ -948,7 +951,7 @@ inspected separately. Interrupted inference is not resumable; cached raster/tile
 images are reusable. Use a fresh output or intentional `--overwrite` to rerun, and a
 fresh output when switching from integrated OCR back to the legacy/native path.
 
-Verification: the full suite passes **241 tests**, including 28 controlled Module 8
+Verification: the full suite passes **250 tests**, including 28 controlled Module 8
 tests. A real San Gabriel pair run under `outputs/module8_san_gabriel_final/` produced
 165 page records, 14,774 observations and 581 rule candidates. One forced development
 page supplied 110 primary tokens and 169 docTR words; 31 spatial reading groups
@@ -1063,7 +1066,7 @@ requires engineering review. It never means documents match or comply. The exist
 `comparisons/` inventory still consumes baseline retrieval candidates; it is not
 silently replaced with normalized evidence or automatic PASS/FAIL decisions.
 
-Verification: 44 controlled Module 9 tests cover all supported families, exact unit
+Verification: 53 controlled Module 9 tests cover all supported families, exact unit
 conversion, tampered values/units/citations, competing values, unsafe hypotheses,
 cross-line association, hash/source/holdout/overwrite guards, reproducibility and
 pipeline integration. Artificial cases stay exclusively in tests. A real extraction
@@ -1131,6 +1134,32 @@ records (154 FOUND / 523 ABSTAIN), recovering explicit embedment on pages 15 and
 Two San Gabriel continuation candidates were generated from real tokens; Oaks used
 none. These are source-backed regression checks, not measured full-document recall.
 No OCR inference or original-source/benchmark change was required.
+
+Bearing records now include `applicability_context`: literal section labels,
+same-page native header-date observations, foundation-type mentions in the design
+clause, design clauses (including explicit dimensions/loading) and immediately
+attached adjustment clauses. Every item has exact source-token/character/polygon
+citations. New numbered subsections stop condition capture; nearby unrelated dates,
+foundation labels and conditions are not inherited. Header dates are observations,
+not a decision about the legally governing report. Missing, truncated, conflicting
+or unsafe context has explicit unresolved reasons.
+
+All bearing applicability remains `UNRESOLVED`, with `comparison_ready: false`,
+even when the numeric reading is FOUND. No maximum/increment is applied, no latest
+date wins automatically, and no project-wide bearing value is selected. Other
+evidence families retain their existing readiness meaning. Regenerate historical
+Module 9 outputs into a fresh folder: bearing records without this context no longer
+pass the current validator. No OCR rerun is required.
+
+The current `outputs/system_testing/reliability_st004_{san_gabriel,oaks}/` runs keep
+the previous counts and pass integrity validation. Oaks page 14 retains 4,000 psf,
+section 5.3.1.1, the October 11, 2016 header date, footing dimensions and adjustment
+clauses; page 53 separately retains 3,000 psf, section 5.3.1.1 and September 11, 2019.
+San Gabriel retains the March 31, 2022 header date and `a. Design Values:` labels,
+but its split bearing passages do not explicitly contain foundation type or all
+loading conditions. Those fields remain unresolved instead of borrowing neighboring
+paragraphs. Professional applicability resolution and complete accuracy evaluation
+remain future work.
 
 ## 15. OCR Module 10 evaluation, calibration and hardening
 

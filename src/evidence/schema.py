@@ -15,6 +15,10 @@ def validate_record(record: dict) -> None:
         raise ValueError("Found evidence requires a role, value and token citations")
     if record["reason_codes"]:
         raise ValueError("Found evidence cannot contain an unresolved reason")
+    if record["kind"] == "bearing_pressure":
+        context = record.get("applicability_context")
+        if not isinstance(context, dict) or context.get("status") != "UNRESOLVED" or record["comparison_ready"]:
+            raise ValueError("Bearing evidence requires unresolved, review-only applicability context")
     if record["unit"] is not None:
         try:
             if not Decimal(record["value"]).is_finite():

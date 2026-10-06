@@ -359,6 +359,20 @@ class ArtifactTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Literal grounding failed"):
                     validate_run(self.output, workspace=self.root)
 
+    def test_validator_rejects_forged_applicability_with_recomputed_output_hash(self):
+        self.run_extract()
+        path = self.output / "normalized_evidence.jsonl"
+        rows = [json.loads(s) for s in path.read_text().splitlines()]
+        bearing = next(r for r in rows if r["kind"] == "bearing_pressure" and r["status"] == "FOUND")
+        bearing["applicability_context"]["design_clauses"][0]["text"] = "FORGED_TEST_ONLY"
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        summary_path = self.output / "evidence_extraction_summary.json"
+        summary = json.loads(summary_path.read_text())
+        summary["output_sha256"][path.name] = digest(path)
+        summary_path.write_text(json.dumps(summary))
+        with self.assertRaisesRegex(ValueError, "applicability context differs"):
+            validate_run(self.output, workspace=self.root)
+
     def test_artifact_hash_tampering_fails_before_output(self):
         (self.input / "evidence_candidates.jsonl").write_text("{}\n")
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
