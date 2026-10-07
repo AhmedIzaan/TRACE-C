@@ -58,8 +58,14 @@ remaining accuracy/full-project validation still needs work. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
 The [8 October validation pass](docs/instructions/system_validation_2026_10_08.md)
 now confirms bounded real OCR on both projects and successful real checkpoint
-recovery/reuse. Fresh frozen native-control diagnostics still show reading errors;
-full-project OCR and independently measured evidence accuracy are not yet validated.
+recovery/reuse. Fresh frozen native-control diagnostics still show reading errors.
+The [full San Gabriel pair run](docs/instructions/san_gabriel_full_validation_2026_10_08.md)
+now completes all 165 pages in approximately 14 minutes 31 seconds, with 6.805 GiB
+peak observed process memory, zero failed pages and four review pages. Nine selected
+source-value spot checks match, but these are not whole-project accuracy measurements.
+Only three geotechnical pages needed OCR; all structural pages used native text, so
+full-sheet structural OCR performance remains untested. Oaks full-run completion and
+independently measured evidence accuracy are still pending.
 `test_data` remains untouched for a later explicitly authorized blind test.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
@@ -1328,7 +1334,11 @@ records current regression checks and new inference/recovery attempts on San Gab
 and Oaks. The user-prepared `test_data` is reserved for a later explicitly authorized
 blind test: do not inspect, classify, extract or tune against it during these checks.
 Passing source/citation integrity is separate from measured OCR/evidence accuracy;
-independently reviewed evidence references and full-project completion remain gates.
+independently reviewed evidence references and Oaks full-project completion remain gates.
+The [full San Gabriel follow-up](docs/instructions/san_gabriel_full_validation_2026_10_08.md)
+records default-policy completion, resource measurements, source spot checks and
+remaining reading/applicability gaps. Its 9/9 spot matches do not establish project
+precision/recall or release readiness.
 
 Run all tests before and after every code change:
 
@@ -1520,6 +1530,7 @@ Never push from an agent session unless the repository owner explicitly requests
 - [System testing plan](docs/instructions/system_testing_plan.md)
 - [System testing findings — 6 October 2026](docs/instructions/system_testing_findings_2026_10_06.md)
 - [Post-hardening system validation — 8 October 2026](docs/instructions/system_validation_2026_10_08.md)
+- [Full San Gabriel pair validation — 8 October 2026](docs/instructions/san_gabriel_full_validation_2026_10_08.md)
 - [Reliability fix log](docs/instructions/reliability_fix_log.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)

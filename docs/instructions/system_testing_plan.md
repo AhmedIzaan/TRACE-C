@@ -16,6 +16,13 @@ the earlier campaign below remains historical. The newly prepared `test_data` mu
 remain untouched until the San Gabriel/Oaks checks are completed and its fresh blind
 test is separately authorized. No inference output becomes independent QA truth.
 
+The subsequent authorized [full San Gabriel pair test](san_gabriel_full_validation_2026_10_08.md)
+completed all 165 pages using automatic native/OCR selection in approximately
+14 minutes 31 seconds. It passed integrity and nine selected source-value checks,
+but retains OCR reading errors and incomplete bearing context. Oaks full-project
+testing and independent evidence accuracy remain pending; these spot checks are not
+blind or exhaustive references. No VLM development or `test_data` inspection began.
+
 ## Purpose and boundaries
 
 Test whether the current document-reading and evidence-extraction engine reads the
