@@ -23,6 +23,13 @@ but retains OCR reading errors and incomplete bearing context. Oaks full-project
 testing and independent evidence accuracy remain pending; these spot checks are not
 blind or exhaustive references. No VLM development or `test_data` inspection began.
 
+The subsequent [forced structural capability test](structural_ocr_capability_2026_10_08.md)
+completed S0.01/page 49 at 300 DPI in about 79 minutes. It reveals mixed native/raster
+bypass and tile-fragment/region-localization gaps; final sheet PARTIAL, 25 evidence
+abstentions, no accepted sheet evidence. This is diagnostic one-sheet coverage,
+not full structural-set validation or independent accuracy. The report saves the
+next priorities; testing did not implement those fixes.
+
 ## Purpose and boundaries
 
 Test whether the current document-reading and evidence-extraction engine reads the

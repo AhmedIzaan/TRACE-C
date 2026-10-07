@@ -63,8 +63,14 @@ The [full San Gabriel pair run](docs/instructions/san_gabriel_full_validation_20
 now completes all 165 pages in approximately 14 minutes 31 seconds, with 6.805 GiB
 peak observed process memory, zero failed pages and four review pages. Nine selected
 source-value spot checks match, but these are not whole-project accuracy measurements.
-Only three geotechnical pages needed OCR; all structural pages used native text, so
-full-sheet structural OCR performance remains untested. Oaks full-run completion and
+Only three geotechnical pages needed OCR; all structural pages used native text.
+The subsequent [forced structural OCR test](docs/instructions/structural_ocr_capability_2026_10_08.md)
+now measures genuine structural sheet S0.01/page 49 at 300 DPI: about 79 minutes,
+35 completed tiles, but final PARTIAL and zero accepted evidence on that sheet.
+It exposes mixed raster/native bypass gaps, duplicate tile-seam text/numbers and
+oversized cross-column secondary regions. Selected table readings are useful, but
+structural evidence readiness remains unmet. This is one-sheet coverage, not all
+89 structural pages. Oaks full-run completion and
 independently measured evidence accuracy are still pending.
 `test_data` remains untouched for a later explicitly authorized blind test.
 Follow
@@ -1340,6 +1346,14 @@ records default-policy completion, resource measurements, source spot checks and
 remaining reading/applicability gaps. Its 9/9 spot matches do not establish project
 precision/recall or release readiness.
 
+The [structural capability test](docs/instructions/structural_ocr_capability_2026_10_08.md)
+then forces OCR on San Gabriel S0.01 (page 49), bypassing the native-text shortcut.
+It reads 17/20 selected table cells exactly, but reconstructs only 1/4 checked phrases
+exactly due to overlapping fragments. Two oversized secondary regions refuse
+inference and all 25 page-specific evidence candidates abstain. Execution completion
+is therefore not a structural-accuracy or evidence-readiness pass. No fixes were
+implemented during this test; the report lists the next priorities.
+
 Run all tests before and after every code change:
 
 ```bash
@@ -1531,6 +1545,7 @@ Never push from an agent session unless the repository owner explicitly requests
 - [System testing findings — 6 October 2026](docs/instructions/system_testing_findings_2026_10_06.md)
 - [Post-hardening system validation — 8 October 2026](docs/instructions/system_validation_2026_10_08.md)
 - [Full San Gabriel pair validation — 8 October 2026](docs/instructions/san_gabriel_full_validation_2026_10_08.md)
+- [Structural OCR capability test — 8 October 2026](docs/instructions/structural_ocr_capability_2026_10_08.md)
 - [Reliability fix log](docs/instructions/reliability_fix_log.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)
