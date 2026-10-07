@@ -56,6 +56,11 @@ completed pages and secondary regions and can resume them into a fresh output.
 The reproduced docTR negative-stride crash is fixed at the array-layout boundary;
 remaining accuracy/full-project validation still needs work. Follow the
 [reliability fix log](docs/instructions/reliability_fix_log.md) for current progress.
+The [8 October validation pass](docs/instructions/system_validation_2026_10_08.md)
+now confirms bounded real OCR on both projects and successful real checkpoint
+recovery/reuse. Fresh frozen native-control diagnostics still show reading errors;
+full-project OCR and independently measured evidence accuracy are not yet validated.
+`test_data` remains untouched for a later explicitly authorized blind test.
 Follow
 [docs/instructions/ocr_development_plan.md](docs/instructions/ocr_development_plan.md).
 
@@ -1318,6 +1323,13 @@ has now been executed in part. See
 completed checks, new failures, and interrupted/partial coverage. VLM development
 has not started, and the system's readiness gates remain unmet.
 
+The [8 October post-hardening validation](docs/instructions/system_validation_2026_10_08.md)
+records current regression checks and new inference/recovery attempts on San Gabriel
+and Oaks. The user-prepared `test_data` is reserved for a later explicitly authorized
+blind test: do not inspect, classify, extract or tune against it during these checks.
+Passing source/citation integrity is separate from measured OCR/evidence accuracy;
+independently reviewed evidence references and full-project completion remain gates.
+
 Run all tests before and after every code change:
 
 ```bash
@@ -1507,6 +1519,7 @@ Never push from an agent session unless the repository owner explicitly requests
 - [OCR development plan](docs/instructions/ocr_development_plan.md)
 - [System testing plan](docs/instructions/system_testing_plan.md)
 - [System testing findings — 6 October 2026](docs/instructions/system_testing_findings_2026_10_06.md)
+- [Post-hardening system validation — 8 October 2026](docs/instructions/system_validation_2026_10_08.md)
 - [Reliability fix log](docs/instructions/reliability_fix_log.md)
 - [OCR benchmark guide](benchmarks/ocr/README.md)
 - [Official PP-StructureV3 usage guide](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PP-StructureV3.html)

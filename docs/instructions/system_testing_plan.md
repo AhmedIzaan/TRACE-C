@@ -10,6 +10,12 @@ OCR/resource tests on San Gabriel and Oaks. It uncovered two validation/resource
 gaps plus extraction/context and runtime limitations. It did not complete full
 accuracy validation or start VLM development.
 
+Post-hardening validation was authorized on 8 October. Follow
+[the current validation record](system_validation_2026_10_08.md) for rerun outcomes;
+the earlier campaign below remains historical. The newly prepared `test_data` must
+remain untouched until the San Gabriel/Oaks checks are completed and its fresh blind
+test is separately authorized. No inference output becomes independent QA truth.
+
 ## Purpose and boundaries
 
 Test whether the current document-reading and evidence-extraction engine reads the
