@@ -28,6 +28,7 @@ OCR_PAGE_FIELDS = PAGE_FIELDS + (
     "project_id", "role", "document_sha256", "source_path", "coordinate_frame",
     "native_text_reliable", "ocr_required", "selection_reasons", "ocr_status",
     "render_id", "primary_token_count", "secondary_token_count", "warnings",
+    "uncovered_image_fraction", "structural_search_coverage",
 )
 
 
@@ -88,6 +89,8 @@ def validate_page_tokens(tokens: tuple[OCRToken, ...], context: OCRPageContext) 
 def token_record(token: OCRToken, page: dict, *, decision: dict | None = None,
                  hypothesis_role: str = "PRIMARY") -> dict:
     action = (decision or {}).get("review_action", "NATIVE_NOT_SCORED" if token.source == OCRSource.NATIVE_PDF_TEXT else "UNCHECKED")
+    if token.reading_warnings:
+        action = 'REVIEW'
     return {
         **token.to_dict(),
         **{key: page[key] for key in ("project_id", "role", "document_type", "document_sha256", "source_path", "coordinate_frame")},
@@ -106,6 +109,7 @@ def candidates_from_tokens(tokens: list[dict], page: dict) -> list[dict]:
             continue
         # A table cell is not interchangeable with neighboring cells or primary text.
         key = (token["engine"], token.get("region_id") or token["token_id"],
+               token.get('line_id') or token['token_id'],
                token.get("table_id"), token.get("table_row_index"), token.get("table_column_index"))
         groups[key].append(token)
     candidates = []

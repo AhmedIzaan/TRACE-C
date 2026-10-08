@@ -7,7 +7,7 @@ import json
 import os
 import tempfile
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -99,8 +99,10 @@ def _page_result(
         for tile, result in partial
         for warning in result.warnings
     )
+    if any(t.reading_warnings for t in deduplicated.tokens):
+        warnings.append('UNRESOLVED_TILE_SEAM')
     if deduplicated.tokens:
-        status = OCRPageStatus.PARTIAL if failed or partial else OCRPageStatus.SUCCEEDED
+        status = OCRPageStatus.PARTIAL if failed or partial or warnings else OCRPageStatus.SUCCEEDED
         processing_error = None
     elif nonblank and len(failed) == len(nonblank):
         status = OCRPageStatus.FAILED
@@ -131,6 +133,7 @@ def run_tiled_manifest(
     tile_config: TileConfig,
     selected_render_ids: set[str] | None = None,
     progress: Callable[[int, int, TileMetadata], None] | None = None,
+    selected_boxes_pdf: list[list[float]] | None = None,
 ) -> list[TiledOCRPage]:
     records = [
         json.loads(line)
@@ -162,6 +165,17 @@ def run_tiled_manifest(
             )
             tile_results: list[tuple[TileMetadata, OCRPageResult]] = []
             for index, tile in enumerate(tiled.tiles, start=1):
+                if selected_boxes_pdf is not None:
+                    top_left = render.transform.pixel_to_pdf_point((tile.x, tile.y))
+                    bottom_right = render.transform.pixel_to_pdf_point((tile.x + tile.width, tile.y + tile.height))
+                    selected = any(not (bottom_right[0] < b[0] or b[2] < top_left[0]
+                                        or bottom_right[1] < b[1] or b[3] < top_left[1])
+                                   for b in selected_boxes_pdf)
+                    if not selected:
+                        tile_results.append((tile, OCRPageResult(
+                            context, OCRPageStatus.REVIEW_REQUIRED, backend.method,
+                            backend.engine_version, warnings=('TARGETING_DEFERRED_TILE',))))
+                        continue
                 if progress is not None:
                     progress(index, len(tiled.tiles), tile)
                 result = backend.process_tile(
@@ -177,14 +191,21 @@ def run_tiled_manifest(
                     is_blank=tile.is_blank,
                 )
                 tile_results.append((tile, result))
-            deduplicated = deduplicate_tokens(
+            from .stitching import reread_seams
+            stitched = reread_seams(
                 (token for _, result in tile_results for token in result.tokens),
-                tile_config,
-            )
+                image_path=image_path, render=render, context=context, backend=backend,
+                cache_dir=tile_cache / render.render_id / 'seam_rereads')
+            deduplicated = deduplicate_tokens(stitched, tile_config)
+            page_result = _page_result(backend, context, tile_results, deduplicated)
+            if any('TARGETING_DEFERRED_TILE' in t.warnings for _, t in tile_results):
+                page_result = replace(page_result,
+                    status=page_result.status if page_result.status == OCRPageStatus.FAILED else OCRPageStatus.PARTIAL,
+                    warnings=page_result.warnings + ('TARGETED_OCR_INCOMPLETE_PAGE_COVERAGE',))
             pages.append(
                 TiledOCRPage(
                     render_record=record,
-                    result=_page_result(backend, context, tile_results, deduplicated),
+                    result=page_result,
                     tiles=tuple(tile_results),
                     duplicate_groups=deduplicated.duplicate_groups,
                 )

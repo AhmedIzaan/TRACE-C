@@ -13,6 +13,15 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+The [8 October structural reliability coding pass](docs/instructions/structural_reliability_implementation_2026_10_08.md)
+implements the five follow-up changes: mixed raster/native selection, source-pixel
+tile-seam re-reading, bounded region grouping, structured-cell/context preservation,
+and geotechnical-guided structural retrieval. **These changes are untested.** At the
+user's request, no tests, OCR inference, benchmarks or project pipelines were run
+for this pass. All results and "tested" module statuses below describe earlier
+versions, not validation of this new implementation. Do not claim improved accuracy,
+speed or release readiness until the new code is explicitly authorized for testing.
+
 | Capability | Status |
 | --- | --- |
 | Direct two-report input | Implemented and tested |
@@ -339,6 +348,7 @@ Useful options:
 | `--ocr-engine paddle` | Run the integrated Modules 3–8 workflow (separate from legacy `--ocr`) |
 | `--ocr-secondary doctr` | Selective secondary engine; `doctr` is the integrated default, with `tesseract` or `none` alternatives |
 | `--ocr-tables` | Enable optional PP-StructureV3 table cells |
+| `--ocr-full-structural` | Disable the new default geotechnical-guided structural tile targeting; fully process OCR-required pages, subject to explicit page selectors |
 | `--ocr-page ROLE:N` | Force and bound OCR to explicit 1-based pages; repeatable; omitted OCR-required pages go to review |
 | `--ocr-cache PATH` | Render/tile/region cache; default `outputs/ocr_engine_cache` |
 | `--ocr-resume-from PATH` | Reuse matching page/secondary checkpoints from a prior integrated run into a fresh output |
@@ -884,14 +894,29 @@ CSV/candidate schema.
 Processing order:
 
 1. Confirm original source hashes and authoritative document roles.
-2. Assess native text per page using Module 1. Reliable embedded text skips rendering
+2. Assess native text and uncovered raster regions per page using Module 1. Sufficient
+   native title text no longer certifies unread raster notes. Reliable embedded text skips rendering
    and optional model initialization. Its tokens have `confidence: null`; an OCR
    confidence score cannot be invented for native text.
-3. Render selected unreliable pages at 300/400 DPI with Module 3. Sheets whose longest
+3. Process geotechnical pages first and save a provisional evidence/topic retrieval
+   plan. Search OCR-required large structural sheets at 48 DPI for those concepts
+   and synonyms, not exact geotechnical values. This preview is localization only:
+   its tokens never become final evidence. Missing/failed/empty searches fall back
+   to full-sheet OCR. Hits prioritize high-resolution tiles; deferred tiles remain
+   unresolved, and targeted partial coverage cannot verify absence. Explicit page
+   selectors disable guided tile targeting for a controlled full-page check.
+4. Render selected unreliable pages at 300/400 DPI with Module 3. Sheets whose longest
    displayed side is at least 1,440 PDF points use Module 5 tiling; other pages use
    Module 4 whole-page OCR. Actual scores, engine/model identity and geometry survive.
-4. Run Module 6 region grouping, optional tables, and Module 7 independent readings.
-5. Export common observations and rule-based candidates with source token IDs; feed
+   Overlapping, conflicting line fragments are re-read from original pixels in
+   bounded crops. Unresolved seams remain review-only; digits are never guessed or
+   chosen by highest confidence. Deduplication now requires normalized exact text.
+5. Run bounded, column-aligned Module 6 region grouping, optional ruled-grid
+   localization/table structure, and Module 7 independent readings. A prose reference
+   to a table no longer turns a whole notes column into a table region. Table claims
+   require explicit checked cells, unambiguous headers/units and row labels. Missing
+   cells and ambiguous spanning headers are not filled. Applicability remains unresolved.
+6. Export common observations and rule-based candidates with source token IDs; feed
    those candidates into the existing comparison inventory.
 
 For a bounded real development check:
@@ -922,6 +947,10 @@ Optional settings:
   never retry a successful conflict merely to find a preferred value.
 - `--ocr-tables`: process routed schedules/tables with PP-StructureV3. Unstructured
   table readings stay reviewable even when table-cell hypotheses also exist.
+- `--ocr-full-structural`: disable geotechnical-guided tile targeting. This does not
+  force OCR of every reliable native page or override explicit `--ocr-page` bounds.
+  Use this for later full-coverage comparison against guided runs. It has not been
+  executed for the new coding pass.
 - `--ocr-max-pixels` / `--ocr-max-crop-pixels`: explicit allocation guards; no silent
   downscaling. Defaults are 160 million page pixels and 16 million crop pixels.
 - `--ocr-allow-holdout`: final evaluation only. Known holdout source hashes are
@@ -930,6 +959,18 @@ Optional settings:
   are not automatically designated holdout. Do not use this flag during development.
 
 Integrated output adds these files beside the compatible baseline outputs:
+
+The new `ocr_stages/targeting/` directory records the geotechnical prepass,
+retrieval plan, per-page search results and locator images. `ocr_page_inventory.csv`
+adds uncovered raster fraction and structural-search coverage. Comparison JSONL/CSV
+exposes `coverage_status` and `absence_verified: false`; candidate availability is
+not a demonstrated absence or compliance decision. Module 9 preserves requirement
+and table context with citations, but unresolved applicability is not comparison-ready.
+Optional grid localization uses the installed OpenCV runtime; failure is logged and
+does not trigger downloads. Structured table processing still requires `--ocr-tables`
+and its optional models. New code/settings invalidate old inference checkpoints;
+start a fresh run when testing is authorized rather than claiming old artifacts
+validate the new behavior.
 
 ```text
 ocr_page_inventory.csv          # Page selection, source hash, status and warnings

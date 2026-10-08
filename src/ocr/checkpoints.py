@@ -16,7 +16,8 @@ class Checkpoints:
         self.hash_cache = {}
         self.code = {p.name: sha256_file(p) for p in sorted(Path(__file__).parent.glob("*.py"))}
         self.runtime = {}
-        for package in ("PyMuPDF", "paddleocr", "paddlepaddle", "paddlex", "python-doctr", "torch", "torchvision"):
+        for package in ("PyMuPDF", "paddleocr", "paddlepaddle", "paddlex", "python-doctr", "torch", "torchvision",
+                        "numpy", "opencv-python", "opencv-python-headless", "opencv-contrib-python", "opencv-contrib-python-headless"):
             try:
                 self.runtime[package] = version(package)
             except PackageNotFoundError:

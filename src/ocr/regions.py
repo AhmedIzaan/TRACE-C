@@ -35,6 +35,7 @@ class RegionRoute(str, Enum):
 class RegionSource(str, Enum):
     TRACE_C_HEURISTIC = "TRACE_C_HEURISTIC"
     PP_STRUCTURE_LAYOUT = "PP_STRUCTURE_LAYOUT"
+    TRACE_C_RULED_GRID = "TRACE_C_RULED_GRID"
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,8 @@ class RegionConfig:
     padding_points: float = 4.0
     title_right_fraction: float = 0.64
     title_bottom_fraction: float = 0.62
+    max_region_width_points: float = 720.0
+    max_region_height_points: float = 180.0
 
     def __post_init__(self) -> None:
         for name in (
@@ -57,6 +60,9 @@ class RegionConfig:
                 raise ValueError(f"{name} must be between 0 and 1")
         if not math.isfinite(self.padding_points) or self.padding_points < 0:
             raise ValueError("padding_points must be finite and non-negative")
+        if any(not math.isfinite(v) or v <= 0 for v in
+               (self.max_region_width_points, self.max_region_height_points)):
+            raise ValueError('Region size bounds must be finite and positive')
 
     @property
     def config_id(self) -> str:
@@ -71,6 +77,7 @@ class LayoutDetection:
     label: str
     polygon_pdf: Polygon
     confidence: float | None = None
+    source: RegionSource = RegionSource.PP_STRUCTURE_LAYOUT
 
     def __post_init__(self) -> None:
         if not self.label.strip():
@@ -244,7 +251,10 @@ def _classify(
     label = (source_label or "").casefold()
     document_type = context.document_type.casefold()
     is_structural = "structural" in document_type or "drawing" in document_type
-    if label in {"table", "table_title"} or (is_structural and _TABLE.search(text)):
+    # Referring to an ACI table inside prose is not a table detection.
+    if label in {"table", "table_title"} or (is_structural and re.match(
+            r'^\s*(?:\w+\s+){0,3}(?:schedule|matrix|legend)\b', text, re.I)
+            and len(text.split()) <= 18):
         return RegionType.TABLE_OR_SCHEDULE
     title_position = (
         (box[0] + box[2]) / 2 >= context.page_width_points * config.title_right_fraction
@@ -303,32 +313,29 @@ def _expanded_intersects(
 def _token_clusters(
     tokens: tuple[OCRToken, ...], context: OCRPageContext, config: RegionConfig
 ) -> tuple[tuple[OCRToken, ...], ...]:
-    parents = list(range(len(tokens)))
-
-    def find(index: int) -> int:
-        while parents[index] != index:
-            parents[index] = parents[parents[index]]
-            index = parents[index]
-        return index
-
-    def union(left: int, right: int) -> None:
-        left_root, right_root = find(left), find(right)
-        if left_root != right_root:
-            parents[max(left_root, right_root)] = min(left_root, right_root)
-
-    horizontal_gap = context.page_width_points * config.horizontal_gap_fraction
-    vertical_gap = context.page_height_points * config.vertical_gap_fraction
-    for left_index, left in enumerate(tokens):
-        for right_index in range(left_index + 1, len(tokens)):
-            if _expanded_intersects(left, tokens[right_index], horizontal_gap, vertical_gap):
-                union(left_index, right_index)
-    groups: dict[int, list[OCRToken]] = {}
-    for index, token in enumerate(tokens):
-        groups.setdefault(find(index), []).append(token)
-    return tuple(
-        tuple(sorted(group, key=lambda token: (token.bbox_pdf[1], token.bbox_pdf[0], token.token_id)))
-        for _, group in sorted(groups.items())
-    )
+    # No transitive connected-components chain across columns/headings. Each
+    # addition must remain aligned with the paragraph anchor and within a bound.
+    groups = []
+    for token in sorted(tokens, key=lambda t: (t.bbox_pdf[1], t.bbox_pdf[0], t.token_id)):
+        box = token.bbox_pdf
+        placed = False
+        for group in reversed(groups):
+            anchor, last = group[0].bbox_pdf, group[-1].bbox_pdf
+            height = min(box[3] - box[1], last[3] - last[1])
+            width = min(box[2] - box[0], anchor[2] - anchor[0])
+            aligned = abs(box[0] - anchor[0]) <= min(18, .15 * width)
+            vertical_gap = box[1] - last[3]
+            bounds = (min(t.bbox_pdf[0] for t in group), min(t.bbox_pdf[1] for t in group),
+                      max(t.bbox_pdf[2] for t in group), max(t.bbox_pdf[3] for t in group))
+            bounded = (max(bounds[2], box[2]) - min(bounds[0], box[0]) <= config.max_region_width_points
+                       and max(bounds[3], box[3]) - min(bounds[1], box[1]) <= config.max_region_height_points)
+            if aligned and 0 <= vertical_gap <= min(10, height * .8) and bounded:
+                group.append(token)
+                placed = True
+                break
+        if not placed:
+            groups.append([token])
+    return tuple(tuple(group) for group in groups)
 
 
 def _cluster_polygon(
@@ -382,7 +389,7 @@ def analyze_regions(
             context,
             region_type,
             detection.polygon_pdf,
-            RegionSource.PP_STRUCTURE_LAYOUT,
+            detection.source,
             detection.label,
         )
         region = DocumentRegion(
@@ -392,7 +399,7 @@ def analyze_regions(
             region_type=region_type,
             route=_route(region_type),
             polygon_pdf=detection.polygon_pdf,
-            source=RegionSource.PP_STRUCTURE_LAYOUT,
+            source=detection.source,
             confidence=detection.confidence,
             source_label=detection.label,
             token_ids=tuple(token.token_id for token in members),

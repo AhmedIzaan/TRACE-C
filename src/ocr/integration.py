@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 import math
@@ -58,6 +59,7 @@ class IntegratedOCRConfig:
     allow_holdout: bool = False
     paddle_cache: str | None = None
     doctr_cache: str | None = None
+    geotechnical_guided: bool = True
 
     def __post_init__(self) -> None:
         if self.secondary not in {"none", "doctr", "tesseract"}:
@@ -149,7 +151,7 @@ def run_pair_ocr(
         if int(number) > counts[role]:
             raise ValueError(f"OCR page selector exceeds source page count: {selector}")
     if stages.exists() and overwrite:
-        expected = {"render_manifest.jsonl", "primary_page_results.jsonl", "page_runs", "regions", "secondary", "checkpoints"}
+        expected = {"render_manifest.jsonl", "primary_page_results.jsonl", "page_runs", "regions", "secondary", "checkpoints", "targeting"}
         if any(entry.name not in expected or entry.is_symlink() for entry in stages.iterdir()):
             raise ValueError("Refusing to overwrite OCR stages containing unrelated or symlinked entries")
         # Only this orchestrator's validated generated-stage directory is replaced.
@@ -188,10 +190,25 @@ def run_pair_ocr(
     os.environ["PADDLE_PDX_CACHE_HOME"] = str(paddle_cache)
     rows, native_records, primary_records, render_records, reviews = [], [], [], [], []
     backend = None
+    guidance = None
     for item in documents:
+        if item.role == 'structural' and config.geotechnical_guided:
+            from .targeting import geotechnical_prepass
+            try:
+                guidance, prepass = geotechnical_prepass(rows, native_records, primary_records)
+            except Exception as error:
+                prepass = []
+                guidance = {'schema_version': 1, 'status': 'FALLBACK_FULL_OCR', 'topics': [],
+                            'error': f'{type(error).__name__}:{error}',
+                            'missing_evidence': 'UNRESOLVED_GEOTECHNICAL_PREPASS_FAILED'}
+                guidance['sha256'] = hashlib.sha256(json.dumps(guidance, sort_keys=True).encode()).hexdigest()
+            _atomic_write(stages / 'targeting/geotechnical_evidence_prepass.jsonl', jsonl(prepass))
+            _atomic_write(stages / 'targeting/retrieval_plan.json', json.dumps(guidance, sort_keys=True))
         with fitz.open(paths[item.role]) as document:
             for index in range(document.page_count):
                 checkpoint_key = f"{item.document_id}:{index + 1}"
+                if guidance is not None and item.role == 'structural':
+                    checkpoint_key += ':guidance-' + guidance['sha256']
                 restored = checkpoints.load(checkpoint_key)
                 if restored is not None:
                     for record in restored["renders"]:
@@ -225,7 +242,13 @@ def run_pair_ocr(
                 }
                 try:
                     text = normalize_text(page.get_text("text", sort=True))
-                    decision = decide_ocr(NativeTextSignals.from_text(text), config.selection,
+                    try:
+                        signals = NativeTextSignals.from_page(page, text)
+                    except Exception as error:
+                        signals = NativeTextSignals.from_text(text, extraction_error=True)
+                        row['warnings'].append(f'IMAGE_COVERAGE_SCAN_FAILED:{error}')
+                    row['uncovered_image_fraction'] = signals.uncovered_image_fraction
+                    decision = decide_ocr(signals, config.selection,
                                           force_ocr=(item.role, index + 1) in selected)
                     row.update(native_text_chars=len(text), native_text_reliable=decision.native_text_reliable,
                                ocr_required=decision.should_ocr, selection_reasons=list(decision.reason_codes),
@@ -291,8 +314,22 @@ def run_pair_ocr(
                             if backend is None:
                                 backend = primary_factory()
                             if max(context.page_width_points, context.page_height_points) >= config.large_sheet_points:
+                                selected_boxes = None
+                                if guidance is not None and not selected:
+                                    from .targeting import structural_search
+                                    try:
+                                        selected_boxes, search_record = structural_search(
+                                            page, context, guidance, backend, stages / 'targeting/locators',
+                                            item.source_path, item.document_sha256)
+                                    except Exception as error:
+                                        search_record = {'coverage': 'FALLBACK_FULL_OCR',
+                                                         'error': f'{type(error).__name__}:{error}'}
+                                    _atomic_write(stages / f'targeting/search-{item.document_id}-{index + 1}.json',
+                                                  json.dumps(search_record, sort_keys=True))
+                                    row['structural_search_coverage'] = search_record['coverage']
                                 tiled = run_tiled_manifest(manifest, workspace=workspace, tile_cache=cache_root / "tiles",
                                                            backend=backend, tile_config=config.tiles,
+                                                           selected_boxes_pdf=selected_boxes,
                                                            progress=(lambda n, total, tile: print(f"  tile {n}/{total}: {tile.tile_id}", flush=True)) if progress else None)[0]
                                 result = tiled.result
                                 _atomic_write(manifest.with_suffix(".tiles.jsonl"), jsonl([
@@ -304,6 +341,13 @@ def run_pair_ocr(
                                 raise ValueError(f"Primary result context differs from source page: {result.processing_error}")
                         validate_page_tokens(result.tokens, context)
                         primary_record = {**result.to_dict(), "render_id": row["render_id"]}
+                        if rendered.metadata.is_usable:
+                            from .table_localization import ruled_table_detections
+                            try:
+                                primary_record['layout_detections'] = [asdict(d) for d in
+                                    ruled_table_detections(rendered.image_path, context)]
+                            except Exception as error:
+                                row['warnings'].append(f'TABLE_LOCALIZATION_UNAVAILABLE:{error}')
                         primary_records.append(primary_record)
                         _atomic_write(manifest.with_suffix(".result.json"), json.dumps(primary_record, sort_keys=True))
                         row.update(ocr_applied=rendered.metadata.is_usable and result.status != OCRPageStatus.FAILED, ocr_status=result.status.value,
@@ -354,7 +398,8 @@ def run_pair_ocr(
                 structure_backend = structure_factory()
                 region_pages = enrich_table_regions(region_pages, backend=structure_backend,
                                                      render_records={r["render_id"]: r for r in render_records},
-                                                     workspace=workspace, crop_cache=cache_root / "regions", progress=progress)
+                                                     workspace=workspace, crop_cache=cache_root / "regions", progress=progress,
+                                                     max_crop_pixels=config.max_crop_pixels)
                 structure_provenance = {"config": asdict(structure_backend.config),
                                         "runtime_versions": structure_backend.runtime_versions}
                 if structure_backend.engine_version != "test-double":
@@ -409,6 +454,9 @@ def run_pair_ocr(
             row = row_map[(page.context.document_id, page.context.page_number)]
             validate_page_tokens(page.analysis.tokens, page.context)
             status = secondary_pages.get((page.context.document_id, page.context.page_number), {}).get("status", page.status)
+            if ('TARGETED_OCR_INCOMPLETE_PAGE_COVERAGE' in row['warnings']
+                    and status == 'SUCCEEDED'):
+                status = 'PARTIAL'
             if any(warning.startswith("SECONDARY_STAGE_FAILED:") for warning in row["warnings"]) and status == "SUCCEEDED":
                 status = "PARTIAL"
             row["ocr_status"] = status
@@ -422,11 +470,12 @@ def run_pair_ocr(
             for token in page.analysis.tokens:
                 decision = decisions.get(token.token_id)
                 threshold = config.comparison.critical_confidence_threshold if is_critical_reading(token.text) else config.comparison.low_confidence_threshold
+                seam_unresolved = bool(token.reading_warnings)
                 table_unresolved = token.region_type == "TABLE_OR_SCHEDULE" and (
                     token.table_id is None or not config.enable_tables
                     or any("TABLE_BACKEND_FAILED" in warning or "PP_STRUCTURE" in warning for warning in row["warnings"]))
-                reason = "TABLE_STRUCTURE_UNRESOLVED" if table_unresolved else "LOW_CONFIDENCE_UNCHECKED"
-                if table_unresolved or (decision is None and token.confidence < threshold):
+                reason = "UNRESOLVED_TILE_SEAM" if seam_unresolved else "TABLE_STRUCTURE_UNRESOLVED" if table_unresolved else "LOW_CONFIDENCE_UNCHECKED"
+                if seam_unresolved or table_unresolved or (decision is None and token.confidence < threshold):
                     decision = {"review_action": "REVIEW"}
                     reviews.append({**_page_review(row, reason), "review_id": f"token-{token.token_id}-{reason}",
                                     "scope": "TOKEN", "source_token_ids": [token.token_id],
@@ -469,6 +518,7 @@ def run_pair_ocr(
         "benchmark_manifest_sha256": sha256_file(workspace / "benchmarks/ocr/benchmark_manifest.csv")
         if (workspace / "benchmarks/ocr/benchmark_manifest.csv").exists() else None,
         "requires_semantic_validation": True,
+        "geotechnical_guidance": guidance,
     }
     write_artifacts(output, rows, native_records, reviews, summary)
     return summary

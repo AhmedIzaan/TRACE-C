@@ -25,6 +25,8 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
     records = read_jsonl(output_dir / OUTPUTS[0])
     ids = set()
     candidate_ids = {c["candidate_id"] for c in candidates + continuation_candidates(tokens)}
+    from .tables import table_records
+    candidate_ids.update(i for r in table_records(tokens) for i in r['source_candidate_ids'])
     for record in records:
         validate_record(record)
         if record["evidence_id"] in ids:
@@ -37,6 +39,10 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
             from .applicability import bearing_context
             if json.dumps(record.get("applicability_context"), sort_keys=True, allow_nan=False) != json.dumps(bearing_context(record, tokens), sort_keys=True, allow_nan=False):
                 raise ValueError("Bearing applicability context differs from authoritative source tokens")
+        if 'requirement_context' in record:
+            from .context import requirement_context
+            if json.dumps(record['requirement_context'], sort_keys=True, allow_nan=False) != json.dumps(requirement_context(record, tokens), sort_keys=True, allow_nan=False):
+                raise ValueError('Requirement context differs from authoritative source tokens')
         if record["status"] != "FOUND":
             continue
         cited_tokens = [tokens[i] for i in record["source_token_ids"]]

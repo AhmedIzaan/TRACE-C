@@ -377,6 +377,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ocr-tables", action="store_true", help="Enable optional PP-StructureV3 for routed tables")
     parser.add_argument("--ocr-tesseract-fallback", action="store_true")
     parser.add_argument("--ocr-page", action="append", default=[], help="Bound/force OCR to role:N, e.g. geotechnical:14; repeatable")
+    parser.add_argument('--ocr-full-structural', action='store_true',
+                        help='Disable geotechnical-guided tile targeting; fully OCR each required structural page')
     parser.add_argument("--ocr-cache", type=Path, default=Path("outputs/ocr_engine_cache"))
     parser.add_argument("--ocr-resume-from", type=Path, help="Reuse policy-matching checkpoints from a previous run into a fresh output")
     parser.add_argument("--ocr-paddle-cache", type=Path, default=Path("outputs/paddlex_cache"))
@@ -393,7 +395,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if not args.ocr_engine and (args.ocr_page or args.ocr_tables or args.ocr_tesseract_fallback or args.ocr_allow_holdout or args.ocr_resume_from):
+        if not args.ocr_engine and (args.ocr_page or args.ocr_tables or args.ocr_tesseract_fallback or args.ocr_allow_holdout or args.ocr_resume_from or args.ocr_full_structural):
             raise ValueError("Integrated OCR options require --ocr-engine paddle")
         integrated_config = IntegratedOCRConfig(
             render=RenderConfig(dpi=args.ocr_dpi, max_pixel_count=args.ocr_max_pixels),
@@ -402,6 +404,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             tesseract_fallback=args.ocr_tesseract_fallback, language=args.ocr_language,
             tessdata=str(args.tessdata.resolve()) if args.tessdata else None,
             selected_pages=tuple(args.ocr_page), allow_holdout=args.ocr_allow_holdout,
+            geotechnical_guided=not args.ocr_full_structural,
             max_crop_pixels=args.ocr_max_crop_pixels,
             paddle_cache=str(args.ocr_paddle_cache), doctr_cache=str(args.ocr_doctr_cache),
         ) if args.ocr_engine else None

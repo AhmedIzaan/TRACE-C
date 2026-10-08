@@ -144,6 +144,8 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
         if observation["kind"] == "bearing_pressure":
             from .applicability import bearing_context
             claim["applicability_context"] = bearing_context(claim, token_map)
+        from .context import requirement_context
+        claim['requirement_context'] = requirement_context(claim, token_map)
         reason = observation["reason"]
         ambiguous = (len(grouped[(observation["kind"], observation["parameter"])]) > 1
                      and reason != "NON_DESIGN_LABORATORY_CONTEXT")
@@ -157,7 +159,7 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
         if reason == "NON_DESIGN_LABORATORY_CONTEXT":
             claim["applicability"] = "LABORATORY_OBSERVATION_NOT_DESIGN_REQUIREMENT"
         claim["comparison_ready"] = reason is None and observation["kind"] not in {"foundation_note", "slab_note"} and not observation["kind"].endswith("_reference")
-        if observation["kind"] == "bearing_pressure":
+        if claim['requirement_context'].get('status') == 'UNRESOLVED':
             claim["comparison_ready"] = False  # Governing applicability is not resolved.
         # Proposed interpretations cannot leak as accepted normalized values.
         if reason:
@@ -182,6 +184,9 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
         if any(p.name not in OUTPUTS or p.is_symlink() or not p.is_file() for p in entries):
             raise ValueError("Refusing to overwrite unrelated files or symlinks")
     records = {}
+    from .tables import table_records
+    for record in table_records(tokens):
+        records[record['evidence_id']] = record
     derived_candidates = continuation_candidates(tokens)
     for candidate in candidates + derived_candidates:
         for record in extract_candidate(candidate, tokens):
@@ -219,7 +224,7 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
               "found_by_kind": dict(sorted(Counter(r["kind"] for r in ordered if r["status"] == "FOUND").items())),
               "reason_counts": dict(sorted(Counter(reason for r in ordered for reason in r["reason_codes"]).items())),
               "engineering_verified": False,
-              "limitations": ["Explicit text only; no drawing geometry or table-header inference",
+              "limitations": ["Explicit text and independently checked structured cells only; no drawing-entity inference",
                               "Quoted notes are not numeric evidence", "No automatic cross-document compliance decision",
                               "Grounded means source-literal, not proven OCR correctness or engineering applicability",
                               "Holdout accuracy/coverage evaluation is reserved for Module 10"]}

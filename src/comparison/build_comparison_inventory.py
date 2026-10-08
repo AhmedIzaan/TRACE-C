@@ -265,6 +265,11 @@ def build_inventory(
     max_candidates_per_side: int = 20,
 ) -> list[dict[str, Any]]:
     page_index = {(row["document_id"], int(row["page"])): row for row in pages}
+    incomplete_pages = [
+        {'document_id': row['document_id'], 'page': int(row['page'])}
+        for row in pages if str(row.get('needs_ocr', '')).lower() in {'true', '1'}
+        or row.get('processing_error')
+    ]
     routed: dict[str, list[dict[str, Any]]] = {GEOTECHNICAL: [], DRAWING: []}
     for candidate in candidates:
         key = (candidate.get("document_id"), candidate.get("page_number"))
@@ -296,6 +301,9 @@ def build_inventory(
             "status": status,
             "comparison_possible": comparison_possible,
             "requires_semantic_validation": comparison_possible,
+            "coverage_status": 'UNRESOLVED' if incomplete_pages else 'NO_RECORDED_PAGE_GAPS_NOT_RECALL_VALIDATED',
+            "incomplete_pages": incomplete_pages,
+            "absence_verified": False,
             "compatible_units": list(spec.compatible_units),
             "geotechnical_candidate_count": len(geo),
             "drawing_candidate_count": len(drawing),
@@ -329,6 +337,7 @@ def write_outputs(records: list[dict[str, Any]], output_dir: Path) -> tuple[Path
     fields = [
         "comparison_id", "comparison_type", "label", "comparison_mode", "status",
         "comparison_possible", "requires_semantic_validation", "compatible_units",
+        "coverage_status", "absence_verified",
         "geotechnical_candidate_count", "drawing_candidate_count",
         "geotechnical_value_candidate_count", "drawing_value_candidate_count",
         "geotechnical_references", "drawing_references", "question", "caution",

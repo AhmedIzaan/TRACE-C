@@ -105,6 +105,8 @@ class OCRToken:
     table_row_span: Optional[int] = None
     table_column_span: Optional[int] = None
     native_unclipped_polygon_pdf: Optional[Polygon] = None
+    reading_warnings: tuple[str, ...] = ()
+    stitching_source_token_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.token_id.strip():
@@ -116,6 +118,10 @@ class OCRToken:
         if not self.text.strip():
             raise ValueError("OCR token text cannot be empty")
         _validate_polygon(self.polygon_pdf)
+        if any(not isinstance(w, str) or not w for w in self.reading_warnings):
+            raise ValueError("Reading warnings must be nonempty strings")
+        if len(set(self.stitching_source_token_ids)) != len(self.stitching_source_token_ids):
+            raise ValueError("Duplicate stitching source token IDs")
         if self.native_unclipped_polygon_pdf is not None:
             if self.source != OCRSource.NATIVE_PDF_TEXT:
                 raise ValueError("Unclipped native geometry is only valid for native PDF text")
@@ -196,6 +202,8 @@ class OCRToken:
     def from_dict(cls, payload: dict[str, Any]) -> "OCRToken":
         values = dict(payload)
         values.pop("bbox_pdf", None)
+        for name in ('reading_warnings', 'stitching_source_token_ids'):
+            values[name] = tuple(values.get(name, ()))
         values["source"] = OCRSource(values["source"])
         values["polygon_pdf"] = tuple(
             tuple(float(coordinate) for coordinate in point)

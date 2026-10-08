@@ -26,7 +26,9 @@ def cite(text: str, spans: list[tuple[int, int, dict]], start: int, end: int) ->
                            "engine": token["engine"], "review_action": token["review_action"],
                            **{k: token.get(k) for k in ("source", "engine_version", "model_name", "model_version",
                               "region_id", "line_id", "tile_id", "table_id", "table_row_index", "table_column_index",
-                              "table_row_span", "table_column_span")}})
+                              "table_row_span", "table_column_span")},
+                           **{k: token[k] for k in ('reading_warnings', 'stitching_source_token_ids')
+                              if token.get(k)}})
     if not result:
         raise ValueError("No source tokens cited")
     return result
@@ -34,6 +36,8 @@ def cite(text: str, spans: list[tuple[int, int, dict]], start: int, end: int) ->
 
 def safety_reason(tokens: list[dict]) -> str | None:
     for token in tokens:
+        if token.get('reading_warnings'):
+            return 'UNRESOLVED_TILE_SEAM'
         if token.get("semantic_page_status") == "FAILED":
             return "FAILED_SOURCE_PAGE"
         if token.get("hypothesis_role") != "PRIMARY":
@@ -66,6 +70,9 @@ def verify_claim(claim: dict, text: str, tokens: dict[str, dict]) -> bool:
     """
     from .rules import observations
     try:
+        if claim.get('extraction_method') == 'structured_table_cells_v1':
+            from .tables import verify_table_claim
+            return text == claim.get('source_context') and verify_table_claim(claim, tokens)
         ids = claim["source_token_ids"]
         if not ids or len(ids) != len(set(ids)):
             return False
@@ -101,6 +108,10 @@ def verify_claim(claim: dict, text: str, tokens: dict[str, dict]) -> bool:
         if " ".join(c["text"] for c in cited) != claim["quote"] or text[start:end] != claim["quote"]:
             return False
         proposed = observations(text, claim["source_concept"])
+        if 'requirement_context' in claim:
+            from .context import requirement_context
+            if json.dumps(claim['requirement_context'], sort_keys=True) != json.dumps(requirement_context(claim, tokens), sort_keys=True):
+                return False
         if claim["kind"] == "bearing_pressure":
             from .applicability import bearing_context
             if json.dumps(claim.get("applicability_context"), sort_keys=True, allow_nan=False) != json.dumps(bearing_context(claim, tokens), sort_keys=True, allow_nan=False):

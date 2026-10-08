@@ -473,7 +473,9 @@ def deduplicate_tokens(
                 continue
             if not bboxes_intersect(left, right):
                 continue
-            if text_similarity(left.text, right.text) < config.text_similarity_threshold:
+            # Conflicting fragments/numbers are not duplicates. Their source
+            # pixels must resolve the seam; confidence cannot select a value.
+            if normalize_ocr_text(left.text) != normalize_ocr_text(right.text):
                 continue
             iou, containment = polygon_overlap(left.polygon_pdf, right.polygon_pdf)
             if iou >= config.polygon_iou_threshold or containment >= config.polygon_containment_threshold:
@@ -495,7 +497,10 @@ def deduplicate_tokens(
             ),
             reverse=True,
         )
-        selected.append(group[0])
+        warnings = tuple(sorted({w for token in group for w in token.reading_warnings}))
+        seam_sources = tuple(sorted({i for token in group for i in token.stitching_source_token_ids}))
+        selected.append(replace(group[0], reading_warnings=warnings,
+                                stitching_source_token_ids=seam_sources))
         if len(group) > 1:
             duplicate_groups.append(tuple(sorted(token.token_id for token in group)))
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import tempfile
 from collections import Counter
@@ -17,6 +18,7 @@ from .regions import (
     LayoutDetection,
     RegionAnalysis,
     RegionConfig,
+    RegionSource,
     RegionType,
     TableCell,
     analyze_regions,
@@ -113,7 +115,10 @@ def analyze_page_records(
         try:
             context = OCRPageContext.from_dict(record["context"])
             tokens = tuple(OCRToken.from_dict(value) for value in record.get("tokens", []))
-            analysis = analyze_regions(context, tokens, config=config)
+            detections = tuple(LayoutDetection(d['label'], tuple(tuple(p) for p in d['polygon_pdf']),
+                                                d.get('confidence'), RegionSource(d.get('source', 'PP_STRUCTURE_LAYOUT')))
+                               for d in record.get('layout_detections', []))
+            analysis = analyze_regions(context, tokens, config=config, layout_detections=detections)
             input_status = str(record.get("status") or "SUCCEEDED")
             if input_status == "FAILED":
                 status = "FAILED"
@@ -183,6 +188,7 @@ def enrich_table_regions(
     workspace: Path,
     crop_cache: Path,
     progress: bool = False,
+    max_crop_pixels: int = 16_000_000,
 ) -> list[ProcessedRegionPage]:
     enriched: list[ProcessedRegionPage] = []
     for page in pages:
@@ -207,6 +213,15 @@ def enrich_table_regions(
             layout: list[LayoutDetection] = []
             warnings = list(page.analysis.warnings)
             for index, region in enumerate(table_regions, start=1):
+                xs = [p[0] for p in region.polygon_pdf]
+                ys = [p[1] for p in region.polygon_pdf]
+                pixels = ((math.ceil(max(xs) * render.pixels_per_point_x)
+                           - math.floor(min(xs) * render.pixels_per_point_x))
+                          * (math.ceil(max(ys) * render.pixels_per_point_y)
+                             - math.floor(min(ys) * render.pixels_per_point_y)))
+                if pixels > max_crop_pixels:
+                    warnings.append(f'PP_STRUCTURE_REGION_BUDGET_EXCEEDED:{region.region_id}')
+                    continue
                 if progress:
                     print(
                         f"PP-StructureV3 table region {index}/{len(table_regions)}: "
