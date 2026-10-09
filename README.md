@@ -38,6 +38,42 @@ OCR. Oaks geotechnical selection drops from 15 to 12 pages in selection-only che
 this is **not** a measured full-run speed-up. The revised suite has 265/269 passing
 tests, with the same four pre-existing failures. Old code-bound OCR checkpoints
 cannot be resumed under this change; retain them and use a fresh output directory.
+The new [20-crop Oaks diagnostic benchmark](benchmarks/diagnostic_crops/oaks_v1/README.md)
+is prepared under `outputs/benchmarks/oaks_crops_v1/`. Its answers remain **UNREVIEWED**:
+no new accuracy measurement has been made. `src.evaluation.crop_benchmark` provides
+source-only preparation, reference checking/freezing, timed local extraction,
+integrity-bound resume and scoped accuracy/runtime reports. It never generates
+reference answers from predictions or claims that supplied crops test localization.
+The bounded runner is currently POSIX-only; table crops do not imply structured-table
+model inference. See its guide before running, including CPU/model-loading costs.
+The [outputs cleanup record](docs/instructions/output_cleanup_2026_10_09.md)
+lists 16 older runs moved to `.cache/output_archive_2026_10_09/` and three empty
+directories removed. Model caches, current final results and checkpoints remain.
+
+To prepare a fresh crop benchmark (the existing v1 is not overwritten):
+
+```bash
+projenv/bin/python -m src.evaluation.crop_benchmark prepare \
+  --selection benchmarks/diagnostic_crops/oaks_v1/selection.json \
+  --output outputs/benchmarks/oaks_crops_v2
+```
+
+After checking all source answers, freeze the edited template and run with caps:
+
+```bash
+projenv/bin/python -m src.evaluation.crop_benchmark freeze \
+  --benchmark outputs/benchmarks/oaks_crops_v1 \
+  --references outputs/benchmarks/oaks_crops_v1/reference_template.json
+
+projenv/bin/python -m src.evaluation.crop_benchmark run \
+  --benchmark outputs/benchmarks/oaks_crops_v1 \
+  --output outputs/benchmarks/oaks_crops_run_001 \
+  --per-case-seconds 120 --total-seconds 900 --allow-exposed-regression
+```
+
+Add `--resume` to the same run command to reuse only hash-bound successful crops.
+The run refuses unfrozen references; failed/empty reads/timeouts are not successful
+negative cases. These are diagnostic crop-scoped results, not full-project accuracy.
 
 | Capability | Status |
 | --- | --- |
