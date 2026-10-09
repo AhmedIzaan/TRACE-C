@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "project_id": "oaks_stairway_overlook_project",
+  "selection_status": "SOURCE_CHECKED_EXPOSED_REGRESSION_V2",
+  "selection_method": "Original PDF native passages and source-only page previews; no extractor predictions or confidence used. Some cases revisit known failures; Oaks is exposed, not blind.",
+  "documents": {
+    "geotechnical": {
+      "source_pdf": "data/Oaks Stairway & Overlook Project /Specs/RMC22022_RFB_2026-01_Exhibit_D_Geotechnical_Reports.pdf",
+      "sha256": "710d6a192f78903570e4aa638d2cf3e72406d5a056d35ec7465be22b4e166c7a"
+    },
+    "structural": {
+      "source_pdf": "data/Oaks Stairway & Overlook Project /Plans/Plans.pdf",
+      "sha256": "b706fa2a63126ad461fb95d82e80399cdd8a334f01e5e4a15008d43290eac8af"
+    }
+  },
+  "cases": [
+    {
+      "case_id": "geo_01_bearing_2016",
+      "role": "geotechnical",
+      "page_number": 14,
+      "bbox_pdf": [
+        68,
+        330,
+        545,
+        450
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "bearing_pressure"
+      ],
+      "rationale": "Bearing and dimension-dependent increases; preserve conditions, do not choose governing report."
+    },
+    {
+      "case_id": "geo_02_bearing_2019",
+      "role": "geotechnical",
+      "page_number": 53,
+      "bbox_pdf": [
+        68,
+        97,
+        551,
+        312
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "bearing_pressure"
+      ],
+      "rationale": "Different embedded report and nearby passive-pressure values; avoid mixing them."
+    },
+    {
+      "case_id": "geo_03_embedment",
+      "role": "geotechnical",
+      "page_number": 15,
+      "bbox_pdf": [
+        68,
+        512,
+        545,
+        585
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "footing_embedment"
+      ],
+      "rationale": "Real 'foundations should be embedded' wording with material and setback conditions."
+    },
+    {
+      "case_id": "geo_04_conditional_wall",
+      "role": "geotechnical",
+      "page_number": 54,
+      "bbox_pdf": [
+        68,
+        440,
+        551,
+        720
+      ],
+      "mode": "native",
+      "category": "difficult_context",
+      "included_kinds": [
+        "footing_embedment"
+      ],
+      "rationale": "Conditional retaining-wall applicability and six-foot wall height must not become footing embedment."
+    },
+    {
+      "case_id": "geo_05_compaction",
+      "role": "geotechnical",
+      "page_number": 17,
+      "bbox_pdf": [
+        68,
+        404,
+        545,
+        525
+      ],
+      "mode": "ocr",
+      "category": "forced_ocr_native_control",
+      "included_kinds": [
+        "compaction"
+      ],
+      "rationale": "Forced OCR of a readable native source; backfill, lift thickness and test-method context."
+    },
+    {
+      "case_id": "geo_06_backfill_2019",
+      "role": "geotechnical",
+      "page_number": 56,
+      "bbox_pdf": [
+        68,
+        274,
+        550,
+        678
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "compaction"
+      ],
+      "rationale": "Drainage paragraphs alongside a compaction requirement; avoid unrelated unit borrowing."
+    },
+    {
+      "case_id": "geo_07_foundation_table",
+      "role": "geotechnical",
+      "page_number": 14,
+      "bbox_pdf": [
+        68,
+        120,
+        550,
+        325
+      ],
+      "mode": "ocr",
+      "category": "table",
+      "included_kinds": [
+        "footing_width",
+        "footing_embedment"
+      ],
+      "rationale": "Explicit foundation criteria table: OCR text is not proof of correct cell association."
+    },
+    {
+      "case_id": "geo_08_pipe_not_footing",
+      "role": "geotechnical",
+      "page_number": 17,
+      "bbox_pdf": [
+        68,
+        244,
+        545,
+        397
+      ],
+      "mode": "native",
+      "category": "negative_candidate",
+      "included_kinds": [
+        "footing_embedment"
+      ],
+      "rationale": "Embedded collector pipe and drainage dimensions are not foundation embedment; verify source before labeling unresolved."
+    },
+    {
+      "case_id": "struct_01_concrete_note",
+      "role": "structural",
+      "page_number": 31,
+      "bbox_pdf": [
+        1246,
+        102,
+        1770,
+        265
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "concrete_strength"
+      ],
+      "rationale": "Concrete strength, age and material wording in S-101 notes."
+    },
+    {
+      "case_id": "struct_02_seismic",
+      "role": "structural",
+      "page_number": 31,
+      "bbox_pdf": [
+        1837,
+        514,
+        2178,
+        828
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "site_class",
+        "seismic_parameter"
+      ],
+      "rationale": "Site class and adjacent seismic numbers; preserve distinct parameters and units."
+    },
+    {
+      "case_id": "struct_03_footing_conditions",
+      "role": "structural",
+      "page_number": 31,
+      "bbox_pdf": [
+        1792,
+        1149,
+        2322,
+        1263
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "footing_embedment"
+      ],
+      "rationale": "Footings on compacted soil/bedrock with explicit feet-and-inches notation and grade conditions."
+    },
+    {
+      "case_id": "struct_04_slab_note",
+      "role": "structural",
+      "page_number": 33,
+      "bbox_pdf": [
+        1810,
+        1237,
+        2290,
+        1445
+      ],
+      "mode": "native",
+      "category": "native_text",
+      "included_kinds": [
+        "slab_thickness",
+        "reinforcement_spacing",
+        "reinforcement_size"
+      ],
+      "rationale": "Slab thickness and reinforcement wording in a real foundation-plan note."
+    },
+    {
+      "case_id": "struct_05_fill_density",
+      "role": "structural",
+      "page_number": 20,
+      "bbox_pdf": [
+        1565,
+        925,
+        2075,
+        1035
+      ],
+      "mode": "ocr",
+      "category": "outlined_or_scanned_note",
+      "included_kinds": [
+        "compaction"
+      ],
+      "rationale": "Real 90-percent maximum-density wording previously missed; confirm complete passage within crop."
+    },
+    {
+      "case_id": "struct_06_trench_density",
+      "role": "structural",
+      "page_number": 20,
+      "bbox_pdf": [
+        625,
+        765,
+        1085,
+        835
+      ],
+      "mode": "ocr",
+      "category": "outlined_or_scanned_note",
+      "included_kinds": [
+        "compaction"
+      ],
+      "rationale": "Relative-density trench note; do not automatically equate its basis with maximum dry density."
+    },
+    {
+      "case_id": "struct_07_grading_context",
+      "role": "structural",
+      "page_number": 20,
+      "bbox_pdf": [
+        1105,
+        715,
+        1585,
+        825
+      ],
+      "mode": "ocr",
+      "category": "outlined_or_scanned_note",
+      "included_kinds": [
+        "compaction",
+        "footing_embedment"
+      ],
+      "rationale": "Grading/geotechnical conditions and nearby numbers; source-review expected values or abstention."
+    },
+    {
+      "case_id": "struct_08_erosion_not_foundation",
+      "role": "structural",
+      "page_number": 21,
+      "bbox_pdf": [
+        65,
+        710,
+        520,
+        965
+      ],
+      "mode": "ocr",
+      "category": "outlined_or_scanned_note",
+      "included_kinds": [
+        "footing_embedment",
+        "compaction"
+      ],
+      "rationale": "Readable outlined erosion-control notes: relevant context does not necessarily contain a supported numeric foundation requirement."
+    },
+    {
+      "case_id": "struct_09_soil_bearing_table",
+      "role": "structural",
+      "page_number": 31,
+      "bbox_pdf": [
+        1790,
+        998,
+        2335,
+        1147
+      ],
+      "mode": "ocr",
+      "category": "table",
+      "included_kinds": [
+        "bearing_pressure",
+        "footing_width",
+        "footing_embedment"
+      ],
+      "rationale": "Basic/maximum bearing, minimum width/depth and conditional increases in a source table."
+    },
+    {
+      "case_id": "struct_10_rebar_table",
+      "role": "structural",
+      "page_number": 32,
+      "bbox_pdf": [
+        1250,
+        606,
+        1760,
+        883
+      ],
+      "mode": "ocr",
+      "category": "table",
+      "included_kinds": [
+        "concrete_strength",
+        "reinforcement_size"
+      ],
+      "rationale": "Rebar splice-length schedule: header strengths must not be mistaken for a specified project concrete strength."
+    },
+    {
+      "case_id": "struct_11_footing_detail",
+      "role": "structural",
+      "page_number": 35,
+      "bbox_pdf": [
+        120,
+        235,
+        650,
+        550
+      ],
+      "mode": "ocr",
+      "category": "difficult_detail",
+      "included_kinds": [
+        "footing_width",
+        "footing_embedment"
+      ],
+      "rationale": "Small text and dimensional detail; unsupported spatial associations must remain unresolved."
+    },
+    {
+      "case_id": "struct_12_slab_callout",
+      "role": "structural",
+      "page_number": 33,
+      "bbox_pdf": [
+        1008,
+        1228,
+        1185,
+        1264
+      ],
+      "mode": "ocr",
+      "category": "difficult_mixed_content",
+      "included_kinds": [
+        "slab_thickness"
+      ],
+      "rationale": "Visually reviewed actual SLAB ON GRADE, SEE NOTE #3 callout; no numeric thickness inside the crop."
+    }
+  ],
+  "revision_notes": "v1 preserved; corrected actual slab-note-reference crop from original page text, not extractor predictions."
+}

@@ -25,7 +25,7 @@ from .regions import RegionConfig, RegionType
 from .rendering import RenderConfig, render_pdf_page, sha256_file
 from .run_paddleocr import model_artifact_hashes, run_render_manifest
 from .run_region_processing import (
-    _atomic_write, _model_hashes, analyze_page_records, enrich_table_regions,
+    _atomic_write, _model_hashes, analyze_page_records, enrich_table_regions, enrich_ruled_regions,
     write_outputs as write_regions,
 )
 from .run_secondary_ocr import run_secondary_regions, write_outputs as write_secondary
@@ -49,6 +49,7 @@ class IntegratedOCRConfig:
     comparison: ComparisonConfig = field(default_factory=ComparisonConfig)
     secondary: str = "doctr"
     enable_tables: bool = False
+    table_backend: str = 'pp_structure'
     tesseract_fallback: bool = False
     language: str = "eng"
     tessdata: str | None = None
@@ -62,6 +63,8 @@ class IntegratedOCRConfig:
     geotechnical_guided: bool = True
 
     def __post_init__(self) -> None:
+        if self.table_backend not in {'pp_structure', 'ruled'}:
+            raise ValueError('table_backend must be pp_structure or ruled')
         if self.secondary not in {"none", "doctr", "tesseract"}:
             raise ValueError("secondary must be none, doctr or tesseract")
         if self.tesseract_fallback and self.secondary != "doctr":
@@ -401,7 +404,20 @@ def run_pair_ocr(
         region_pages = analyze_page_records(primary_records, config.regions)
         has_tables = any(region.region_type == RegionType.TABLE_OR_SCHEDULE for page in region_pages for region in page.analysis.regions)
         structure_backend = None
-        if has_tables and config.enable_tables:
+        if has_tables and config.enable_tables and config.table_backend == 'ruled':
+            region_pages = enrich_ruled_regions(region_pages,
+                render_records={r['render_id']: r for r in render_records}, workspace=workspace,
+                crop_cache=cache_root / 'regions', progress=progress, max_crop_pixels=config.max_crop_pixels)
+            from importlib.metadata import version, PackageNotFoundError
+            versions = {}
+            for package in ('opencv-python', 'opencv-contrib-python', 'opencv-python-headless', 'opencv-contrib-python-headless'):
+                try:
+                    versions[package] = version(package)
+                except PackageNotFoundError:
+                    versions[package] = None
+            structure_provenance = {'backend': 'DETECTED_CLOSED_RULED_GRID_V1', 'runtime_versions': versions,
+                                    'new_ocr_inference': False, 'pp_structure_tested': False}
+        elif has_tables and config.enable_tables:
             try:
                 structure_backend = structure_factory()
                 region_pages = enrich_table_regions(region_pages, backend=structure_backend,
@@ -428,6 +444,7 @@ def run_pair_ocr(
         regions_dir = stages / "regions"
         write_regions(region_pages, regions_dir, input_pages=primary_path, region_config=config.regions,
                       structure_backend=structure_backend, render_manifest=render_manifest,
+                      ruled_tables_enabled=config.enable_tables and config.table_backend == 'ruled',
                       model_artifacts=structure_provenance.get("model_artifact_sha256", {}))
         if config.secondary != "none":
             try:

@@ -8,6 +8,39 @@ from .grounding import passage, cite, safety_reason
 from .rules import normalize_value
 
 
+def header_spec(text, row_label):
+    """Explicit single-unit cell labels only; never borrow a neighbor's unit."""
+    if re.search(r'\d', text):
+        return None  # Embedded alternatives/values aren't a scalar-unit header.
+    units = set(re.findall(r'\b(?:psi|ksi|kpa|mpa|psf|in|inches|ft|feet)\b', text, re.I))
+    units = {u.lower() for u in units}
+    if len(units) > 1:
+        return None
+    unit = next(iter(units), None)
+    if unit in {'psi', 'ksi', 'kpa', 'mpa'} and re.search(
+            r"f\s*['’]\s*c|concrete\s+(?:compressive\s+)?strength", text, re.I):
+        # Numeric strength alternatives in a schedule header aren't a scalar
+        # strength column, even when its unit appears only once.
+        if not re.search(r'\d', text):
+            return 'concrete_strength', unit, None
+    if re.search(r'relative\s+(?:compaction|density)|maximum\s+(?:dry\s+)?density', text, re.I):
+        if '%' in text or re.search(r'\bpercent\b', text, re.I):
+            basis = re.search(r'relative\s+(?:compaction|density)|maximum\s+(?:dry\s+)?density', text, re.I)
+            return 'compaction', '%', '_'.join(basis.group().upper().split())
+    if not re.search(r'\bfootings?\b', row_label, re.I):
+        return None
+    if unit in {'in', 'inches', 'ft', 'feet'}:
+        if re.search(r'\b(?:min(?:imum)?\.?\s+)?(?:depth|dept|embedment)\b', text, re.I):
+            return 'footing_embedment', unit, None
+        if re.search(r'\b(?:min(?:imum)?\.?\s+)?width\b', text, re.I):
+            return 'footing_width', unit, None
+    # BASIC/MAXIMUM ALLOW labels are insufficient without a bearing title:
+    # caller must additionally find an explicit, checked table-wide title.
+    if unit == 'psf' and re.search(r'\b(?:basic|maximum)\s+allow(?:able)?\b', text, re.I):
+        return 'bearing_pressure', unit, 'MAXIMUM' if re.search(r'\bmaximum\b', text, re.I) else None
+    return None
+
+
 def table_records(tokens):
     tables = defaultdict(list)
     for t in tokens.values():
@@ -17,7 +50,8 @@ def table_records(tokens):
     for key, peers in sorted(tables.items()):
         cells = defaultdict(list)
         for t in peers:
-            if t['table_row_span'] == t['table_column_span'] == 1:
+            if (t.get('table_row_span') == t.get('table_column_span') == 1
+                    and type(t.get('table_row_index')) is int and type(t.get('table_column_index')) is int):
                 cells[(t['table_row_index'], t['table_column_index'])].append(t)
         for group in cells.values():
             group.sort(key=lambda t: (t['bbox_pdf'][1], t['bbox_pdf'][0], t['token_id']))
@@ -25,28 +59,56 @@ def table_records(tokens):
             raw, _ = passage(value_tokens)
             if not re.fullmatch(r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?', raw):
                 continue  # Dashes, ranges, merged cells and missing values are not numbers.
+            if col == 0 or (row, 0) not in cells:
+                continue
+            row_tokens = cells[(row, 0)]
+            label, _ = passage(row_tokens)
+            if not re.search(r'[A-Za-z]', label):
+                continue
             headers = []
             for (hr, hc), group in cells.items():
                 if hc != col or hr >= row or hr > 2:
                     continue
                 header, _ = passage(group)
-                unit = re.search(r'\b(psi|ksi|kpa|mpa)\b', header, re.I)
-                strength = re.search(r"f\s*['’]\s*c|concrete\s+(?:compressive\s+)?strength", header, re.I)
-                density = re.search(r'relative\s+compaction|maximum\s+dry\s+density', header, re.I)
-                if unit and strength:
-                    headers.append(('concrete_strength', unit.group().lower(), group))
-                elif density and ('%' in header or re.search(r'\bpercent\b', header, re.I)):
-                    headers.append(('compaction', '%', group))
+                spec = header_spec(header, label)
+                if spec:
+                    headers.append((*spec, group))
+            # Two-column design-parameter tables put the complete explicit
+            # label+unit in the same row, rather than above the value column.
+            # Require exactly two populated columns and a foundation subject.
+            if not headers and col == 1 and max(c for _, c in cells) == 1 and re.search(r'\bfoundations?\b', label, re.I):
+                spec = header_spec(label, 'Footing')
+                if spec and spec[0] in {'footing_embedment', 'footing_width'}:
+                    headers.append((*spec, row_tokens))
             # Never pick the first of multiple possible headers or borrow an age
             # or aggregate-size column's unit. Require an explicit location label.
-            if len(headers) != 1 or col == 0 or (row, 0) not in cells:
+            if len(headers) != 1:
                 continue
-            kind, unit, header_tokens = headers[0]
-            row_tokens = cells[(row, 0)]
-            label, _ = passage(row_tokens)
-            if not re.search(r'[A-Za-z]', label):
-                continue
-            source = header_tokens + row_tokens + value_tokens
+            kind, unit, parameter, header_tokens = headers[0]
+            title_tokens = []
+            if kind == 'bearing_pressure':
+                # Only a visible full-width title in this exact table scopes the
+                # psf columns. Multiple titles or a partial span are ambiguous.
+                width = max(c for _, c in cells) + 1
+                titles = [t for t in peers if t.get('table_column_index') == 0
+                          and t.get('table_column_span') == width and t.get('table_row_span') == 1
+                          and t.get('table_row_index', row) < row
+                          and re.search(r'\b(?:allow(?:able)?\s+)?soil\s+bearing\s+pressures?\b', t['text'], re.I)]
+                if len(titles) != 1:
+                    continue
+                title_tokens = titles
+            condition_tokens = []
+            if parameter == 'MAXIMUM':
+                # Preserve literal table-wide increment instructions, without
+                # applying their arithmetic or selecting a governing capacity.
+                for (hr, hc), group in sorted(cells.items()):
+                    if hr < row and hr <= 2:
+                        instruction, _ = passage(group)
+                        if re.search(r'\bincrease\s+per\s+additional\b', instruction, re.I):
+                            condition_tokens.extend(group)
+            source = title_tokens + header_tokens + condition_tokens
+            source += [t for t in row_tokens if t['token_id'] not in {v['token_id'] for v in source}]
+            source += value_tokens
             if any(safety_reason([t]) is not None for t in source):
                 continue
             ids = [t['token_id'] for t in source]
@@ -65,7 +127,7 @@ def table_records(tokens):
                 'schema_version': 1, 'evidence_id': 'evidence-table-' + identity,
                 'source_candidate_ids': ['table-' + identity], 'source_token_ids': ids,
                 'sheet': base.get('semantic_sheet'), 'source_context': text,
-                'source_concept': kind, 'kind': kind, 'parameter': None,
+                'source_concept': kind, 'kind': kind, 'parameter': parameter,
                 'status': 'FOUND', 'value': value, 'unit': normalized_unit,
                 'raw_value': raw, 'raw_unit': unit, 'qualifier': qualifier,
                 'start': 0, 'end': len(text), 'quote': text,
@@ -74,6 +136,9 @@ def table_records(tokens):
                 'table_context': context,
                 'applicability': 'REQUIRES_ENGINEERING_REVIEW',
                 'engineering_verified': False, 'comparison_ready': False, 'reason_codes': []})
+            if kind == 'bearing_pressure':
+                from .applicability import bearing_context
+                records[-1]['applicability_context'] = bearing_context(records[-1], tokens)
     return records
 
 

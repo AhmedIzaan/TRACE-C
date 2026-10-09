@@ -122,6 +122,15 @@ def compare_region_tokens(
     # identical values at distant locations never agree just because text matches.
     for i, primary_token in enumerate(left):
         for j, secondary_token in enumerate(right, start=len(left)):
+            # A tall/overlapping secondary box must not bridge neighboring lines
+            # into one transitive component. Require a corresponding vertical band.
+            a, b = primary_token.bbox_pdf, secondary_token.bbox_pdf
+            ah, bh = a[3] - a[1], b[3] - b[1]
+            vertical = max(0., min(a[3], b[3]) - max(a[1], b[1]))
+            if (max(ah, bh) > 2.5 * min(ah, bh)
+                    or vertical < .5 * min(ah, bh)
+                    or abs((a[1] + a[3] - b[1] - b[3]) / 2) > .5 * max(ah, bh)):
+                continue
             _, containment = polygon_overlap(primary_token.polygon_pdf, secondary_token.polygon_pdf)
             if containment >= config.polygon_containment_threshold:
                 union(i, j)

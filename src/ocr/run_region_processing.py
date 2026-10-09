@@ -300,6 +300,44 @@ def load_render_records(path: Path) -> dict[str, dict[str, Any]]:
     return result
 
 
+def enrich_ruled_regions(pages, *, render_records, workspace, crop_cache,
+                         progress=False, max_crop_pixels=4_000_000):
+    """Attach detected cell topology to existing readings; no new OCR inference."""
+    from .ruled_tables import assign_ruled_cells
+    enriched = []
+    for page in pages:
+        regions = [r for r in page.analysis.regions if r.region_type == RegionType.TABLE_OR_SCHEDULE]
+        if page.status == 'FAILED' or not regions:
+            enriched.append(page)
+            continue
+        tokens = {t.token_id: t for t in page.analysis.tokens}
+        cells = list(page.analysis.table_cells)
+        warnings = list(page.analysis.warnings)
+        for region in regions:
+            try:
+                render_image, render = load_render(render_records[str(page.input_record.get('render_id') or '')], workspace)
+                xs, ys = zip(*region.polygon_pdf)
+                pixels = ((math.ceil(max(xs)*render.pixels_per_point_x)-math.floor(min(xs)*render.pixels_per_point_x))
+                          * (math.ceil(max(ys)*render.pixels_per_point_y)-math.floor(min(ys)*render.pixels_per_point_y)))
+                if pixels > max_crop_pixels:
+                    raise ValueError('Ruled region exceeds pixel budget')
+                if progress:
+                    print(f'Detected ruled-grid region: {region.region_id}', flush=True)
+                crop = crop_region(render_image, render, region, crop_cache / render.render_id)
+                readings = tuple(t for t in tokens.values() if t.region_id == region.region_id)
+                updated, detected, notes = assign_ruled_cells(crop.image_path, readings, render.transform, region,
+                    pixel_offset=(crop.x, crop.y), max_pixels=max_crop_pixels)
+                tokens.update({t.token_id: t for t in updated})
+                cells.extend(detected)
+                warnings.extend(f'{region.region_id}:{note}' for note in notes)
+            except Exception as error:
+                warnings.append(f'RULED_TABLE_REGION_FAILED:{region.region_id}:{type(error).__name__}:{error}')
+        enriched.append(replace(page, analysis=replace(page.analysis, tokens=tuple(tokens.values()),
+                                                     table_cells=tuple(cells), warnings=tuple(warnings)),
+                                status='PARTIAL' if len(warnings)>len(page.analysis.warnings) else page.status))
+    return enriched
+
+
 def write_outputs(
     pages: list[ProcessedRegionPage],
     output_dir: Path,
@@ -309,6 +347,7 @@ def write_outputs(
     structure_backend: PPStructureBackend | None = None,
     render_manifest: Path | None = None,
     model_artifacts: dict[str, str] | None = None,
+    ruled_tables_enabled: bool = False,
 ) -> dict[str, Path]:
     page_records: list[dict[str, Any]] = []
     regions: list[dict[str, Any]] = []
@@ -351,6 +390,7 @@ def write_outputs(
         "region_config_id": region_config.config_id,
         "region_config": asdict(region_config),
         "pp_structure_enabled": structure_backend is not None,
+        "ruled_tables_enabled": ruled_tables_enabled,
         "pp_structure_config_id": (
             structure_backend.config.config_id if structure_backend else None
         ),
@@ -418,6 +458,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--region-cache", type=Path, default=Path("outputs/ocr_region_cache"))
     parser.add_argument("--model-cache", type=Path, default=Path("outputs/paddlex_cache"))
     parser.add_argument("--enable-pp-structure", action="store_true")
+    parser.add_argument("--enable-ruled-tables", action="store_true", help="Detect visible closed cells without new OCR/table models")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--enable-mkldnn", action="store_true")
     parser.add_argument("--cpu-threads", type=int, default=4)
@@ -427,8 +468,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = build_parser().parse_args()
-    if args.enable_pp_structure and args.render_manifest is None:
-        raise ValueError("--enable-pp-structure requires --render-manifest")
+    if args.enable_pp_structure and args.enable_ruled_tables:
+        raise ValueError('Choose only one table backend')
+    if (args.enable_pp_structure or args.enable_ruled_tables) and args.render_manifest is None:
+        raise ValueError('Table processing requires --render-manifest')
     _prepare_output(args.output, args.overwrite)
     region_config = RegionConfig()
     records = load_page_records(args.ocr_pages)
@@ -457,6 +500,9 @@ def main() -> int:
             progress=True,
         )
         model_artifacts = _model_hashes(args.model_cache.resolve(), backend.config)
+    elif args.enable_ruled_tables:
+        pages = enrich_ruled_regions(pages, render_records=load_render_records(args.render_manifest),
+                                     workspace=args.workspace, crop_cache=args.region_cache, progress=True)
     elif any(
         region.region_type == RegionType.TABLE_OR_SCHEDULE
         for page in pages
@@ -486,6 +532,7 @@ def main() -> int:
         structure_backend=backend,
         render_manifest=args.render_manifest,
         model_artifacts=model_artifacts,
+        ruled_tables_enabled=args.enable_ruled_tables,
     )
     failed = sum(page.status == "FAILED" for page in pages)
     print(

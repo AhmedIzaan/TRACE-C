@@ -265,6 +265,25 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(summary["status_counts"], {"FAILED": 1, "SUCCEEDED": 1})
         self.assertTrue(records(self.output / "ocr_tokens.jsonl"))
 
+    def test_ruled_table_backend_is_explicit_and_never_initializes_pp_structure(self):
+        pair = self.pair(structural=['Schedule'])
+        predictor = Predictor('FOOTING SCHEDULE', polygon=[[40,40],[700,40],[700,200],[40,200]])
+        def forbidden():
+            self.fail('Ruled path must not initialize/download PP-Structure')
+        summary = self.run_pair(pair, IntegratedOCRConfig(secondary='none',enable_tables=True,table_backend='ruled'),
+                                predictor=predictor, structure_factory=forbidden)
+        region_run = json.loads((self.output / 'ocr_stages/regions/region_run.json').read_text())
+        self.assertTrue(region_run['ruled_tables_enabled'])
+        self.assertFalse(region_run['pp_structure_enabled'])
+        self.assertEqual(region_run['table_cell_count'], 0)  # No drawn grid in fixture.
+        self.assertTrue(any('NO_CLOSED_RULED_GRID' in w for r in records(self.output / 'ocr_stages/regions/region_page_results.jsonl')
+                            for w in r['warnings']))
+        self.assertEqual(summary['status_counts']['PARTIAL'], 1)
+
+    def test_unknown_table_backend_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'table_backend'):
+            IntegratedOCRConfig(table_backend='guess')
+
     def test_strict_integrated_failure_still_publishes_completed_artifacts(self):
         self.pair(structural=["Foundation"])
         config = IntegratedOCRConfig(secondary="none", render=RenderConfig(max_pixel_count=1))

@@ -169,6 +169,30 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
     return result
 
 
+def collect_evidence(candidates: list[dict], tokens: dict[str, dict]) -> list[dict]:
+    """Shared production semantic path, also used by bounded crop evaluations."""
+    from .tables import table_records
+    records = {r['evidence_id']: r for r in table_records(tokens)}
+    for candidate in candidates + continuation_candidates(tokens):
+        for record in extract_candidate(candidate, tokens):
+            if record['evidence_id'] in records:
+                existing = records[record['evidence_id']]['source_candidate_ids']
+                existing.extend(i for i in record['source_candidate_ids'] if i not in existing)
+            else:
+                records[record['evidence_id']] = record
+    for token in tokens.values():
+        if token['hypothesis_role'] != 'PRIMARY' or not observations(' '.join(token['text'].split()), 'reference'):
+            continue
+        candidate = {**token, 'candidate_id': 'reference-' + token['token_id'], 'evidence_type': 'reference',
+                     'source_text': token['text'], 'source_token_ids': [token['token_id']], 'sheet': token.get('semantic_sheet')}
+        for record in extract_candidate(candidate, tokens):
+            records.setdefault(record['evidence_id'], record)
+    ordered = sorted(records.values(), key=lambda r: (r['document_id'] or '', r['page_number'] or 0, r['evidence_id']))
+    for record in ordered:
+        validate_record(record)
+    return ordered
+
+
 def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = None, overwrite: bool = False, allow_holdout: bool = False) -> dict:
     input_dir, output_dir, workspace = input_dir.resolve(), output_dir.resolve(), (workspace or Path.cwd()).resolve()
     if output_dir == input_dir or output_dir in input_dir.parents:
@@ -183,29 +207,8 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
             raise FileExistsError("Evidence output is not empty; use a fresh directory or --overwrite")
         if any(p.name not in OUTPUTS or p.is_symlink() or not p.is_file() for p in entries):
             raise ValueError("Refusing to overwrite unrelated files or symlinks")
-    records = {}
-    from .tables import table_records
-    for record in table_records(tokens):
-        records[record['evidence_id']] = record
     derived_candidates = continuation_candidates(tokens)
-    for candidate in candidates + derived_candidates:
-        for record in extract_candidate(candidate, tokens):
-            if record["evidence_id"] in records:
-                records[record["evidence_id"]]["source_candidate_ids"].extend(record["source_candidate_ids"])
-            else:
-                records[record["evidence_id"]] = record
-    # Reference labels are frequently not retrieval hits. Read explicit labels
-    # within each primary token; never infer a drawing reference from geometry.
-    for token in tokens.values():
-        if token["hypothesis_role"] != "PRIMARY" or not observations(" ".join(token["text"].split()), "reference"):
-            continue
-        candidate = {**token, "candidate_id": "reference-" + token["token_id"], "evidence_type": "reference",
-                     "source_text": token["text"], "source_token_ids": [token["token_id"]], "sheet": token.get("semantic_sheet")}
-        for record in extract_candidate(candidate, tokens):
-            records.setdefault(record["evidence_id"], record)
-    ordered = sorted(records.values(), key=lambda r: (r["document_id"] or "", r["page_number"] or 0, r["evidence_id"]))
-    for record in ordered:
-        validate_record(record)
+    ordered = collect_evidence(candidates, tokens)
     # Recheck all consumed artifacts and original PDFs before publishing.
     for name, sha in hashes.items():
         path = workspace / "benchmarks/ocr/benchmark_manifest.csv" if name == "benchmark_manifest.csv" else input_dir / name

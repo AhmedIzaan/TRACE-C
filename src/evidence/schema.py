@@ -9,7 +9,7 @@ def validate_record(record: dict) -> None:
         raise ValueError("Extraction cannot mark evidence professionally verified")
     context = record.get('requirement_context') or record.get('table_context')
     if context and context.get('status') == 'UNRESOLVED' and record['comparison_ready']:
-        raise ValueError('Unresolved applicability cannot be comparison-ready')
+        raise ValueError('Unresolved applicability must remain review-only, not comparison-ready')
     if record["status"] != "FOUND":
         if record["value"] is not None or record["unit"] is not None or not record["reason_codes"]:
             raise ValueError("Abstentions require null normalized values and a reason")

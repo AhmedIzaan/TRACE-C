@@ -374,7 +374,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ocr-engine", choices=("paddle",), help="Opt-in integrated Modules 3–8; separate from legacy --ocr")
     parser.add_argument("--extract-evidence", action="store_true", help="Module 9: grounded explicit-text evidence; requires integrated OCR")
     parser.add_argument("--ocr-secondary", choices=("doctr", "tesseract", "none"), default="doctr")
-    parser.add_argument("--ocr-tables", action="store_true", help="Enable optional PP-StructureV3 for routed tables")
+    parser.add_argument("--ocr-tables", action="store_true", help="Enable the selected optional table backend")
+    parser.add_argument('--ocr-table-backend', choices=('pp_structure', 'ruled'), default='pp_structure',
+                        help='ruled uses visible closed cells and existing OCR, not PP-Structure')
     parser.add_argument("--ocr-tesseract-fallback", action="store_true")
     parser.add_argument("--ocr-page", action="append", default=[], help="Bound/force OCR to role:N, e.g. geotechnical:14; repeatable")
     parser.add_argument('--ocr-full-structural', action='store_true',
@@ -400,7 +402,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         integrated_config = IntegratedOCRConfig(
             render=RenderConfig(dpi=args.ocr_dpi, max_pixel_count=args.ocr_max_pixels),
             selection=OCRSelectionPolicy(min_native_text_chars=args.native_text_threshold),
-            secondary=args.ocr_secondary, enable_tables=args.ocr_tables,
+            secondary=args.ocr_secondary, enable_tables=args.ocr_tables, table_backend=args.ocr_table_backend,
             tesseract_fallback=args.ocr_tesseract_fallback, language=args.ocr_language,
             tessdata=str(args.tessdata.resolve()) if args.tessdata else None,
             selected_pages=tuple(args.ocr_page), allow_holdout=args.ocr_allow_holdout,

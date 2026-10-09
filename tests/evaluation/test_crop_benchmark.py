@@ -119,6 +119,37 @@ class CropBenchmarkTests(unittest.TestCase):
         self.assertEqual(score['true_positives'], 1)
         self.assertEqual(score['false_positives'], 1)
 
+    def test_structured_cell_score_checks_each_grounded_literal_not_flattened_prose(self):
+        from tests.evidence.test_table_hardening import cell
+        from src.evidence.tables import table_records
+        tokens = {t['token_id']:t for t in (cell('h', 'Concrete strength (psi)', 0, 1),
+                  cell('l','Footing',1,0),cell('v','3000',1,1))}
+        record = table_records(tokens)[0]
+        case = {'included_kinds':['concrete_strength'], 'document_sha256':'a'*64,'page_number':1,
+                'case_id':'controlled','role':'structural','category':'table','mode':'ocr'}
+        quote = 'Footing | Concrete strength (psi) | 3000'
+        ref = {'expected_claims':[{'kind':'concrete_strength','value':'3000','unit':'psi',
+                                  'source_quote':quote,'conditions':['Footing']}], 'source_transcript':quote}
+        result = {'status':'SUCCEEDED','tokens':list(tokens.values()),'evidence':[record]}
+        self.assertTrue(score_case(case,ref,result)['correct'])
+        changed = json.loads(json.dumps(result))
+        changed['evidence'][0]['citations'][0]['text'] = 'Concrete strength (ksi)'
+        self.assertFalse(score_case(case,ref,changed)['correct'])
+
+    def test_native_mode_filter_leaves_ocr_explicitly_untested(self):
+        self.prepare()
+        write(self.root / 'refs.json', self.reviewed())
+        freeze(self.benchmark, self.root / 'refs.json')
+        manifest = read(self.benchmark / 'manifest.json')
+        refs = read(self.benchmark / 'references.json')
+        manifest['cases'][0]['mode'] = 'ocr'
+        with patch('src.evaluation.crop_benchmark.frozen_inputs', return_value=(manifest,refs)), \
+             patch('src.evaluation.crop_benchmark.subprocess.Popen', side_effect=AssertionError('No inference')):
+            report = run(self.benchmark,self.root/'run',self.root,allow_exposed=True,native_only=True)
+        self.assertEqual(report['tested_cases'],0)
+        self.assertEqual(report['statuses'],{'NOT_RUN_MODE_FILTER':1})
+        self.assertEqual(report['false_negatives'],1)
+
     def test_wrong_value_unit_conditions_and_citation_are_not_correct(self):
         self.prepare()
         case, result = self.result()

@@ -265,7 +265,8 @@ class GroundedRulesTests(unittest.TestCase):
         record = self.extract("Fill shall be compacted to at least 95% relative compaction. Field density testing is required.", "compaction")[0]
         self.assertEqual(record["status"], "FOUND")
         self.assertEqual(record["qualifier"], "at least")
-        self.assertTrue(record["comparison_ready"])
+        self.assertFalse(record["comparison_ready"])
+        self.assertEqual(record['requirement_context']['status'], 'UNRESOLVED')
 
     def test_qualifier_handling_does_not_borrow_an_unrelated_backfill_limit(self):
         text = ("Retaining wall backfill should be placed in lifts no greater than eight (8) "

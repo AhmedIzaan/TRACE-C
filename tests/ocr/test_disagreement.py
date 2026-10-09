@@ -77,6 +77,13 @@ class DisagreementTests(unittest.TestCase):
         self.assertEqual(result[0]["review_action"], "ABSTAIN")
         self.assertEqual(result[0]["agreement"], "SECONDARY_FAILED")
 
+    def test_tall_secondary_box_cannot_bridge_separate_primary_lines(self):
+        tall = replace(token('tall', '3000 psi 5000 psi', 'ocr_doctr'),
+                       polygon_pdf=((10, 8), (110, 8), (110, 70), (10, 70)))
+        result = self.compare((token('a', '3000 psi', y=10), token('b', '5000 psi', y=50)), (tall,))
+        self.assertTrue(all(r['review_action'] == 'REVIEW' for r in result))
+        self.assertTrue(all(len(r['primary_token_ids']) <= 1 for r in result))
+
     def test_same_engine_cannot_be_reported_as_independent_agreement(self):
         with self.assertRaisesRegex(ValueError, "independent"):
             self.compare((token("a", "12"),), (token("b", "12"),))

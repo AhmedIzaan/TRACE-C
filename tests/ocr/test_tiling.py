@@ -99,11 +99,18 @@ class DeduplicationTests(unittest.TestCase):
     def test_overlap_duplicate_is_retained_exactly_once(self):
         first = token("source-a", '#5 @ 12" O.C.', POLYGON, 0.90, "tile-a")
         shifted = tuple((x + 0.4, y + 0.2) for x, y in POLYGON)
-        second = token("source-b", '#5 @ 12” O.C.', shifted, 0.96, "tile-b")
+        second = token("source-b", '#5 @ 12" O.C.', shifted, 0.96, "tile-b")
         result = deduplicate_tokens((first, second))
         self.assertEqual(len(result.tokens), 1)
         self.assertEqual(result.tokens[0].tile_id, "tile-b")
         self.assertEqual(len(result.duplicate_groups), 1)
+
+    def test_quote_variants_remain_separate_for_source_rereading(self):
+        first = token('source-a', '#5 @ 12" O.C.', POLYGON, .90, 'tile-a')
+        second = token('source-b', '#5 @ 12” O.C.', POLYGON, .96, 'tile-b')
+        result = deduplicate_tokens((first, second))
+        self.assertEqual(len(result.tokens), 2)
+        self.assertEqual(len(result.duplicate_groups), 0)
 
     def test_same_text_in_separate_locations_is_not_merged(self):
         first = token("source-a", "TYP", POLYGON, 0.9, "tile-a")

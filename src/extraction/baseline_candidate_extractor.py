@@ -34,7 +34,7 @@ GEO_CONCEPTS = {
     "footing_width": [r"(?:minimum\s+)?(?:footing|foundation).{0,45}width"],
     "liquefaction": [r"liquefaction", r"liquefiable"],
     "expansion_index": [r"expansion\s+index", r"expansive\s+soil"],
-    "compaction": [r"compaction", r"relative\s+compaction"],
+    "compaction": [r"\bcompact(?:ion|ed|ing)?\b", r"relative\s+(?:compaction|density)", r"maximum\s+(?:dry\s+)?density"],
     "earthwork_fill": [r"engineered\s+fill", r"structural\s+fill", r"earthwork"],
     "lateral_earth_pressure": [r"lateral.{0,25}(?:earth|soil).{0,25}pressure", r"equivalent\s+fluid\s+pressure"],
     "soil_classification": [r"\bUSCS\b", r"unified\s+soil\s+classification", r"\b(?:CL|CH|ML|MH|SM|SC|SW|SP|GW|GP|GM|GC)\b"],

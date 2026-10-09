@@ -234,7 +234,7 @@ def worker(case_file, result_file, workspace):
     """Only source/crop metadata is supplied; reference answers never enter inference."""
     from src.ocr.artifacts import native_tokens, token_record, candidates_from_tokens, validate_page_tokens
     from src.ocr.models import OCRPageContext, OCRPageStatus
-    from src.evidence.extract_evidence import extract_candidate
+    from src.evidence.extract_evidence import collect_evidence
     from src.evidence.grounding import verify_claim
     case = read(case_file)
     workspace = Path(workspace).resolve()
@@ -254,7 +254,7 @@ def worker(case_file, result_file, workspace):
            "document_sha256": case["document_sha256"], "source_path": case["source_pdf"],
            "coordinate_frame": "ROTATED_PAGE_POINTS", "page": context.page_number,
            "sheet": "", "page_type": context.document_type, "render_id": None}
-    decisions, secondary_tokens, warnings = {}, (), []
+    decisions, secondary_tokens, warnings, table_cells = {}, (), [], ()
     if case["mode"] == "native":
         with fitz.open(source) as document:
             tokens = tuple(t for t in native_tokens(document[context.page_number - 1], context)
@@ -271,7 +271,8 @@ def worker(case_file, result_file, workspace):
                                      case["pixel_width"], case["pixel_height"], case["dpi"],
                                      case["image_sha256"], tuple(case["pixel_origin"]))
         region = DocumentRegion("region-benchmark-" + case["case_id"], context.document_id, context.page_number,
-                                RegionType.OTHER_TEXT, RegionRoute.PADDLEOCR_TEXT,
+                                RegionType.TABLE_OR_SCHEDULE if case['category'] == 'table' else RegionType.OTHER_TEXT,
+                                RegionRoute.PP_STRUCTURE_TABLE if case['category'] == 'table' else RegionRoute.PADDLEOCR_TEXT,
                                 polygon(rectangle(case["bbox_pdf"])), RegionSource.TRACE_C_HEURISTIC,
                                 None, "REFERENCE_LOCALIZED_BENCHMARK_NOT_AUTOMATIC_LOCALIZATION", ())
         primary = PaddleOCRBackend().process_tile(image, raster, context, tile_id="tile-benchmark-" + case["case_id"],
@@ -280,6 +281,10 @@ def worker(case_file, result_file, workspace):
             raise RuntimeError(primary.processing_error)
         tokens = tuple(replace(t, region_id=region.region_id, region_type=region.region_type.value,
                                region_polygon_pdf=region.polygon_pdf) for t in primary.tokens)
+        if case['category'] == 'table':
+            from src.ocr.ruled_tables import assign_ruled_cells
+            tokens, table_cells, table_warnings = assign_ruled_cells(image, tokens, raster.transform, region)
+            warnings.extend(table_warnings)
         crop = RegionCrop("crop-benchmark-" + case["case_id"], region.region_id, raster.render_id,
                           image, case["image_sha256"], 0, 0, raster.pixel_width, raster.pixel_height, False)
         secondary_failed = False
@@ -302,13 +307,11 @@ def worker(case_file, result_file, workspace):
         record["semantic_page_status"] = "FAILED" if status == "SECONDARY_FAILED" else "SUCCEEDED"
         record["semantic_sheet"] = None
         # No table-cell reconstruction is implied by reading a table-shaped crop.
-        if case["category"] == "table" or record.get("native_unclipped_polygon_pdf") is not None:
+        if (case["category"] == "table" and not record.get('table_id')) or record.get("native_unclipped_polygon_pdf") is not None:
             record["review_action"] = "REVIEW"
     token_map = {t["token_id"]: t for t in records}
-    evidence = []
     candidates = candidates_from_tokens(records, row)
-    for candidate in candidates:
-        evidence.extend(extract_candidate(candidate, token_map))
+    evidence = collect_evidence(candidates, token_map)
     for claim in evidence:
         if claim["status"] == "FOUND" and not verify_claim(
                 claim, claim["source_context"], token_map):
@@ -322,7 +325,10 @@ def worker(case_file, result_file, workspace):
                         "tokens": records, "secondary_tokens": [t.to_dict() for t in secondary_tokens],
                         "evidence": evidence, "warnings": warnings,
                         "process_peak_rss_bytes": peak_rss(),
-                        "table_structure_tested": False})
+                        "table_cells": [c.to_dict() for c in table_cells],
+                        "table_structure_backend": 'DETECTED_CLOSED_RULED_GRID_V1' if case['category'] == 'table' else None,
+                        "pp_structure_tested": False,
+                        "table_structure_tested": case['category'] == 'table' and case['mode'] == 'ocr'})
 
 
 def score_case(case, reference, result):
@@ -330,18 +336,31 @@ def score_case(case, reference, result):
     claims = reference["expected_claims"]
     tested = result.get("status") == "SUCCEEDED" and bool(result.get("tokens"))
     predictions = [p for p in result.get("evidence", []) if p["status"] == "FOUND" and p["kind"] in case["included_kinds"]]
+    from src.evidence.grounding import verify_claim
+    token_map = {t['token_id']: t for t in result.get('tokens', [])}
+    grounded = [verify_claim(p, p.get('source_context', ''), token_map) for p in predictions]
     transcript = normalized(reference["source_transcript"])
     edges = {}
     for i, ref in enumerate(claims):
         edges[i] = []
         for j, prediction in enumerate(predictions):
+            if not grounded[j]:
+                continue
             if any(ref[k] != prediction.get(k) for k in ("kind", "value", "unit")):
                 continue
             if any(ref[k] != prediction.get(k) for k in ("parameter", "qualifier") if k in ref):
                 continue
             quote = normalized(prediction.get("quote", ""))
-            if (not quote or quote not in transcript or quote not in normalized(ref['source_quote'])
-                    or not prediction.get("citations")):
+            citations = prediction.get('citations', [])
+            quote_ok = bool(quote) and quote in transcript and quote in normalized(ref['source_quote'])
+            if prediction.get('extraction_method') == 'structured_table_cells_v1':
+                # Manual table transcripts use row separators. A reconstructed
+                # cell quote isn't a contiguous prose substring: require every
+                # individually cited cell text in both source transcripts.
+                quote_ok = bool(citations) and all(normalized(c['text']) and
+                    normalized(c['text']) in transcript and normalized(c['text']) in normalized(ref['source_quote'])
+                    for c in citations)
+            if not quote_ok or not citations:
                 continue
             context = normalized(prediction.get("source_context", ""))
             if any(normalized(condition) not in context for condition in ref.get("conditions", [])):
@@ -374,6 +393,8 @@ def score_case(case, reference, result):
             "correct": tested and fp == 0 and fn == 0,
             "elapsed_seconds": result.get("elapsed_seconds", 0),
             "process_peak_rss_bytes": result.get("process_peak_rss_bytes"),
+            "table_structure_tested": result.get('table_structure_tested', False),
+            "table_cell_count": len(result.get('table_cells', [])),
             "full_transcript_scores": transcription}
 
 
@@ -388,7 +409,7 @@ def frozen_inputs(benchmark, workspace):
     return manifest, refs
 
 
-def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900, resume=False, allow_exposed=False):
+def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900, resume=False, allow_exposed=False, native_only=False):
     benchmark, output, workspace = Path(benchmark).resolve(), Path(output).resolve(), Path(workspace).resolve()
     if not allow_exposed:
         raise ValueError("Explicit --allow-exposed-regression required; this is not blind validation")
@@ -410,7 +431,8 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
     models = {str(p.resolve()): sha256_file(p) for root in (workspace / "outputs/paddlex_cache/official_models", workspace / "outputs/doctr_cache/models")
               for p in sorted(root.rglob('*')) if p.is_file() and p.suffix in {'.pt', '.pdiparams', '.json', '.yml'}}
     versions = {}
-    for name in ("PyMuPDF", "paddleocr", "paddlepaddle", "paddlex", "python-doctr", "torch", "torchvision", "numpy"):
+    for name in ("PyMuPDF", "paddleocr", "paddlepaddle", "paddlex", "python-doctr", "torch", "torchvision", "numpy",
+                 "opencv-python", "opencv-python-headless", "opencv-contrib-python", "opencv-contrib-python-headless"):
         try:
             versions[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -419,7 +441,8 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
               "code": code, "models": models, "versions": versions, "paddle": PaddleOCRConfig().to_dict(),
               "doctr": DocTRConfig().__dict__, "per_case_seconds": per_case_seconds,
               "scope": manifest["scope"], "worker_policy": "ONE_PROCESS_PER_CROP_MODEL_LOAD_INCLUDED",
-              "tables": "OCR_TRANSCRIPTION_ONLY_NO_STRUCTURED_TABLE_INFERENCE"}
+              "mode_filter": "NATIVE_ONLY" if native_only else "ALL",
+              "tables": "DETECTED_CLOSED_RULED_GRID_V1_CHECKED_CELL_CITATIONS_NOT_PP_STRUCTURE"}
     if resume:
         if read(output / "policy.json") != policy:
             raise ValueError("Resume code/runtime/model/reference/settings binding changed")
@@ -434,7 +457,9 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
         identifier = case["case_id"]
         result_file = output / f"{identifier}.result.json"
         checkpoint = output / f"{identifier}.checkpoint.json"
-        if resume and checkpoint.exists():
+        if native_only and case['mode'] != 'native':
+            result = {'status': 'NOT_RUN_MODE_FILTER'}
+        elif resume and checkpoint.exists():
             saved = read(checkpoint)
             if saved["policy_sha256"] != sha256_file(output / "policy.json") or saved["result_sha256"] != sha256_file(result_file):
                 raise ValueError("Completed result checkpoint integrity changed")
@@ -505,7 +530,9 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
     report = {"scope": manifest["scope"], "case_count": len(rows),
               "run_status": "COMPLETE_CROP_INFERENCE" if all(r['tested'] for r in rows) else "PARTIAL_CROP_COVERAGE",
               "whole_project_accuracy": False, "independent_blind_accuracy": False,
-              "automatic_localization_tested": False, "table_structure_tested": False,
+              "automatic_localization_tested": False,
+              "table_structure_tested": any(r['table_structure_tested'] for r in rows), "pp_structure_tested": False,
+              "table_structure_backend": 'DETECTED_CLOSED_RULED_GRID_V1',
               "true_positives": tp, "false_positives": fp, "false_negatives": fn,
               "scoped_precision": tp / (tp + fp) if tp + fp else None,
               "scoped_recall": tp / (tp + fn) if tp + fn else None,
@@ -516,7 +543,8 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
               "rows": rows, "limitations": ["Supplied crops bypass document localization and full-page routing",
                   "Fresh worker per crop: model initialization included; not steady-state full-pipeline speed",
                   "Only exhaustively source-checked included kinds within each crop are scored",
-                  "Tables need separate structured-cell testing; no invented row/column association",
+                  "Only closed ruled grids tested; PP-Structure and unruled/ambiguous tables not validated",
+                  "Structured-cell scoring checks every cited literal cell text; source truth remains development-agent reviewed",
                   "Conditions checked as literal source context, not governing engineering applicability"]}
     write(output / "report.json", report)
     return report
@@ -541,6 +569,7 @@ def main(argv=None):
     p.add_argument("--per-case-seconds", type=float, default=120)
     p.add_argument("--total-seconds", type=float, default=900)
     p.add_argument("--resume", action="store_true")
+    p.add_argument("--native-only", action="store_true", help="Bounded semantic check; OCR cases remain explicitly untested")
     p.add_argument("--allow-exposed-regression", action="store_true")
     p = sub.add_parser("_worker", help="Internal isolated worker; use run instead")
     p.add_argument("--case", type=Path, required=True)
@@ -555,7 +584,8 @@ def main(argv=None):
             result = {"status": "FROZEN_DIAGNOSTIC"}
         elif args.command == "run":
             result = run(args.benchmark, args.output, args.workspace, per_case_seconds=args.per_case_seconds,
-                         total_seconds=args.total_seconds, resume=args.resume, allow_exposed=args.allow_exposed_regression)
+                         total_seconds=args.total_seconds, resume=args.resume, allow_exposed=args.allow_exposed_regression,
+                         native_only=args.native_only)
         else:
             worker(args.case, args.result, args.workspace)
             return 0

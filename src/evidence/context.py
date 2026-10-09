@@ -33,6 +33,7 @@ def table_context(value_token, tokens):
     """Retain explicit cell coordinates, not spatially guessed header/row links."""
     key = (value_token['document_id'], value_token['page_number'], value_token.get('table_id'), value_token['engine'])
     peers = [t for t in tokens.values() if t.get('hypothesis_role') == 'PRIMARY'
+             and type(t.get('table_row_index')) is int and type(t.get('table_column_index')) is int
              and (t['document_id'], t['page_number'], t.get('table_id'), t['engine']) == key]
     row, col = value_token.get('table_row_index'), value_token.get('table_column_index')
     def entries(selected):
@@ -40,12 +41,12 @@ def table_context(value_token, tokens):
         for t in selected:
             cell_text, spans = passage([t])
             result.append({'text': t['text'], 'row': t['table_row_index'], 'column': t['table_column_index'],
-                           'row_span': t['table_row_span'], 'column_span': t['table_column_span'],
+                           'row_span': t.get('table_row_span'), 'column_span': t.get('table_column_span'),
                            'citations': cite(cell_text, spans, 0, len(cell_text))})
         return result
     return {'table_id': key[2], 'row_index': row, 'column_index': col,
             'status': 'UNRESOLVED',
-            'column_header_observations': entries([t for t in peers if t['table_column_index'] == col
+            'column_header_observations': entries([t for t in peers if type(row) is int and t['table_column_index'] == col
                                                    and t['table_row_index'] < row
                                                    and t['table_row_index'] <= 2
                                                    and re.search(r'[A-Za-z]', t['text'])]),
