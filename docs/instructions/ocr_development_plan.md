@@ -1,5 +1,18 @@
 # TRACE-C OCR Engine Development Plan
 
+> Current update — 9 October 2026: the ordered benchmark hardening pass is
+> implemented (local commit `f6f2c56`, 307 passing controlled tests). Oaks is now
+> exposed and explicitly authorized for regression development, not an unseen
+> holdout. San Gabriel and reserved `test_data` are not used in this pass. The
+> historical Module 2 split/frozen results below remain unchanged. The new optional
+> closed ruled-grid backend uses existing OCR and visible cells, not PP-Structure
+> models. See the root README and `benchmark_hardening_plan.md` for current commands
+> and scope. Full-project/independent accuracy gates remain unmet.
+> The fresh 20-crop Oaks v2 run completed without timeout/backend failure in 691.44
+> seconds: 13/22 target matches, no extras, all 13 native targets recovered but no
+> accepted OCR target facts (nine remain unresolved). Implementation completion
+> is not OCR accuracy readiness; see `benchmark_hardening_results_2026_10_09.md`.
+
 ## 1. Goal and boundary
 
 The core TRACE-C input is one confirmed geotechnical report and one confirmed structural report for the same project. The existing folder classifier remains an optional fallback that must resolve exactly one document per role before extraction begins.
@@ -25,7 +38,9 @@ polygon and independently reviewed.
 7. Make outputs deterministic and machine-readable.
 8. Preserve document versions while suppressing byte-identical duplicates.
 9. Evaluate numeric values, units, and engineering symbols separately from general prose.
-10. Use San Gabriel for development and preserve Oaks as the whole-project holdout.
+10. Preserve historical frozen splits/results. Oaks is exposed and may be used only
+    for authorized regression development; reserve a new untouched project for blind
+    testing. Do not inspect or run user-reserved `test_data` without authorization.
 
 ## 3. Target document difficulties
 

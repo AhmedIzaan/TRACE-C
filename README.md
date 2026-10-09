@@ -13,6 +13,36 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+The ordered [benchmark hardening plan](docs/instructions/benchmark_hardening_plan.md)
+has now been implemented and passes **307/307 controlled regression tests** (engine
+commit `f6f2c56`). The crop evaluator uses the shared production evidence collector,
+including deduplication, guarded continuations and literal table-cell validation.
+New explicit wording/feet-inch support, sentence-local guards and distinct density
+bases preserve source meaning without resolving engineering applicability.
+The new optional **closed ruled-grid** table backend adds visible cell coordinates
+to existing readings; it does not generate text, guess borders or run PP-Structure.
+Primary/secondary disagreement and critical confidence thresholds remain unchanged.
+
+The [source-checked Oaks v2 benchmark](benchmarks/diagnostic_crops/oaks_v2/README.md)
+preserves v1, corrects two pipe-paragraph transcriptions and replaces the incorrect
+slab-callout crop. Its 22 facts are frozen before new inference. A native-only
+check recovered **13/13 native facts with no extras**; the ten OCR cases were
+explicitly untested in that check. The subsequent
+[fresh 20-case run](docs/instructions/benchmark_hardening_results_2026_10_09.md)
+finished **20/20 in 11 minutes 31 seconds**, with no timeouts/backend failures,
+**13/22 matched target facts**, zero extra scoped facts and all six scoped negatives
+correctly unresolved. Native extraction improved; **0/9 OCR target facts were
+accepted** because complete checked readings/header context are still insufficient.
+Detected table cells are not accepted evidence by themselves. Do not treat these
+crop results as full-project or independent accuracy; the next gate is positive
+OCR evidence recovery, not merely safe benchmark execution.
+Oaks is an **exposed development/regression dataset**, not an unseen holdout.
+San Gabriel and reserved `test_data` are outside this hardening test scope.
+Independent reference review, new-project blind testing and full-project performance
+remain outstanding; no VLM/compliance milestone has been started.
+
+### Earlier runs (historical)
+
 The [8 October structural reliability coding pass](docs/instructions/structural_reliability_implementation_2026_10_08.md)
 implements the five follow-up changes: mixed raster/native selection, source-pixel
 tile-seam re-reading, bounded region grouping, structured-cell/context preservation,
@@ -65,26 +95,30 @@ To prepare a fresh crop benchmark (the existing v1 is not overwritten):
 
 ```bash
 projenv/bin/python -m src.evaluation.crop_benchmark prepare \
-  --selection benchmarks/diagnostic_crops/oaks_v1/selection.json \
+  --selection benchmarks/diagnostic_crops/oaks_v2/selection.json \
   --output outputs/benchmarks/oaks_crops_v2
 ```
 
-For a fresh benchmark, check all source answers before freezing. Local v1 is already
-frozen using the versioned source references below; do not repeat its freeze command.
+For a fresh benchmark, check all source answers before freezing. Local v1 and v2 are
+already prepared/frozen; do not repeat their prepare/freeze commands. On a new clone,
+prepare the versioned v2 selection, source-check the references, then freeze once.
 Run a fresh output directory, or use `--resume` only with the existing bound run:
 
 ```bash
 projenv/bin/python -m src.evaluation.crop_benchmark freeze \
-  --benchmark outputs/benchmarks/oaks_crops_v1 \
-  --references benchmarks/diagnostic_crops/oaks_v1/source_checked_references.json
+  --benchmark outputs/benchmarks/oaks_crops_v2 \
+  --references benchmarks/diagnostic_crops/oaks_v2/source_checked_references.json
 
 projenv/bin/python -m src.evaluation.crop_benchmark run \
-  --benchmark outputs/benchmarks/oaks_crops_v1 \
-  --output outputs/benchmarks/oaks_crops_run_001 \
+  --benchmark outputs/benchmarks/oaks_crops_v2 \
+  --output outputs/benchmarks/oaks_v2_final \
   --per-case-seconds 120 --total-seconds 900 --allow-exposed-regression
 ```
 
 Add `--resume` to the same run command to reuse only hash-bound successful crops.
+Use `--native-only` with a separate output directory for a fast semantic check:
+OCR cases remain `NOT_RUN_MODE_FILTER`, not correct abstentions. Old v1 results and
+pre-hardening checkpoints cannot be resumed with current code; they remain historical.
 The run refuses unfrozen references; failed/empty reads/timeouts are not successful
 negative cases. These are diagnostic crop-scoped results, not full-project accuracy.
 
@@ -598,6 +632,10 @@ Current verified corpus:
 | Development project | San Gabriel |
 | Holdout project | Oaks |
 
+These are historical Module 2 split labels. Oaks has since been exposed and is
+authorized for regression development; it must not be reported as a fresh blind test.
+Do not change that frozen historical corpus to manufacture a new holdout result.
+
 Rebuild after generating both pair outputs:
 
 ```bash
@@ -708,7 +746,8 @@ projenv/bin/python -m src.ocr.run_paddleocr \
 ```
 
 For a bounded smoke test, add `--render-id render-...`; repeat the flag to select
-several pages. Do not run or tune against the Oaks holdout during development.
+several pages. Oaks now requires an explicitly authorized exposed-regression run;
+the historical manifest still protects its hashes by default.
 
 Each output directory contains:
 
@@ -1011,18 +1050,25 @@ Optional settings:
 - `--ocr-secondary tesseract`: use the installed Tesseract control instead of docTR.
 - `--ocr-tesseract-fallback`: retry docTR failures/empty readings with Tesseract;
   never retry a successful conflict merely to find a preferred value.
-- `--ocr-tables`: process routed schedules/tables with PP-StructureV3. Unstructured
-  table readings stay reviewable even when table-cell hypotheses also exist.
+- `--ocr-tables`: enable optional table processing. Default backend is PP-StructureV3
+  (separate models/runtime needed; not tested in the new crop run).
+- `--ocr-tables --ocr-table-backend ruled`: use visible closed grid cells and existing
+  OCR readings, without downloading table models. Unclosed grids, crossing readings,
+  missing/ambiguous units and unconfirmed headers remain unresolved. This is not
+  PP-Structure validation or general-purpose unruled-table understanding. The standalone
+  `src.ocr.run_region_processing` command provides `--enable-ruled-tables` instead;
+  it requires `--render-manifest` and cannot be combined with `--enable-pp-structure`.
 - `--ocr-full-structural`: disable geotechnical-guided tile targeting. This does not
   force OCR of every reliable native page or override explicit `--ocr-page` bounds.
   Use this for later full-coverage comparison against guided runs. It has not been
   executed for the new coding pass.
 - `--ocr-max-pixels` / `--ocr-max-crop-pixels`: explicit allocation guards; no silent
   downscaling. Defaults are 160 million page pixels and 16 million crop pixels.
-- `--ocr-allow-holdout`: final evaluation only. Known holdout source hashes are
+- `--ocr-allow-holdout`: explicit evaluation/exposed-regression authorization only. Known holdout source hashes are
   protected across the whole document before rendering or inference, even if the
   file is renamed. Protection uses the repository benchmark manifest; new projects
-  are not automatically designated holdout. Do not use this flag during development.
+  are not automatically designated holdout. Do not use it without authorization,
+  and do not call an exposed Oaks rerun blind validation.
 
 Integrated output adds these files beside the compatible baseline outputs:
 
@@ -1102,8 +1148,9 @@ verify integration and traceability, not transcription/evidence accuracy or comp
 structural-sheet OCR. Real structured-table and Tesseract accuracy remain unevaluated.
 
 Detailed verification status and real-run limits are recorded in the OCR development plan.
-Oaks remains excluded from development tuning. Module 10 now permits a bounded,
-frozen-settings final holdout evaluation; this is separate from full-project OCR.
+Oaks was excluded from development tuning for the original Module 10 evaluation.
+It is now exposed and authorized for regression development, not blind validation;
+the original frozen results remain distinct from later fixes and full-project OCR.
 
 ## 14. OCR Module 9 grounded evidence extraction
 
@@ -1603,7 +1650,8 @@ While working:
 - never silently select among multiple report versions;
 - keep source, hash, page, sheet, text, and coordinate provenance;
 - do not promote candidates to verified engineering evidence automatically;
-- do not tune against Oaks holdout results;
+- Oaks is exposed: use only authorized regression scopes and never claim its reruns
+  are unseen holdout results; keep `test_data` reserved until explicitly authorized;
 - keep `data/` and `outputs/` out of Git;
 - add tests for behavior changes;
 - update this README whenever commands, architecture, outputs, dependencies, module

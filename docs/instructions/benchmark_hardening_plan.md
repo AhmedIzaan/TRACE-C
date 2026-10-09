@@ -26,3 +26,9 @@ Baseline: 283 tests, 279 passing, three failures and one error already recorded.
 Known failures: unresolved-applicability assertions, exact punctuation deduplication
 expectation, and missing table-span handling. Preserve safety policy when resolving
 stale expectations; add explicit negative assertions rather than deleting guards.
+
+Execution record (2026-10-09): all six stages completed. Engine commit `f6f2c56`,
+307/307 passing controlled tests. Fresh v2: 20/20 crops in 691.44 seconds, 13/22
+target matches, zero extras, all six scoped negatives correct. Native targets:
+13/13; OCR targets: 0/9, still unresolved. PP-Structure was not run. Full details
+and remaining accuracy gates: `benchmark_hardening_results_2026_10_09.md`.

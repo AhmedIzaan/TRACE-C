@@ -1,5 +1,11 @@
 # TRACE-C Development Context and Next Steps
 
+> Current testing policy (2026-10-09): Oaks has been exposed and is explicitly
+> authorized for benchmark hardening/regression development. Its scores are not
+> independent blind accuracy. Preserve historical frozen references/results;
+> do not inspect San Gabriel or user-reserved `test_data` during this Oaks-only
+> hardening pass. The root README records current implementation and test results.
+
 > Current architecture clarification (2026-10-02)
 >
 > The core TRACE-C input is exactly one geotechnical report and one structural report
