@@ -44,6 +44,25 @@ class DocumentPair:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class StructuralInput:
+    """A real single-document extraction input, without a placeholder geotech."""
+    schema_version: int
+    project_id: str
+    selection_method: str
+    structural: PairDocument
+    input_scope: str = 'STRUCTURAL_ONLY'
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def create_structural_input(pdf: Path, *, project_id: str, workspace: Path) -> StructuralInput:
+    source = _validate_pdf(pdf, 'Structural')
+    return StructuralInput(1, normalize_project_id(project_id), 'DIRECT_STRUCTURAL_INPUT',
+        _pair_document(source, role='structural', document_type=STRUCTURAL, workspace=workspace))
+
+
 def normalize_project_id(value: str) -> str:
     normalized = re.sub(r"[^a-z0-9]+", "_", value.strip().casefold()).strip("_")
     if not normalized:

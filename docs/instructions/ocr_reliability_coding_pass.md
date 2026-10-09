@@ -1,4 +1,11 @@
-# Six-part OCR reliability coding pass — untested
+# Six-part OCR reliability coding pass
+
+> Subsequent validation on 9 October 2026 is now complete: 326 regression tests
+> pass; the full 20-crop Oaks benchmark recovers 13/13 native facts and 0/9 OCR
+> facts, with zero scoped false positives. See
+> [the validation report](ocr_reliability_validation_2026_10_09.md). The original
+> no-testing implementation history below is retained; it is no longer the current
+> validation status.
 
 Implemented on 9 October 2026. At the user's request, **no tests, compilation
 checks, benchmark runs, OCR inference or dataset evaluation were executed** for

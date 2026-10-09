@@ -36,7 +36,7 @@ from .tiling import TileConfig
 from .checkpoints import Checkpoints
 
 if TYPE_CHECKING:
-    from ..ingestion.document_pair import DocumentPair
+    from ..ingestion.document_pair import DocumentPair, StructuralInput
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,7 @@ class IntegratedOCRConfig:
     allow_holdout: bool = False
     paddle_cache: str | None = None
     doctr_cache: str | None = None
-    geotechnical_guided: bool = True
+    geotechnical_guided: bool = False
 
     def __post_init__(self) -> None:
         if self.table_backend not in {'pp_structure', 'ruled'}:
@@ -111,7 +111,7 @@ def _page_review(row: dict, reason: str, *, action: str = "REVIEW") -> dict:
 
 
 def run_pair_ocr(
-    pair: DocumentPair, output: Path, *, workspace: Path, config: IntegratedOCRConfig,
+    pair: DocumentPair | StructuralInput, output: Path, *, workspace: Path, config: IntegratedOCRConfig,
     cache_root: Path, overwrite: bool = False, progress: bool = False,
     primary_factory: Callable[[], PaddleOCRBackend] | None = None,
     secondary_factory: Callable | None = None, structure_factory: Callable | None = None,
@@ -137,7 +137,11 @@ def run_pair_ocr(
         raise ValueError("OCR stages cannot be a symlink")
     if stages.exists() and not overwrite:
         raise FileExistsError("OCR stages already exist; use a new output or intentional --overwrite")
-    documents = (pair.geotechnical, pair.structural)
+    from ..ingestion.document_pair import StructuralInput
+    structural_only = isinstance(pair, StructuralInput)
+    if structural_only and config.geotechnical_guided:
+        raise ValueError('Structural-only extraction cannot use geotechnical guidance')
+    documents = (pair.structural,) if structural_only else (pair.geotechnical, pair.structural)
     paths = {item.role: _resolve(item.source_path, workspace) for item in documents}
     counts = {}
     for item in documents:
@@ -152,7 +156,7 @@ def run_pair_ocr(
             counts[item.role] = document.page_count
     for selector in config.selected_pages:
         role, number = selector.split(":")
-        if int(number) > counts[role]:
+        if role not in counts or int(number) > counts[role]:
             raise ValueError(f"OCR page selector exceeds source page count: {selector}")
     if stages.exists() and overwrite:
         expected = {"render_manifest.jsonl", "primary_page_results.jsonl", "page_runs", "regions", "secondary", "checkpoints", "targeting"}
@@ -172,7 +176,7 @@ def run_pair_ocr(
     weight_roots = (paddle_cache, doctr_cache, Path.home() / ".cache/doctr",
                     Path(config.tessdata) if config.tessdata else Path("/usr/share/tesseract-ocr/5/tessdata"))
     checkpoint_pair = pair.to_dict()
-    for role in ("geotechnical", "structural"):
+    for role in (item.role for item in documents):
         checkpoint_pair[role].pop("materialized_path", None)
     checkpoint_policy = {"pair": checkpoint_pair, "config": asdict(config),
                          "benchmark": sha256_file(workspace / "benchmarks/ocr/benchmark_manifest.csv")
@@ -534,7 +538,8 @@ def run_pair_ocr(
             raise ValueError("Source changed during integrated OCR; outputs cannot be trusted")
     native_records.sort(key=lambda r: (r["document_id"], r["page_number"], r["hypothesis_role"], r["token_id"]))
     summary = {
-        "schema_version": 1, "result_schema": "TRACE_C_INTEGRATED_OCR_V1", "project_id": pair.project_id,
+        "schema_version": 1, "result_schema": ('TRACE_C_STRUCTURAL_OCR_V1' if structural_only else 'TRACE_C_INTEGRATED_OCR_V1'), "project_id": pair.project_id,
+        "input_scope": 'STRUCTURAL_ONLY' if structural_only else 'REPORT_PAIR',
         "pair": pair.to_dict(), "settings": asdict(config), "cache_root": str(cache_root),
         "coordinate_frame": "ROTATED_PAGE_POINTS", "page_count": len(rows), "token_count": len(native_records),
         "review_count": len(reviews), "native_page_count": sum(row["native_text_reliable"] for row in rows),

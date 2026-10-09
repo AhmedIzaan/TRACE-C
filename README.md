@@ -5,6 +5,11 @@ geotechnical report and one structural report for the same project. It organizes
 overlapping engineering information so working professionals can review whether the
 structural document reflects the geotechnical recommendations.
 
+For current OCR development, a separate **structural-only extraction workflow**
+accepts one structural PDF, preserves raw readings and evidence proposals, and
+exports confirmed evidence for later comparison. No geotechnical input is required
+for that workflow; the paired cross-checking workflow remains available.
+
 This README is the main onboarding and operating guide for students, contributors, and
 coding agents. Read it completely before running or changing the repository.
 
@@ -13,13 +18,25 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
-**Latest coding pass: untested by user request.** The
+**Latest coding pass: structural-only workflow, untested by user request.** See
+[independent structural extraction](docs/instructions/structural_only_extraction.md)
+for the new command, output layers and later validation steps. Geotechnical guidance
+is now opt-in. No tests or inference were run for this pass; previous results below
+do not validate these new changes.
+
+**Previous reliability pass: benchmark-tested; OCR recovery remains insufficient.** The
 [six-part reliability changes](docs/instructions/ocr_reliability_coding_pass.md)
 add native-first targeted localization, quality-adaptive word preparation,
 complete-requirement audits, explicit table-footnote/review handling, coverage-aware
-benchmark metrics and actionable abstention diagnostics. No tests or OCR runs were
-performed for this pass. The guide contains the commands to run next. Earlier test
-counts and accuracy figures below do **not** validate the latest code.
+benchmark metrics and actionable abstention diagnostics. The
+[9 October validation](docs/instructions/ocr_reliability_validation_2026_10_09.md)
+passes **326/326 regression tests** and completes the frozen **20/20 Oaks crops in
+12 minutes 9 seconds**, without failures/timeouts. It recovers **13/13 native facts
+and 0/9 OCR facts**, with zero scoped false positives: **13/22 overall (59.09% recall)**.
+Adaptive rereads and clearer reviews have not improved accepted OCR evidence recovery.
+The earlier three problem crops still miss all six target facts. This is crop-scoped
+regression testing, not full-project or independent blind accuracy; source-selected
+crops bypass production localization. See the validation report for remaining gaps.
 
 The [adaptive OCR hardening pass](docs/instructions/adaptive_ocr_hardening.md)
 adds bounded source-pixel word rereads, token-granularity confidence checks,
@@ -27,7 +44,7 @@ longer checked prose continuations and same-column split table headers. It retai
 conflicts for review and records retry provenance. This is not universal OCR or a
 claim of improved measured accuracy; see the guide for limits and validation.
 Use fresh outputs because code-bound checkpoints from earlier passes are incompatible.
-The revised regression suite passes **317/317**. A three-case Oaks OCR smoke test
+The earlier adaptive-pass regression suite passed **317/317**. A three-case Oaks OCR smoke test
 still recovered **0/6 target facts** and exposed a dropped merged-cell condition,
 which has now been fixed and regression-tested. Positive OCR recovery remains an
 open gate; do not interpret runtime success as extraction success.
@@ -416,6 +433,20 @@ trailing space, so use shell tab-completion or copy its path exactly:
 
 ## 3. Run the primary two-report pipeline
 
+For the current structural-only development workflow, use:
+
+```bash
+projenv/bin/python -m src.pipeline.run_structural \
+  --structural "data/my_project/structural_report.pdf" \
+  --project-id my_project \
+  --output outputs/my_project_structural
+```
+
+Add `--page N` to force/bound OCR for a note or table page first. See the
+[structural guide](docs/instructions/structural_only_extraction.md) for coverage,
+raw/proposed/confirmed output meanings, table controls and resume options. The
+command above has not been executed during this coding pass.
+
 Explicit input is the recommended and authoritative mode:
 
 ```bash
@@ -467,7 +498,8 @@ Useful options:
 | `--ocr-engine paddle` | Run the integrated Modules 3–8 workflow (separate from legacy `--ocr`) |
 | `--ocr-secondary doctr` | Selective secondary engine; `doctr` is the integrated default, with `tesseract` or `none` alternatives |
 | `--ocr-tables` | Enable optional PP-StructureV3 table cells |
-| `--ocr-full-structural` | Disable the new default geotechnical-guided structural tile targeting; fully process OCR-required pages, subject to explicit page selectors |
+| `--ocr-full-structural` | Explicitly select the default unguided structural OCR behavior, subject to explicit page selectors |
+| `--ocr-geotechnical-guided` | Opt into geotechnical-guided retrieval when processing a confirmed report pair |
 | `--ocr-page ROLE:N` | Force and bound OCR to explicit 1-based pages; repeatable; omitted OCR-required pages go to review |
 | `--ocr-cache PATH` | Render/tile/region cache; default `outputs/ocr_engine_cache` |
 | `--ocr-resume-from PATH` | Reuse matching page/secondary checkpoints from a prior integrated run into a fresh output |
@@ -1022,7 +1054,8 @@ Processing order:
    native title text no longer certifies unread raster notes. Reliable embedded text skips rendering
    and optional model initialization. Its tokens have `confidence: null`; an OCR
    confidence score cannot be invented for native text.
-3. Process geotechnical pages first and save a provisional evidence/topic retrieval
+3. By default, extract each report independently. With `--ocr-geotechnical-guided`,
+   process geotechnical pages first and save a provisional evidence/topic retrieval
    plan. Search OCR-required large structural sheets at 48 DPI for those concepts
    and synonyms, not exact geotechnical values. This preview is localization only:
    its tokens never become final evidence. Missing/failed/empty searches fall back
@@ -1077,7 +1110,7 @@ Optional settings:
   PP-Structure validation or general-purpose unruled-table understanding. The standalone
   `src.ocr.run_region_processing` command provides `--enable-ruled-tables` instead;
   it requires `--render-manifest` and cannot be combined with `--enable-pp-structure`.
-- `--ocr-full-structural`: disable geotechnical-guided tile targeting. This does not
+- `--ocr-full-structural`: explicitly select the default unguided behavior. This does not
   force OCR of every reliable native page or override explicit `--ocr-page` bounds.
   Use this for later full-coverage comparison against guided runs. It has not been
   executed for the new coding pass.

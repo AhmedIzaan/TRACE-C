@@ -20,6 +20,20 @@ from .continuations import continuation_candidates
 
 OUTPUTS = ("normalized_evidence.jsonl", "evidence_review_queue.jsonl", "evidence_extraction_summary.json")
 INPUTS = ("ocr_tokens.jsonl", "evidence_candidates.jsonl", "ocr_page_inventory.csv")
+LAYER_OUTPUTS = ('evidence_proposals.jsonl', 'confirmed_evidence.jsonl')
+
+
+def input_roles(summary):
+    schema = summary.get('result_schema')
+    if schema == 'TRACE_C_STRUCTURAL_OCR_V1':
+        if summary['pair'].get('input_scope') != 'STRUCTURAL_ONLY' or 'geotechnical' in summary['pair']:
+            raise ValueError('Invalid structural-only input manifest')
+        return ('structural',)
+    if schema == 'TRACE_C_INTEGRATED_OCR_V1':
+        return ('geotechnical', 'structural')
+    raise ValueError('Evidence extraction requires a completed integrated or structural OCR run')
+
+
 SUPPORTED = {"allowable_bearing_pressure", "footing_width", "footing_embedment", "footing",
              "foundation_note", "compaction", "earthwork_fill", "site_class", "seismic_parameter",
              "concrete_strength", "reinforcement", "slab", "elevation", "detail_reference", "reference"}
@@ -42,8 +56,7 @@ def read_jsonl(path: Path) -> list[dict]:
 
 def load_run(input_dir: Path, workspace: Path, *, allow_holdout: bool = False) -> tuple[dict, dict[str, dict], list[dict], dict]:
     summary = json.loads((input_dir / "ocr_run_summary.json").read_text())
-    if summary.get("result_schema") != "TRACE_C_INTEGRATED_OCR_V1":
-        raise ValueError("Module 9 requires a completed Module 8 integrated run")
+    roles = input_roles(summary)
     hashes = {}
     for name in INPUTS:
         hashes[name] = digest(input_dir / name)
@@ -59,14 +72,14 @@ def load_run(input_dir: Path, workspace: Path, *, allow_holdout: bool = False) -
     with manifest.open(newline="") as stream:
         holdouts = {r["document_sha256"] for r in csv.DictReader(stream) if r["split"].upper() == "HOLDOUT"}
     hashes["benchmark_manifest.csv"] = digest(manifest)
-    for role in ("geotechnical", "structural"):
+    for role in roles:
         document = pair[role]
         if document["role"] != role or (document["document_sha256"] in holdouts and not allow_holdout):
             raise ValueError("Invalid role or protected holdout document; use explicit final-evaluation mode, never development tuning")
         source = workspace / document["source_path"]
         if digest(source) != document["document_sha256"]:
             raise ValueError(f"Source PDF hash mismatch: {role}")
-    if pair["geotechnical"]["document_id"] == pair["structural"]["document_id"]:
+    if len({pair[r]['document_id'] for r in roles}) != len(roles):
         raise ValueError("Expected two distinct confirmed documents")
     with (input_dir / "ocr_page_inventory.csv").open(newline="") as stream:
         pages = list(csv.DictReader(stream))
@@ -83,7 +96,7 @@ def load_run(input_dir: Path, workspace: Path, *, allow_holdout: bool = False) -
         if token["token_id"] in tokens:
             raise ValueError("Duplicate token ID")
         role = token["role"]
-        if role not in {"geotechnical", "structural"}:
+        if role not in roles:
             raise ValueError("Unknown document role")
         doc = pair[role]
         if any(token.get(k) != doc[k] for k in ("document_id", "document_name", "document_sha256", "source_path", "document_type")) or token["project_id"] != pair["project_id"]:
@@ -203,23 +216,25 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
     if output_dir == input_dir or output_dir in input_dir.parents:
         raise ValueError("Evidence output cannot replace or contain Module 8 inputs")
     summary, tokens, candidates, hashes = load_run(input_dir, workspace, allow_holdout=allow_holdout)
-    for role in ("geotechnical", "structural"):
+    for role in input_roles(summary):
         if output_dir in (workspace / summary["pair"][role]["source_path"]).resolve().parents:
             raise ValueError("Evidence output must not contain source PDFs")
     if output_dir.exists():
         entries = list(output_dir.iterdir())
         if entries and not overwrite:
             raise FileExistsError("Evidence output is not empty; use a fresh directory or --overwrite")
-        if any(p.name not in OUTPUTS or p.is_symlink() or not p.is_file() for p in entries):
+        if any(p.name not in OUTPUTS + LAYER_OUTPUTS or p.is_symlink() or not p.is_file() for p in entries):
             raise ValueError("Refusing to overwrite unrelated files or symlinks")
     derived_candidates = continuation_candidates(tokens)
     ordered = collect_evidence(candidates, tokens)
+    from .proposals import build_proposals
+    proposals = build_proposals(candidates + derived_candidates, tokens, ordered)
     # Recheck all consumed artifacts and original PDFs before publishing.
     for name, sha in hashes.items():
         path = workspace / "benchmarks/ocr/benchmark_manifest.csv" if name == "benchmark_manifest.csv" else input_dir / name
         if digest(path) != sha:
             raise ValueError("Input changed during evidence extraction")
-    for role in ("geotechnical", "structural"):
+    for role in input_roles(summary):
         doc = summary["pair"][role]
         if digest(workspace / doc["source_path"]) != doc["document_sha256"]:
             raise ValueError("Source PDF changed during evidence extraction")
@@ -232,6 +247,11 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
               "found_by_kind": dict(sorted(Counter(r["kind"] for r in ordered if r["status"] == "FOUND").items())),
               "reason_counts": dict(sorted(Counter(reason for r in ordered for reason in r["reason_codes"]).items())),
               "engineering_verified": False,
+              "input_scope": summary.get('input_scope', 'REPORT_PAIR'),
+              "proposal_count": len(proposals),
+              "layer_semantics": {'raw': 'Upstream ocr_tokens.jsonl retains native, primary and secondary readings',
+                  'proposals': 'Unverified interpretations; never input to automated comparison',
+                  'confirmed': 'FOUND literal evidence only; engineering applicability may remain unresolved'},
               "limitations": ["Explicit text and independently checked structured cells only; no drawing-entity inference",
                               "Quoted notes are not numeric evidence", "No automatic cross-document compliance decision",
                               "Grounded means source-literal, not proven OCR correctness or engineering applicability",
@@ -239,7 +259,10 @@ def extract_run(input_dir: Path, output_dir: Path, *, workspace: Path | None = N
     output_dir.mkdir(parents=True, exist_ok=True)
     _atomic_write(output_dir / OUTPUTS[0], jsonl(ordered))
     _atomic_write(output_dir / OUTPUTS[1], jsonl([r for r in ordered if r["status"] != "FOUND"]))
+    _atomic_write(output_dir / LAYER_OUTPUTS[0], jsonl(proposals))
+    _atomic_write(output_dir / LAYER_OUTPUTS[1], jsonl([r for r in ordered if r['status'] == 'FOUND']))
     result["output_sha256"] = {name: digest(output_dir / name) for name in OUTPUTS[:2]}
+    result['layer_output_sha256'] = {name: digest(output_dir / name) for name in LAYER_OUTPUTS}
     _atomic_write(output_dir / OUTPUTS[2], json.dumps(result, indent=2, sort_keys=True) + "\n")
     return result
 

@@ -25,8 +25,9 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
     records = read_jsonl(output_dir / OUTPUTS[0])
     ids = set()
     candidate_ids = {c["candidate_id"] for c in candidates + continuation_candidates(tokens)}
-    from .tables import table_records
-    candidate_ids.update(i for r in table_records(tokens) for i in r['source_candidate_ids'])
+    from .tables import table_records, table_review_records
+    tables = table_records(tokens)
+    candidate_ids.update(i for r in tables + table_review_records(tokens,tables) for i in r['source_candidate_ids'])
     for record in records:
         validate_record(record)
         if record["evidence_id"] in ids:
@@ -57,6 +58,17 @@ def validate_run(output_dir: Path, *, workspace: Path | None = None) -> dict:
     review = read_jsonl(output_dir / OUTPUTS[1])
     if review != [r for r in records if r["status"] != "FOUND"]:
         raise ValueError("Evidence review queue differs from unresolved records")
+    if 'layer_output_sha256' in summary:
+        from .extract_evidence import LAYER_OUTPUTS
+        from .proposals import build_proposals
+        for name in LAYER_OUTPUTS:
+            if digest(output_dir/name) != summary['layer_output_sha256'].get(name):
+                raise ValueError(f'Evidence layer integrity mismatch: {name}')
+        if read_jsonl(output_dir/LAYER_OUTPUTS[1]) != [r for r in records if r['status']=='FOUND']:
+            raise ValueError('Confirmed layer differs from FOUND evidence')
+        proposed = build_proposals(candidates+continuation_candidates(tokens),tokens,records)
+        if read_jsonl(output_dir/LAYER_OUTPUTS[0]) != proposed:
+            raise ValueError('Proposals differ from source observations')
     return {"valid": True, "records": len(records), "status_counts": statuses,
             "checks": "Input/output hashes, source PDFs, shared schema, FOUND literal grounding and provenance, review queue",
             "accuracy_measured": False}

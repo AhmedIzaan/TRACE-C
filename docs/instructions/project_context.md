@@ -1,5 +1,16 @@
 # TRACE-C Development Context and Next Steps
 
+> Current direction (2026-10-10): develop structural evidence extraction independently
+> using `src.pipeline.run_structural`. It needs one structural PDF and exports raw,
+> proposed and confirmed evidence without comparison. Geotechnical guidance is opt-in;
+> paired workflows remain available. This coding pass is untested at the user's
+> request. See [the structural guide](structural_only_extraction.md).
+
+> Latest validation (2026-10-09): coding commit `822a7e9` passes 326 regressions.
+> The full frozen Oaks 20-crop run completes in 12m09s, matching 13/13 native facts
+> and 0/9 OCR facts, with zero scoped false positives. Positive OCR recovery remains
+> unmet. Details: [OCR reliability validation](ocr_reliability_validation_2026_10_09.md).
+
 > Current testing policy (2026-10-09): Oaks has been exposed and is explicitly
 > authorized for benchmark hardening/regression development. Its scores are not
 > independent blind accuracy. Preserve historical frozen references/results;
