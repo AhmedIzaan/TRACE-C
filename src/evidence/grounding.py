@@ -77,6 +77,10 @@ def verify_claim(claim: dict, text: str, tokens: dict[str, dict]) -> bool:
         if not ids or len(ids) != len(set(ids)):
             return False
         source_tokens = [tokens[i] for i in ids]
+        from .completeness import requirement_audit
+        audit = requirement_audit(claim, tokens)
+        if audit['reason_codes'] or claim.get('requirement_audit', audit) != audit:
+            return False
         source_text, spans = passage(source_tokens)
         if text != source_text or claim["source_context"] != source_text:
             return False

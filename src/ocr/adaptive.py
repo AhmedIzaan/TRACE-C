@@ -42,7 +42,8 @@ def retry_words(request, tokens, recognizer, config):
     if request.crop.width * request.crop.height > config.max_crop_pixels:
         return tuple(tokens), (), ('ADAPTIVE_CROP_PIXEL_LIMIT',)
     import numpy as np
-    from PIL import Image, ImageOps
+    from PIL import Image
+    from .preprocessing import word_variants
     request.validate()
     started = time.monotonic()
     # Invert the actual render mapping, including rotation/offset. This also
@@ -75,9 +76,9 @@ def retry_words(request, tokens, recognizer, config):
                 record['status'] = 'PIXEL_LIMIT'
                 continue
             word = source.crop((x1,y1,x2,y2))
-            variants = [('padded_source', ImageOps.expand(word, border=4, fill='white')),
-                        ('padded_autocontrast', ImageOps.expand(ImageOps.autocontrast(word), border=4, fill='white'))]
             try:
+                variants, quality = word_variants(word, points, config.max_word_pixels)
+                record['preprocessing'] = quality
                 output = recognizer([np.array(im, copy=True) for _, im in variants])
                 if len(output) != len(variants):
                     raise ValueError('Recognition retry count mismatch')

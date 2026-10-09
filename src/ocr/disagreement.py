@@ -181,6 +181,14 @@ def compare_region_tokens(
             "primary_confidence": primary_confidence, "secondary_confidence": secondary_confidence,
             "critical": critical, "agreement": agreement, "review_action": action,
             "reason_code": reason,
+            "unconfirmed_primary_token_ids": [t.token_id for t in primary_tokens] if action != 'KEEP_PRIMARY' else [],
+            "low_confidence_secondary_token_ids": [t.token_id for t in secondary_tokens
+                if not confidence_sufficient((t,), config)],
+            "next_action": ('NONE' if action == 'KEEP_PRIMARY' else
+                'RETRY_BACKEND' if secondary_failed else
+                'RELOCALIZE_MISSING_TEXT' if not secondary_tokens else
+                'REVIEW_SOURCE_CONFLICT' if normalized_primary != normalized_secondary else
+                'REVIEW_LOW_CONFIDENCE_CONTEXT'),
             "chosen_token_ids": [token.token_id for token in primary_tokens] if action == "KEEP_PRIMARY" else [],
             "polygon_pdf": [list(point) for point in region.polygon_pdf],
             "primary_engines": sorted({token.engine for token in primary_tokens}),

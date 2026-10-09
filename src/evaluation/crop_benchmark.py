@@ -304,11 +304,13 @@ def worker(case_file, result_file, workspace):
         status = "SECONDARY_FAILED" if secondary_failed else primary.status.value
     validate_page_tokens(tokens, context)
     records = [token_record(t, row, decision=decisions.get(t.token_id)) for t in tokens]
+    from src.ocr.table_annotations import checked_annotation_candidates
+    annotation_ids = checked_annotation_candidates(records)
     for record in records:
         record["semantic_page_status"] = "FAILED" if status == "SECONDARY_FAILED" else "SUCCEEDED"
         record["semantic_sheet"] = None
         # No table-cell reconstruction is implied by reading a table-shaped crop.
-        if (case["category"] == "table" and not record.get('table_id')) or record.get("native_unclipped_polygon_pdf") is not None:
+        if (case["category"] == "table" and not record.get('table_id') and record['token_id'] not in annotation_ids) or record.get("native_unclipped_polygon_pdf") is not None:
             record["review_action"] = "REVIEW"
     token_map = {t["token_id"]: t for t in records}
     candidates = candidates_from_tokens(records, row)
@@ -389,6 +391,8 @@ def score_case(case, reference, result):
                      if reference.get("full_crop_transcript") is True else None)
     return {"case_id": case["case_id"], "role": case["role"], "category": case["category"], "mode": case["mode"],
             "status": result.get("status", "NOT_RUN"), "tested": tested,
+            "abstention_reasons": dict(Counter(reason for e in result.get('evidence', [])
+                if e.get('status') != 'FOUND' for reason in e.get('reason_codes', []))),
             "true_positives": tp, "false_positives": fp, "false_negatives": fn,
             "safe_unresolved": tested and not claims and not predictions,
             "correct": tested and fp == 0 and fn == 0,
@@ -534,15 +538,17 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
             group = [r for r in rows if r[field] == value]
             breakdown[f"{field}:{value}"] = {"cases": len(group), "tested_cases": sum(r["tested"] for r in group),
                 **{key: sum(r[key] for r in group) for key in ("true_positives", "false_positives", "false_negatives")}}
+    from .coverage import coverage_metrics
     report = {"scope": manifest["scope"], "case_count": len(rows),
+              "coverage_and_accuracy": coverage_metrics(rows),
               "run_status": "COMPLETE_CROP_INFERENCE" if all(r['tested'] for r in rows) else "PARTIAL_CROP_COVERAGE",
               "whole_project_accuracy": False, "independent_blind_accuracy": False,
               "automatic_localization_tested": False,
               "table_structure_tested": any(r['table_structure_tested'] for r in rows), "pp_structure_tested": False,
               "table_structure_backend": 'DETECTED_CLOSED_RULED_GRID_V1',
               "true_positives": tp, "false_positives": fp, "false_negatives": fn,
-              "scoped_precision": tp / (tp + fp) if tp + fp else None,
-              "scoped_recall": tp / (tp + fn) if tp + fn else None,
+              "scoped_precision": tp / (tp + fp) if tp + fp and all(r['tested'] for r in rows) else None,
+              "scoped_recall": tp / (tp + fn) if tp + fn and all(r['tested'] for r in rows) else None,
               "tested_cases": sum(r["tested"] for r in rows), "correct_cases": sum(r["correct"] for r in rows),
               "statuses": dict(Counter(r["status"] for r in rows)), "elapsed_seconds_this_invocation": time.monotonic() - started,
               "max_completed_worker_peak_rss_bytes": max((r["process_peak_rss_bytes"] or 0 for r in rows), default=0),

@@ -147,6 +147,10 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
         from .context import requirement_context
         claim['requirement_context'] = requirement_context(claim, token_map)
         reason = observation["reason"]
+        from .completeness import requirement_audit
+        claim['requirement_audit'] = requirement_audit(claim, token_map)
+        if reason is None and claim['requirement_audit']['reason_codes']:
+            reason = claim['requirement_audit']['reason_codes'][0]
         ambiguous = (len(grouped[(observation["kind"], observation["parameter"])]) > 1
                      and reason != "NON_DESIGN_LABORATORY_CONTEXT")
         if ambiguous:
@@ -171,8 +175,9 @@ def extract_candidate(candidate: dict, token_map: dict[str, dict]) -> list[dict]
 
 def collect_evidence(candidates: list[dict], tokens: dict[str, dict]) -> list[dict]:
     """Shared production semantic path, also used by bounded crop evaluations."""
-    from .tables import table_records
-    records = {r['evidence_id']: r for r in table_records(tokens)}
+    from .tables import table_records, table_review_records
+    accepted_tables = table_records(tokens)
+    records = {r['evidence_id']: r for r in accepted_tables + table_review_records(tokens, accepted_tables)}
     for candidate in candidates + continuation_candidates(tokens):
         for record in extract_candidate(candidate, tokens):
             if record['evidence_id'] in records:

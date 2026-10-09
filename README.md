@@ -13,6 +13,14 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+**Latest coding pass: untested by user request.** The
+[six-part reliability changes](docs/instructions/ocr_reliability_coding_pass.md)
+add native-first targeted localization, quality-adaptive word preparation,
+complete-requirement audits, explicit table-footnote/review handling, coverage-aware
+benchmark metrics and actionable abstention diagnostics. No tests or OCR runs were
+performed for this pass. The guide contains the commands to run next. Earlier test
+counts and accuracy figures below do **not** validate the latest code.
+
 The [adaptive OCR hardening pass](docs/instructions/adaptive_ocr_hardening.md)
 adds bounded source-pixel word rereads, token-granularity confidence checks,
 longer checked prose continuations and same-column split table headers. It retains

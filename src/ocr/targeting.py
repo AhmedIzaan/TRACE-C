@@ -22,6 +22,30 @@ TOPICS = {
 }
 
 
+def localized_boxes(observations, context, patterns, *, max_regions=24):
+    """Bounded note-sized search windows. Never query for a matching number."""
+    boxes = []
+    for text, box, confidence in observations:
+        if confidence < .85 or not any(p.search(text) for p in patterns):
+            continue
+        x1, y1, x2, y2 = box
+        if x2 <= x1 or y2 <= y1:
+            continue
+        height = max(6., y2-y1)
+        pad_x, before, after = max(24., 2*height), max(36., 3*height), max(60., 5*height)
+        proposed = [max(0., x1-pad_x), max(0., y1-before),
+                    min(context.page_width_points, x2+pad_x), min(context.page_height_points, y2+after)]
+        if not any(existing[0] <= proposed[0] and existing[1] <= proposed[1]
+                   and existing[2] >= proposed[2] and existing[3] >= proposed[3] for existing in boxes):
+            boxes.append(proposed)
+    # Do not silently discard overflow hits or turn a dense sheet into dozens
+    # of repeated crops. Explicitly fall back to the full-page tiled reader.
+    area = sum((b[2]-b[0])*(b[3]-b[1]) for b in boxes)
+    if len(boxes) > max_regions or area > .65*context.page_width_points*context.page_height_points:
+        return []
+    return boxes
+
+
 def geotechnical_prepass(rows, native_records, primary_records):
     from .artifacts import candidates_from_tokens, token_record
     from ..evidence.extract_evidence import extract_candidate
@@ -96,6 +120,17 @@ def structural_search(page, context, plan, backend, directory, source_path, sour
         return None, {'page_number': context.page_number, 'document_id': context.document_id,
                       'query_plan_sha256': plan['sha256'], 'coverage': 'FALLBACK_FULL_OCR',
                       'reason': 'NO_GEOTECHNICAL_RETRIEVAL_TOPICS'}
+    patterns = [re.compile(TOPICS[k], re.I) for k in plan['topics'] if k in TOPICS]
+    # Search embedded text before allocating a locator raster. These hits only
+    # select subsequent high-resolution OCR areas; they are not OCR evidence.
+    native = [(block[4], tuple(page.rect & (fitz.Rect(block[:4]) * page.rotation_matrix)), 1.)
+              for block in page.get_text('blocks') if len(block) > 6 and block[6] == 0]
+    native_boxes = localized_boxes(native, context, patterns)
+    if native_boxes:
+        return native_boxes, {'page_number': context.page_number, 'document_id': context.document_id,
+            'source_sha256': source_sha, 'query_plan_sha256': plan['sha256'],
+            'scope': 'NATIVE_TEXT_SEARCH_NOT_EVIDENCE', 'selected_boxes_pdf': native_boxes,
+            'coverage': 'TARGETED_WITH_UNSELECTED_REGIONS_UNRESOLVED'}
     pix = page.get_pixmap(dpi=48, colorspace=fitz.csRGB, alpha=False)
     path = directory / f'{context.document_id}-{context.page_number}.png'
     pix.save(path)
@@ -108,15 +143,10 @@ def structural_search(page, context, plan, backend, directory, source_path, sour
               'locator_dpi': 48, 'locator_image_sha256': locator.image_sha256,
               'scope': 'WHOLE_PAGE_SEARCH_NOT_EVIDENCE', 'observations': result.to_dict(),
               'selected_boxes_pdf': [], 'coverage': 'FALLBACK_FULL_OCR'}
-    patterns = [re.compile(TOPICS[k], re.I) for k in plan['topics']]
     if result.status.value != 'SUCCEEDED' or not result.tokens or not patterns:
         return None, record
-    for t in result.tokens:
-        if any(p.search(t.text) for p in patterns):
-            x1, y1, x2, y2 = t.bbox_pdf
-            # Preserve neighboring units/headers/conditions, not just the keyword.
-            record['selected_boxes_pdf'].append([max(0, x1 - 100), max(0, y1 - 90),
-                min(context.page_width_points, x2 + 100), min(context.page_height_points, y2 + 140)])
+    record['selected_boxes_pdf'] = localized_boxes(
+        [(t.text, t.bbox_pdf, t.confidence) for t in result.tokens], context, patterns)
     if not record['selected_boxes_pdf']:
         return None, record
     record['coverage'] = 'TARGETED_WITH_UNSELECTED_REGIONS_UNRESOLVED'

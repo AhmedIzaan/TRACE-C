@@ -44,6 +44,8 @@ def header_spec(text, row_label):
 
 
 def table_records(tokens):
+    from src.ocr.table_annotations import checked_annotation_candidates
+    annotation_ids = checked_annotation_candidates(list(tokens.values()))
     tables = defaultdict(list)
     for t in tokens.values():
         if t.get('hypothesis_role') == 'PRIMARY' and t.get('table_id'):
@@ -136,7 +138,38 @@ def table_records(tokens):
                         instruction, _ = passage(group)
                         if re.search(r'\bincrease\s+per\s+additional\b', instruction, re.I):
                             condition_tokens.extend(group)
-            source = title_tokens + header_tokens + condition_tokens
+            # Explicit footnote markers require their literal, checked note.
+            # A spatial neighbor alone is not enough to establish that relation.
+            markers = set(re.findall(r'[*†‡]', ' '.join(t['text'] for t in title_tokens+header_tokens+row_tokens)))
+            footnotes = []
+            unresolved_note = False
+            for marker in sorted(markers):
+                same_region = [t for t in tokens.values() if t.get('hypothesis_role') == 'PRIMARY'
+                    and (t.get('document_id'), t.get('page_number'), t.get('engine'), t.get('region_id')) ==
+                    (value_tokens[0].get('document_id'), value_tokens[0].get('page_number'),
+                     value_tokens[0].get('engine'), value_tokens[0].get('region_id'))]
+                table_ids = {t.get('table_id') for t in same_region if t.get('table_id')}
+                body = [t for t in peers if not re.match(r'\s*[*†‡]', t['text'])]
+                bottom = max(t['bbox_pdf'][3] for t in body)
+                matches = [t for t in same_region if t['text'].lstrip().startswith(marker)
+                           and (annotation_ids.get(t['token_id']) == key[2] or
+                                (t.get('table_id') == key[2] and t.get('table_column_index') == 0
+                                 and t.get('table_column_span') == max(c for _, c in cells)+1))
+                           and t['bbox_pdf'][1] >= bottom
+                           and t['bbox_pdf'][1]-bottom <= 6*max(1,t['bbox_pdf'][3]-t['bbox_pdf'][1])]
+                if len(matches) != 1 or table_ids != {key[2]}:
+                    unresolved_note = True
+                    break
+                note = matches[0]
+                # Wrapped notes are kept unresolved until a complete checked
+                # paragraph is available. Never drop a trailing load condition.
+                if not re.search(r'[.!?]\s*$', note['text']) or safety_reason([note]):
+                    unresolved_note = True
+                    break
+                footnotes.append(note)
+            if unresolved_note:
+                continue
+            source = title_tokens + header_tokens + condition_tokens + footnotes
             source += [t for t in row_tokens if t['token_id'] not in {v['token_id'] for v in source}]
             source += value_tokens
             if any(safety_reason([t]) is not None for t in source):
@@ -169,6 +202,32 @@ def table_records(tokens):
             if kind == 'bearing_pressure':
                 from .applicability import bearing_context
                 records[-1]['applicability_context'] = bearing_context(records[-1], tokens)
+    return records
+
+
+def table_review_records(tokens, accepted):
+    """Visible numeric cells that cannot be safely linked get explicit reviews."""
+    accepted_ids = {i for r in accepted for i in r['source_token_ids']}
+    records = []
+    for token in tokens.values():
+        if (token.get('hypothesis_role') != 'PRIMARY' or not token.get('table_id')
+                or token['token_id'] in accepted_ids
+                or not re.fullmatch(r'\s*\d[\d,.]*\s*', token['text'])):
+            continue
+        raw, spans = passage([token])
+        identity = hashlib.sha256(json.dumps([token['token_id'], 'unresolved-table']).encode()).hexdigest()[:20]
+        from .context import table_context
+        records.append({**{k: token.get(k) for k in ('project_id','role','document_type','document_id','document_name',
+                'document_sha256','source_path','page_number','coordinate_frame')},
+            'schema_version': 1, 'evidence_id': 'evidence-table-review-'+identity,
+            'source_candidate_ids': ['table-review-'+identity], 'source_token_ids': [token['token_id']],
+            'sheet': token.get('semantic_sheet'), 'source_context': raw, 'source_concept': 'table',
+            'kind': 'table', 'parameter': None, 'status': 'ABSTAIN', 'value': None, 'unit': None,
+            'raw_value': raw, 'raw_unit': None, 'qualifier': None, 'quote': raw,
+            'citations': cite(raw, spans, 0, len(raw)), 'extraction_method': 'table_review_v1',
+            'table_context': table_context(token,tokens), 'comparison_ready': False,
+            'engineering_verified': False, 'applicability': 'REQUIRES_ENGINEERING_REVIEW',
+            'reason_codes': [safety_reason([token]) or 'TABLE_LABEL_UNIT_OR_CONDITION_UNRESOLVED']})
     return records
 
 

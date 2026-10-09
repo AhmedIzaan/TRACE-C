@@ -493,12 +493,14 @@ def run_pair_ocr(
             row["extracted_text_chars"] = len(text)
             row["needs_ocr"] = not bool(text.strip()) or status in {"FAILED", "PARTIAL", "REVIEW_REQUIRED"}
             row["page_type"] = classify_page(text, row["document_type"])
+            from .table_annotations import checked_annotation_candidates
+            annotation_ids = checked_annotation_candidates([t.to_dict() for t in page.analysis.tokens])
             for token in page.analysis.tokens:
                 decision = decisions.get(token.token_id)
                 threshold = config.comparison.critical_confidence_threshold if is_critical_reading(token.text) else config.comparison.low_confidence_threshold
                 seam_unresolved = bool(token.reading_warnings)
                 table_unresolved = token.region_type == "TABLE_OR_SCHEDULE" and (
-                    token.table_id is None or not config.enable_tables
+                    (token.table_id is None and token.token_id not in annotation_ids) or not config.enable_tables
                     or any("TABLE_BACKEND_FAILED" in warning or "PP_STRUCTURE" in warning for warning in row["warnings"]))
                 reason = "UNRESOLVED_TILE_SEAM" if seam_unresolved else "TABLE_STRUCTURE_UNRESOLVED" if table_unresolved else "LOW_CONFIDENCE_UNCHECKED"
                 if seam_unresolved or table_unresolved or (decision is None and token.confidence < threshold):
