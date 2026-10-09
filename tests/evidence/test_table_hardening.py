@@ -18,6 +18,34 @@ def cell(identifier, text, row, col, **updates):
 
 
 class TableHardeningTests(unittest.TestCase):
+    def test_merged_increment_context_cannot_be_silently_dropped(self):
+        tokens = {t['token_id']: t for t in (
+            cell('title', 'ALLOW SOIL BEARING PRESSURES (PSF)', 0, 0, table_column_span=4),
+            cell('h', 'MAXIMUM ALLOW (PSF)', 1, 3),
+            cell('increment', 'INCREASE PER ADDITIONAL FT DEPTH - WIDTH', 1, 1,
+                 table_column_span=2, review_action='REVIEW'),
+            cell('l', 'FOOTING', 2, 0), cell('v', '5000', 2, 3))}
+        self.assertEqual(table_records(tokens), [])
+        tokens['increment']['review_action'] = 'NATIVE_NOT_SCORED'
+        record = table_records(tokens)[0]
+        self.assertIn('increment', record['source_token_ids'])
+        self.assertIn('INCREASE PER ADDITIONAL', record['source_context'])
+        self.assertTrue(verify_claim(record, record['source_context'], tokens))
+
+    def test_split_header_unit_is_cited_without_borrowing_columns(self):
+        tokens = {t['token_id']: t for t in (
+            cell('h', 'MIN WIDTH', 0, 1), cell('u', '(IN)', 1, 1),
+            cell('l', 'Footing', 2, 0), cell('v', '12', 2, 1))}
+        record = table_records(tokens)[0]
+        self.assertEqual(record['kind'], 'footing_width')
+        self.assertEqual(set(record['source_token_ids']), {'h', 'u', 'l', 'v'})
+        self.assertTrue(verify_claim(record, record['source_context'], tokens))
+        tokens['u']['review_action'] = 'REVIEW'
+        self.assertEqual(table_records(tokens), [])
+        tokens['u']['review_action'] = 'NATIVE_NOT_SCORED'
+        tokens['u']['table_column_index'] = 2
+        self.assertEqual(table_records(tokens), [])
+
     def table(self, header="Concrete compressive strength (psi)", label='Footing'):
         return {t['token_id']:t for t in (cell('h', header, 0, 1), cell('l', label, 1, 0), cell('v', '3000', 1, 1))}
 

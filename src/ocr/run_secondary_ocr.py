@@ -173,6 +173,7 @@ def run_secondary_regions(
                         record["attempts"].append({"engine": fallback.method, "status": "FAILED", "error": f"{type(error).__name__}: {error}"})
                 failed = result is None
                 tokens = result.tokens if result is not None else ()
+                record['retry_attempts'] = list(result.retry_attempts) if result is not None else []
                 decisions = compare_region_tokens(region, primary, tokens, config, secondary_failed=failed)
                 comparisons.extend(decisions)
                 secondary_tokens.extend(tokens)
@@ -286,6 +287,9 @@ def main() -> int:
     parser.add_argument("--max-crop-pixels", type=int, default=16_000_000)
     parser.add_argument("--allow-holdout", action="store_true")
     parser.add_argument("--cpu-threads", type=int, default=4)
+    parser.add_argument('--no-adaptive-retries', action='store_true')
+    parser.add_argument('--adaptive-max-words', type=int, default=48)
+    parser.add_argument('--adaptive-max-seconds', type=float, default=20.)
     parser.add_argument("--device", choices=("cpu", "cuda", "mps"), default="cpu")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
@@ -293,7 +297,10 @@ def main() -> int:
     validate_output(args.output, args.regions, args.overwrite)
     config = ComparisonConfig(args.low_confidence_threshold, args.critical_confidence_threshold,
                               check_critical_regions=not args.low_confidence_only)
-    doctr_config = DocTRConfig(device=args.device, cpu_threads=args.cpu_threads)
+    from .adaptive import AdaptiveConfig
+    doctr_config = DocTRConfig(device=args.device, cpu_threads=args.cpu_threads,
+        adaptive=AdaptiveConfig(enabled=not args.no_adaptive_retries,
+                                max_words=args.adaptive_max_words, max_seconds=args.adaptive_max_seconds))
     tess_config = TesseractConfig(language=args.language, tessdata=args.tessdata)
     make_doctr = lambda: DocTRBackend(doctr_config, model_cache=args.model_cache)
     make_tesseract = lambda: TesseractRegionBackend(tess_config)

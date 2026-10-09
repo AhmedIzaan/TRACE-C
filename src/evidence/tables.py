@@ -30,6 +30,8 @@ def header_spec(text, row_label):
     if not re.search(r'\bfootings?\b', row_label, re.I):
         return None
     if unit in {'in', 'inches', 'ft', 'feet'}:
+        if re.search(r'\b(?:depth|dept|embedment)\b', text, re.I) and re.search(r'\bwidth\b', text, re.I):
+            return None
         if re.search(r'\b(?:min(?:imum)?\.?\s+)?(?:depth|dept|embedment)\b', text, re.I):
             return 'footing_embedment', unit, None
         if re.search(r'\b(?:min(?:imum)?\.?\s+)?width\b', text, re.I):
@@ -73,6 +75,28 @@ def table_records(tokens):
                 spec = header_spec(header, label)
                 if spec:
                     headers.append((*spec, group))
+            # A label and its unit may occupy successive header rows. Join only
+            # contiguous cells in this exact column above the first data row;
+            # never borrow a unit horizontally or cross another numeric row.
+            if not headers:
+                chain = []
+                previous = None
+                for (hr, hc), group in sorted(cells.items()):
+                    if hc != col or hr >= row or hr > 2:
+                        continue
+                    part, _ = passage(group)
+                    if re.search(r'\d', part) or (previous is not None and hr != previous + 1):
+                        chain = []
+                    if re.search(r'\d', part):
+                        previous = hr
+                        continue
+                    chain.extend(group)
+                    previous = hr
+                if len(chain) > 1:
+                    joined, _ = passage(chain)
+                    spec = header_spec(joined, label)
+                    if spec:
+                        headers.append((*spec, chain))
             # Two-column design-parameter tables put the complete explicit
             # label+unit in the same row, rather than above the value column.
             # Require exactly two populated columns and a foundation subject.
@@ -101,8 +125,14 @@ def table_records(tokens):
             if parameter == 'MAXIMUM':
                 # Preserve literal table-wide increment instructions, without
                 # applying their arithmetic or selecting a governing capacity.
-                for (hr, hc), group in sorted(cells.items()):
+                context_cells = defaultdict(list)
+                for peer in peers:
+                    hr, hc = peer.get('table_row_index'), peer.get('table_column_index')
+                    if type(hr) is int and type(hc) is int:
+                        context_cells[(hr, hc)].append(peer)
+                for (hr, hc), group in sorted(context_cells.items()):
                     if hr < row and hr <= 2:
+                        group.sort(key=lambda t: (t['bbox_pdf'][1], t['bbox_pdf'][0], t['token_id']))
                         instruction, _ = passage(group)
                         if re.search(r'\bincrease\s+per\s+additional\b', instruction, re.I):
                             condition_tokens.extend(group)

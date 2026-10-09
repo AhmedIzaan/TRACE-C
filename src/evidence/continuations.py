@@ -49,8 +49,8 @@ def supported_continuation(tokens: list[dict]) -> bool:
 
 
 def supported_ocr_continuation(tokens):
-    """At most three independently checked wrapped prose lines, never tables."""
-    if not 2 <= len(tokens) <= 3:
+    """At most six independently checked wrapped prose lines, never tables."""
+    if not 2 <= len(tokens) <= 6:
         return False
     identity = ('project_id', 'role', 'document_id', 'document_name', 'document_sha256',
                 'source_path', 'page_number', 'coordinate_frame', 'engine', 'region_id')
@@ -80,6 +80,14 @@ def supported_ocr_continuation(tokens):
                 if observed['unit'] and observed['reason'] is None:
                     if observed['start'] < boundary < observed['end']:
                         return True
+                    # Carry an explicit standard/condition on subsequent lines
+                    # even when the numeric requirement ends on the first line.
+                    # Geometry and sentence/list boundaries above still apply.
+                    if (observed['end'] <= boundary and re.search(
+                            r'\b(?:as\s+determined\s+by|in\s+accordance\s+with|per|according\s+to)\s*$',
+                            first['text'], re.I) and re.match(
+                            r'\s*(?:ASTM\b|AASHTO\b|the\s+geotechnical\b)', tokens[1]['text'], re.I)):
+                        return True
                     # A wrapped backfill sentence may place its percentage after
                     # "... thickness and". Require that explicit normative subject.
                     if (observed['kind'] == 'compaction' and re.search(
@@ -105,7 +113,7 @@ def continuation_candidates(token_map: dict[str, dict]) -> list[dict]:
     for tokens in pages.values():
         tokens.sort(key=lambda t: (min(p[1] for p in t["polygon_pdf"]),
                                    min(p[0] for p in t["polygon_pdf"]), t["token_id"]))
-        for size in (2, 3):
+        for size in range(2, 7):
             for index in range(len(tokens) - size + 1):
                 group = tokens[index:index + size]
                 if not supported_continuation(group):
@@ -113,7 +121,7 @@ def continuation_candidates(token_map: dict[str, dict]) -> list[dict]:
                 # Prefer the complete safe wrap; don't emit both two- and
                 # three-line versions of the same start when a third line is
                 # part of the same explicit checked sentence.
-                if size == 2 and index + 3 <= len(tokens) and supported_continuation(tokens[index:index+3]):
+                if size < 6 and index + size + 1 <= len(tokens) and supported_continuation(tokens[index:index+size+1]):
                     continue
                 ids = [t['token_id'] for t in group]
                 key = hashlib.sha256(json.dumps(ids).encode()).hexdigest()[:20]

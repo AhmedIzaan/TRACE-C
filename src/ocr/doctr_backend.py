@@ -12,6 +12,7 @@ from typing import Any
 
 from .secondary_backend import SecondaryRegionInput, SecondaryRegionResult
 from .rendering import sha256_file
+from .adaptive import AdaptiveConfig, retry_words
 
 
 class _PositiveStridePreprocessor:
@@ -70,8 +71,13 @@ class DocTRConfig:
     device: str = "cpu"
     cpu_threads: int = 4
     assume_straight_pages: bool = False
+    adaptive: AdaptiveConfig = AdaptiveConfig()
 
     def __post_init__(self) -> None:
+        if isinstance(self.adaptive, dict):
+            object.__setattr__(self, 'adaptive', AdaptiveConfig(**self.adaptive))
+        if not isinstance(self.adaptive, AdaptiveConfig):
+            raise ValueError('adaptive must be an AdaptiveConfig')
         if not self.detection_model.strip() or not self.recognition_model.strip():
             raise ValueError("docTR model names cannot be empty")
         if self.device not in {"cpu", "cuda", "mps"} or self.cpu_threads <= 0:
@@ -197,7 +203,15 @@ class DocTRBackend:
                         )
         if not tokens:
             warnings.append("NO_SECONDARY_TEXT")
-        return SecondaryRegionResult(tuple(tokens), tuple(warnings))
+        attempts = ()
+        recognizer = getattr(self.predictor, 'reco_predictor', None)
+        if recognizer is not None and self.config.adaptive.enabled:
+            try:
+                tokens, attempts, retry_warnings = retry_words(request, tokens, recognizer, self.config.adaptive)
+                warnings.extend(retry_warnings)
+            except Exception as error:
+                warnings.append(f'ADAPTIVE_RETRY_FAILED:{type(error).__name__}:{error}')
+        return SecondaryRegionResult(tuple(tokens), tuple(warnings), attempts)
 
     def provenance(self) -> dict:
         return {

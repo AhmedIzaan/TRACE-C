@@ -85,6 +85,7 @@ class SecondaryRegionInput:
 class SecondaryRegionResult:
     tokens: tuple[OCRToken, ...]
     warnings: tuple[str, ...] = ()
+    retry_attempts: tuple[dict, ...] = ()
 
 
 class SecondaryOCRBackend(Protocol):

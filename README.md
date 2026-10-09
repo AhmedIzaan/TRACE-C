@@ -13,6 +13,17 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+The [adaptive OCR hardening pass](docs/instructions/adaptive_ocr_hardening.md)
+adds bounded source-pixel word rereads, token-granularity confidence checks,
+longer checked prose continuations and same-column split table headers. It retains
+conflicts for review and records retry provenance. This is not universal OCR or a
+claim of improved measured accuracy; see the guide for limits and validation.
+Use fresh outputs because code-bound checkpoints from earlier passes are incompatible.
+The revised regression suite passes **317/317**. A three-case Oaks OCR smoke test
+still recovered **0/6 target facts** and exposed a dropped merged-cell condition,
+which has now been fixed and regression-tested. Positive OCR recovery remains an
+open gate; do not interpret runtime success as extraction success.
+
 The ordered [benchmark hardening plan](docs/instructions/benchmark_hardening_plan.md)
 has now been implemented and passes **307/307 controlled regression tests** (engine
 commit `f6f2c56`). The crop evaluator uses the shared production evidence collector,

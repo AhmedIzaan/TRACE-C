@@ -25,7 +25,19 @@ def normalize_reading(text: str) -> str:
 
 def is_critical_reading(text: str) -> bool:
     return bool(re.search(r"\d|[#@%′″'\"]", text) or _UNITS.search(text)
+                or re.search(r'\b(?:not|no|except|unless|minimum|maximum|shall|must|only)\b', text, re.I)
                 or _CLASSIFICATION_CODE.fullmatch(text.strip()))
+
+
+def confidence_sufficient(tokens, config):
+    """Apply each threshold at the recognizer's actual token granularity.
+
+    A line-level score cannot be fabricated into word scores. For a word
+    recognizer, ordinary words do not inherit a neighboring number's threshold.
+    """
+    return all(t.confidence >= (config.critical_confidence_threshold
+               if is_critical_reading(t.text) else config.low_confidence_threshold)
+               for t in tokens)
 
 
 @dataclass(frozen=True)
@@ -153,8 +165,7 @@ def compare_region_tokens(
         elif not secondary_tokens:
             agreement, reason, action = "PRIMARY_ONLY", "SECONDARY_DID_NOT_CONFIRM", "REVIEW"
         elif normalized_primary == normalized_secondary:
-            threshold = config.critical_confidence_threshold if critical else config.low_confidence_threshold
-            if primary_confidence < threshold or secondary_confidence < threshold:
+            if not confidence_sufficient(primary_tokens, config) or not confidence_sufficient(secondary_tokens, config):
                 agreement, reason, action = "AGREEMENT", "LOW_CONFIDENCE_CRITICAL_READING" if critical else "LOW_CONFIDENCE_READING", "REVIEW"
             else:
                 agreement, reason, action = "AGREEMENT", "EXACT_NORMALIZED_AGREEMENT", "KEEP_PRIMARY"

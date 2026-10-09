@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 import importlib.metadata
 import json
 import math
@@ -293,6 +293,7 @@ def worker(case_file, result_file, workspace):
                 SecondaryRegionInput(context, region, crop, raster))
             secondary_tokens = secondary.tokens
             warnings.extend(secondary.warnings)
+            warnings.extend('ADAPTIVE_RETRY:' + json.dumps(a, sort_keys=True) for a in secondary.retry_attempts)
         except Exception as error:
             secondary_failed = True
             warnings.append(f"SECONDARY_FAILED:{type(error).__name__}:{error}")
@@ -409,7 +410,7 @@ def frozen_inputs(benchmark, workspace):
     return manifest, refs
 
 
-def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900, resume=False, allow_exposed=False, native_only=False):
+def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900, resume=False, allow_exposed=False, native_only=False, case_ids=None):
     benchmark, output, workspace = Path(benchmark).resolve(), Path(output).resolve(), Path(workspace).resolve()
     if not allow_exposed:
         raise ValueError("Explicit --allow-exposed-regression required; this is not blind validation")
@@ -439,10 +440,14 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
             versions[name] = None
     policy = {"manifest": sha256_file(benchmark / "manifest.json"), "references": sha256_file(benchmark / "references.json"),
               "code": code, "models": models, "versions": versions, "paddle": PaddleOCRConfig().to_dict(),
-              "doctr": DocTRConfig().__dict__, "per_case_seconds": per_case_seconds,
+              "doctr": asdict(DocTRConfig()), "per_case_seconds": per_case_seconds,
               "scope": manifest["scope"], "worker_policy": "ONE_PROCESS_PER_CROP_MODEL_LOAD_INCLUDED",
               "mode_filter": "NATIVE_ONLY" if native_only else "ALL",
               "tables": "DETECTED_CLOSED_RULED_GRID_V1_CHECKED_CELL_CITATIONS_NOT_PP_STRUCTURE"}
+    selected = sorted(set(case_ids or []))
+    if set(selected) - {c['case_id'] for c in manifest['cases']}:
+        raise ValueError('Unknown benchmark case ID')
+    policy['case_filter'] = selected
     if resume:
         if read(output / "policy.json") != policy:
             raise ValueError("Resume code/runtime/model/reference/settings binding changed")
@@ -457,7 +462,9 @@ def run(benchmark, output, workspace, *, per_case_seconds=120, total_seconds=900
         identifier = case["case_id"]
         result_file = output / f"{identifier}.result.json"
         checkpoint = output / f"{identifier}.checkpoint.json"
-        if native_only and case['mode'] != 'native':
+        if selected and identifier not in selected:
+            result = {'status': 'NOT_RUN_CASE_FILTER'}
+        elif native_only and case['mode'] != 'native':
             result = {'status': 'NOT_RUN_MODE_FILTER'}
         elif resume and checkpoint.exists():
             saved = read(checkpoint)
@@ -570,6 +577,7 @@ def main(argv=None):
     p.add_argument("--total-seconds", type=float, default=900)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--native-only", action="store_true", help="Bounded semantic check; OCR cases remain explicitly untested")
+    p.add_argument('--case-id', action='append', help='Run selected frozen cases; other cases remain explicitly untested')
     p.add_argument("--allow-exposed-regression", action="store_true")
     p = sub.add_parser("_worker", help="Internal isolated worker; use run instead")
     p.add_argument("--case", type=Path, required=True)
@@ -585,7 +593,7 @@ def main(argv=None):
         elif args.command == "run":
             result = run(args.benchmark, args.output, args.workspace, per_case_seconds=args.per_case_seconds,
                          total_seconds=args.total_seconds, resume=args.resume, allow_exposed=args.allow_exposed_regression,
-                         native_only=args.native_only)
+                         native_only=args.native_only, case_ids=args.case_id)
         else:
             worker(args.case, args.result, args.workspace)
             return 0

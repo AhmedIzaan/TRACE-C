@@ -6,6 +6,21 @@ from tests.evidence.test_evidence import fixture
 
 
 class OCRContinuationTests(unittest.TestCase):
+    def test_four_line_requirement_carries_explicit_standard(self):
+        first = self.tokens()[0]
+        texts = ['All fill shall be compacted to 90 percent of maximum density as determined by',
+                 'ASTM D 1557 in lifts', 'as recommended in the geotechnical', "engineer's report."]
+        tokens = [dict(first, token_id=f't{i}', text=text, bbox_pdf=[0,i*15,100,i*15+12],
+                       polygon_pdf=[[0,i*15],[100,i*15],[100,i*15+12],[0,i*15+12]])
+                  for i, text in enumerate(texts)]
+        self.assertTrue(supported_continuation(tokens))
+        candidates = continuation_candidates({t['token_id']:t for t in tokens})
+        matching = [c for c in candidates if c['source_token_ids'][0] == 't0']
+        self.assertTrue(matching)
+        self.assertTrue(all(len(c['source_token_ids']) == 4 for c in matching))
+        tokens[2]['review_action'] = 'REVIEW'
+        self.assertFalse(supported_continuation(tokens))
+
     def tokens(self):
         texts = ['Footings shall extend at least', '12 inches below adjacent grade.']
         result = []

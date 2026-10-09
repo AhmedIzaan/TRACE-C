@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class IntegratedOCRConfig:
+    doctr: DocTRConfig = field(default_factory=DocTRConfig)
     render: RenderConfig = field(default_factory=RenderConfig)
     selection: OCRSelectionPolicy = field(default_factory=OCRSelectionPolicy)
     paddle: PaddleOCRConfig = field(default_factory=PaddleOCRConfig)
@@ -183,7 +184,7 @@ def run_pair_ocr(
     restored_provenance = {}
     primary_factory = primary_factory or (lambda: PaddleOCRBackend(config.paddle))
     secondary_factory = secondary_factory or (
-        (lambda: DocTRBackend(DocTRConfig(), model_cache=doctr_cache)) if config.secondary == "doctr"
+        (lambda: DocTRBackend(config.doctr, model_cache=doctr_cache)) if config.secondary == "doctr"
         else (lambda: TesseractRegionBackend(TesseractConfig(language=config.language, tessdata=config.tessdata)))
     )
     if config.tesseract_fallback and fallback_factory is None:
