@@ -29,6 +29,7 @@ OCR_PAGE_FIELDS = PAGE_FIELDS + (
     "native_text_reliable", "ocr_required", "selection_reasons", "ocr_status",
     "render_id", "primary_token_count", "secondary_token_count", "warnings",
     "uncovered_image_fraction", "structural_search_coverage",
+    "largest_uncovered_image_fraction", "unresolved_image_boxes",
 )
 
 

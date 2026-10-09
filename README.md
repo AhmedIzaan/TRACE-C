@@ -30,6 +30,14 @@ The capped attempt stopped while processing geotechnical page 96: 92 successful
 page checkpoints, three partial pages, one interrupted page, and **zero structural
 pages processed**. Peak observed process memory was about 8.01 GiB. Checkpoints are
 preserved, but secondary OCR and fresh final evidence extraction were not reached.
+The subsequent [selection hardening](docs/instructions/ocr_selection_hardening_2026_10_09.md)
+prevents dispersed small images from collectively triggering whole-page OCR. Native
+text stays usable; deferred raster content remains explicitly unresolved and the
+page stays in review. Large unread regions and corrupt/text-free pages still request
+OCR. Oaks geotechnical selection drops from 15 to 12 pages in selection-only checks;
+this is **not** a measured full-run speed-up. The revised suite has 265/269 passing
+tests, with the same four pre-existing failures. Old code-bound OCR checkpoints
+cannot be resumed under this change; retain them and use a fresh output directory.
 
 | Capability | Status |
 | --- | --- |

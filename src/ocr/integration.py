@@ -248,6 +248,8 @@ def run_pair_ocr(
                         signals = NativeTextSignals.from_text(text, extraction_error=True)
                         row['warnings'].append(f'IMAGE_COVERAGE_SCAN_FAILED:{error}')
                     row['uncovered_image_fraction'] = signals.uncovered_image_fraction
+                    row['largest_uncovered_image_fraction'] = signals.largest_uncovered_image_fraction
+                    row['unresolved_image_boxes'] = [list(box) for box in signals.uncovered_image_boxes]
                     decision = decide_ocr(signals, config.selection,
                                           force_ocr=(item.role, index + 1) in selected)
                     row.update(native_text_chars=len(text), native_text_reliable=decision.native_text_reliable,
@@ -271,13 +273,19 @@ def run_pair_ocr(
                         validate_page_tokens(tokens, context)
                         row.update(extracted_text_chars=len(text), needs_ocr=False, ocr_status="SUCCEEDED",
                                    text_extraction_method="native_pdf_text", primary_token_count=len(tokens))
+                        if decision.image_review_required:
+                            row.update(ocr_status="REVIEW_REQUIRED", needs_ocr=True)
+                            row["warnings"].append("SMALL_RASTER_REGIONS_DEFERRED")
+                            reviews.append({**_page_review(row, "SMALL_RASTER_REGIONS_DEFERRED"),
+                                            "scope": "RASTER_COVERAGE", "coverage": "UNRESOLVED",
+                                            "unresolved_image_boxes": row["unresolved_image_boxes"]})
                         for token in tokens:
                             clipped = token.native_unclipped_polygon_pdf is not None
                             native_records.append(token_record(token, row, decision={"review_action": "REVIEW"} if clipped else None))
                             if clipped:
                                 row["ocr_status"] = "REVIEW_REQUIRED"
                                 row["needs_ocr"] = True
-                                row["warnings"] = ["NATIVE_TEXT_AT_PAGE_EDGE"]
+                                row["warnings"].append("NATIVE_TEXT_AT_PAGE_EDGE")
                                 reviews.append({**_page_review(row, "NATIVE_TEXT_AT_PAGE_EDGE"),
                                                 "scope": "TOKEN", "review_id": f"native-edge-{token.token_id}",
                                                 "source_token_ids": [token.token_id],

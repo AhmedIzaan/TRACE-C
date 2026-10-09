@@ -17,7 +17,7 @@ from src.ocr.paddle_backend import PaddleOCRBackend
 from src.ocr.rendering import RenderConfig, render_pdf_page
 from src.ocr.tiling import TileConfig
 from src.pipeline.run_pipeline import main as pipeline_main, run_pipeline
-from src.comparison.build_comparison_inventory import _candidate_summary
+from src.comparison.build_comparison_inventory import _candidate_summary, build_inventory
 from tests.ocr.test_run_secondary_ocr import FakeBackend as SecondaryBackend
 from tests.ocr.test_run_region_processing import FakeStructurePredictor
 from src.ocr.pp_structure_backend import PPStructureBackend
@@ -84,6 +84,33 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(all(token["source"] == "NATIVE_PDF_TEXT" and token["confidence"] is None for token in tokens))
         self.assertTrue(all(token["review_action"] == "NATIVE_NOT_SCORED" for token in tokens))
         self.assertFalse((self.root / "cache/renders").exists())
+
+    def test_small_raster_deferral_keeps_native_evidence_and_unresolved_coverage(self):
+        pair = self.pair()
+        with pymupdf.open(self.geo) as document:
+            image = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 40, 40))
+            image.clear_with(50)
+            document[0].insert_image((210, 170, 260, 220), stream=image.tobytes('png'))
+            changed = self.root / 'mixed.pdf'
+            document.save(changed)
+        pair = create_explicit_pair(changed, self.structural, project_id='controlled', workspace=self.root)
+        def forbidden():
+            self.fail('Small unresolved raster must not initialize whole-page OCR')
+        summary = run_pair_ocr(pair, self.output, workspace=self.root, config=IntegratedOCRConfig(),
+                               cache_root=self.root / 'cache', primary_factory=forbidden, secondary_factory=forbidden)
+        self.assertEqual(summary['ocr_page_count'], 0)
+        self.assertEqual(summary['status_counts'], {'REVIEW_REQUIRED': 1, 'SUCCEEDED': 1})
+        geo_tokens = [t for t in records(self.output / 'ocr_tokens.jsonl') if t['role'] == 'geotechnical']
+        self.assertTrue(geo_tokens)
+        self.assertTrue(all(t['review_action'] == 'NATIVE_NOT_SCORED' for t in geo_tokens))
+        self.assertTrue(any(c['extracted_values'] for c in records(self.output / 'evidence_candidates.jsonl')
+                            if c['document_id'] == pair.geotechnical.document_id))
+        review = next(r for r in records(self.output / 'ocr_review_queue.jsonl') if r['scope'] == 'RASTER_COVERAGE')
+        self.assertEqual(review['coverage'], 'UNRESOLVED')
+        self.assertTrue(review['unresolved_image_boxes'])
+        with (self.output / 'ocr_page_inventory.csv').open() as stream:
+            inventory = build_inventory(list(csv.DictReader(stream)), records(self.output / 'evidence_candidates.jsonl'))
+        self.assertTrue(all(r['coverage_status'] == 'UNRESOLVED' and not r['absence_verified'] for r in inventory))
 
     def test_warm_render_over_budget_fails_without_loading_ocr(self):
         pair = self.pair(structural=["Foundation"])
