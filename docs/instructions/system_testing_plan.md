@@ -32,6 +32,13 @@ next priorities; testing did not implement those fixes.
 
 ## Purpose and boundaries
 
+On 9 October the user authorized **Oaks-only** testing of the five structural
+reliability changes, with a **45-minute cap** on the full-project attempt, and
+explicitly declined switching to focused structural OCR mid-run. Follow the
+[Oaks improved-engine validation record](oaks_improved_validation_2026_10_09.md)
+for measured outcomes and remaining gates. This does not authorize code fixes,
+San Gabriel reruns, threshold tuning, VLM work or inspection of `test_data`.
+
 Test whether the current document-reading and evidence-extraction engine reads the
 reports correctly, keeps trustworthy citations, and exposes uncertainty safely.
 This is software QA, not re-approval of the engineering design.

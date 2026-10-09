@@ -16,11 +16,20 @@ coding agents. Read it completely before running or changing the repository.
 The [8 October structural reliability coding pass](docs/instructions/structural_reliability_implementation_2026_10_08.md)
 implements the five follow-up changes: mixed raster/native selection, source-pixel
 tile-seam re-reading, bounded region grouping, structured-cell/context preservation,
-and geotechnical-guided structural retrieval. **These changes are untested.** At the
-user's request, no tests, OCR inference, benchmarks or project pipelines were run
-for this pass. All results and "tested" module statuses below describe earlier
-versions, not validation of this new implementation. Do not claim improved accuracy,
-speed or release readiness until the new code is explicitly authorized for testing.
+and geotechnical-guided structural retrieval. The coding pass itself was untested,
+as requested. The subsequent authorized
+[Oaks-only validation](docs/instructions/oaks_improved_validation_2026_10_09.md)
+uses frozen code and a user-selected 45-minute full-project cap. **Readiness gates
+remain unmet:** 255 of 259 regression tests pass; controlled checks expose ambiguous
+table-unit association and uncertain-preview targeting risks, and source-transcribed
+Oaks compaction wording is still missed. Saved-observation evidence validation is
+not new structural OCR validation. Earlier "tested" module statuses below are
+historical, not approval of every new change. Do not claim improved accuracy,
+speed, full Oaks completion or release readiness from these checks.
+The capped attempt stopped while processing geotechnical page 96: 92 successful
+page checkpoints, three partial pages, one interrupted page, and **zero structural
+pages processed**. Peak observed process memory was about 8.01 GiB. Checkpoints are
+preserved, but secondary OCR and fresh final evidence extraction were not reached.
 
 | Capability | Status |
 | --- | --- |
