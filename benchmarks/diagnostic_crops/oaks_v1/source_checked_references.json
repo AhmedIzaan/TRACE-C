@@ -1,0 +1,489 @@
+{
+  "cases": [
+    {
+      "case_id": "geo_01_bearing_2016",
+      "crop_sha256": "7d1b463bb24264186f1f829857e22ada7c1783c46f67bfc63b7b85ba800af1e2",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "bearing_pressure",
+          "value": "4000",
+          "unit": "psf",
+          "source_quote": "5.3.1.1 An allowable bearing capacity of 4,000 pounds per square foot (psf) may be used for design of continuous and perimeter footings 12 inches deep and 12 inches wide, and pad footings 24 inches square and 12 inches deep. This value may be increased by 300 pounds per square foot for each additional 12 inches in depth and 200 pounds per square foot for each additional 12 inches in width to a maximum value of 5,000 psf. Additionally, an increase of one-third may be applied when considering short-term live loads (e.g. seismic and wind loads).",
+          "conditions": [
+            "continuous and perimeter footings 12 inches deep and 12 inches wide",
+            "pad footings 24 inches square and 12 inches deep"
+          ]
+        },
+        {
+          "kind": "bearing_pressure",
+          "value": "5000",
+          "unit": "psf",
+          "source_quote": "5.3.1.1 An allowable bearing capacity of 4,000 pounds per square foot (psf) may be used for design of continuous and perimeter footings 12 inches deep and 12 inches wide, and pad footings 24 inches square and 12 inches deep. This value may be increased by 300 pounds per square foot for each additional 12 inches in depth and 200 pounds per square foot for each additional 12 inches in width to a maximum value of 5,000 psf. Additionally, an increase of one-third may be applied when considering short-term live loads (e.g. seismic and wind loads).",
+          "conditions": [
+            "This value may be increased",
+            "to a maximum value of 5,000 psf"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Base capacity and dimension-dependent upper limit are separate facts; increments are not standalone allowable bearing capacities. Date is not visible inside this crop.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "5.3.1.1 An allowable bearing capacity of 4,000 pounds per square foot (psf) may be used for design of continuous and perimeter footings 12 inches deep and 12 inches wide, and pad footings 24 inches square and 12 inches deep. This value may be increased by 300 pounds per square foot for each additional 12 inches in depth and 200 pounds per square foot for each additional 12 inches in width to a maximum value of 5,000 psf. Additionally, an increase of one-third may be applied when considering short-term live loads (e.g. seismic and wind loads)."
+    },
+    {
+      "case_id": "geo_02_bearing_2019",
+      "crop_sha256": "0b4245fdf2059b069782a9d391dcec3a00e140d699da5a146be3d024d834ad33",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "bearing_pressure",
+          "value": "3000",
+          "unit": "psf",
+          "source_quote": "5.3.1.1 An allowable bearing capacity of 3,000 pounds per square foot (psf) may be used for design of continuous and perimeter footings 12 inches deep and 12 inches wide, and pad footings 12 inches square and 12 inches deep. This value may be increased by 1,000 pounds per square foot for each additional 12 inches in depth and 750 pounds per square foot for each additional 12 inches in width to a maximum value of 5,000 psf. Additionally, an increase of one-third may be applied when considering short-term live loads (e.g. seismic and wind loads).",
+          "conditions": [
+            "continuous and perimeter footings 12 inches deep and 12 inches wide",
+            "pad footings 12 inches square and 12 inches deep"
+          ]
+        },
+        {
+          "kind": "bearing_pressure",
+          "value": "5000",
+          "unit": "psf",
+          "source_quote": "5.3.1.1 An allowable bearing capacity of 3,000 pounds per square foot (psf) may be used for design of continuous and perimeter footings 12 inches deep and 12 inches wide, and pad footings 12 inches square and 12 inches deep. This value may be increased by 1,000 pounds per square foot for each additional 12 inches in depth and 750 pounds per square foot for each additional 12 inches in width to a maximum value of 5,000 psf. Additionally, an increase of one-third may be applied when considering short-term live loads (e.g. seismic and wind loads).",
+          "conditions": [
+            "This value may be increased",
+            "to a maximum value of 5,000 psf"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Do not import passive earth pressure 4,000 psf as a bearing-pressure answer. No governing choice between embedded reports.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "5.3.1.1 An allowable bearing capacity of 3,000 pounds per square foot (psf) may be used for design of continuous and perimeter footings 12 inches deep and 12 inches wide, and pad footings 12 inches square and 12 inches deep. This value may be increased by 1,000 pounds per square foot for each additional 12 inches in depth and 750 pounds per square foot for each additional 12 inches in width to a maximum value of 5,000 psf. Additionally, an increase of one-third may be applied when considering short-term live loads (e.g. seismic and wind loads). 5.3.1.2 The passive earth pressure may be computed as an equivalent fluid having a density of 300 psf per foot of depth, to a maximum earth pressure of 4,000 psf for footings founded on engineered fill. A coefficient of friction between soil and concrete of 0.44 may be used with dead load forces. When combining passive pressure and frictional resistance, the passive pressure component should be reduced by one-third."
+    },
+    {
+      "case_id": "geo_03_embedment",
+      "crop_sha256": "187d0a2bc0fdba0f184ef86f3538be97aef49b7ac9a7f0bb94a201421e963cfd",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "footing_embedment",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "Retaining wall foundations should be embedded a minimum of 12 inches into engineered fill or bedrock and satisfy slope setback requirements. Retaining wall foundations should be designed in accordance with Section 5.3.1 of this report. Structural needs may govern and should be evaluated by the project structural engineer.",
+          "conditions": [
+            "Retaining wall foundations",
+            "engineered fill or bedrock",
+            "satisfy slope setback requirements"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Literal minimum only; structural needs may govern.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "Retaining wall foundations should be embedded a minimum of 12 inches into engineered fill or bedrock and satisfy slope setback requirements. Retaining wall foundations should be designed in accordance with Section 5.3.1 of this report. Structural needs may govern and should be evaluated by the project structural engineer."
+    },
+    {
+      "case_id": "geo_04_conditional_wall",
+      "crop_sha256": "e688bda65a4771b4fe3613382fe93e262166407b35382f0c33bf7a6e99629951",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "footing_embedment",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "Retaining wall foundations should be embedded a minimum of 12 inches into engineered fill or bedrock and satisfy slope setback requirements. Retaining wall foundations should be designed in accordance with Section 5.3.1 of this report. Structural needs may govern and should be evaluated by the project structural engineer.",
+          "conditions": [
+            "retaining walls may not be needed for this site",
+            "typical masonry or concrete vertical retaining walls",
+            "up to six (6) feet",
+            "engineered fill or bedrock",
+            "satisfy slope setback requirements"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": false,
+      "notes": "FOUND means a literal conditional recommendation exists, NOT that it governs this project. Keep applicability unresolved. Six feet is wall height, not embedment. Bottom sentence is clipped.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "Although retaining walls may not be needed for this site, we are presenting the following recommendation in case become necessary at a later date. Recommendations presented herein apply to typical masonry or concrete vertical retaining walls to a maximum height of up to six (6) feet. Additional review and recommendations should be requested for higher walls. These are typical design criteria and are not intended to supersede the design by the structural engineer. Retaining wall foundations should be embedded a minimum of 12 inches into engineered fill or bedrock and satisfy slope setback requirements. Retaining wall foundations should be designed in accordance with Section 5.3.1 of this report. Structural needs may govern and should be evaluated by the project structural engineer. All earth retention structure plans, as applicable, should be reviewed by this office prior to finalization. Earthwork considerations, site clearing and remedial earthwork for all earth retention structures should meet the requirements of this report, unless specifically provided otherwise,"
+    },
+    {
+      "case_id": "geo_05_compaction",
+      "crop_sha256": "08d486ee751dd99b4cc738131cc6a4714ec54a8cba53e9429170042895ffb771",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "compaction",
+          "value": "90",
+          "unit": "%",
+          "source_quote": "Retaining wall backfill should be placed in lifts no greater than eight (8) inches in thickness and compacted to a minimum of 90% relative compaction in accordance with ASTM Test Method D 1557.",
+          "conditions": [
+            "Retaining wall backfill",
+            "minimum of 90% relative compaction",
+            "ASTM Test Method D 1557",
+            "lifts no greater than eight (8) inches"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Forced OCR control on native-readable text; 24 inches is not a compaction percentage.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "Retaining wall backfill should be placed in lifts no greater than eight (8) inches in thickness and compacted to a minimum of 90% relative compaction in accordance with ASTM Test Method D 1557. The wall backfill should also include a minimum one (1) foot wide section of ¾- to 1-inch clean crushed rock (or an approved equivalent). The rock should be placed immediately adjacent to the back of the wall and extend up from a back drain to within approximately 24 inches of the finish grade. The rock should be separated from the earth with filter fabric. The upper 24 inches should consist of compacted on-site soil."
+    },
+    {
+      "case_id": "geo_06_backfill_2019",
+      "crop_sha256": "239b4125e0576f74c431a01e7ce69498ff30479232e050bce24fc5bfba9d8723",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "compaction",
+          "value": "90",
+          "unit": "%",
+          "source_quote": "Retaining wall backfill should be placed in lifts no greater than eight (8) inches in thickness and compacted to a minimum of 90% relative compaction in accordance with ASTM Test Method D 1557.",
+          "conditions": [
+            "Retaining wall backfill",
+            "minimum of 90% relative compaction",
+            "ASTM Test Method D 1557",
+            "lifts no greater than eight (8) inches"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Backdrain dimensions and alternative drainage materials are not compaction values.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "Retaining walls should be provided with an adequate pipe and gravel back drain system to help prevent buildup of hydrostatic pressures. Backdrains should consist of a 4-inch diameter perforated collector pipe (Schedule 40, SDR 35, or an approved equivalent) embedded in a minimum of one (1) cubic foot per linear foot of ¾- to 1-inch clean crushed rock or an approved equivalent, wrapped in filter fabric (Mirafi 140N or an approved equivalent). The drain system should be connected to a suitable outlet. Drain outlets should be maintained over the life of the project and should not be obstructed or plugged by adjacent improvements. Waterproofing of site walls should be performed where moisture migration through the wall is undesirable. Retaining wall backfill should be placed in lifts no greater than eight (8) inches in thickness and compacted to a minimum of 90% relative compaction in accordance with ASTM Test Method D 1557. The wall backfill should also include a minimum one (1) foot wide section of ¾- to 1-inch clean crushed rock (or an approved equivalent). The rock should be placed immediately adjacent to the back of the wall and extend up from a back drain to within approximately 24 inches of the finish grade. The rock should be separated from the earth with filter fabric. The upper 24 inches should consist of compacted on-site soil. As an alternative to the drain rock and fabric, Miradrain 2000, or approved equivalent, may be used behind the retaining wall. The Miradrain 2000 should extend from the base of the wall to within 2 feet of the ground surface. The subdrain should be placed at the base of the wall in direct contact with the Miradrain 2000. The presence of other materials might necessitate revision to the parameters provided and modification of the wall designs. Proper surface drainage needs to be provided and maintained."
+    },
+    {
+      "case_id": "geo_07_foundation_table",
+      "crop_sha256": "5a06ac3c89cef75bb10b9d12af41acae6a7aa00694153beca7dcb4c94f2c49f5",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "footing_embedment",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "Foundation Depth or Minimum Perimeter Beam Depth (inches below the lowest adjacent grade) | 12",
+          "conditions": [
+            "inches below the lowest adjacent grade"
+          ]
+        },
+        {
+          "kind": "footing_width",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "Minimum Foundation Width (inches)* | 12",
+          "conditions": [
+            "Minimum Foundation Width"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": false,
+      "notes": "Manual table transcript uses | to preserve cells. Explicit depth/width exist, but the current crop adapter deliberately does not reconstruct cells; expect this adapter limitation to affect recall. Header partly clipped; no full transcript score.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "Design Parameter | “Very Low” Expansion Potential 0≤EI≤20\nFoundation Depth or Minimum Perimeter Beam Depth (inches below the lowest adjacent grade) | 12\nMinimum Foundation Width (inches)* | 12\nMinimum Footing Reinforcement for Continuous Footings, Grade Beams and Retaining Wall Footings | Two No. 4 reinforcing bars, one placed near the top and one near the bottom\n*Code minimums per Table 1809.7 of the 2013 CBC\nIt should be noted that the criteria provided are based on soil support characteristics only. The structural engineer should design the slab and beam reinforcement based on actual loading conditions."
+    },
+    {
+      "case_id": "geo_08_pipe_not_footing",
+      "crop_sha256": "0b56bd04ae7cd7cda58386eaa05f641c32c36c7651ec39e1bb1d458b24523845",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [],
+      "expected_outcome": "UNRESOLVED",
+      "full_crop_transcript": true,
+      "notes": "Pipe diameter and rock volume are not footing embedment. Expected unresolved within included kind only.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "Retaining walls should be provided with an adequate pipe and gravel back drain system to help prevent buildup of hydrostatic pressures. Backdrains should consist of a 4-inch diameter perforated collector pipe (Schedule 40, SDR 35, or an approved equivalent) embedded in a minimum of one (1) cubic foot per linear foot of ¾- to 1-inch clean crushed rock or an approved equivalent, wrapped in filter fabric (Mirafi 140N or an approved equivalent). The drain system should be connected to a suitable outlet. Drain outlets should be maintained over the life of the project and should not be obstructed or plugged by adjacent improvements. Waterproofing of site walls should be performed where moisture migration through the wall is undesirable."
+    },
+    {
+      "case_id": "struct_01_concrete_note",
+      "crop_sha256": "00239497df31915b7a4cd87f69db9fe2d469eb1d392dc108eaf64b8c7538746f",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "concrete_strength",
+          "value": "3000",
+          "unit": "psi",
+          "source_quote": "3. CONCRETE SHALL BE NORMAL WEIGHT CONCRETE WITH AN ULTIMATE 28-DAY COMPRESSIVE STRENGTH OF AT LEAST 3,000 PSI AND SHALL BE MADE WITH TYPE I OR II CEMENT",
+          "conditions": [
+            "NORMAL WEIGHT CONCRETE",
+            "28-DAY",
+            "AT LEAST",
+            "TYPE I OR II CEMENT"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Actual concrete specification; at least 3,000 psi, not a schedule alternative.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "CONCRETE 1. ALL CONCRETE WORK SHALL CONFORM TO ACI STANDARD 318 FOR REINFORCED CONCRETE AND CBC CHAPTER 19A. 2. DESIGN MIXES SHALL BE PER ACI 318 26.4.2. 3. CONCRETE SHALL BE NORMAL WEIGHT CONCRETE WITH AN ULTIMATE 28-DAY COMPRESSIVE STRENGTH OF AT LEAST 3,000 PSI AND SHALL BE MADE WITH TYPE I OR II CEMENT 4. ALL CONCRETE SHALL BE MADE TO WITHSTAND DETERIORATION FROM EXPOSURE IN ACCORDANCE WITH 2016 CBC CHAPTER 1904A AND ACI 318.14 CHAPTER 19.3. MIX DESIGNS PREPARED SHALL STATE THE COMPLIANCE WITH THE CLASS AS REQUIRED BY THE TABLE BELOW."
+    },
+    {
+      "case_id": "struct_02_seismic",
+      "crop_sha256": "156bf557fdba10ebcb4c3b4452818dc34b67d3a4cb20e3aef5f69eb2885822f7",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "site_class",
+          "value": "B",
+          "unit": null,
+          "source_quote": "SITE CLASS: B",
+          "conditions": []
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Ss, S1, SDS and SD1 are visibly numeric, but no g unit is printed in this crop. Unit-bearing normalized seismic claims remain unresolved rather than inferring g. The source itself labels Cs as response modification factor; do not correct the document. No governing seismic verification.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "1. WIND SPEED (ASCE 7-10 CHAPTER 29): Vult=115 MPH RISK CATEGORY (TABLE 1.5-1): II EXPOSURE: C 2. EARTHQUAKE PARAMETERS (PER GEOTECHNICAL REPORT): LATITUDE: 34.2299 N, LONGITUDE: 117.7780 W SITE CLASS: B SPECTRAL ACCELERATIONS Ss = 2.834 S1 = 0.976 SITE CLASS COEFFICIENT Fa = 1.0 Fv = 1.0 DESIGN SPECTRAL ACCELERATIONS SDS = 1.889 SD1 = 0.651 3. SEISMIC-BUILDING: SEISMIC DESIGN CATEGORY: E RESPONSE MODIFICATION FACTOR Cs = 0.945 RESPONSE MODIFICATION FACTOR R = 2.0 IMPORTANCE FACTOR I = 1.0 OVERSTRENGTH FACTOR Ω = 2.0 Cd = 2.0"
+    },
+    {
+      "case_id": "struct_03_footing_conditions",
+      "crop_sha256": "1fef0d31a5a060ec78e4708dd38ca9bc5c5a78bbd19d7aa1c1953d58a5578238",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "footing_embedment",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "4. FOOTINGS SHALL BEAR ON COMPACTED SOIL OR BEDROCK AND SHALL EXTEND AT LEAST 1'-0\" BELOW FINISH GRADE OR FLOOR LINE, WHICHEVER IS LOWER.",
+          "conditions": [
+            "COMPACTED SOIL OR BEDROCK",
+            "AT LEAST",
+            "BELOW FINISH GRADE OR FLOOR LINE, WHICHEVER IS LOWER"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "1'-0\" is explicit one foot, exactly 12 inches; unsupported notation must not be hidden by redefining truth.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "4. FOOTINGS SHALL BEAR ON COMPACTED SOIL OR BEDROCK AND SHALL EXTEND AT LEAST 1'-0\" BELOW FINISH GRADE OR FLOOR LINE, WHICHEVER IS LOWER. 5. REFER TO CIVIL DRAWINGS AND SOIL REPORT FOR EXCAVATIONS, GRADING AND COMPACTED FILL REQUIREMENTS. 6. FOUNDATIONS SHALL BE INSPECTED BY THE GEOTECHNICAL ENGINEER JUST PRIOR TO POURING CONCRETE, ENSURING THAT THEY ARE INTO SATISFACTORY SOIL, ARE OF PROPER DIMENSIONS AND ARE CLEAN AND FREE OF LOOSE SOIL."
+    },
+    {
+      "case_id": "struct_04_slab_note",
+      "crop_sha256": "2327d66f56db9c56c4877226107dbb613d8c600f90edd3c2851a9996ebd8d899",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "slab_thickness",
+          "value": "4",
+          "unit": "in",
+          "source_quote": "3. SLAB ON GRADE CONSISTS OF 4\" THICK CONCRETE REINFORCED WITH #4 AT 18\" OC EACH WAY ON SLAB MID-DEPTH. SEE LANDSCAPE OR CIVIL DRAWINGS FOR SUB GRADE.",
+          "conditions": [
+            "SLAB ON GRADE"
+          ]
+        },
+        {
+          "kind": "reinforcement_size",
+          "value": "4",
+          "unit": "US_bar_number",
+          "source_quote": "3. SLAB ON GRADE CONSISTS OF 4\" THICK CONCRETE REINFORCED WITH #4 AT 18\" OC EACH WAY ON SLAB MID-DEPTH. SEE LANDSCAPE OR CIVIL DRAWINGS FOR SUB GRADE.",
+          "conditions": [
+            "SLAB ON GRADE",
+            "EACH WAY ON SLAB MID-DEPTH"
+          ]
+        },
+        {
+          "kind": "reinforcement_spacing",
+          "value": "18",
+          "unit": "in",
+          "source_quote": "3. SLAB ON GRADE CONSISTS OF 4\" THICK CONCRETE REINFORCED WITH #4 AT 18\" OC EACH WAY ON SLAB MID-DEPTH. SEE LANDSCAPE OR CIVIL DRAWINGS FOR SUB GRADE.",
+          "conditions": [
+            "SLAB ON GRADE",
+            "EACH WAY ON SLAB MID-DEPTH"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": false,
+      "notes": "4-inch slab, #4 bars, 18-inch spacing are three different facts. Diagrammed elevation notation omitted from transcript, so no full transcript score.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "SHADE STRUCTURE FOUNDATION PLAN NOTES: 1. REFER TO SHEET S-101 AND S-102 FOR GENERAL NOTES AND TYPICAL DETAILS. 2. REFERENCE FINISH GROUND FLOOR EL=+0'-0\", SEE LANDSCAPE OR CIVIL DRAWINGS FOR DATUM. 3. SLAB ON GRADE CONSISTS OF 4\" THICK CONCRETE REINFORCED WITH #4 AT 18\" OC EACH WAY ON SLAB MID-DEPTH. SEE LANDSCAPE OR CIVIL DRAWINGS FOR SUB GRADE. 4. FINISH TOC SLAB ON GRADE ELEVATION = REFERENCE FINISH FLOOR ELEVATION. 5. INDICATES TOP OF FOOTING (TOF) ELEVATION FROM REFERENCE FINISH FLOOR. 6. INDICATES TOP OF CONCRETE SLAB (TOC) FROM REFERENCE FINISH FLOOR."
+    },
+    {
+      "case_id": "struct_05_fill_density",
+      "crop_sha256": "ab24906672526120f57222696d6432b0f017cefdc84a41336cc9badecfba9e72",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "compaction",
+          "value": "90",
+          "unit": "%",
+          "source_quote": "17. ALL FILL MATERIAL SHALL BE COMPACTED TO 90 PERCENT OF MAXIMUM DENSITY AS DETERMINED BY ASTM 1557, MODIFIED PROCTOR, IN LIFTS AS RECOMMENDED IN THE GEOTECHNICAL ENGINEER'S REPORT, NOT TO EXCEED 8 INCHES IN DEPTH.",
+          "conditions": [
+            "ALL FILL MATERIAL",
+            "MAXIMUM DENSITY",
+            "ASTM 1557, MODIFIED PROCTOR",
+            "NOT TO EXCEED 8 INCHES IN DEPTH"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": true,
+      "notes": "Source prints ASTM 1557, not ASTM D1557; preserve literal wording. Do not silently rename maximum density as relative compaction.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "17. ALL FILL MATERIAL SHALL BE COMPACTED TO 90 PERCENT OF MAXIMUM DENSITY AS DETERMINED BY ASTM 1557, MODIFIED PROCTOR, IN LIFTS AS RECOMMENDED IN THE GEOTECHNICAL ENGINEER'S REPORT, NOT TO EXCEED 8 INCHES IN DEPTH. THE CONTRACTOR SHALL OBTAIN AND PAY FOR ALL SOIL COMPACTION TESTS. SOILS COMPACTION TEST LOCATIONS WILL BE DETERMINED BY THE SOILS ENGINEER AND THE DEPARTMENT OF RECREATION AND PARKS. 18. ROCK(S) OR SIMILAR MATERIAL(S) GREATER THAN 8 INCHES IN DIAMETER SHALL NOT BE PLACED IN THE FILL UNLESS APPROVED BY THE GEOTECHNICAL ENGINEER."
+    },
+    {
+      "case_id": "struct_06_trench_density",
+      "crop_sha256": "f7f8775443af6ff67dd02ae479f10188636ba71a36c64124464aa9a2cc8fa0bf",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "compaction",
+          "value": "90",
+          "unit": "%",
+          "source_quote": "23. TRENCH BACKFILL FOR ALL STORM DRAINS CONSTRUCTED IN DRAINAGE EASEMENTS SHALL BE MECHANICALLY COMPACTED TO A RELATIVE DENSITY OF 90%.",
+          "conditions": [
+            "TRENCH BACKFILL",
+            "STORM DRAINS CONSTRUCTED IN DRAINAGE EASEMENTS",
+            "RELATIVE DENSITY"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": false,
+      "notes": "Relative density is the literal source basis; it is not assumed equivalent to maximum dry density/relative compaction. Top line is clipped.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "ANY MATERIAL IS INADVERTENTLY INTRODUCED, THEN IT WILL BE REMOVED IMMEDIATELY. 23. TRENCH BACKFILL FOR ALL STORM DRAINS CONSTRUCTED IN DRAINAGE EASEMENTS SHALL BE MECHANICALLY COMPACTED TO A RELATIVE DENSITY OF 90%. LAY DOWN AREA:"
+    },
+    {
+      "case_id": "struct_07_grading_context",
+      "crop_sha256": "d8de92c19b7977f1ca1fdba657568f363975139b47ed282680a9ad2e40fbbd4b",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [],
+      "expected_outcome": "UNRESOLVED",
+      "full_crop_transcript": true,
+      "notes": "Administrative responsibility note contains no numeric compaction or footing embedment fact.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "13. TRANSFER OF RESPONSIBILITY: IF THE CIVIL ENGINEER, THE GEOTECHNICAL ENGINEER, OR THE ENGINEERING GEOLOGIST OF RECORD IS CHANGED DURING GRADING, ALL GRADING ACTIVITIES SHALL STOP UNTIL THE REPLACEMENT AGREES IN WRITING TO ACCEPT RESPONSIBILITY WITHIN THE AREA OF TECHNICAL COMPETENCE FOR APPROVAL UPON COMPLETION OF WORK. THE PERMITTEE SHALL BE RESPONSIBLE TO NOTIFY THE CITY ENGINEER IN WRITING OF SUCH CHANGE PRIOR TO RECOMMENCING ANY GRADING."
+    },
+    {
+      "case_id": "struct_08_erosion_not_foundation",
+      "crop_sha256": "d995d39ab80e7efa00b77ccd44967ae098a17f33333c0aaef7af0a97b0fa3f83",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [],
+      "expected_outcome": "UNRESOLVED",
+      "full_crop_transcript": true,
+      "notes": "Erosion controls and wildlife/trash requirements are not compaction or embedment facts.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "EROSION CONTROL NOTES: 1. SEE ENVIRONMENTAL PROTECTION NOTES, SHEETS L-4.00 TO L-4.03. 2. ALL PLANT MATERIAL (E.G., STRAW, MULCH, SEEDS, ETC.) USED FOR EROSION CONTROL AND/OR ROAD MAINTENANCE MUST BE CERTIFIED WEED-FREE. ONLY WEED-FREE RICE STRAW OR RICE MULCH SHALL BE ALLOWED. 3. ALL EROSION CONTROL MATERIAL MUST BE BIODEGRADABLE. WATTLES WRAPPED IN PHOTODEGRADABLE PLASTIC ARE NOT ACCEPTABLE. 4. TRASH AND FOOD SHALL BE STORED IN CLOSED CONTAINERS AND REMOVED DAILY TO REDUCE ATTRACTIVENESS TO OPPORTUNISTIC PREDATORS SUCH AS COYOTES, DOMESTIC AND FERAL DOGS, CATS, OPOSSUMS, SKUNKS, AND RACCOONS. LITTERING OF TRASH AND FOOD WASTE IS PROHIBITED."
+    },
+    {
+      "case_id": "struct_09_soil_bearing_table",
+      "crop_sha256": "994a421fd38408e7c112b98c309a3ed3f0714488b2e704c55896af5216189274",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [
+        {
+          "kind": "bearing_pressure",
+          "value": "3000",
+          "unit": "psf",
+          "source_quote": "ALLOW SOIL BEARING PRESSURES (PSF) *\nFOOTING | BASIC ALLOW (PSF) | MIN DEPT (IN) | MIN WIDTH (IN) | INCREASE PER ADDITIONAL FT DEPTH - WIDTH | MAXIMUM ALLOW (PSF)\nFOOTING | 3,000 | 12 | 12 | 1000 - 750 | 5,000",
+          "conditions": [
+            "BASIC ALLOW (PSF)",
+            "FOOTING"
+          ]
+        },
+        {
+          "kind": "bearing_pressure",
+          "value": "5000",
+          "unit": "psf",
+          "source_quote": "ALLOW SOIL BEARING PRESSURES (PSF) *\nFOOTING | BASIC ALLOW (PSF) | MIN DEPT (IN) | MIN WIDTH (IN) | INCREASE PER ADDITIONAL FT DEPTH - WIDTH | MAXIMUM ALLOW (PSF)\nFOOTING | 3,000 | 12 | 12 | 1000 - 750 | 5,000",
+          "conditions": [
+            "MAXIMUM ALLOW (PSF)",
+            "INCREASE PER ADDITIONAL FT DEPTH - WIDTH"
+          ]
+        },
+        {
+          "kind": "footing_embedment",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "ALLOW SOIL BEARING PRESSURES (PSF) *\nFOOTING | BASIC ALLOW (PSF) | MIN DEPT (IN) | MIN WIDTH (IN) | INCREASE PER ADDITIONAL FT DEPTH - WIDTH | MAXIMUM ALLOW (PSF)\nFOOTING | 3,000 | 12 | 12 | 1000 - 750 | 5,000",
+          "conditions": [
+            "MIN DEPT (IN)"
+          ]
+        },
+        {
+          "kind": "footing_width",
+          "value": "12",
+          "unit": "in",
+          "source_quote": "ALLOW SOIL BEARING PRESSURES (PSF) *\nFOOTING | BASIC ALLOW (PSF) | MIN DEPT (IN) | MIN WIDTH (IN) | INCREASE PER ADDITIONAL FT DEPTH - WIDTH | MAXIMUM ALLOW (PSF)\nFOOTING | 3,000 | 12 | 12 | 1000 - 750 | 5,000",
+          "conditions": [
+            "MIN WIDTH (IN)"
+          ]
+        }
+      ],
+      "expected_outcome": "FOUND",
+      "full_crop_transcript": false,
+      "notes": "Manual table-cell transcript; source typo DEPT retained. Visually confirmed maximum is 5,000, not 6,000. Base and maximum are separate conditional facts. Adapter does not exercise structured table inference.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "ALLOW SOIL BEARING PRESSURES (PSF) *\nFOOTING | BASIC ALLOW (PSF) | MIN DEPT (IN) | MIN WIDTH (IN) | INCREASE PER ADDITIONAL FT DEPTH - WIDTH | MAXIMUM ALLOW (PSF)\nFOOTING | 3,000 | 12 | 12 | 1000 - 750 | 5,000\n* ONE THIRD INCREASE OF ALLOWABLE SOIL PRESSURE IS ALLOWED FOR LOAD COMBINATIONS INCLUDING WIND OR SEISMIC LOADS."
+    },
+    {
+      "case_id": "struct_10_rebar_table",
+      "crop_sha256": "1e7a9dd6c1d1de6e901a60542632967f29d5cd9057df54642378035fa50771b1",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [],
+      "expected_outcome": "UNRESOLVED",
+      "full_crop_transcript": false,
+      "notes": "Alternative strength columns and bar-size rows in a generic splice/development schedule do not specify which strength/bar is selected for this project element. Their existence can be indexed as schedule alternatives, but not promoted to unqualified design evidence. No full transcript score for partial neighboring drawing.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "MIN BAR SPLICE AND DEVELOPMENT LENGTHS (IN INCHES)\nGRADE 60 BAR | CONCRETE STRENGTH 3.0 KSI | 4.0 KSI | 5.0 KSI | MASONRY (48dia) | (72dia)\n#3 | 25 | 21 | 19 | 18 | 27\n#4 | 33 | 29 | 26 | 24 | 36\n#5 | 41 | 36 | 32 | 30 | 45\n#6 | 50 | 43 | 38 | 36 | 54\n#7 | 72 | 62 | 56 | 42 | 63\n#8 | 82 | 71 | 64 | 48 | 72\n#9 | 92 | 80 | 72 | 54 | 81\n#10 | 104 | 90 | 81 | --- | ---\n#11 | 116 | 100 | 90 | --- | ---\n#14 | 139 | 120 | 108 | --- | ---\n#18 | 185 | 160 | 144 | --- | ---"
+    },
+    {
+      "case_id": "struct_11_footing_detail",
+      "crop_sha256": "49d6c637c18457bc492dfd5c99b9860a98cacde995e2d2b84f1025d65336f297",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [],
+      "expected_outcome": "UNRESOLVED",
+      "full_crop_transcript": false,
+      "notes": "Width and top-of-footing elevation refer to SEE PLAN. No literal numeric footing width/embedment is present in this crop. Joint thickness and bar spacing are different kinds. Partial upper-right text omitted; do not infer dimensions from drawn scale.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "1/2\" PREMOLDED JOINT CONC PAVING, SEE CIVIL SEE PLAN TOF STD HOOK (TYP) #4 AT 10\" OC T&B SEE PLAN"
+    },
+    {
+      "case_id": "struct_12_slab_callout",
+      "crop_sha256": "11186329e5731606831a9d10b0138a13e0c5844bcdaa5109e34e249bb12f7d61",
+      "exhaustive_included_kinds": true,
+      "expected_claims": [],
+      "expected_outcome": "UNRESOLVED",
+      "full_crop_transcript": false,
+      "notes": "Selection rationale incorrectly anticipated a slab callout; rendered crop actually contains W6X12 framing label and linework, with clipped OC text at the top-left. It contains no complete slab-thickness statement or slab-note reference. This tests a negative mixed-content crop, NOT cross-reference resolution; replace only in a separately versioned future benchmark.",
+      "review_status": "SOURCE_CHECKED",
+      "reviewer": "Codex agent visual source review; not independent professional review",
+      "source_transcript": "W6X12"
+    }
+  ],
+  "manifest_sha256": "52987b5f71de8af61ea556f3a8263496ea164abf2f71dfab653b8bf3623d7aad",
+  "reference_status": "SOURCE_CHECKED_DIAGNOSTIC",
+  "schema_version": 1,
+  "review_method": "Agent visual inspection of all original PDF-rendered crops before inference; not independent engineering review, not blind testing.",
+  "normalization_policy": "Exact literal numbers; inch/foot conversion only when explicit. Preserve table row/column associations in manual transcripts. No governing-report choice, implied seismic units, or cross-crop reference resolution."
+}

@@ -1,6 +1,6 @@
 # Oaks: 20 real-source diagnostic crops
 
-This directory versions the selection, **not extractor-generated answers**.
+This directory versions the selection and source-checked references, **not extractor-generated answers**.
 `selection.json` selects eight geotechnical and twelve structural crops from the
 confirmed Oaks pair. The coordinates are displayed/rotated-page PDF points.
 Selection used original PDF text and source previews, not predictions/confidence.
@@ -14,10 +14,26 @@ and eight structural OCR cases. A forced OCR/native control is not falsely label
 as an image-only source. No source images or table values are invented.
 
 On 9 October, all 20 crops were prepared at 300 DPI under
-`outputs/benchmarks/oaks_crops_v1/`. References remain **UNREVIEWED**. No accuracy or
-real OCR performance was measured by preparation. Before freezing, inspect each crop
-to confirm complete passage/table headers, context and scope; draft boxes may need
-revision. Revision requires a new prepared benchmark, not changing frozen images.
+`outputs/benchmarks/oaks_crops_v1/`, visually source-checked by the development agent,
+and frozen **before inference**. The versioned answers are in
+[`source_checked_references.json`](source_checked_references.json): 22 literal facts
+across 14 positive crops and six scoped unresolved cases. This is not independent
+professional review. Preparation alone did not measure accuracy.
+
+Review found that `struct_12_slab_callout` actually contains a W6X12 framing label,
+not the slab callout anticipated by its selection rationale. Its reference records
+that discrepancy: it is a negative mixed-content case, **not** a callout-resolution
+test. Partial context and unprinted seismic units are explicitly documented.
+Revision requires a new prepared benchmark, not changing frozen images or answers.
+
+The first run completed **20/20 cases in 726.32 seconds**, with no timeouts/backend
+failures: **5/22 facts recovered**, all **six scoped negative cases** unresolved,
+and two duplicate site-class outputs. See
+[`run_001_report.json`](run_001_report.json) and the
+[findings/limitations report](../../../docs/instructions/oaks_crop_diagnostic_2026_10_09.md).
+The raw adapter skips production deduplication, continuations and structured tables;
+its percentages are not production accuracy. The findings report also documents
+two minor manual-transcript errors discovered after freezing; v1 is unchanged.
 
 ## Prepare
 
@@ -68,13 +84,15 @@ before making public accuracy claims. Existing extractor outputs are never refer
 ```bash
 projenv/bin/python -m src.evaluation.crop_benchmark freeze \
   --benchmark outputs/benchmarks/oaks_crops_v1 \
-  --references outputs/benchmarks/oaks_crops_v1/reference_template.json
+  --references benchmarks/diagnostic_crops/oaks_v1/source_checked_references.json
 ```
 
 This refuses unchecked/missing cases, fabricated quotes/conditions, changed images,
 and overwrites. It creates immutable-by-policy, hash-bound `references.json` and
 `freeze.json`. Do not alter reference answers after observing predictions; version
 the benchmark and disclose the change instead.
+The local v1 is already frozen; do not repeat freeze on that directory. For a new
+preparation, review its own template and hashes rather than reusing these bindings.
 
 ## Run with practical limits
 

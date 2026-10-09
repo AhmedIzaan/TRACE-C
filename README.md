@@ -39,13 +39,24 @@ this is **not** a measured full-run speed-up. The revised suite has 265/269 pass
 tests, with the same four pre-existing failures. Old code-bound OCR checkpoints
 cannot be resumed under this change; retain them and use a fresh output directory.
 The new [20-crop Oaks diagnostic benchmark](benchmarks/diagnostic_crops/oaks_v1/README.md)
-is prepared under `outputs/benchmarks/oaks_crops_v1/`. Its answers remain **UNREVIEWED**:
-no new accuracy measurement has been made. `src.evaluation.crop_benchmark` provides
+is prepared under `outputs/benchmarks/oaks_crops_v1/`. All 20 crops have now been
+visually source-checked by the development agent, with 22 expected facts and six
+scoped unresolved cases. References were frozen before inference; this is not an
+independent professional review or a blind test. `src.evaluation.crop_benchmark` provides
 source-only preparation, reference checking/freezing, timed local extraction,
 integrity-bound resume and scoped accuracy/runtime reports. It never generates
 reference answers from predictions or claims that supplied crops test localization.
 The bounded runner is currently POSIX-only; table crops do not imply structured-table
 model inference. See its guide before running, including CPU/model-loading costs.
+The [first completed crop diagnostic](docs/instructions/oaks_crop_diagnostic_2026_10_09.md)
+finished 20/20 cases in 726.32 seconds without timeouts/backend failures, recovering
+5/22 expected facts and correctly leaving all six scoped negative cases unresolved.
+The raw adapter also emitted two duplicate site-class facts. Its 22.73% recall and
+71.43% precision are **not production accuracy**: full Module 9 deduplication,
+continuation candidates and structured tables were not exercised. Six table facts
+are missed under the adapter's deliberate review-only policy. The report documents
+source-reference QA limitations and remaining structural wording/notation gaps;
+no extraction-engine fix was made during this benchmark.
 The [outputs cleanup record](docs/instructions/output_cleanup_2026_10_09.md)
 lists 16 older runs moved to `.cache/output_archive_2026_10_09/` and three empty
 directories removed. Model caches, current final results and checkpoints remain.
@@ -58,12 +69,14 @@ projenv/bin/python -m src.evaluation.crop_benchmark prepare \
   --output outputs/benchmarks/oaks_crops_v2
 ```
 
-After checking all source answers, freeze the edited template and run with caps:
+For a fresh benchmark, check all source answers before freezing. Local v1 is already
+frozen using the versioned source references below; do not repeat its freeze command.
+Run a fresh output directory, or use `--resume` only with the existing bound run:
 
 ```bash
 projenv/bin/python -m src.evaluation.crop_benchmark freeze \
   --benchmark outputs/benchmarks/oaks_crops_v1 \
-  --references outputs/benchmarks/oaks_crops_v1/reference_template.json
+  --references benchmarks/diagnostic_crops/oaks_v1/source_checked_references.json
 
 projenv/bin/python -m src.evaluation.crop_benchmark run \
   --benchmark outputs/benchmarks/oaks_crops_v1 \
