@@ -76,7 +76,7 @@ def _bundle(spec, binding, manifest, traces, coverage):
                 'Unknown durations remain null; no new recognition inference']}
 
 
-def prepare_run(input_dir, *, workspace, allow_holdout=False):
+def prepare_run(input_dir, *, workspace, allow_holdout=False, include_context=True):
     input_dir, workspace = Path(input_dir).resolve(), Path(workspace).resolve()
     spec = {'mode': 'STRUCTURAL_RUN', 'input_directory': str(input_dir),
             'workspace': str(workspace), 'allow_holdout': allow_holdout}
@@ -144,6 +144,21 @@ def prepare_run(input_dir, *, workspace, allow_holdout=False):
             if name.endswith('-outcome.json'):
                 routing.append(payload)
         add_routing_diagnostics(manifest,traces,coverage,routing,list(token_map.values()) if not missing else [])
+    if include_context and (input_dir/'context').exists():
+        from .run_context import FILES as CONTEXT_FILES, validate_context
+        absent = []
+        for name in CONTEXT_FILES:
+            if binding.add(input_dir/'context'/name) is None:
+                absent.append('context/'+name)
+        if absent:
+            coverage['missing_artifacts'] = sorted(set(coverage['missing_artifacts']+absent))
+            traces.extend(_missing_trace(name) for name in absent)
+            coverage['context_assembly'] = {'status':'INCOMPLETE', 'engineering_verified':False}
+        else:
+            context = validate_context(input_dir/'context')
+            coverage['context_assembly'] = {'status':context['context_status'],
+                'run_id':context['run_id'], 'engineering_verified':False,
+                'confirmed_evidence_added':0}
     return _bundle(spec, binding, manifest, traces, coverage)
 
 

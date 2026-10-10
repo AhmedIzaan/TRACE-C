@@ -18,12 +18,25 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
-**Durable structural OCR tiles (Phase 2A):** the implementation branch adds atomic,
+**Engineering context (Phase 2C):** the structural-only `--context-assembly` option
+adds deterministic, source-cited note, table, quantity, unit and scoped footnote
+relationships under `context/`. It remains disabled by default and independent of
+confirmed evidence. Missing or ambiguous links stay unresolved; unsafe readings
+stay REVIEW. Offline export, strict revalidation and page checkpoints require the
+original source inputs. See the [Phase 2C report](docs/refactor/PHASE_2C_REPORT.md)
+and [structural guide](docs/instructions/structural_only_extraction.md). Local
+implementation is awaiting owner review/PR merge. Phase 3 has not begun.
+
+**Region routing (Phase 2B):** merged through PR #3; `--region-routing` remains
+an explicit opt-in with bounded native/raster/vector profiling and existing OCR
+readers. Unknown content and incomplete processing remain visible. See the
+[Phase 2B report](docs/refactor/PHASE_2B_REPORT.md).
+
+**Durable structural OCR tiles (Phase 2A):** the implementation adds atomic,
 integrity-bound tile and seam-reread checkpoints. Interrupted structural-only pages
 resume compatible completed inference without changing OCR or evidence decisions.
 See the [Phase 2A report](docs/refactor/PHASE_2A_REPORT.md) for tests, controlled
-measurements and limitations. Review and PR merge remain pending; Phase 2B and 2C
-have not started.
+measurements and limitations. Phase 2A was merged through PR #2.
 
 **Structural diagnostics (Phase 1):** standalone structural runs now add independent,
 source-bound region manifests, failure traces and coverage summaries. Recognition,

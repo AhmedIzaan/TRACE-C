@@ -1,17 +1,28 @@
 # TRACE-C OCR Engine Development Plan
 
+> Phase 2C (10 October 2026): source-grounded context assembly is implemented as
+> independent opt-in structural sidecars, with strict provenance/review guards,
+> unresolved associations and offline source reconstruction. It does not generate
+> additional evidence candidates or confirmed claims. Local validation and
+> limitations: [Phase 2C report](../refactor/PHASE_2C_REPORT.md). Owner review,
+> push and PR merge remain pending. Phase 3/cloud providers remain unstarted.
+>
+> Phase 2B region routing was merged through PR #3. Its profiling/topology outputs
+> remain independent of engineering completeness and context acceptance.
+> See [Phase 2B report](../refactor/PHASE_2B_REPORT.md).
+
 > Phase 2A (10 October 2026): durable tile and seam-reread persistence extends
 > the existing checkpoint store for structural-only large-sheet OCR. Controlled
 > interrupt/resume and compatibility tests are documented in
-> `../refactor/PHASE_2A_REPORT.md`; PR review and merge remain pending. Region
-> routing (2B), context assembly (2C) and cloud providers have not been implemented.
+> `../refactor/PHASE_2A_REPORT.md`; merged through PR #2. No cloud provider has
+> been implemented.
 
 > Structural-only Phase 1 (10 October 2026): independent post-extraction diagnostic
 > sidecars and offline saved-observation replay are implemented. Existing OCR,
 > confidence and evidence decisions remain unchanged; this adds explanations and
 > coverage reporting, not recovery. See `structural_only_extraction.md` and
 > `../refactor/PHASE_1_REPORT.md`. Durable tile persistence is now implemented in Phase 2A;
-> adaptive routing and semantic assembly still require separate owner approval.
+> routing and context assembly remain opt-in; later phases require owner approval.
 
 > Current update — 9 October 2026: the ordered benchmark hardening pass is
 > implemented (local commit `f6f2c56`, 307 passing controlled tests). Oaks is now
