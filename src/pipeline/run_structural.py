@@ -14,7 +14,7 @@ from ..evidence.extract_evidence import extract_run
 def run_structural(pdf, output, *, project_id, workspace=None, pages=(), dpi=300,
                    secondary='doctr', table_backend='ruled', allow_holdout=False,
                    cache=None, resume_from=None, max_pixels=160_000_000,
-                   max_crop_pixels=16_000_000):
+                   max_crop_pixels=16_000_000, routing=None):
     workspace = (workspace or Path.cwd()).resolve()
     pdf, output = Path(pdf).resolve(), Path(output).resolve()
     if output == pdf or output in pdf.parents:
@@ -26,7 +26,7 @@ def run_structural(pdf, output, *, project_id, workspace=None, pages=(), dpi=300
         selected_pages=tuple(f'structural:{p}' for p in pages), secondary=secondary,
         enable_tables=table_backend!='none', table_backend='ruled' if table_backend=='none' else table_backend,
         geotechnical_guided=False, allow_holdout=allow_holdout, max_crop_pixels=max_crop_pixels,
-        paddle_cache=str(workspace/'outputs/paddlex_cache'), doctr_cache=str(workspace/'outputs/doctr_cache'))
+        paddle_cache=str(workspace/'outputs/paddlex_cache'), doctr_cache=str(workspace/'outputs/doctr_cache'),routing=routing)
     ocr = run_pair_ocr(report,output,workspace=workspace,config=config,
         cache_root=Path(cache).resolve() if cache else workspace/'outputs/ocr_engine_cache',
         progress=True,resume_from=Path(resume_from) if resume_from else None)
@@ -66,12 +66,28 @@ def main(argv=None):
     parser.add_argument('--resume-from',type=Path)
     parser.add_argument('--max-pixels',type=int,default=160_000_000)
     parser.add_argument('--max-crop-pixels',type=int,default=16_000_000)
+    parser.add_argument('--region-routing',action='store_true',help='Opt in to bounded structural region routing; legacy remains default')
+    parser.add_argument('--routing-max-regions',type=int,default=32)
+    parser.add_argument('--routing-max-render-pixels',type=int,default=16_000_000)
+    parser.add_argument('--routing-max-crop-pixels',type=int,default=4_194_304)
+    parser.add_argument('--routing-max-total-pixels',type=int,default=32_000_000)
+    parser.add_argument('--routing-max-seconds',type=float,default=900)
+    parser.add_argument('--routing-region-seconds',type=float,default=180)
+    parser.add_argument('--routing-max-memory-mb',type=int,default=4096)
+    parser.add_argument('--routing-context-padding',type=float,default=18)
+    parser.add_argument('--routing-no-fallback',action='store_true')
     args = parser.parse_args(argv)
     try:
+        from ..structural.router import RoutingPolicy
+        routing=RoutingPolicy(max_regions=args.routing_max_regions,max_render_pixels=args.routing_max_render_pixels,
+            max_crop_pixels=args.routing_max_crop_pixels,max_total_pixels=args.routing_max_total_pixels,
+            max_seconds=args.routing_max_seconds,region_seconds=args.routing_region_seconds,
+            max_memory_mb=args.routing_max_memory_mb,context_padding_points=args.routing_context_padding,
+            full_page_fallback=not args.routing_no_fallback) if args.region_routing else None
         result = run_structural(args.structural,args.output,project_id=args.project_id,workspace=args.workspace,
             pages=args.page,dpi=args.dpi,secondary=args.secondary,table_backend=args.table_backend,
             allow_holdout=args.allow_holdout,cache=args.cache,resume_from=args.resume_from,
-            max_pixels=args.max_pixels,max_crop_pixels=args.max_crop_pixels)
+            max_pixels=args.max_pixels,max_crop_pixels=args.max_crop_pixels,routing=routing)
     except (OSError,ValueError,KeyError) as error:
         parser.exit(1,f'Structural extraction failed: {error}\n')
     print(json.dumps(result,indent=2,sort_keys=True))

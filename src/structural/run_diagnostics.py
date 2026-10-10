@@ -126,6 +126,24 @@ def prepare_run(input_dir, *, workspace, allow_holdout=False):
             missing.append('ocr_stages/secondary/ocr_comparisons.jsonl')
         manifest, traces, coverage = build_diagnostics(pages, list(token_map.values()), candidates,
             records, proposals, comparisons, unavailable=missing)
+    if summary['settings'].get('routing') is not None:
+        from .diagnostics import add_routing_diagnostics
+        from .processing import read_artifact
+        routing = []
+        expected = {f'ocr_stages/routing/page-{int(p["page"])}-outcome.json' for p in pages}
+        saved = summary.get('routing_artifacts',{})
+        for name in sorted(expected | set(saved)):
+            digest = binding.add(input_dir / name)
+            if digest is None:
+                coverage['missing_artifacts'] = sorted(set(coverage['missing_artifacts']+[name]))
+                traces.append(_missing_trace(name))
+                continue
+            if name not in saved or digest != saved[name]:
+                raise ValueError('Routing artifact missing authoritative hash or corrupted')
+            payload = read_artifact(input_dir / name)
+            if name.endswith('-outcome.json'):
+                routing.append(payload)
+        add_routing_diagnostics(manifest,traces,coverage,routing,list(token_map.values()) if not missing else [])
     return _bundle(spec, binding, manifest, traces, coverage)
 
 
