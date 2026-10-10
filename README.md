@@ -18,11 +18,19 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
-**Latest coding pass: structural-only workflow, untested by user request.** See
+**Latest validation: structural-only safeguards pass; positive OCR recovery still fails.** See
 [independent structural extraction](docs/instructions/structural_only_extraction.md)
-for the new command, output layers and later validation steps. Geotechnical guidance
-is now opt-in. No tests or inference were run for this pass; previous results below
-do not validate these new changes.
+for the command and output layers, and the
+[10 October structural-only validation](docs/instructions/structural_only_validation_2026_10_10.md)
+for measured results. All **326 existing tests plus 7 new structural-only safeguards**
+pass. All **12 selected Oaks structural crops** complete in **14 minutes 39 seconds**:
+**6/6 native facts**, **0/6 OCR facts**, zero scoped false positives, **50% selected-fact
+recall**. Both 90% notes appear as unverified proposals; bearing-table numbers remain
+uninterpreted review readings. Proposals are not confirmed evidence. A real page-20
+attempt was stopped after about 11 minutes while entering tile 4/24; no complete
+page/evidence exports were produced. Concurrent CPU runs make this timing unsuitable
+as an uncontended performance benchmark. Full-sheet/full-project OCR remains unverified.
+Geotechnical guidance is opt-in; San Gabriel and reserved `test_data` were not tested.
 
 **Previous reliability pass: benchmark-tested; OCR recovery remains insufficient.** The
 [six-part reliability changes](docs/instructions/ocr_reliability_coding_pass.md)

@@ -1,8 +1,10 @@
 # Independent structural evidence extraction
 
-Coding pass: 10 October 2026. **Untested at the user's request:** no tests, CLI
-execution, inference or benchmark evaluation were run for these changes. Earlier
-326-test/20-crop results apply to the previous code.
+Coding pass: 10 October 2026, initially untested at the user's request. Subsequent
+authorized [structural-only validation](structural_only_validation_2026_10_10.md)
+passes 326 existing tests and 7 new safeguards. All 12 structural crops complete,
+but recover 6/6 native facts and 0/6 OCR facts. The real page-20 attempt remains
+incomplete; neither full-sheet OCR nor full-project performance is validated.
 
 ## Workflow
 
@@ -17,7 +19,7 @@ CLI. Paired users may explicitly opt into `--ocr-geotechnical-guided` later.
 The old `--ocr-full-structural` flag remains an explicit alias for the default.
 Changing this setting invalidates older bound checkpoints; use fresh outputs.
 
-## Run later: one structural note page first
+## Run: one structural note page first
 
 From the repository root, after installing the existing optional OCR dependencies:
 
@@ -30,7 +32,8 @@ projenv/bin/python -m src.pipeline.run_structural \
   --output outputs/oaks_structural_page20
 ```
 
-This command is supplied for the user's later execution; it was not run. The Oaks
+The example output above was not used; validation used a fresh dated output and
+stopped the sheet attempt before completion. See the linked report. The Oaks
 flag acknowledges its protected historical corpus entry and exposed regression use.
 `--page` is 1-based and repeatable. It forces OCR of those pages and limits expensive
 OCR to them. Other readable native pages are still extracted; omitted OCR-required
@@ -78,7 +81,7 @@ structural input and `input_scope: STRUCTURAL_ONLY`. Loaders validate this disti
 schema rather than loosening the two-report schema. Evidence validation can rebuild
 proposals from authoritative inputs and check that the confirmed subset is exact.
 
-## Later validation
+## Validation and remaining gates
 
 After the coding pass, run the regression suite, a page-20 structural check, then:
 
@@ -89,6 +92,7 @@ projenv/bin/python -m src.evidence.validate_evidence \
 
 Check source crops against both proposals and confirmed evidence, then expand to
 the structural benchmark and complete sheets. No recognition-accuracy improvement
-is claimed from adding the standalone workflow or exposing proposals. The prior
-0/9 OCR benchmark result remains the last measured result. Reserved `test_data`
+is claimed from adding the standalone workflow or exposing proposals. The latest
+structural-only crop run still recovers 0/6 OCR facts; the prior mixed benchmark
+recovered 0/9 OCR facts. Reserved `test_data`
 remains untouched for a separately authorized blind evaluation.
