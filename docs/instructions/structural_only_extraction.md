@@ -197,3 +197,73 @@ single writer per destination. They do not cover concurrent runs, whole-document
 streaming, GPU determinism or real production runtime savings. Region routing and
 context assembly remain separately approval-gated. See the
 [Phase 2A report](../refactor/PHASE_2A_REPORT.md).
+
+## Source-grounded context (Phase 2C, explicit opt-in)
+
+Append `--context-assembly` to a structural-only command to write independent
+artifacts under `<output>/context/`. Region routing is optional and retains its
+existing `--region-routing` behavior. Neither mode changes evidence acceptance.
+
+```bash
+projenv/bin/python -m src.pipeline.run_structural \
+  --structural /path/to/authorized.pdf --project-id my_project \
+  --output outputs/my_project_context --context-assembly
+```
+
+The existing raw/proposed/confirmed layers and v1 summaries remain separate. The
+context hook runs after canonical extraction, then diagnostics include the new
+artifact bindings. An opted-in context error stops with canonical outputs preserved;
+absence of a context summary is incomplete context work, not successful assembly.
+
+| Independent artifact | Meaning |
+|---|---|
+| `structural_context.jsonl` | Typed context objects/relationships, original citations, stable IDs, exact source text, separate normalized values and explicit unresolved/competing/REVIEW states |
+| `structural_context_diagnostics.json` | Page processing status, represented/unrepresented observations, missing native line boundaries, relationship counts and unresolved causes |
+| `structural_context_summary.json` | Original source/input/layout/rules/config/model provenance bindings and output hashes; written last |
+| `checkpoints/` | Existing durable checkpoint envelopes for context pages/progress; never confirmed evidence |
+
+`SUPPORTED` applies to a contextual link under disclosed source/layout criteria.
+It never means FOUND, comparison-ready, engineering approval or complete drawing
+understanding. Negations, exceptions, conditions and line boundaries are preserved.
+Missing units/headers/footnotes and unsupported cross-region joins are not guessed.
+Native line recovery requires an exact unchanged source block. Native schedules
+without source-bound cell assignments remain unassembled text; geometry-only
+Phase 2B probes do not automatically become header/value associations.
+
+Export offline from an existing completed structural run, without model loading:
+
+```bash
+projenv/bin/python -m src.structural.run_context \
+  --run outputs/my_project_structural --workspace . \
+  --output outputs/my_project_context_sidecar
+
+projenv/bin/python -m src.structural.run_context \
+  --validate outputs/my_project_context_sidecar
+```
+
+Resume an interrupted **context export** with the identical saved source run into
+a fresh non-overlapping destination:
+
+```bash
+projenv/bin/python -m src.structural.run_context \
+  --run outputs/my_project_structural --workspace . \
+  --output outputs/my_project_context_resumed \
+  --resume-from outputs/my_project_context_sidecar
+```
+
+Context reuse validates source files, original tokens/layout/settings, rule/dependency
+code, model provenance, runtime and result integrity. Relationships are reconstructed
+even on resume to reject rehashed forgeries; this is deterministic local computation,
+not repeated OCR inference. A resumed OCR run has a new input bundle/summary and
+receives fresh context assembly. Phase 2A inference checkpoints are unaffected in
+legacy mode; routing code bindings deliberately invalidate older routed checkpoints
+after structural code changes. No integrity check is weakened to permit reuse.
+
+The default-off path preserves existing CLI defaults. Limits are 10,000 source
+tokens per page, 32 lines per note block and 2,000 assigned cells per table. Limit
+exhaustion stops or records incomplete work; it never invents a successful relation.
+Disabled secondary readers permit inspectable REVIEW context; missing comparison
+artifacts for independently checked OCR are rejected. No context result is appended
+to evidence proposals or `confirmed_evidence.jsonl`. No new dependency, cloud
+provider, reserved document processing or Phase 3 work is included. See the
+[Phase 2C report](../refactor/PHASE_2C_REPORT.md) for synthetic-only measurements.
