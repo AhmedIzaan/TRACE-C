@@ -6,6 +6,7 @@ import math
 import pymupdf as fitz
 
 from .tiling import normalize_ocr_text
+from .checkpoints import CheckpointError
 
 
 def reread_seams(tokens, *, image_path, render, context, backend, cache_dir,
@@ -79,6 +80,8 @@ def reread_seams(tokens, *, image_path, render, context, backend, cache_dir,
             if line.bbox_pdf[0] > original_left + 3 or line.bbox_pdf[2] < original_right - 3:
                 raise ValueError('SEAM_REREAD_INCOMPLETE_GEOMETRY')
             repaired = tuple(replace(t, stitching_source_token_ids=identifiers) for t in reread.tokens)
+        except CheckpointError:
+            raise
         except Exception:
             result.extend(replace(t, reading_warnings=tuple(sorted(set(
                 t.reading_warnings + ('UNRESOLVED_TILE_SEAM',)))),

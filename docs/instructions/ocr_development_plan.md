@@ -1,11 +1,17 @@
 # TRACE-C OCR Engine Development Plan
 
+> Phase 2A (10 October 2026): durable tile and seam-reread persistence extends
+> the existing checkpoint store for structural-only large-sheet OCR. Controlled
+> interrupt/resume and compatibility tests are documented in
+> `../refactor/PHASE_2A_REPORT.md`; PR review and merge remain pending. Region
+> routing (2B), context assembly (2C) and cloud providers have not been implemented.
+
 > Structural-only Phase 1 (10 October 2026): independent post-extraction diagnostic
 > sidecars and offline saved-observation replay are implemented. Existing OCR,
 > confidence and evidence decisions remain unchanged; this adds explanations and
 > coverage reporting, not recovery. See `structural_only_extraction.md` and
-> `../refactor/PHASE_1_REPORT.md`. Adaptive routing, tile persistence and semantic
-> assembly changes remain Phase 2 proposals requiring separate owner approval.
+> `../refactor/PHASE_1_REPORT.md`. Durable tile persistence is now implemented in Phase 2A;
+> adaptive routing and semantic assembly still require separate owner approval.
 
 > Current update — 9 October 2026: the ordered benchmark hardening pass is
 > implemented (local commit `f6f2c56`, 307 passing controlled tests). Oaks is now

@@ -33,7 +33,7 @@ from .run_tiled_paddleocr import run_tiled_manifest
 from .selection import NativeTextSignals, OCRSelectionPolicy, decide_ocr
 from .tesseract_backend import TesseractConfig, TesseractRegionBackend
 from .tiling import TileConfig
-from .checkpoints import Checkpoints
+from .checkpoints import Checkpoints, CheckpointError
 
 if TYPE_CHECKING:
     from ..ingestion.document_pair import DocumentPair, StructuralInput
@@ -184,6 +184,10 @@ def run_pair_ocr(
     checkpoints = Checkpoints(stages / "checkpoints/pages", checkpoint_policy,
                               resume=resume_from / "ocr_stages/checkpoints/pages" if resume_from else None,
                               weight_roots=weight_roots)
+    # Durable tiles are enabled only in the structural-only workflow in Phase 2A.
+    tile_checkpoints = Checkpoints(stages / 'checkpoints/tiles', checkpoint_policy,
+        resume=resume_from / 'ocr_stages/checkpoints/tiles' if resume_from else None,
+        weight_roots=(paddle_cache,)) if structural_only else None
     resumed_pages = 0
     restored_provenance = {}
     primary_factory = primary_factory or (lambda: PaddleOCRBackend(config.paddle))
@@ -346,6 +350,7 @@ def run_pair_ocr(
                                 tiled = run_tiled_manifest(manifest, workspace=workspace, tile_cache=cache_root / "tiles",
                                                            backend=backend, tile_config=config.tiles,
                                                            selected_boxes_pdf=selected_boxes,
+                                                           checkpoints=tile_checkpoints,
                                                            progress=(lambda n, total, tile: print(f"  tile {n}/{total}: {tile.tile_id}", flush=True)) if progress else None)[0]
                                 result = tiled.result
                                 _atomic_write(manifest.with_suffix(".tiles.jsonl"), jsonl([
@@ -373,6 +378,8 @@ def run_pair_ocr(
                     row["processing_error"] = f"INTERRUPTED:{type(error).__name__}"
                     checkpoints.save(checkpoint_key, {"row": row, "native": native_records[n0:],
                         "primary": primary_records[p0:], "renders": render_records[r0:], "reviews": reviews[v0:]}, reusable=False)
+                    raise
+                except CheckpointError:
                     raise
                 except Exception as error:
                     row["processing_error"] = f"{type(error).__name__}: {error}"
