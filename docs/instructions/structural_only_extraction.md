@@ -83,6 +83,61 @@ proposals from authoritative inputs and check that the confirmed subset is exact
 
 ## Validation and remaining gates
 
+### Independent diagnostics (Phase 1)
+
+After completing a standalone structural run, the pipeline writes three additive
+files at its root; no existing v1 output/summary schema changes:
+
+| File | Meaning |
+| --- | --- |
+| `structural_region_manifest.jsonl` | Source/page/region polygons, observed methods and attempts, page selection/warnings, processing states, unresolved coverage and citation availability. Includes empty-page fallback and deferred raster regions. |
+| `structural_failure_trace.jsonl` | Primary blocker plus supplemental unresolved prerequisites, source tokens, reading comparisons, proposal/evidence IDs and canonical v1 reasons. Diagnostic checks do not change evidence. |
+| `structural_diagnostics_summary.json` | Independent source/input/code/output hashes, reproducible run ID, coverage counts, missing artifacts and diagnostic status. Written last. |
+
+`PROCESSED` means source outputs exist or the recorded processing completed; review
+readings can still have unresolved prerequisites. No status certifies exhaustive
+engineering extraction. Unknown attempt details/durations stay null. Crop replay
+is labelled `REPLAYED`, with reference-localized crop scope; reference answers never
+enter diagnostic checks. Missing inputs produce `DIAGNOSTICS_UNAVAILABLE` and
+`INCOMPLETE`, rather than invented explanations. Altered sources or saved-result
+bindings are rejected. A diagnostic error leaves v1 extraction outputs intact and
+prints a separate stderr message; do not interpret absent sidecars as validated coverage.
+
+Recheck a completed diagnostic bundle:
+
+```bash
+projenv/bin/python -m src.structural.run_diagnostics \
+  --validate outputs/my_project_structural
+```
+
+Produce diagnostics from an existing structural-only run in a fresh separate
+destination (add `--allow-holdout` only for an authorized protected source):
+
+```bash
+projenv/bin/python -m src.structural.run_diagnostics \
+  --run outputs/my_project_structural \
+  --output outputs/my_project_structural_diagnostics
+```
+
+Replay only the selected structural cases in an existing authorized Oaks crop run,
+without redoing OCR or modifying the saved results:
+
+```bash
+projenv/bin/python -m src.structural.run_diagnostics \
+  --crop-run outputs/benchmarks/oaks_structural_validation_20261010 \
+  --benchmark outputs/benchmarks/oaks_crops_v2 \
+  --allow-exposed-regression \
+  --output outputs/phase1/oaks_structural_diagnostics
+```
+
+Use a fresh diagnostic destination. Validation checks both hashes and reconstructed
+records, so recomputing hashes does not authorize forged source associations.
+Saved reading comparisons are independently reconstructed from bound tokens; crop
+comparisons are reconstructed from saved primary/secondary observations. Neither
+command initializes OCR, adds dependencies, calls a cloud API, processes geotechnical
+cases, or changes comparison behavior. See the [Phase 1 report](../refactor/PHASE_1_REPORT.md)
+for limitations and the six known missed-fact explanations.
+
 After the coding pass, run the regression suite, a page-20 structural check, then:
 
 ```bash

@@ -1,5 +1,12 @@
 # TRACE-C OCR Engine Development Plan
 
+> Structural-only Phase 1 (10 October 2026): independent post-extraction diagnostic
+> sidecars and offline saved-observation replay are implemented. Existing OCR,
+> confidence and evidence decisions remain unchanged; this adds explanations and
+> coverage reporting, not recovery. See `structural_only_extraction.md` and
+> `../refactor/PHASE_1_REPORT.md`. Adaptive routing, tile persistence and semantic
+> assembly changes remain Phase 2 proposals requiring separate owner approval.
+
 > Current update — 9 October 2026: the ordered benchmark hardening pass is
 > implemented (local commit `f6f2c56`, 307 passing controlled tests). Oaks is now
 > exposed and explicitly authorized for regression development, not an unseen
