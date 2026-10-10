@@ -1,6 +1,7 @@
 """Extract structural evidence from one PDF, independently of geotechnical input."""
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from ..ingestion.document_pair import create_structural_input
@@ -38,6 +39,15 @@ def run_structural(pdf, output, *, project_id, workspace=None, pages=(), dpi=300
                   'confirmed':'normalized_evidence/confirmed_evidence.jsonl',
                   'unresolved':'normalized_evidence/evidence_review_queue.jsonl'}}
     _atomic_write(output/'structural_extraction_summary.json',json.dumps(result,indent=2,sort_keys=True)+'\n')
+    # Independent sidecars only: no changes to v1 evidence or summary payloads.
+    from ..structural.run_diagnostics import emit_run
+    try:
+        emit_run(output, workspace=workspace, allow_holdout=allow_holdout)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        # Diagnostic failure must not change the result of an existing v1 run.
+        # Report only the error class here; standalone diagnostics expose details.
+        print(f'Structural diagnostics unavailable ({type(error).__name__}); '
+              'v1 extraction outputs were preserved.', file=sys.stderr)
     return result
 
 
