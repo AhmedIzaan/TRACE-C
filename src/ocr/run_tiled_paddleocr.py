@@ -20,6 +20,7 @@ from .paddle_backend import (
     PaddleOCRConfig,
 )
 from .rendering import sha256_file
+from .checkpoints import Checkpoints, CheckpointError, TileCheckpointSession
 from .run_paddleocr import context_from_render, load_render, model_artifact_hashes
 from .tiling import (
     DeduplicationResult,
@@ -134,6 +135,7 @@ def run_tiled_manifest(
     selected_render_ids: set[str] | None = None,
     progress: Callable[[int, int, TileMetadata], None] | None = None,
     selected_boxes_pdf: list[list[float]] | None = None,
+    checkpoints: Checkpoints | None = None,
 ) -> list[TiledOCRPage]:
     records = [
         json.loads(line)
@@ -154,6 +156,7 @@ def run_tiled_manifest(
 
     pages: list[TiledOCRPage] = []
     for record in sorted(records, key=lambda value: value["render_id"]):
+        session = None
         try:
             image_path, render = load_render(record, workspace)
             context = context_from_render(record, render)
@@ -163,6 +166,14 @@ def run_tiled_manifest(
                 tile_cache / render.render_id / tile_config.config_id,
                 tile_config,
             )
+            if checkpoints is not None:
+                source_path = Path(str(record.get('source_pdf') or render.source_pdf))
+                if not source_path.is_absolute():
+                    source_path = workspace / source_path
+                session = TileCheckpointSession(checkpoints, backend, render=render,
+                    context=context, tiles=tiled.tiles, tile_config=tile_config,
+                    source_path=source_path, image_path=image_path,
+                    selected_boxes_pdf=selected_boxes_pdf)
             tile_results: list[tuple[TileMetadata, OCRPageResult]] = []
             for index, tile in enumerate(tiled.tiles, start=1):
                 if selected_boxes_pdf is not None:
@@ -172,13 +183,15 @@ def run_tiled_manifest(
                                         or bottom_right[1] < b[1] or b[3] < top_left[1])
                                    for b in selected_boxes_pdf)
                     if not selected:
+                        if session is not None:
+                            session.defer(tile)
                         tile_results.append((tile, OCRPageResult(
                             context, OCRPageStatus.REVIEW_REQUIRED, backend.method,
                             backend.engine_version, warnings=('TARGETING_DEFERRED_TILE',))))
                         continue
                 if progress is not None:
                     progress(index, len(tiled.tiles), tile)
-                result = backend.process_tile(
+                result = (session or backend).process_tile(
                     tiled.image_path(tile),
                     render,
                     context,
@@ -194,7 +207,7 @@ def run_tiled_manifest(
             from .stitching import reread_seams
             stitched = reread_seams(
                 (token for _, result in tile_results for token in result.tokens),
-                image_path=image_path, render=render, context=context, backend=backend,
+                image_path=image_path, render=render, context=context, backend=session or backend,
                 cache_dir=tile_cache / render.render_id / 'seam_rereads')
             deduplicated = deduplicate_tokens(stitched, tile_config)
             page_result = _page_result(backend, context, tile_results, deduplicated)
@@ -202,6 +215,8 @@ def run_tiled_manifest(
                 page_result = replace(page_result,
                     status=page_result.status if page_result.status == OCRPageStatus.FAILED else OCRPageStatus.PARTIAL,
                     warnings=page_result.warnings + ('TARGETED_OCR_INCOMPLETE_PAGE_COVERAGE',))
+            if session is not None:
+                session.finish()
             pages.append(
                 TiledOCRPage(
                     render_record=record,
@@ -210,7 +225,16 @@ def run_tiled_manifest(
                     duplicate_groups=deduplicated.duplicate_groups,
                 )
             )
+        except (KeyboardInterrupt, SystemExit) as error:
+            if session is not None:
+                session.record('INTERRUPTED', error=type(error).__name__)
+            raise
+        except CheckpointError:
+            # Incompatible persisted inference is a run-level error, not OCR failure.
+            raise
         except Exception as error:
+            if session is not None:
+                session.record('INCOMPLETE', error=type(error).__name__)
             context = OCRPageContext(
                 document_id=str(record.get("document_id") or "unknown-document"),
                 document_name=Path(str(record.get("source_pdf") or "unknown.pdf")).name,
@@ -346,6 +370,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cpu-threads", type=int, default=4)
     parser.add_argument("--disable-textline-orientation", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument('--resume-from', type=Path,
+                        help='Previous tiled output; resume into a fresh output directory')
     return parser
 
 
@@ -368,6 +394,14 @@ def main() -> int:
         use_textline_orientation=not args.disable_textline_orientation,
     )
     os.environ["PADDLE_PDX_CACHE_HOME"] = str(args.model_cache.resolve())
+    if args.resume_from is not None:
+        previous, destination = args.resume_from.resolve(), args.output.resolve()
+        if previous == destination or previous in destination.parents or destination in previous.parents:
+            raise ValueError('Resume into a fresh, non-overlapping output directory')
+        if not (previous / 'checkpoints').is_dir():
+            raise ValueError('Resume source has no tile checkpoints')
+        if args.overwrite:
+            raise ValueError('Resume requires a fresh output; do not use --overwrite')
     _prepare_output(args.output, args.overwrite)
     backend = PaddleOCRBackend(paddle_config)
     pages = run_tiled_manifest(
@@ -376,6 +410,11 @@ def main() -> int:
         tile_cache=args.tile_cache,
         backend=backend,
         tile_config=tile_config,
+        checkpoints=Checkpoints(args.output / 'checkpoints',
+            {'mode': 'STANDALONE_TILED_OCR', 'tile_config': asdict(tile_config),
+             'paddle_config': paddle_config.to_dict(), 'render_ids': args.render_id},
+            resume=args.resume_from / 'checkpoints' if args.resume_from else None,
+            weight_roots=(args.model_cache.resolve(),)),
         selected_render_ids=set(args.render_id) if args.render_id else None,
         progress=lambda index, total, tile: print(
             f"OCR tile {index}/{total}: {tile.tile_id} "

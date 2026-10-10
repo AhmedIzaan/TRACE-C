@@ -151,3 +151,49 @@ is claimed from adding the standalone workflow or exposing proposals. The latest
 structural-only crop run still recovers 0/6 OCR facts; the prior mixed benchmark
 recovered 0/9 OCR facts. Reserved `test_data`
 remains untouched for a separately authorized blind evaluation.
+
+## Durable tile checkpoints (Phase 2A)
+
+Structural-only large-sheet OCR now saves every completed raw tile result before
+moving on, using the existing `Checkpoints` store. The additional files live in
+`ocr_stages/checkpoints/tiles/`; file names are hashes of checkpoint keys. They
+contain original token/result payloads and integrity-bound page progress. Successful
+empty/partial readings can be reused without promoting their review status. Failed
+inference is recorded and retried. Existing page and secondary checkpoints remain.
+
+Resume into a fresh output using exactly the same source, project, page selectors,
+render settings, model/cache, OCR and table settings:
+
+```bash
+projenv/bin/python -m src.pipeline.run_structural \
+  --structural /path/to/structural.pdf --project-id my_project \
+  --output outputs/structural_resumed --resume-from outputs/structural_interrupted
+```
+
+Reuse requires matching source and rendered/tile image hashes, transforms/geometry,
+configuration, OCR code, runtime and model-weight bindings. Corrupt or incompatible
+persisted inference stops the run. Do not change code/configuration or weights
+between interruption and resume; older Phase 1 checkpoints have different code
+bindings and require a fresh run. Keep the render/model caches available. Checkpoints
+are local sensitive OCR artifacts, ignored by Git, and should not be committed.
+
+Page progress explicitly records `INCOMPLETE`, `INTERRUPTED` or `COMPLETE`, completed,
+failed and deferred tile IDs, completed seam IDs and whether merging finished.
+`COMPLETE` means the planned processing finished, not that readings or facts were
+accepted. A hard process kill can leave the last journal conservatively incomplete;
+individual committed results remain authoritative. The in-flight tile is retried.
+Seam reread results are also persisted, while stitching and deduplication are rerun
+with their existing rules. Disk write failures stop further inference.
+
+The standalone `src.ocr.run_tiled_paddleocr` CLI also writes `checkpoints/` under its
+output and accepts `--resume-from <previous-tiled-output>`. Use a fresh destination;
+`--overwrite` cannot replace a directory containing durable checkpoints. The Python
+`run_tiled_manifest` API accepts optional `checkpoints=Checkpoints(...)` and retains
+its previous behavior when omitted. Integrated paired extraction does not enable
+the new tile store. The shared store now fsyncs writes for all its consumers.
+
+These guarantees assume a local filesystem honoring atomic replace/fsync and a
+single writer per destination. They do not cover concurrent runs, whole-document
+streaming, GPU determinism or real production runtime savings. Region routing and
+context assembly remain separately approval-gated. See the
+[Phase 2A report](../refactor/PHASE_2A_REPORT.md).

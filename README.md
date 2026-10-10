@@ -18,6 +18,13 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+**Durable structural OCR tiles (Phase 2A):** the implementation branch adds atomic,
+integrity-bound tile and seam-reread checkpoints. Interrupted structural-only pages
+resume compatible completed inference without changing OCR or evidence decisions.
+See the [Phase 2A report](docs/refactor/PHASE_2A_REPORT.md) for tests, controlled
+measurements and limitations. Review and PR merge remain pending; Phase 2B and 2C
+have not started.
+
 **Structural diagnostics (Phase 1):** standalone structural runs now add independent,
 source-bound region manifests, failure traces and coverage summaries. Recognition,
 confidence thresholds, v1 evidence verification and confirmed outputs are unchanged.
@@ -25,7 +32,7 @@ The offline diagnostic command can replay saved structural crops without loading
 models or reading reference answers into its checks. It distinguishes confidence,
 recognition, cell/unit associations, conditions and verification blockers; it does
 not recover additional facts. See the [structural guide](docs/instructions/structural_only_extraction.md)
-and [Phase 1 report](docs/refactor/PHASE_1_REPORT.md). Phase 2 remains approval-gated.
+and [Phase 1 report](docs/refactor/PHASE_1_REPORT.md). Further phases remain approval-gated.
 
 **Latest validation: structural-only safeguards pass; positive OCR recovery still fails.** See
 [independent structural extraction](docs/instructions/structural_only_extraction.md)
