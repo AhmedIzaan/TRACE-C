@@ -327,3 +327,69 @@ def build_diagnostics(pages, tokens, candidates, evidence, proposals, comparison
                 'engineering_completeness_verified': False,
                 'missing_artifacts': sorted(unavailable)}
     return sorted(manifest, key=lambda r: r['region_id']), sorted(traces, key=lambda r: r['trace_id']), coverage
+
+
+def add_routing_diagnostics(manifest,traces,coverage,routing,tokens):
+    """Append pre-OCR plans/observed outcomes; never equate selection to completeness."""
+    for artifact in routing:
+        profile=artifact['plan']['profile']
+        parent=identity('region-page-',source_ref(profile['source']))
+        for r in artifact['regions']:
+            raw=set(r.get('source_token_ids',[]))
+            observed=[t for t in tokens if t['token_id'] in raw or raw.intersection(t.get('stitching_source_token_ids',[]))]
+            ids=sorted(t['token_id'] for t in observed)
+            post_regions={t.get('region_id') for t in observed}
+            attempts=list(r['attempts'])
+            # Secondary observations are post-OCR and retain their own region IDs.
+            for downstream in artifact.get('downstream_regions',[]):
+                if downstream['region_id'] not in post_regions:
+                    continue
+                attempts.append({'method':'SECONDARY_OCR','status':downstream['status'],
+                    'post_ocr_region_id':downstream['region_id'],
+                    'reason_codes':downstream.get('selection_reasons',[]),
+                    'skip_reason':downstream.get('skip_reason'),
+                    'warnings':downstream.get('warnings',[]),'attempts':downstream.get('attempts',[])})
+            if 'SECONDARY_OCR' in r['methods'] and not any(a['method']=='SECONDARY_OCR' for a in attempts):
+                attempts.append({'method':'SECONDARY_OCR','status':'SKIPPED',
+                    'reason_code':'SECONDARY_READER_DISABLED' if artifact.get('secondary_policy')=='none' else 'NO_SELECTED_POST_OCR_REGION'})
+            record={'schema_version':1,'artifact_type':'TRACE_C_STRUCTURAL_REGION_V1',
+                'source':source_ref(r['source']),'region_id':r['region_id'],'parent_region_id':parent,
+                'polygon_pdf':r['polygon_pdf'],'region_type':r['region_type'],'origin':r['origin'],
+                'processing_status':r['processing_status'],'reason_codes':r['reason_codes'],
+                'method_attempts':attempts,'methods_planned':r['methods'],
+                'source_token_ids':ids,'raw_observation_ids':r.get('source_token_ids',[]),
+                'source_citations_available':bool(ids),'semantic_completeness_verified':False,
+                'profile_signals':r['signals'],'routing_policy_id':artifact['plan']['policy_id'],
+                'resources':artifact['resources'],'crop':r.get('crop'),'topology':r.get('topology'),
+                'duration_seconds':None,'seam_repair':artifact.get('seam_repair'),
+                'coverage_basis':'PRE_OCR_OBSERVABLE_GEOMETRY'}
+            manifest.append(record)
+            if r['processing_status'] not in ('PROCESSED','COVERED_BY_FALLBACK'):
+                failures=[a.get('reason_code') or a.get('error') for a in attempts if a['status'] in ('FAILED','DEFERRED','INCOMPLETE','UNRESOLVED')]
+                reasons=list(dict.fromkeys([v for v in failures if v]+list(reversed(r['reason_codes'])))) or ['REGION_PROCESSING_UNRESOLVED']
+                blockers=[blocker('COVERAGE',reason,ids) for reason in reasons]
+                trace={'schema_version':1,'artifact_type':'TRACE_C_STRUCTURAL_FAILURE_V1',
+                    'source':record['source'],'region_id':r['region_id'],'diagnostic_origin':'RECORDED',
+                    'entity':{'type':'REGION','id':r['region_id']},'primary_blocker':blockers[0],
+                    'additional_prerequisites':blockers[1:],'duration_seconds':None,
+                    'stage':'COVERAGE','supplemental_checks_change_evidence':False}
+                trace['trace_id']=identity('trace-',trace)
+                traces.append(trace)
+    coverage['routing_pages']=[{
+        'source':source_ref(a['plan']['profile']['source']),
+        'processing_status':a['status'],
+        'native_text_reliable':a['plan']['profile']['native_text_reliable'],
+        'native_text_coverage_fraction_sampled':a['plan']['profile'].get('native_coverage_fraction'),
+        'raster_coverage_fraction_sampled':a['plan']['profile'].get('raster_coverage_fraction'),
+        'full_page_fallback':a['plan']['full_page_fallback'],
+        'raster_regions':[{'region_id':r['region_id'],'polygon_pdf':r['polygon_pdf'],
+            'processing_status':r['processing_status'],'reason_codes':r['reason_codes']}
+            for r in a['regions'] if r['origin']=='RASTER_GAP'],
+        'unknown_region_count':sum(r['region_type']=='UNKNOWN' for r in a['regions']),
+        'resources':a['resources'],'resources_scope':a.get('resources_scope','RUN_TO_PAGE'),
+        'engineering_completeness_verified':False} for a in routing]
+    coverage['routing_page_count']=len(routing)
+    coverage['routing_status_counts']=dict(sorted(Counter(r['processing_status'] for a in routing for r in a['regions']).items()))
+    coverage['engineering_completeness_verified']=False
+    manifest.sort(key=lambda r:r['region_id'])
+    traces.sort(key=lambda r:r['trace_id'])
