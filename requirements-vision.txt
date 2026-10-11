@@ -1,0 +1,3 @@
+# Optional Phase 3B cloud transport; never installed or imported by offline defaults.
+# Installation is owner-controlled. No models or OCR dependencies added here.
+google-genai==2.29.0

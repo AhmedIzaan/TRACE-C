@@ -124,7 +124,8 @@ class Request:
 class ProviderFailure(Exception):
     """Only a fixed code is exported; transport exception text is never persisted."""
     CODES = {'AUTHENTICATION', 'QUOTA', 'RATE_LIMIT', 'TIMEOUT', 'TRANSPORT', 'MALFORMED',
-             'LIVE_UNAVAILABLE', 'MEMORY', 'NETWORK_BLOCKED'}
+             'LIVE_UNAVAILABLE', 'MEMORY', 'NETWORK_BLOCKED', 'NOT_AUTHORIZED',
+             'MODEL_UNAVAILABLE', 'SAFETY_REJECTION', 'DEPENDENCY_UNAVAILABLE', 'INPUT_BUDGET'}
 
     def __init__(self, code, *, retry_after=0):
         self.code = code if code in self.CODES else 'TRANSPORT'

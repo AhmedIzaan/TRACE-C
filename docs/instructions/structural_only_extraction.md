@@ -1,5 +1,10 @@
 # Independent structural evidence extraction
 
+Phase 3B adds an independent, default-disabled [bounded PDF sample workflow](visual_samples.md).
+It supports offline mocks and a separately authorized optional Gemini transport;
+visual proposals remain separate from OCR verification and confirmed evidence.
+No full-document CLI default changes. Live evaluation remains approval-gated.
+
 Coding pass: 10 October 2026, initially untested at the user's request. Subsequent
 authorized [structural-only validation](structural_only_validation_2026_10_10.md)
 passes 326 existing tests and 7 new safeguards. All 12 structural crops complete,
