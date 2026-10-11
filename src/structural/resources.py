@@ -64,8 +64,9 @@ class Factory:
 
 class Renderer:
     def render(self,*args,**kwargs):
-        from src.ocr.rendering import render_pdf_page
-        return render_pdf_page(*args,**kwargs)
+        from src.ocr.rendering import render_pdf_page, render_pdf_region
+        renderer = render_pdf_region if 'clip_bbox_pdf' in kwargs else render_pdf_page
+        return renderer(*args,**kwargs)
 
 
 @dataclass

@@ -54,7 +54,7 @@ RULES = (
     Rule("sheet_reference", r"\bsheet\s+(?P<number>[A-Z]{1,3}[-.]?\d+(?:\.\d+)?)(?!\w|\.\d)", ("reference",), False),
     Rule("detail_reference", r"\bdetail\s+(?P<number>\d{1,3}(?:/[A-Z]{1,3}[-.]?\d+(?:\.\d+)?)?)(?!\w|\.\d)", ("reference",), False),
     Rule("section_reference", r"\bsection\s+(?P<number>[A-Z]-[A-Z]|\d+(?:\.\d+)*)(?!\w|\.\d)", ("reference",), False),
-    Rule("revision_reference", r"\b(?:revision|rev\.)\s*(?:no\.\s*)?(?P<number>[A-Z]|\d{1,3})(?!\w|\.\d)", ("reference",), False),
+    Rule("revision_reference", r"\b(?:revision\b(?:\s+|\s*[:#]\s*)|rev\.\s*)(?:no\.\s*)?(?P<number>[A-Z]|\d{1,3})(?!\w|\.\d)", ("reference",), False),
 )
 
 

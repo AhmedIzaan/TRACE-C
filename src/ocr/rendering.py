@@ -116,6 +116,37 @@ class PageCoordinateTransform:
 
 
 @dataclass(frozen=True)
+class RegionCoordinateTransform(PageCoordinateTransform):
+    """Local clipped pixels mapped to the original displayed PDF page."""
+    scale: float
+    origin: tuple[int, int]
+
+    @property
+    def pixels_per_point_x(self):
+        return self.scale
+
+    @property
+    def pixels_per_point_y(self):
+        return self.scale
+
+    def pdf_to_pixel_point(self, point):
+        self._validate_point(point)
+        return tuple(point[i] * self.scale - self.origin[i] for i in range(2))
+
+    def pixel_to_pdf_point(self, point):
+        self._validate_point(point)
+        return tuple((point[i] + self.origin[i]) / self.scale for i in range(2))
+
+
+def region_pixel_geometry(box, dpi):
+    if len(box) != 4 or not all(math.isfinite(v) for v in box) or box[2] <= box[0] or box[3] <= box[1]:
+        raise ValueError('Invalid PDF region bounds')
+    scale = dpi / 72
+    rect = (fitz.Rect(box) * fitz.Matrix(scale, scale)).irect
+    return rect.x0, rect.y0, rect.width, rect.height
+
+
+@dataclass(frozen=True)
 class RenderMetadata:
     schema_version: int
     render_id: str
@@ -142,6 +173,8 @@ class RenderMetadata:
     is_blank: bool
     is_usable: bool
     warnings: tuple[str, ...]
+    clip_bbox_pdf: tuple[float, float, float, float] | None = None
+    pixel_origin: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
         if self.schema_version != RENDER_SCHEMA_VERSION:
@@ -187,11 +220,24 @@ class RenderMetadata:
             raise ValueError("ink_fraction must be between 0 and 1")
         if not isinstance(self.is_blank, bool) or not isinstance(self.is_usable, bool):
             raise ValueError("Blank and usable flags must be booleans")
+        if self.clip_bbox_pdf is not None:
+            x, y, width, height = region_pixel_geometry(self.clip_bbox_pdf, self.dpi)
+            if (self.pixel_origin != (x, y) or (self.pixel_width, self.pixel_height) != (width, height)
+                    or self.clip_bbox_pdf[0] < 0 or self.clip_bbox_pdf[1] < 0
+                    or self.clip_bbox_pdf[2] > self.page_width_points
+                    or self.clip_bbox_pdf[3] > self.page_height_points
+                    or self.pixels_per_point_x != self.dpi / 72 or self.pixels_per_point_y != self.dpi / 72):
+                raise ValueError('Incompatible clip geometry or coordinate scale')
+        elif self.pixel_origin is not None:
+            raise ValueError('Pixel origin requires clip geometry')
         if any(not isinstance(warning, str) or not warning for warning in self.warnings):
             raise ValueError("Render warnings must be nonempty strings")
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
+        if self.clip_bbox_pdf is None:
+            payload.pop('clip_bbox_pdf')
+            payload.pop('pixel_origin')
         payload["warnings"] = list(self.warnings)
         return payload
 
@@ -199,10 +245,16 @@ class RenderMetadata:
     def from_dict(cls, payload: dict[str, Any]) -> "RenderMetadata":
         values = dict(payload)
         values["warnings"] = tuple(values.get("warnings", ()))
+        if values.get('clip_bbox_pdf') is not None:
+            values['clip_bbox_pdf'] = tuple(values['clip_bbox_pdf'])
+            values['pixel_origin'] = tuple(values['pixel_origin'])
         return cls(**values)
 
     @property
     def transform(self) -> PageCoordinateTransform:
+        if self.clip_bbox_pdf is not None:
+            return RegionCoordinateTransform(self.page_width_points, self.page_height_points,
+                self.pixel_width, self.pixel_height, self.dpi / 72, self.pixel_origin)
         return PageCoordinateTransform(
             page_width_points=self.page_width_points,
             page_height_points=self.page_height_points,
@@ -311,6 +363,7 @@ def _load_cache(
     page_width_points: float,
     page_height_points: float,
     config: RenderConfig,
+    clip_bbox_pdf: tuple[float, float, float, float] | None = None,
 ) -> RenderedPage | None:
     if not image_path.is_file() or not metadata_path.is_file():
         return None
@@ -321,6 +374,7 @@ def _load_cache(
         return None
     expected_exact = (
         metadata.schema_version == RENDER_SCHEMA_VERSION,
+        metadata.clip_bbox_pdf == clip_bbox_pdf,
         metadata.render_id == render_id,
         metadata.document_sha256 == document_sha256,
         metadata.source_pdf == source_identity,
@@ -499,3 +553,64 @@ def render_pdf_page(
         json.dumps(metadata.to_dict(), indent=2, sort_keys=True) + "\n",
     )
     return RenderedPage(metadata, image_path, metadata_path, cache_hit=False)
+
+
+def render_pdf_region(source_pdf, page_number, output_dir, *, clip_bbox_pdf,
+                      config=None, source_label=None, refresh=False):
+    """Render a bounded displayed-page clip; never allocate a full-sheet raster.
+
+    Clip metadata extends v1 additively. Legacy full-page serialization is unchanged.
+    Both caches and tile checkpoints bind the original PDF and exact clip geometry.
+    """
+    config = config or RenderConfig()
+    source = Path(source_pdf).resolve()
+    digest = sha256_file(source)
+    label = source_label or str(source)
+    clip = tuple(float(v) for v in clip_bbox_pdf)
+    if page_number < 1:
+        raise ValueError('Page number must be positive')
+    x, y, width, height = region_pixel_geometry(clip, config.dpi)
+    if width * height > config.max_pixel_count:
+        raise ValueError('Region render exceeds max_pixel_count')
+    with fitz.open(source) as doc:
+        page = doc[page_number-1]
+        if clip[0] < 0 or clip[1] < 0 or clip[2] > page.rect.width or clip[3] > page.rect.height:
+            raise ValueError('Clip lies outside original displayed page')
+        key = _cache_key(document_sha256=digest, page_number=page_number,
+            page_rotation_degrees=page.rotation, page_width_points=page.rect.width,
+            page_height_points=page.rect.height, source_identity=label, config=config)
+        render_id = 'render-' + _canonical_hash({'page_render':key, 'clip':clip,
+            'pixel_origin':[x,y], 'direct_clip_version':1})[:32]
+        image = Path(output_dir) / (render_id+'.png')
+        metadata_path = image.with_suffix('.json')
+        if not refresh:
+            cached = _load_cache(image_path=image, metadata_path=metadata_path,
+                render_id=render_id, document_sha256=digest, source_identity=label,
+                page_number=page_number, page_rotation_degrees=page.rotation,
+                page_width_points=page.rect.width, page_height_points=page.rect.height, config=config,
+                clip_bbox_pdf=clip)
+            if cached is not None and cached.metadata.clip_bbox_pdf == clip:
+                pix = fitz.Pixmap(str(image))
+                if (pix.width,pix.height) == (width,height) and sha256_file(source) == digest:
+                    return cached
+        # The preview is clipped too and is subject to the same pixel limit.
+        _, _, pw, ph = region_pixel_geometry(clip, config.blank_check_dpi)
+        if pw*ph > config.max_pixel_count:
+            raise ValueError('Region preview exceeds max_pixel_count')
+        preview = page.get_pixmap(matrix=fitz.Matrix(config.blank_check_dpi/72,config.blank_check_dpi/72),
+            clip=fitz.Rect(clip), colorspace=fitz.csGRAY, alpha=False)
+        ink = sum(v < config.white_threshold for v in preview.samples) / (preview.width*preview.height)
+        pix = page.get_pixmap(matrix=fitz.Matrix(config.dpi/72,config.dpi/72),
+            clip=fitz.Rect(clip), colorspace=fitz.csRGB, alpha=False)
+        if (pix.x,pix.y,pix.width,pix.height) != (x,y,width,height):
+            raise ValueError('Renderer clip geometry disagrees with coordinate contract')
+        _atomic_save_pixmap(pix,image)
+        metadata = RenderMetadata(RENDER_SCHEMA_VERSION,render_id,digest,label,page_number,page.rotation,
+            COORDINATE_SPACE,page.rect.width,page.rect.height,width,height,config.dpi/72,config.dpi/72,
+            config.dpi,config.colorspace,config.alpha,'PyMuPDF',fitz.VersionBind,image.name,
+            sha256_file(image),config.blank_check_dpi,ink,ink==0,ink!=0,
+            ('BLANK_REGION',) if ink==0 else (),clip,(x,y))
+    if sha256_file(source) != digest:
+        raise RuntimeError('Source PDF changed while region was rendered')
+    _atomic_write_text(metadata_path,json.dumps(metadata.to_dict(),sort_keys=True,indent=2)+'\n')
+    return RenderedPage(metadata,image,metadata_path,False)
