@@ -20,7 +20,11 @@ def authorized(selection, config, authorization):
     if authorization is None or not authorization.permits(selection.source, config):
         return 'NOT_AUTHORIZED'
     if config.mode == Mode.LIVE:
-        return 'LIVE_UNAVAILABLE'
+        from .authorization import CloudAuthorization
+        if not isinstance(authorization, CloudAuthorization):
+            return 'LIVE_UNAVAILABLE'
+        if not authorization.permits_selection(selection, config):
+            return 'NOT_AUTHORIZED'
     return None
 
 
@@ -86,6 +90,8 @@ def prepare_request(selection, pdf, tokens, cache, config, authorization, budget
             'content_outside_crop': 'UNKNOWN', 'input_text_byte_bound': text_bytes}
     request = Request({'request_id': identifier('visual-request-', body), **body}, str(rendered.image_path), render, refs)
     validate_request(request, pdf, config)
+    if config.mode == Mode.LIVE and not authorization.permits_request(request, config):
+        raise ValueError('Visual crop is outside approved transmission scope')
     return request
 
 

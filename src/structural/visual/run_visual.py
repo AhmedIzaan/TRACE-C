@@ -23,12 +23,32 @@ from .validation import RESPONSE_SCHEMA, InvalidResponse, validate_response
 FILES = ('visual_requests.jsonl', 'visual_proposals.jsonl', 'visual_diagnostics.json', 'visual_summary.json')
 
 
-def validated_result(selection, request, raw, limits):
+def validated_result(selection, request, raw, limits, metadata=None):
     proposals=validate_response(raw,request,limits)
-    return decision(selection,Status.REVIEW_REQUIRED if proposals else Status.UNSUPPORTED,
+    result = decision(selection,Status.REVIEW_REQUIRED if proposals else Status.UNSUPPORTED,
         'UNVERIFIED_VISUAL_PROPOSALS' if proposals else 'NO_SUPPORTED_VISUAL_OBSERVATIONS',
         request=request.manifest,proposals=proposals,raw=raw,
         usage={'input_tokens':None,'output_tokens':None})
+    if metadata is not None:
+        result['provider_metadata'] = validated_metadata(metadata)
+        result['usage'] = result['provider_metadata']['usage']
+    return result
+
+
+def validated_metadata(value):
+    """Only bounded non-content transport telemetry enters durable sidecars."""
+    import math
+    if not isinstance(value, dict) or set(value) != {'usage', 'elapsed_seconds', 'provider_status', 'monetary_cost'}:
+        raise InvalidResponse('INVALID_PROVIDER_METADATA')
+    if value['monetary_cost'] is not None or value['provider_status'] != 'RESPONSE_RECEIVED':
+        raise InvalidResponse('INVALID_PROVIDER_METADATA')
+    elapsed = value['elapsed_seconds']
+    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0:
+        raise InvalidResponse('INVALID_PROVIDER_METADATA')
+    if set(value['usage']) != {'input_tokens','output_tokens','total_tokens','thinking_tokens'} or any(
+            v is not None and (type(v) is not int or v < 0) for v in value['usage'].values()):
+        raise InvalidResponse('INVALID_PROVIDER_METADATA')
+    return value
 
 
 def check_inputs(binding):
@@ -128,10 +148,24 @@ class Ledger:
         return {**self.saved, 'elapsed_seconds': self.saved['elapsed_seconds']+time.monotonic()-self.started}
 
 
-def execute(selections, output, *, pdf, tokens, config=Config(), authorization=None,
+def execute(selections, output, *, pilot_directory=None, **kwargs):
+    """LIVE admission additionally requires a shared, locked pilot ledger."""
+    config = kwargs.get('config',Config())
+    authorization = kwargs.get('authorization')
+    if config.mode==Mode.LIVE and authorization and all(
+            authorized(s,config,authorization) is None for s in selections):
+        if pilot_directory is None:
+            raise ValueError('LIVE requires a persistent pilot directory')
+        from .pilots import pilot_store
+        with pilot_store(pilot_directory,config,authorization) as store:
+            return _execute(selections,output,pilot_store=store,**kwargs)
+    return _execute(selections,output,**kwargs)
+
+
+def _execute(selections, output, *, pdf, tokens, config=Config(), authorization=None,
             provider=None, input_binding=None, verification_ready=True, resume_from=None,
-            omitted_selections=0):
-    """Mock-only, sequential post-verification export with existing checkpoints."""
+            omitted_selections=0, standalone=False, pilot_store=None):
+    """Sequential opt-in proposals; standalone diagnostic samples never claim OCR verification."""
     if config.mode == Mode.DISABLED:
         return {'status':'DISABLED', 'cloud_requests':0}
     output, pdf = Path(output), Path(pdf)
@@ -149,26 +183,35 @@ def execute(selections, output, *, pdf, tokens, config=Config(), authorization=N
     if previous and (output == previous or output in previous.parents or previous in output.parents):
         raise ValueError('Visual resume requires fresh non-overlapping output')
     # No provider initialization on denied/live paths; even an API key cannot enable them.
-    permitted = config.mode==Mode.MOCK and authorization is not None and all(
+    permitted = config.mode in (Mode.MOCK, Mode.LIVE) and authorization is not None and all(
         authorized(s,config,authorization) is None for s in selections)
-    if provider is not None and not isinstance(provider, MockProvider):
-        raise ValueError('Phase 3A execution permits offline mock providers only')
-    active = (provider or MockProvider()) if permitted and verification_ready else None
+    from .gemini import LiveGeminiAdapter, LiveFactory
+    if provider is not None and (config.mode != Mode.MOCK or not isinstance(provider, MockProvider)):
+        raise ValueError('Only offline mock fixtures may be injected')
+    ready = verification_ready or standalone is True
+    active = None
+    if permitted and ready:
+        active = (LiveGeminiAdapter(str(pdf),config,authorization) if config.mode==Mode.LIVE else provider or MockProvider())
     policy = {'schema':'TRACE_C_VISUAL_POLICY_V1', 'source_sha256':sha256_file(pdf),
               'source_observations_sha256':hashlib.sha256(canonical(tokens).encode()).hexdigest(),
               'config':asdict(config), 'authorization':asdict(authorization) if authorization else None,
               'selections':[s.manifest() for s in selections], 'input_binding':input_binding,
               'verification_ready':verification_ready, 'schema_contract':RESPONSE_SCHEMA,
+              'standalone_diagnostic':standalone is True,
               'rules':{p.name:sha256_file(p) for p in sorted(Path(__file__).parent.glob('*.py'))},
               'provider_binding':active.binding() if active else None}
     store = Checkpoints(output/'checkpoints', policy, resume=previous/'checkpoints' if previous else None)
     saved = store.load('visual-progress')
-    ledger = Ledger(config.limits, saved['ledger'] if saved else None)
+    pilot_saved = pilot_store.load('pilot-progress') if pilot_store else None
+    ledger = Ledger(config.limits, pilot_saved['ledger'] if pilot_saved else saved['ledger'] if saved else None)
     budget = RunBudget(RoutingPolicy(max_seconds=max(.001,ledger.remaining),
         region_seconds=config.limits.timeout_seconds, max_memory_mb=config.limits.memory_mb))
     results, completed = [], []
-    unavailable = saved.get('unavailable') if saved else None
+    unavailable = pilot_saved.get('unavailable') if pilot_saved else saved.get('unavailable') if saved else None
     def journal(state):
+        if pilot_store:
+            pilot_store.save('pilot-progress', {'state':state, 'ledger':ledger.snapshot(),
+                             'unavailable':unavailable}, reusable=True)
         store.save('visual-progress', {'state':state, 'completed':completed, 'ledger':ledger.snapshot(),
                    'unavailable':unavailable}, reusable=True)
     journal('INCOMPLETE')
@@ -179,7 +222,7 @@ def execute(selections, output, *, pdf, tokens, config=Config(), authorization=N
             denied = authorized(selection, config, authorization)
             if denied:
                 result = decision(selection, Status.NOT_AUTHORIZED if denied=='NOT_AUTHORIZED' else Status.PROVIDER_ERROR, denied, proposals=[])
-            elif not verification_ready:
+            elif not ready:
                 result = decision(selection, Status.DEFERRED, 'MANDATORY_VERIFICATION_INCOMPLETE', proposals=[])
             elif unavailable and store.load(key) is None:
                 result = decision(selection, Status.PROVIDER_ERROR, 'PROVIDER_UNAVAILABLE_'+unavailable, proposals=[])
@@ -190,7 +233,7 @@ def execute(selections, output, *, pdf, tokens, config=Config(), authorization=N
                         # Re-render/hash/check source and reconstruct proposals before reuse.
                         request = prepare_request(selection,pdf,tokens,output/'crop_cache',config,authorization,budget)
                         try:
-                            expected = validated_result(selection,request,cached['raw'],config.limits)
+                            expected = validated_result(selection,request,cached['raw'],config.limits,cached.get('provider_metadata'))
                         except (InvalidResponse,KeyError,TypeError):
                             raise CheckpointError('Visual cached response invalid') from None
                         if canonical(cached) != canonical(expected):
@@ -210,7 +253,7 @@ def execute(selections, output, *, pdf, tokens, config=Config(), authorization=N
                             budget.policy = RoutingPolicy(max_seconds=max(.001,ledger.remaining),
                                 region_seconds=config.limits.timeout_seconds, max_memory_mb=config.limits.memory_mb)
                             budget.started = time.monotonic()
-                            reply, _ = bounded_call(OfflineFactory(active),'interpret',(request,),
+                            reply, _ = bounded_call(LiveFactory(active) if config.mode==Mode.LIVE else OfflineFactory(active),'interpret',(request,),
                                 {'attempt':attempt, 'limits':config.limits},budget)
                             if reply['ok']:
                                 break
@@ -226,7 +269,8 @@ def execute(selections, output, *, pdf, tokens, config=Config(), authorization=N
                                 unavailable = reply['code']
                             result = decision(selection, Status.PROVIDER_ERROR, reply['code'], proposals=[], request=request.manifest)
                         else:
-                            result = validated_result(selection,request,reply['reply']['raw'],config.limits)
+                            metadata = {k:v for k,v in reply['reply'].items() if k!='raw'} if config.mode==Mode.LIVE else None
+                            result = validated_result(selection,request,reply['reply']['raw'],config.limits,metadata)
                 except CheckpointError:
                     raise
                 except InvalidResponse as error:
@@ -254,18 +298,22 @@ def execute(selections, output, *, pdf, tokens, config=Config(), authorization=N
         check_inputs(input_binding)
         manifests = [{k:v for k,v in r.items() if k not in ('proposals','raw')} for r in results]
         proposals = [p for r in results for p in r['proposals']]
+        # Admissions are an upper bound: failure during render may precede actual HTTP.
+        cloud_admissions = len(ledger.saved['attempts']) if config.mode==Mode.LIVE else 0
         diagnostics = {'status_counts':dict(Counter(r['status'] for r in results)),
             'proposal_count':len(proposals), 'omitted_selection_count':omitted_selections,
-            'ledger':ledger.snapshot(), 'cloud_requests':0, 'confirmed_evidence_added':0,
+            'ledger':ledger.snapshot(), 'cloud_requests':cloud_admissions, 'cloud_request_count_kind':'ADMITTED_UPPER_BOUND',
+            'provider_responses_received':sum('provider_metadata' in r for r in results), 'confirmed_evidence_added':0,
             'peak_worker_rss_bytes':budget.peak_worker_rss,
-            'engineering_completeness_verified':False, 'optional_after_mandatory_verification':True}
+            'engineering_completeness_verified':False, 'optional_after_mandatory_verification':not standalone,
+            'standalone_diagnostic':standalone is True, 'mandatory_ocr_verification_claimed':False}
         for name, content in ((FILES[0], ''.join(canonical(r)+'\n' for r in manifests)),
                               (FILES[1], ''.join(canonical(p)+'\n' for p in proposals)),
                               (FILES[2], canonical(diagnostics)+'\n')):
             _durable_write(output/name, content)
-        summary = {'schema_version':1, 'policy':policy, 'cloud_requests':0,
+        summary = {'schema_version':1, 'policy':policy, 'cloud_requests':cloud_admissions,
                    'outputs_sha256':{n:sha256_file(output/n) for n in FILES[:3]},
-                   'status':'COMPLETE_FOR_SELECTED_MOCK_REQUESTS' if all('raw' in r for r in results) and not omitted_selections else 'INCOMPLETE',
+                   'status':('COMPLETE_FOR_SELECTED_LIVE_REQUESTS' if config.mode==Mode.LIVE else 'COMPLETE_FOR_SELECTED_MOCK_REQUESTS') if all('raw' in r for r in results) and not omitted_selections else 'INCOMPLETE',
                    'engineering_verified':False, 'comparison_ready':False}
         summary['summary_sha256'] = hashlib.sha256(canonical(summary).encode()).hexdigest()
         _durable_write(output/FILES[3], canonical(summary)+'\n')
@@ -333,14 +381,14 @@ def validate_export(output, *, pdf, tokens, config, authorization=None):
                 validate_request(request,pdf,config)
                 selection_data=dict(selected);selection_data.pop('selection_id')
                 selection=Selection(**selection_data)
-                expected=validated_result(selection,request,cached['raw'],config.limits)
+                expected=validated_result(selection,request,cached['raw'],config.limits,cached.get('provider_metadata'))
                 if canonical(expected)!=canonical(cached):
                     raise ValueError('Visual proposals differ from validated response')
                 proposals.extend(expected['proposals'])
             manifests.append({k:v for k,v in cached.items() if k not in ('proposals','raw')})
         if (output/FILES[0]).read_text() != ''.join(canonical(m)+'\n' for m in manifests) or (output/FILES[1]).read_text() != ''.join(canonical(p)+'\n' for p in proposals):
             raise ValueError('Visual artifacts differ from durable decisions')
-        return {'valid':True,'cloud_requests':0,'confirmed_evidence_added':0}
+        return {'valid':True,'cloud_requests':summary['cloud_requests'],'confirmed_evidence_added':0}
     except (OSError,ValueError,KeyError,TypeError) as error:
         raise ValueError('Visual export missing, corrupt or incompatible') from None
 
