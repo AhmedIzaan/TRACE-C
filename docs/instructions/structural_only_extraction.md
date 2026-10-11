@@ -267,3 +267,47 @@ artifacts for independently checked OCR are rejected. No context result is appen
 to evidence proposals or `confirmed_evidence.jsonl`. No new dependency, cloud
 provider, reserved document processing or Phase 3 work is included. See the
 [Phase 2C report](../refactor/PHASE_2C_REPORT.md) for synthetic-only measurements.
+
+## Offline visual proposals (Phase 3A)
+
+The separate structural-only post-extraction exporter is disabled by default.
+It consumes a validated completed run, optional region routing and optional context
+artifacts. It does not change the extraction command, OCR decisions or confirmed
+evidence. Only `DISABLED` and `MOCK` are available; live Gemini execution is blocked
+even through the Python interface with cloud approval and credentials present.
+
+```bash
+projenv/bin/python -m src.structural.visual.run_visual \
+  --run outputs/my_project_structural --workspace . \
+  --output outputs/my_project_visual_mock --mode MOCK \
+  --authorization /path/to/local-mock-authorization.json
+```
+
+Use a fresh ignored output directory. Authorization JSON requires the exact
+`document_id`, `document_sha256`, `provider: "mock"`,
+`external_transmission: false`, `scope: "BOUNDED_IMAGE_CROPS_ONLY"`, and a `limits`
+object. An empty limits object uses conservative defaults. `--limits` optionally
+loads a JSON object overriding those defaults; requested limits cannot exceed the
+authorization. `--allow-holdout` concerns local source access only. It grants no
+cloud permission. No Gemini key is needed or requested.
+
+The default mock returns empty observations, explicitly `UNSUPPORTED`. Test doubles
+can inject synthetic responses through the Python API. This command does not
+simulate engineering recognition or perform Gemini inference. If mandatory
+independent OCR checks are missing, optional work is `DEFERRED` before rendering.
+
+Independent artifacts: `visual_requests.jsonl`, `visual_proposals.jsonl`,
+`visual_diagnostics.json`, `visual_summary.json` and the existing durable checkpoint
+format under `checkpoints/`. Bounded local crop cache images remain sensitive runtime
+files; do not commit them. No private full prompt or credential is saved.
+Valid proposals remain `REVIEW_REQUIRED`, `VISUAL_PROPOSAL_ONLY`, and never enter
+`confirmed_evidence.jsonl`. Coordinates describe well-formed source locations,
+not independently verified transcription or engineering applicability.
+
+`--resume-from /path/to/previous-visual-export` requires a fresh destination and
+identical source/observations/selection/configuration/authorization/model/rules.
+Completed compatible mocks are not repeated. Interrupted admissions still consume
+request budgets. Cached proposals are reconstructed and remain unverified.
+The Python `validate_export` helper checks completed sidecars against independently
+validated caller-supplied source observations; missing/corrupt artifacts fail closed.
+See the [Phase 3A report](../refactor/PHASE_3A_REPORT.md) for boundaries and limitations.
