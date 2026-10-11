@@ -7,12 +7,13 @@ import math
 import os
 from pathlib import Path
 
-from src.extraction.baseline_candidate_extractor import classify_page, detect_sheet
+from src.extraction.baseline_candidate_extractor import classify_page, detect_sheet, normalize_text
 from src.ocr.artifacts import native_tokens, token_record, validate_page_tokens
 from src.ocr.checkpoints import CheckpointError, TileCheckpointSession, _durable_write, _check_path
 from src.ocr.models import OCRPageStatus, OCRToken
 from src.ocr.regions import DocumentRegion, RegionRoute, RegionSource, RegionType, crop_region
-from src.ocr.rendering import sha256_file
+from src.ocr.rendering import sha256_file, region_pixel_geometry
+from src.ocr.selection import NativeTextSignals, decide_ocr
 from src.ocr.run_tiled_paddleocr import _page_result
 from src.ocr.stitching import reread_seams
 from src.ocr.tiling import TileMetadata, build_tiles, deduplicate_tokens
@@ -71,22 +72,33 @@ def process_page(page,path,item,context,row,*,config,policy,budget,stages,cache,
                  backend_factory,checkpoints,route_checkpoints,resume_from,permitted,force):
     source={k:row[k] for k in ('project_id','document_id','document_sha256','source_path','coordinate_frame')}
     source['sheet']=context.sheet
-    observations=[]
+    # Native observations do not depend on raster/vector profiling completing.
+    context=replace(context,sheet=detect_sheet(page) or None)
+    row['sheet']=context.sheet or ''
+    source['sheet']=context.sheet
+    observations=native_tokens(page,context)
+    validate_page_tokens(observations,context)
+    signals=NativeTextSignals.from_text(normalize_text(page.get_text('text',sort=True)))
+    native_decision=decide_ocr(signals,config.selection)
+    profiling_error=None
     try:
         profiled,_=bounded_call(Factory('profile',(source,policy,config.selection,context)),
             'profile',(path,context.page_number),{},budget)
         profile=profiled['profile']
         context=replace(context,sheet=profile['source']['sheet'])
         row['sheet']=context.sheet or ''
-        observations=[OCRToken.from_dict(t) for t in profiled['native']]
-    except BudgetExceeded as error:
+    except CheckpointError:
+        raise
+    except Exception as error:
+        profiling_error=str(error) if isinstance(error,BudgetExceeded) else 'PROFILE_COMPONENT_FAILED:'+type(error).__name__
         profile={'schema_version':1,'source':{**source,'page_number':context.page_number},
             'page_width_points':context.page_width_points,'page_height_points':context.page_height_points,
-            'native_text_reliable':False,'native_signals':{'native_text_chars':0},
-            'regions':[{'region_id':identity('profile-unavailable-',source),'source':{**source,'page_number':context.page_number},
+            'native_text_reliable':native_decision.native_text_reliable,'native_signals':{'native_text_chars':signals.native_text_chars},
+            'regions':[{'region_id':identity('profile-unavailable-',{**source,'page_number':context.page_number,
+                    'page_size':[context.page_width_points,context.page_height_points]}),'source':{**source,'page_number':context.page_number},
                 'bbox_pdf':[0,0,context.page_width_points,context.page_height_points],
                 'polygon_pdf':polygon([0,0,context.page_width_points,context.page_height_points]),
-                'origin':'PROFILE_LIMIT','region_type':'UNKNOWN','signals':{},'reason_codes':[str(error)]}]}
+                'origin':'PROFILE_LIMIT','region_type':'UNKNOWN','signals':{},'reason_codes':[profiling_error]}]}
         permitted=False
     plan=route_page(profile,policy,force=force,permitted=permitted)
     plan_id=identity('route-plan-',plan)
@@ -98,7 +110,10 @@ def process_page(page,path,item,context,row,*,config,policy,budget,stages,cache,
         if previous['plan']!=restored['plan'] or previous['plan_id']!=plan_id:
             raise CheckpointError('Routing artifact disagrees with source-bound checkpoint')
     payload={'plan_id':plan_id,'plan':plan,'regions':deepcopy(plan['regions']),
-             'status':'INCOMPLETE','resources':budget.snapshot()}
+             'status':'INCOMPLETE','resources':budget.snapshot(),
+             'native_extraction':{'status':'PROCESSED','token_count':len(observations),
+                 'native_text_reliable':native_decision.native_text_reliable},
+             'profiling':{'status':'FAILED' if profiling_error else 'PROCESSED','error':profiling_error}}
     save_artifact(destination,payload)
     route_checkpoints.save(key,{'plan':plan},reusable=True,context={'plan_id':plan_id})
     native=[]
@@ -128,14 +143,42 @@ def process_page(page,path,item,context,row,*,config,policy,budget,stages,cache,
     session=None
     try:
         if targets or topology_targets:
-            estimated=math.ceil(context.page_width_points*config.render.dpi/72)*math.ceil(context.page_height_points*config.render.dpi/72)
-            if estimated>min(policy.max_render_pixels,config.render.max_pixel_count) or budget.pixels+budget.rendered_pixels+estimated>policy.max_total_pixels:
+            # One checked page observation remains bound to one raster. Build a
+            # deterministic bounded union of padded selected regions. Disjoint work
+            # exceeding that union budget stays explicitly deferred, never clipped.
+            render_box=None
+            admitted=[]
+            for r in targets+topology_targets:
+                box=r['bbox_pdf']
+                pad=policy.context_padding_points
+                padded=[max(0,box[0]-pad),max(0,box[1]-pad),
+                    min(context.page_width_points,box[2]+pad),min(context.page_height_points,box[3]+pad)]
+                candidate=padded if render_box is None else [min(render_box[0],padded[0]),min(render_box[1],padded[1]),
+                    max(render_box[2],padded[2]),max(render_box[3],padded[3])]
+                _,_,w,h=region_pixel_geometry(candidate,config.render.dpi)
+                estimated=w*h
+                if (estimated>min(policy.max_render_pixels,config.render.max_pixel_count)
+                        or budget.pixels+budget.rendered_pixels+estimated>policy.max_total_pixels):
+                    r['processing_status']='DEFERRED'
+                    r['reason_codes']=r['reason_codes']+['RENDER_PIXEL_BUDGET_EXHAUSTED']
+                    continue
+                render_box=candidate
+                admitted.append(r['region_id'])
+            targets=[r for r in targets if r['region_id'] in admitted]
+            topology_targets=[r for r in topology_targets if r['region_id'] in admitted]
+            if render_box is None:
                 raise BudgetExceeded('RENDER_PIXEL_BUDGET_EXHAUSTED')
+            if budget.calls>=policy.max_regions:
+                raise BudgetExceeded('REGION_COUNT_BUDGET_EXHAUSTED')
+            if budget.remaining<=0:
+                raise BudgetExceeded('RUNTIME_BUDGET_EXHAUSTED')
+            _,_,w,h=region_pixel_geometry(render_box,config.render.dpi)
+            estimated=w*h
             if rss(os.getpid())+estimated*12>policy.max_memory_mb*1024**2:
                 raise BudgetExceeded('MEMORY_RASTER_BUDGET_EXHAUSTED')
             rendered,_=bounded_call(Factory('render',None),'render',
                 (path,context.page_number,cache/'renders'),
-                {'config':config.render,'source_label':item.source_path},budget)
+                {'config':config.render,'source_label':item.source_path,'clip_bbox_pdf':render_box},budget)
             render=rendered.metadata
             if render.document_sha256!=item.document_sha256:
                 raise CheckpointError('Source PDF changed before routed processing')

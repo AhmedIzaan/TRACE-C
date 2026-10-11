@@ -149,6 +149,8 @@ class TileCheckpointSession:
         self.store, self.backend = store, backend
         self.context = context
         self.key = f'tiled-page:{context.document_name}:{context.page_number}'
+        if render.clip_bbox_pdf is not None:
+            self.key += ':' + render.render_id
         self.binding = {'schema': 'TRACE_C_TILE_CHECKPOINT_V1',
             'source_sha256': render.document_sha256, 'render': render.to_dict(),
             'context': asdict(context), 'tile_config': asdict(tile_config),

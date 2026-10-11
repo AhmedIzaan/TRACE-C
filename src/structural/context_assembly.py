@@ -87,6 +87,8 @@ def _lines(b, tokens, native_lines):
     for detail in native_lines:
         t = b.tokens[detail['token_id']]
         recovered.add(t['token_id'])
+        if t.get('table_id'):
+            continue
         lines.append((b.object(Kind.LINE, [t], {'text': detail['text'],
             'bbox_pdf': detail['bbox_pdf'], 'native_line': detail,
             'paragraph_anchor': t['token_id']}, State.REVIEW if detail.get('clipped') else None,
@@ -130,7 +132,35 @@ def _continuation(left, right):
         return False
     anchor = a['data']['paragraph_anchor']
     if anchor and anchor == b['data']['paragraph_anchor']:
-        return b['data']['native_line']['source_block_line_index'] == a['data']['native_line']['source_block_line_index']+1
+        # A PDF block is a storage group, not a paragraph: separate table
+        # cells can share it. Require progress perpendicular to the reading axis.
+        def line_polygon(obj):
+            detail=obj['data']['native_line']
+            if detail.get('polygon_pdf'):
+                return detail['polygon_pdf']
+            x,y,z,w=detail['bbox_pdf']
+            return [(x,y),(z,y),(z,w),(x,w)]
+        ap=line_polygon(a)
+        bp=line_polygon(b)
+        dx,dy=ap[1][0]-ap[0][0],ap[1][1]-ap[0][1]
+        length=(dx*dx+dy*dy)**.5
+        if not length:
+            return False
+        u=(dx/length,dy/length)
+        v=(-u[1],u[0])
+        def projected(poly,axis):
+            values=[p[0]*axis[0]+p[1]*axis[1] for p in poly]
+            return min(values),max(values)
+        ax,bx=projected(ap,u),projected(bp,u)
+        ay,by=projected(ap,v),projected(bp,v)
+        h=min(ay[1]-ay[0],by[1]-by[0])
+        identifier=lambda t: bool(re.fullmatch(r'[A-Z]{1,6}[-.]?\d+(?:[-.]\d+)?',t.strip(),re.I))
+        numeric=lambda t: bool(re.fullmatch(r'\s*'+NUMBER+r'(?:\s*'+UNIT_PATTERN+r')?\s*[*†‡]?\s*',t,re.I))
+        return (b['data']['native_line']['source_block_line_index'] == a['data']['native_line']['source_block_line_index']+1
+            and h>0 and -.1*h <= by[0]-ay[1] <= .8*h
+            and abs(ax[0]-bx[0])<=max(18,1.5*h)
+            and not (numeric(text) and numeric(following))
+            and not (identifier(text) or identifier(following)))
     x, y = a['data']['bbox_pdf'], b['data']['bbox_pdf']
     h = min(x[3]-x[1], y[3]-y[1])
     geometry = -.1*h <= y[1]-x[3] <= .8*h and abs(x[0]-y[0]) <= 18
@@ -151,7 +181,9 @@ def _notes(b, lines, config):
             groups[-1].append(line)
         else:
             limited = bool(groups and len(groups[-1]) >= config.max_note_lines and _continuation(groups[-1][-1], line))
-            if groups and (PENDING.search(groups[-1][-1][0]['data']['text']) or limited):
+            shared_native=bool(groups and line[0]['data'].get('paragraph_anchor') and
+                groups[-1][-1][0]['data'].get('paragraph_anchor')==line[0]['data']['paragraph_anchor'])
+            if groups and (PENDING.search(groups[-1][-1][0]['data']['text']) or limited or shared_native):
                 prev, pt = groups[-1][-1]
                 b.relation(Link.CONTINUES, prev, [line[0]], pt + line[1],
                     reason='NOTE_LINE_LIMIT' if limited else 'CONTINUATION_NOT_SOURCE_SUPPORTED')
