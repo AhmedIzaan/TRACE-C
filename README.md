@@ -18,6 +18,16 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+**Visual provider architecture (Phase 3A):** a disabled-by-default structural-only
+post-extraction exporter supports bounded local mock requests, source-specific
+authorization, strict untrusted response validation and independent proposal
+artifacts. Gemini has an inert request template and no live transport; no API key,
+SDK installation or cloud request is needed. Existing OCR and confirmed evidence
+remain unchanged. Use `python -m src.structural.visual.run_visual --help` and the
+[structural guide](docs/instructions/structural_only_extraction.md). See the
+[Phase 3A report](docs/refactor/PHASE_3A_REPORT.md) for mock tests and limitations.
+Phase 3B requires separate approval and source-specific cloud consent.
+
 **Engineering context (Phase 2C):** the structural-only `--context-assembly` option
 adds deterministic, source-cited note, table, quantity, unit and scoped footnote
 relationships under `context/`. It remains disabled by default and independent of
@@ -25,7 +35,7 @@ confirmed evidence. Missing or ambiguous links stay unresolved; unsafe readings
 stay REVIEW. Offline export, strict revalidation and page checkpoints require the
 original source inputs. See the [Phase 2C report](docs/refactor/PHASE_2C_REPORT.md)
 and [structural guide](docs/instructions/structural_only_extraction.md). Local
-implementation is awaiting owner review/PR merge. Phase 3 has not begun.
+implementation was merged through PR #4; stabilization was merged through PR #5.
 
 **Region routing (Phase 2B):** merged through PR #3; `--region-routing` remains
 an explicit opt-in with bounded native/raster/vector profiling and existing OCR

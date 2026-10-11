@@ -1,11 +1,19 @@
 # TRACE-C OCR Engine Development Plan
 
+Phase 3A adds only disabled/mock visual-provider architecture after completed
+structural extraction. It reuses bounded clip rendering and durable checkpoints,
+keeps proposals independent of confirmed evidence, and defers optional work when
+mandatory independent-reader verification is incomplete. Gemini live execution is
+unavailable. OCR policies, scheduling, backends, confidence thresholds and evidence
+rules are unchanged. See [Phase 3A report](../refactor/PHASE_3A_REPORT.md) and the
+[structural guide](structural_only_extraction.md). Phase 3B requires separate approval.
+
 > Phase 2C (10 October 2026): source-grounded context assembly is implemented as
 > independent opt-in structural sidecars, with strict provenance/review guards,
 > unresolved associations and offline source reconstruction. It does not generate
 > additional evidence candidates or confirmed claims. Local validation and
-> limitations: [Phase 2C report](../refactor/PHASE_2C_REPORT.md). Owner review,
-> push and PR merge remain pending. Phase 3/cloud providers remain unstarted.
+> limitations: [Phase 2C report](../refactor/PHASE_2C_REPORT.md). Phase 2C and its
+> stabilization were merged through PRs #4 and #5. Live cloud providers remain disabled.
 >
 > Phase 2B region routing was merged through PR #3. Its profiling/topology outputs
 > remain independent of engineering completeness and context acceptance.
