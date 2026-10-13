@@ -347,3 +347,73 @@ sample results and an independently source-validated precision/abstention assess
 PR preparation is local only. No push, merge or later phase. The owner's untracked
 real-world report stays untouched (SHA-256
 5af9967e242e7d97b656279726eeb429c8691432fc458f8d1db316867f42b378).
+
+## Subsequent authorized connectivity tests — 2026-10-11
+
+The installed SDK is now 2.29.0. Separate owner-approved diagnostics established
+`gemini-3.5-flash-lite` text responsiveness (HTTP 200, exactly OK, 1.458494 s) and
+bounded PNG understanding without a JSON schema (HTTP 200, STOP, 1.647328 s).
+The latter returned `Minimum 12 in` / `Unless noted.` exactly as visible in the
+source-bound synthetic crop, retaining its unit, qualification and line break.
+No expected answer was transmitted. Reported image-test tokens: 1,123 input,
+9 output, 1,132 total. Exactly one image request, zero retries, no confirmed
+evidence added. Original source/crop authorization and network preflight passed.
+
+Results: `outputs/evaluations/phase3b_synthetic_20261011_02/live_05_image_only/`.
+Full chronology, safe diagnostic details and source citations are in
+[PHASE_3B_HTTP400_FIX_REPORT.md](PHASE_3B_HTTP400_FIX_REPORT.md), sections 10–12.
+All earlier consumed admissions and original `.env` remain preserved.
+
+Structured output is still **NOT VERIFIED**: an earlier request received HTTP
+400 INVALID_ARGUMENT without a retained rejected-field detail, and a subsequent
+restricted-network attempt failed with ConnectError. A fresh normal-adapter
+synthetic structured test is prepared, not authorized or executed. Existing
+offline regression verification: 605 tests passed. No application code changed
+for these operational tests. No production-readiness claim; real engineering
+datasets require separate exact cloud consent. No push, merge or Phase 4 work.
+
+### Authorized structured pilot follow-up — 2026-10-13
+
+One normal LiveGeminiAdapter request received structured output, then failed
+strict local validation with **OUT_OF_CROP**. Zero proposals or confirmed evidence;
+no retry or fallback. The response reached JSON/bbox validation, but rejected
+coordinates and text were not retained. HTTP/provider status and usage were also
+lost by the local failure handler; they must not be inferred. Attempt duration
+4.078192 seconds; wrapper wall time 7.05 seconds; peak RSS 107,304 KiB. Saved
+failure artifacts validate, and the fresh admission remains consumed.
+
+Details: [HTTP 400 follow-up report](PHASE_3B_HTTP400_FIX_REPORT.md), section 14,
+and `outputs/evaluations/phase3b_synthetic_20261011_02/live_06_structured/LIVE_PILOT_RESULT.md`.
+Structured-output receipt is demonstrated, but a fully valid structured proposal
+is not. Real-drawing evaluation is deferred pending review of coordinate compliance
+and safe failure observability; no Oaks content was transmitted or inspected.
+No application code changed or additional inference occurred.
+
+### Coordinate-contract debugging — 2026-10-13
+
+The new [coordinate-fix report](PHASE_3B_COORDINATE_FIX_REPORT.md) documents explicit
+dynamic PNG pixel XYXY instructions and safe validation-failure preservation.
+Baseline 605 tests passed; final focused 134 and complete 628 tests passed.
+One newly owner-authorized normal-adapter request observed HTTP 200 / STOP,
+then rejected box `[296,296,648,424]` for a 384 × 201 PNG. Provider time 1.793215 s;
+reported usage 1,496 input / 220 output / 1,716 total tokens. Exact rejected box,
+index, status/usage and local/provider timing now survive diagnostics. No clipping,
+swapping or guessed normalization; zero proposals and confirmed evidence, zero retries.
+The diagnostic gap is fixed, but live coordinate compliance remains unresolved.
+Earlier artifacts/admissions and `.env` are unchanged; real-dataset evaluation is
+deferred. No further inference, push, merge or Phase 4.
+
+## Normalized-coordinate follow-up — 2026-10-13
+
+See [PHASE_3B_NORMALIZED_COORDINATES_REPORT.md](PHASE_3B_NORMALIZED_COORDINATES_REPORT.md).
+The explicit `gemini-normalized-yxyx-1000-v1` contract converts reported YXYX
+coordinates to canonical pixels before the unchanged strict local validator.
+All 658 regression tests passed (628 previous + 30 new). One separately authorized
+fresh synthetic request observed HTTP 200 / STOP and produced two REVIEW_REQUIRED
+proposals: `Minimum 12 in` and `Unless noted.` Independent crop/overlay review and
+bounded dark-ink enclosure checks passed for both boxes. Provider time 9.287342 s;
+reported usage 1,522 input / 259 output / 1,781 total tokens. Zero retries and
+confirmed evidence. Historical boxes and admissions remain unchanged. This is
+synthetic transcription/localization evidence only; condition applicability,
+real engineering samples and production readiness remain unvalidated. No further
+cloud request, Oaks transmission, push, merge or Phase 4 occurred.

@@ -98,7 +98,10 @@ class SafeOfflineProvider:
         try:
             return {'ok': True, 'reply': self.provider.interpret(*args, **kwargs)}
         except ProviderFailure as error:
-            return {'ok': False, 'code': error.code, 'retry_after': error.retry_after}
+            result = {'ok': False, 'code': error.code, 'retry_after': error.retry_after}
+            if error.diagnostics is not None:
+                result['failure_diagnostics'] = error.diagnostics
+            return result
         except BaseException:
             # Never export exception text, which may contain credentials/content.
             return {'ok': False, 'code': 'TRANSPORT', 'retry_after': 0}

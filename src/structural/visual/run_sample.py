@@ -8,6 +8,8 @@ from ...ocr.checkpoints import _check_path, _durable_write
 from ..context_schema import canonical
 from .authorization import CloudAuthorization, load_key, pilot_limits
 from .contracts import Limits, Mode, TASKS
+from .coordinates import COORDINATE_VERSION
+from .normalized_coordinates import NORMALIZED_VERSION
 from .samples import register, load_sample, run_sample, inspect_result, sample_report
 
 
@@ -28,6 +30,7 @@ def main(argv=None):
         p.add_argument('--workspace',type=Path,default=Path.cwd())
         if command=='authorization-template':
             p.add_argument('--model',required=True); p.add_argument('--pilot-id',required=True)
+            p.add_argument('--coordinate-contract', choices=(COORDINATE_VERSION, NORMALIZED_VERSION), default=COORDINATE_VERSION)
     p = commands.add_parser('run')
     p.add_argument('--sample',type=Path,required=True); p.add_argument('--output',type=Path,required=True)
     p.add_argument('--mode',choices=[v.value for v in Mode],default='DISABLED')
@@ -35,10 +38,12 @@ def main(argv=None):
     p.add_argument('--confirm-live',action='store_true',help='Operator confirmation; cannot replace exact owner-approved crop consent')
     p.add_argument('--workspace',type=Path,default=Path.cwd()); p.add_argument('--resume-from',type=Path)
     p.add_argument('--limits',type=Path,help='Explicit pilot limits JSON; LIVE remains capped at three requests and zero retries')
-    for command in ('inspect','validate','report'):
+    for command in ('inspect','validate','report','overlay'):
         p = commands.add_parser(command); p.add_argument('--sample',type=Path,required=True)
         p.add_argument('--output',type=Path,required=True)
         p.add_argument('--workspace',type=Path,default=Path.cwd())
+        if command == 'overlay':
+            p.add_argument('--destination', type=Path, required=True)
     p = commands.add_parser('key-status'); p.add_argument('--workspace',type=Path,default=Path.cwd())
     args = parser.parse_args(argv)
     try:
@@ -64,7 +69,8 @@ def main(argv=None):
             else:
                 result = asdict(CloudAuthorization(selection.source['document_id'],selection.source['document_sha256'],
                     'gemini',True,'BOUNDED_IMAGE_CROPS_ONLY',pilot_limits(),pilot_id=args.pilot_id,model=args.model,
-                    approved_crops={selection.manifest()['selection_id']:request.manifest['crop_sha256']}))
+                    approved_crops={selection.manifest()['selection_id']:request.manifest['crop_sha256']},
+                    coordinate_contract_version=args.coordinate_contract))
         elif args.command=='run':
             mode = Mode(args.mode)
             limits = Limits(**json.loads(args.limits.read_text())) if args.limits and mode!=Mode.DISABLED else pilot_limits()
@@ -82,7 +88,8 @@ def main(argv=None):
                 config = Config(mode=mode,provider='gemini',model=args.model,limits=limits,
                                 padding_points=request.manifest['config']['padding_points'])
                 if not auth.permits_selection(selection,config) or not auth.permits_request(
-                    replace(request,manifest={**request.manifest,'model':args.model}),config):
+                    replace(request,manifest={**request.manifest,'model':args.model,
+                        'provider_coordinate_contract':auth.coordinate_contract_version}),config):
                     raise ValueError('No exact source/crop cloud consent')
                 # Read only the registered workspace's existing .env after the consent gate.
                 load_key(args.workspace)
@@ -90,7 +97,11 @@ def main(argv=None):
                                 authorization=auth,resume_from=args.resume_from,limits=limits,workspace=args.workspace)
         else:
             result = inspect_result(args.sample,args.output,workspace=args.workspace)
-            if args.command=='report':
+            if args.command=='overlay':
+                from .review_overlay import write_review_overlay
+                destination = write_review_overlay(args.sample, args.output, args.destination, workspace=args.workspace)
+                result = {'review_artifact': str(destination), 'confirmed_evidence_added': 0}
+            elif args.command=='report':
                 destination=args.output/'sample_results.md'; _check_path(destination)
                 if destination.exists():
                     raise ValueError('Preserve existing sample reports')

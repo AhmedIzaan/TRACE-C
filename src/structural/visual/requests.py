@@ -88,6 +88,8 @@ def prepare_request(selection, pdf, tokens, cache, config, authorization, budget
             'config': asdict(config), 'prompt_version': PROMPT_VERSION,
             'source_observations_sha256': hashlib.sha256(canonical(refs).encode()).hexdigest(),
             'content_outside_crop': 'UNKNOWN', 'input_text_byte_bound': text_bytes}
+    if config.mode == Mode.LIVE:
+        body['provider_coordinate_contract'] = authorization.coordinate_contract_version
     request = Request({'request_id': identifier('visual-request-', body), **body}, str(rendered.image_path), render, refs)
     validate_request(request, pdf, config)
     if config.mode == Mode.LIVE and not authorization.permits_request(request, config):
@@ -104,6 +106,11 @@ def validate_request(request, pdf, config):
         raise ValueError('Visual request manifest changed')
     if manifest['config'] != asdict(config) or manifest['model'] != config.model or manifest['provider'] != config.provider:
         raise ValueError('Visual provider configuration changed')
+    if config.mode == Mode.LIVE:
+        from .coordinates import COORDINATE_VERSION
+        from .normalized_coordinates import NORMALIZED_VERSION
+        if manifest.get('provider_coordinate_contract', COORDINATE_VERSION) not in (COORDINATE_VERSION, NORMALIZED_VERSION):
+            raise ValueError('Visual coordinate configuration changed')
     if (manifest['crop_sha256'] != render.image_sha256 or render.document_sha256 != manifest['source']['document_sha256']
             or render.page_number != manifest['source']['page_number'] or render.clip_bbox_pdf is None):
         raise ValueError('Visual crop/source binding changed')

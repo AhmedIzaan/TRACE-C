@@ -10,7 +10,7 @@ import time
 
 from ...ocr.checkpoints import Checkpoints, CheckpointError, _check_path, _durable_write
 from ...ocr.rendering import sha256_file
-from ..context_schema import canonical
+from ..context_schema import canonical, identifier
 from ..processing import read_artifact
 from ..resources import bounded_call
 from ..router import RunBudget, RoutingPolicy, BudgetExceeded
@@ -19,12 +19,33 @@ from .contracts import Authorization, Config, Limits, Mode, Request, Selection, 
 from .providers import MockProvider, OfflineFactory
 from .requests import authorized, prepare_request, validate_request
 from .validation import RESPONSE_SCHEMA, InvalidResponse, validate_response
+from .failure_diagnostics import failure_diagnostic, validate_diagnostic
+from .coordinates import COORDINATE_VERSION
+from .normalized_coordinates import NORMALIZED_VERSION, adapt_normalized, validate_records
 
 FILES = ('visual_requests.jsonl', 'visual_proposals.jsonl', 'visual_diagnostics.json', 'visual_summary.json')
 
 
 def validated_result(selection, request, raw, limits, metadata=None):
-    proposals=validate_response(raw,request,limits)
+    if metadata is not None:
+        metadata = validated_metadata(metadata)
+    local_raw, records = raw, None
+    try:
+        if metadata is not None and metadata.get('coordinate_contract_version') == NORMALIZED_VERSION:
+            local_raw, records = adapt_normalized(raw, request, limits)
+        proposals=validate_response(local_raw,request,limits)
+    except InvalidResponse as error:
+        if records is not None:
+            for record in records:
+                record.update(validation_status='REJECTED', rejection='CANONICAL_VALIDATION_FAILED')
+            error.provider_coordinates = validate_records(records)
+        raise
+    if records is not None:
+        for record in records:
+            record.update(validation_status='PASSED', rejection=None)
+        if 'coordinate_records' in metadata and metadata['coordinate_records'] != records:
+            raise InvalidResponse('INVALID_PROVIDER_METADATA')
+        metadata = {**metadata, 'coordinate_records': validate_records(records)}
     result = decision(selection,Status.REVIEW_REQUIRED if proposals else Status.UNSUPPORTED,
         'UNVERIFIED_VISUAL_PROPOSALS' if proposals else 'NO_SUPPORTED_VISUAL_OBSERVATIONS',
         request=request.manifest,proposals=proposals,raw=raw,
@@ -38,8 +59,22 @@ def validated_result(selection, request, raw, limits, metadata=None):
 def validated_metadata(value):
     """Only bounded non-content transport telemetry enters durable sidecars."""
     import math
-    if not isinstance(value, dict) or set(value) != {'usage', 'elapsed_seconds', 'provider_status', 'monetary_cost'}:
+    base = {'usage', 'elapsed_seconds', 'provider_status', 'monetary_cost'}
+    extra = {'http_status', 'finish_reason', 'coordinate_contract_version'}
+    if not isinstance(value, dict) or set(value) not in (base, base | extra, base | extra | {'coordinate_records'}):
         raise InvalidResponse('INVALID_PROVIDER_METADATA')
+    if extra <= set(value):
+        code = value['http_status']
+        if ((code is not None and (type(code) is not int or not 200 <= code <= 299))
+                or value['finish_reason'] != 'STOP' or value['coordinate_contract_version'] not in (COORDINATE_VERSION, NORMALIZED_VERSION)):
+            raise InvalidResponse('INVALID_PROVIDER_METADATA')
+    if 'coordinate_records' in value:
+        try:
+            if value['coordinate_contract_version'] != NORMALIZED_VERSION:
+                raise ValueError('Invalid normalized coordinate diagnostics')
+            validate_records(value['coordinate_records'])
+        except ValueError:
+            raise InvalidResponse('INVALID_PROVIDER_METADATA') from None
     if value['monetary_cost'] is not None or value['provider_status'] != 'RESPONSE_RECEIVED':
         raise InvalidResponse('INVALID_PROVIDER_METADATA')
     elapsed = value['elapsed_seconds']
@@ -191,7 +226,8 @@ def _execute(selections, output, *, pdf, tokens, config=Config(), authorization=
     ready = verification_ready or standalone is True
     active = None
     if permitted and ready:
-        active = (LiveGeminiAdapter(str(pdf),config,authorization) if config.mode==Mode.LIVE else provider or MockProvider())
+        active = (LiveGeminiAdapter(str(pdf),config,authorization,authorization.coordinate_contract_version)
+                  if config.mode==Mode.LIVE else provider or MockProvider())
     policy = {'schema':'TRACE_C_VISUAL_POLICY_V1', 'source_sha256':sha256_file(pdf),
               'source_observations_sha256':hashlib.sha256(canonical(tokens).encode()).hexdigest(),
               'config':asdict(config), 'authorization':asdict(authorization) if authorization else None,
@@ -228,6 +264,10 @@ def _execute(selections, output, *, pdf, tokens, config=Config(), authorization=
                 result = decision(selection, Status.PROVIDER_ERROR, 'PROVIDER_UNAVAILABLE_'+unavailable, proposals=[])
             else:
                 cached = store.load(key)
+                request, reply, admission_id = None, None, None
+                metadata, validation_started = None, None
+                worker_started = False
+                operation_started = time.monotonic()
                 try:
                     if cached:
                         # Re-render/hash/check source and reconstruct proposals before reuse.
@@ -247,12 +287,16 @@ def _execute(selections, output, *, pdf, tokens, config=Config(), authorization=
                         budget.started = time.monotonic()
                         for attempt in range(config.limits.retries+1):
                             ledger.reserve(selection)
+                            admission_id = identifier('visual-admission-', {
+                                'pilot_id': getattr(authorization, 'pilot_id', None),
+                                'source': policy['source_sha256'], 'ordinal': len(ledger.saved['attempts'])})
                             journal('INCOMPLETE')  # Admit durably before executing; errors consume a request.
                             if attempt==0:
                                 request = prepare_request(selection,pdf,tokens,output/'crop_cache',config,authorization,budget)
                             budget.policy = RoutingPolicy(max_seconds=max(.001,ledger.remaining),
                                 region_seconds=config.limits.timeout_seconds, max_memory_mb=config.limits.memory_mb)
                             budget.started = time.monotonic()
+                            worker_started = True
                             reply, _ = bounded_call(LiveFactory(active) if config.mode==Mode.LIVE else OfflineFactory(active),'interpret',(request,),
                                 {'attempt':attempt, 'limits':config.limits},budget)
                             if reply['ok']:
@@ -268,26 +312,71 @@ def _execute(selections, output, *, pdf, tokens, config=Config(), authorization=
                             if reply['code'] in ('QUOTA','AUTHENTICATION'):
                                 unavailable = reply['code']
                             result = decision(selection, Status.PROVIDER_ERROR, reply['code'], proposals=[], request=request.manifest)
+                            if config.mode == Mode.LIVE and reply.get('failure_diagnostics') is not None:
+                                result['failure_diagnostics'] = validate_diagnostic({
+                                    **reply['failure_diagnostics'], 'admission_id': admission_id})
                         else:
-                            metadata = {k:v for k,v in reply['reply'].items() if k!='raw'} if config.mode==Mode.LIVE else None
+                            metadata = validated_metadata({k:v for k,v in reply['reply'].items() if k!='raw'}) if config.mode==Mode.LIVE else None
+                            validation_started = time.monotonic()
                             result = validated_result(selection,request,reply['reply']['raw'],config.limits,metadata)
                 except CheckpointError:
                     raise
                 except InvalidResponse as error:
                     result = decision(selection, Status.PROVIDER_ERROR, str(error), proposals=[])
+                    if config.mode == Mode.LIVE:
+                        if metadata is not None:
+                            if hasattr(error, 'provider_coordinates'):
+                                metadata = validated_metadata({**metadata, 'coordinate_records': error.provider_coordinates})
+                            result['provider_metadata'] = metadata
+                            result['usage'] = metadata['usage']
+                        result['failure_diagnostics'] = failure_diagnostic(config.model, 'LOCAL_VALIDATION',
+                            error=error, elapsed=time.monotonic()-operation_started,
+                            request_id=request.request_id if request else None, validation=str(error),
+                            http_status=metadata.get('http_status') if metadata is not None else None,
+                            request_transmitted=True, response_received=True,
+                            coordinates=error.coordinate_failure,
+                            local_validation_seconds=time.monotonic()-validation_started if validation_started is not None else None)
+                        result['failure_diagnostics']['admission_id'] = admission_id
                 except BudgetExceeded as error:
                     code = str(error)
                     reason = {'REGION_TIMEOUT':'TIMEOUT', 'MEMORY_BUDGET_EXHAUSTED':'MEMORY',
                               'LOCAL_RATE_LIMIT':'LOCAL_RATE_LIMIT'}.get(code,'RESOURCE_OR_REQUEST_LIMIT')
                     result = decision(selection, Status.BUDGET_EXHAUSTED, reason, proposals=[])
+                    if config.mode == Mode.LIVE:
+                        result['failure_diagnostics'] = failure_diagnostic(config.model,
+                            'WORKER_LIMIT' if worker_started else 'REQUEST_PREPARATION', error=error,
+                            elapsed=time.monotonic()-operation_started,
+                            request_id=request.request_id if request else None,
+                            request_transmitted=None if worker_started else False,
+                            response_received=None if worker_started else False)
+                        result['failure_diagnostics']['admission_id'] = admission_id
                 except ValueError as error:
                     code=str(error)
                     if code in ('VISUAL_PIXEL_BUDGET_EXHAUSTED','VISUAL_IMAGE_BYTE_BUDGET_EXHAUSTED','VISUAL_INPUT_BUDGET_EXHAUSTED'):
                         result = decision(selection,Status.BUDGET_EXHAUSTED,code,proposals=[])
                     else:
                         result = decision(selection,Status.PROVIDER_ERROR,'SOURCE_OR_REQUEST_INVALID',proposals=[])
-                except (OSError, KeyError, TypeError, RuntimeError):
+                    if config.mode == Mode.LIVE:
+                        result['failure_diagnostics'] = failure_diagnostic(config.model, 'REQUEST_PREPARATION',
+                            error=error, elapsed=time.monotonic()-operation_started,
+                            request_id=request.request_id if request else None,
+                            request_transmitted=None if worker_started else False,
+                            response_received=None if worker_started else False)
+                        result['failure_diagnostics']['admission_id'] = admission_id
+                except (OSError, KeyError, TypeError, RuntimeError) as error:
                     result = decision(selection, Status.PROVIDER_ERROR, 'SOURCE_OR_REQUEST_INVALID', proposals=[])
+                    if config.mode == Mode.LIVE:
+                        result['failure_diagnostics'] = failure_diagnostic(config.model,
+                            'PROVIDER_CALL' if worker_started else 'REQUEST_PREPARATION', error=error,
+                            elapsed=time.monotonic()-operation_started,
+                            request_id=request.request_id if request else None,
+                            request_transmitted=None if worker_started else False,
+                            response_received=None if worker_started else False)
+                        result['failure_diagnostics']['admission_id'] = admission_id
+            if 'failure_diagnostics' in result:
+                validate_diagnostic(result['failure_diagnostics'])
+            if 'provider_metadata' in result:
+                validated_metadata(result['provider_metadata'])
             reusable = 'raw' in result
             store.save(key, result, reusable=reusable)
             results.append(result)
@@ -304,6 +393,8 @@ def _execute(selections, output, *, pdf, tokens, config=Config(), authorization=
             'proposal_count':len(proposals), 'omitted_selection_count':omitted_selections,
             'ledger':ledger.snapshot(), 'cloud_requests':cloud_admissions, 'cloud_request_count_kind':'ADMITTED_UPPER_BOUND',
             'provider_responses_received':sum('provider_metadata' in r for r in results), 'confirmed_evidence_added':0,
+            'provider_failure_stages':dict(Counter(r['failure_diagnostics']['failure_stage']
+                for r in results if 'failure_diagnostics' in r)),
             'peak_worker_rss_bytes':budget.peak_worker_rss,
             'engineering_completeness_verified':False, 'optional_after_mandatory_verification':not standalone,
             'standalone_diagnostic':standalone is True, 'mandatory_ocr_verification_claimed':False}
@@ -385,6 +476,10 @@ def validate_export(output, *, pdf, tokens, config, authorization=None):
                 if canonical(expected)!=canonical(cached):
                     raise ValueError('Visual proposals differ from validated response')
                 proposals.extend(expected['proposals'])
+            if 'failure_diagnostics' in cached:
+                validate_diagnostic(cached['failure_diagnostics'])
+            if 'provider_metadata' in cached:
+                validated_metadata(cached['provider_metadata'])
             manifests.append({k:v for k,v in cached.items() if k not in ('proposals','raw')})
         if (output/FILES[0]).read_text() != ''.join(canonical(m)+'\n' for m in manifests) or (output/FILES[1]).read_text() != ''.join(canonical(p)+'\n' for p in proposals):
             raise ValueError('Visual artifacts differ from durable decisions')
