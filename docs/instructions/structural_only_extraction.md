@@ -1,5 +1,11 @@
 # Independent structural evidence extraction
 
+Phase 4 adds default-off `--semantic-discovery` and an offline exporter for
+parallel v2 semantic candidates and document-local links. See the
+[semantic discovery guide](semantic_discovery.md) for commands, source-bound sample
+support, migration and limitations. Existing v1 extraction remains unchanged;
+semantic proposals never automatically become confirmed evidence.
+
 Phase 3B adds an independent, default-disabled [bounded PDF sample workflow](visual_samples.md).
 It supports offline mocks and a separately authorized optional Gemini transport;
 visual proposals remain separate from OCR verification and confirmed evidence.

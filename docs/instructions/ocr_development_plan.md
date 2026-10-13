@@ -1,5 +1,14 @@
 # TRACE-C OCR Engine Development Plan
 
+Phase 4 adds optional deterministic semantic discovery downstream of validated
+native/OCR/context observations and saved visual proposals. It adds parallel v2
+sidecars and explicit within-document reference links without modifying OCR,
+reader agreement, evidence gates or comparison. Native registered crops can be
+inspected offline; no new provider request is performed. See the
+[semantic guide](semantic_discovery.md) and [Phase 4 report](../refactor/PHASE_4_REPORT.md).
+Phase 3B's separately authorized live pilots are documented in its follow-up
+reports; earlier statements below describe historical milestones.
+
 Phase 3A adds only disabled/mock visual-provider architecture after completed
 structural extraction. It reuses bounded clip rendering and durable checkpoints,
 keeps proposals independent of confirmed evidence, and defers optional work when
