@@ -197,7 +197,7 @@ class LiveTests(unittest.TestCase):
     def test_error_codes_sanitized_and_no_sdk_exception_text_persisted(self):
         config,auth,request=self.authorized_request()
         for status,expected in [(401,'AUTHENTICATION'),(403,'AUTHENTICATION'),(404,'MODEL_UNAVAILABLE'),
-                                (429,'QUOTA'),(500,'TRANSPORT')]:
+                                (429,'QUOTA'),(500,'PROVIDER_UNAVAILABLE')]:
             error=RuntimeError('FAKE_PHASE_3B_KEY private response'); error.code=status; error.status='RESOURCE_EXHAUSTED'
             sdk=FakeSDK(error=error)
             with self.assertRaisesRegex(ProviderFailure,expected) as context:

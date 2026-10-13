@@ -6,6 +6,7 @@ import re
 from ...ocr.rendering import RenderMetadata
 from ..context_schema import identifier
 from .contracts import VERSION, Status
+from .coordinates import coordinate_failure, validate_coordinate_failure, finite_number
 
 FIELDS = {
     'text': {'type': 'string', 'maxLength': 2048},
@@ -23,11 +24,13 @@ RESPONSE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': 
 
 
 class InvalidResponse(ValueError):
-    pass
+    def __init__(self, code, *, coordinates=None):
+        self.coordinate_failure = validate_coordinate_failure(coordinates) if coordinates is not None else None
+        super().__init__(code)
 
 
-def _reject(code):
-    raise InvalidResponse(code)
+def _reject(code, *, coordinates=None):
+    raise InvalidResponse(code, coordinates=coordinates)
 
 
 def _object(pairs):
@@ -58,9 +61,11 @@ def validate_response(raw, request, limits):
     source = request.manifest['source']
     tokens = {t['token_id']: t for t in request.tokens}
     proposals = []
-    for observation in observations:
+    for index, observation in enumerate(observations):
         if not isinstance(observation, dict) or set(observation) != set(FIELDS):
-            _reject('INVALID_SCHEMA_OR_FABRICATED_IDENTITY')
+            _reject('INVALID_SCHEMA_OR_FABRICATED_IDENTITY', coordinates=coordinate_failure(
+                index, observation.get('bbox_px') if isinstance(observation, dict) else None,
+                request.render, 'INVALID_OBSERVATION_FIELDS'))
         text = observation['text']
         if not isinstance(text, str) or not text.strip() or len(text) > 2048 or '\x00' in text:
             _reject('INVALID_TEXT')
@@ -77,14 +82,18 @@ def validate_response(raw, request, limits):
         if any(c not in text for c in observation['conditions']):
             _reject('CONDITION_NOT_VISIBLE_IN_PROPOSED_TEXT')
         box = observation['bbox_px']
-        if not isinstance(box, list) or len(box) != 4 or any(type(v) not in (float, int) or not math.isfinite(v) for v in box):
-            _reject('INVALID_COORDINATES')
+        if not isinstance(box, list) or len(box) != 4 or any(not finite_number(v) for v in box):
+            reason = ('MISSING_OR_NONLIST_BOX' if not isinstance(box, list) else
+                      'INVALID_BOX_LENGTH' if len(box) != 4 else 'NONFINITE_OR_NONNUMERIC')
+            _reject('INVALID_COORDINATES', coordinates=coordinate_failure(index, box, request.render, reason))
         x0, y0, x1, y1 = box
         if not (0 <= x0 < x1 <= render.pixel_width and 0 <= y0 < y1 <= render.pixel_height):
-            _reject('OUT_OF_CROP')
+            reason = 'REVERSED_OR_DEGENERATE' if x0 >= x1 or y0 >= y1 else 'OUTSIDE_PIXEL_LIMITS'
+            _reject('OUT_OF_CROP', coordinates=coordinate_failure(index, box, request.render, reason))
         polygon = [list(render.transform.pixel_to_pdf_point(p)) for p in ((x0,y0),(x1,y0),(x1,y1),(x0,y1))]
         if any(not (0 <= x <= render.page_width_points and 0 <= y <= render.page_height_points) for x,y in polygon):
-            _reject('OUT_OF_PAGE')
+            _reject('OUT_OF_PAGE', coordinates=coordinate_failure(
+                index, box, request.render, 'OUT_OF_PAGE', page_transform_attempted=True))
         refs = observation['token_ids'] + observation['header_token_ids']
         for ref in refs:
             t = tokens.get(ref)

@@ -125,12 +125,19 @@ class ProviderFailure(Exception):
     """Only a fixed code is exported; transport exception text is never persisted."""
     CODES = {'AUTHENTICATION', 'QUOTA', 'RATE_LIMIT', 'TIMEOUT', 'TRANSPORT', 'MALFORMED',
              'LIVE_UNAVAILABLE', 'MEMORY', 'NETWORK_BLOCKED', 'NOT_AUTHORIZED',
-             'MODEL_UNAVAILABLE', 'SAFETY_REJECTION', 'DEPENDENCY_UNAVAILABLE', 'INPUT_BUDGET'}
+             'MODEL_UNAVAILABLE', 'SAFETY_REJECTION', 'DEPENDENCY_UNAVAILABLE', 'INPUT_BUDGET',
+             'INVALID_REQUEST', 'PROVIDER_UNAVAILABLE', 'SDK_CONTRACT', 'SOURCE_INVALID'}
 
-    def __init__(self, code, *, retry_after=0):
+    def __init__(self, code, *, retry_after=0, diagnostics=None):
+        from .failure_diagnostics import validate_diagnostic
+        self.diagnostics = validate_diagnostic(diagnostics) if diagnostics is not None else None
         self.code = code if code in self.CODES else 'TRANSPORT'
         self.retry_after = retry_after if type(retry_after) in (int, float) and math.isfinite(retry_after) and retry_after >= 0 else 0
         super().__init__(self.code)
+
+
+class SourceFailure(ProviderFailure, ValueError):
+    """Source rejection retains the adapter's existing ValueError contract."""
 
 
 def decision(selection, status, reason, **metadata):

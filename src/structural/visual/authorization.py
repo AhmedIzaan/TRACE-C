@@ -6,6 +6,8 @@ import re
 import shlex
 
 from .contracts import Authorization, Limits, Mode
+from .coordinates import COORDINATE_VERSION
+from .normalized_coordinates import NORMALIZED_VERSION
 
 
 def load_key(workspace):
@@ -47,11 +49,13 @@ class CloudAuthorization(Authorization):
     free_tier_data_use_accepted: bool = False
     operator_confirmed: bool = False
     transmit_source_observations: bool = False
+    coordinate_contract_version: str = COORDINATE_VERSION
 
     def permits_selection(self, selection, config):
         digest = self.approved_crops.get(selection.manifest()['selection_id'])
         return (self.permits(selection.source, config) and config.mode == Mode.LIVE
                 and config.provider == 'gemini' and self.model == config.model
+                and self.coordinate_contract_version in (COORDINATE_VERSION, NORMALIZED_VERSION)
                 and isinstance(self.pilot_id, str) and bool(self.pilot_id.strip())
                 and self.owner_approved is True and self.operator_confirmed is True
                 and self.free_tier_data_use_accepted is True
@@ -65,5 +69,6 @@ class CloudAuthorization(Authorization):
         from .contracts import Selection
         selected = dict(request.manifest['selection']); selected.pop('selection_id')
         return (self.permits_selection(Selection(**selected), config)
+                and request.manifest.get('provider_coordinate_contract', COORDINATE_VERSION) == self.coordinate_contract_version
                 and self.approved_crops[request.manifest['selection']['selection_id']]
                     == request.manifest['crop_sha256'])
