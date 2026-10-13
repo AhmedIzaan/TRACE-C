@@ -14,7 +14,8 @@ from ..evidence.extract_evidence import extract_run
 def run_structural(pdf, output, *, project_id, workspace=None, pages=(), dpi=300,
                    secondary='doctr', table_backend='ruled', allow_holdout=False,
                    cache=None, resume_from=None, max_pixels=160_000_000,
-                   max_crop_pixels=16_000_000, routing=None, context_assembly=False):
+                   max_crop_pixels=16_000_000, routing=None, context_assembly=False,
+                   semantic_discovery=False):
     workspace = (workspace or Path.cwd()).resolve()
     pdf, output = Path(pdf).resolve(), Path(output).resolve()
     if output == pdf or output in pdf.parents:
@@ -44,6 +45,9 @@ def run_structural(pdf, output, *, project_id, workspace=None, pages=(), dpi=300
         # A resumed OCR export is a new source-input bundle. Assemble its context
         # afresh; offline context resume requires the identical saved input run.
         emit_context(output, output/'context', workspace=workspace, allow_holdout=allow_holdout)
+    if semantic_discovery:
+        from ..structural.run_discovery import emit_discovery
+        emit_discovery(output/'semantic', input_dir=output, workspace=workspace, allow_holdout=allow_holdout)
     # Independent sidecars only: no changes to v1 evidence or summary payloads.
     from ..structural.run_diagnostics import emit_run
     try:
@@ -73,6 +77,7 @@ def main(argv=None):
     parser.add_argument('--max-crop-pixels',type=int,default=16_000_000)
     parser.add_argument('--region-routing',action='store_true',help='Opt in to bounded structural region routing; legacy remains default')
     parser.add_argument('--context-assembly',action='store_true',help='Opt in to independent source-grounded context sidecars; never adds confirmed evidence')
+    parser.add_argument('--semantic-discovery',action='store_true',help='Opt in to parallel v2 semantic proposals; never adds confirmed evidence')
     parser.add_argument('--routing-max-regions',type=int,default=32)
     parser.add_argument('--routing-max-render-pixels',type=int,default=16_000_000)
     parser.add_argument('--routing-max-crop-pixels',type=int,default=4_194_304)
@@ -94,7 +99,7 @@ def main(argv=None):
             pages=args.page,dpi=args.dpi,secondary=args.secondary,table_backend=args.table_backend,
             allow_holdout=args.allow_holdout,cache=args.cache,resume_from=args.resume_from,
             max_pixels=args.max_pixels,max_crop_pixels=args.max_crop_pixels,routing=routing,
-            context_assembly=args.context_assembly)
+            context_assembly=args.context_assembly,semantic_discovery=args.semantic_discovery)
     except (OSError,ValueError,KeyError) as error:
         parser.exit(1,f'Structural extraction failed: {error}\n')
     print(json.dumps(result,indent=2,sort_keys=True))

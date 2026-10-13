@@ -18,11 +18,20 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+**Semantic discovery (Phase 4):** default-off `--semantic-discovery` adds parallel
+v2 candidates, explicit within-document links, exact Decimal values and source
+citations under `semantic/`. Unseen source labels are retained without inventing
+canonical predicates. New discoveries remain review-only; v1 evidence is unchanged.
+Offline export also supports registered bounded PDF crops and saved visual proposals,
+with no new Gemini calls. See the [semantic guide](docs/instructions/semantic_discovery.md)
+and [Phase 4 report](docs/refactor/PHASE_4_REPORT.md) for tests and limitations.
+
 **Visual proposals (Phases 3A–3B):** default-disabled structural post-extraction
 and standalone bounded PDF sample paths preserve source identity, strict response
 validation and independent review-only artifacts. The optional Gemini SDK transport
 requires exact crop consent, operator confirmation and durable pilot budgets.
-No live requests or dataset uploads have been performed. Offline defaults need
+Separately authorized synthetic and one bounded development-crop live pilots are
+documented in the Phase 3B follow-up reports; future calls need new consent. Offline defaults need
 no key or SDK; existing OCR and confirmed evidence remain unchanged. Use
 `python -m src.structural.visual.run_sample --help` and the
 [sample guide](docs/instructions/visual_samples.md). See the
