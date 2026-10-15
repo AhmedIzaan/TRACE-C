@@ -158,14 +158,14 @@ test("real source pages, five samples, extraction and validated history", async 
   )!;
   await page.goto("/samples/" + native.sample_id);
   await expect(
-    page.getByRole("button", { name: "Run Evidence Extraction" }),
+    page.getByRole("button", { name: "Run Extraction Pipeline" }),
   ).toBeVisible({ timeout: 90000 });
   const submitted = page.waitForResponse(
     (r) =>
-      r.url().endsWith("/api/v1/extractions") &&
+      r.url().split("?")[0].endsWith("/api/v1/extractions") &&
       r.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Run Evidence Extraction" }).click();
+  await page.getByRole("button", { name: "Run Extraction Pipeline" }).click();
   const initial = await (await submitted).json();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({

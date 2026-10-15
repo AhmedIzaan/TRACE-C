@@ -7,7 +7,7 @@ import { SourceViewer } from "@/components/source-viewer";
 import { Workspace } from "@/components/workspace";
 import { samples, side, job } from "./fixtures";
 import { rectangle, toPixels, focusScroll, fitPageScale } from "@/lib/geometry";
-import { api, library } from "@/lib/api";
+import { api, library, ApiError } from "@/lib/api";
 vi.mock("next/link", () => ({
   default: ({
     children,
@@ -63,7 +63,7 @@ describe("synthetic sample library", () => {
     await screen.findByRole("heading", { name: "Synthetic Topic 4" });
     expect(screen.getAllByRole("article")).toHaveLength(5);
     expect(
-      screen.getAllByRole("link", { name: /Inspect source/ })[0],
+      screen.getAllByRole("link", { name: /Open extraction workspace/ })[0],
     ).toHaveAttribute("href", "/samples/synthetic-0");
   });
   it("filters dataset and role and resets", async () => {
@@ -212,7 +212,7 @@ describe("actual statuses and source citations", () => {
     });
     render(<Workspace sampleId={samples[1].sample_id} />);
     fireEvent.click(
-      await screen.findByRole("button", { name: /Run Evidence Extraction/ }),
+      await screen.findByRole("button", { name: /Run Extraction Pipeline/ }),
     );
     await waitFor(() =>
       expect(api.submit).toHaveBeenCalledWith(samples[1].sample_id),
@@ -272,10 +272,158 @@ it("separates history availability from a working source workspace", async () =>
   vi.mocked(api.jobs).mockRejectedValue(new Error("History timed out"));
   render(<Workspace sampleId={samples[1].sample_id} />);
   expect(
-    await screen.findByRole("button", { name: /Run Evidence Extraction/ }),
+    await screen.findByRole("button", { name: /Run Extraction Pipeline/ }),
   ).toBeEnabled();
   expect(
     await screen.findByText(/Saved-run history is unavailable/),
   ).toBeInTheDocument();
   expect(screen.queryByText("History timed out")).not.toBeInTheDocument();
+});
+
+it.each(samples)(
+  "keeps the primary action available for $sample_id without waiting for history",
+  async (sample) => {
+    vi.mocked(api.sample).mockResolvedValue(sample);
+    vi.mocked(api.jobs).mockReturnValue(new Promise(() => {}));
+    render(<Workspace sampleId={sample.sample_id} />);
+    expect(
+      await screen.findByRole("button", { name: "Run Extraction Pipeline" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  },
+);
+
+it("prevents duplicate clicks, switches to active progress and preserves the source", async () => {
+  vi.mocked(api.page).mockReturnValue(new Promise(() => {}));
+  vi.mocked(api.sample).mockResolvedValue(samples[1]);
+  vi.mocked(api.jobs).mockResolvedValue({
+    jobs: [{ ...job, historical: true }],
+  });
+  let finish!: (value: typeof job) => void;
+  vi.mocked(api.submit)
+    .mockClear()
+    .mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+  vi.mocked(api.status).mockResolvedValue({
+    ...job,
+    status: "RUNNING",
+    planned_stages: {
+      structural: ["PADDLE_OCR", "DOCTR_VERIFICATION", "GEMINI_VISUAL"],
+    },
+  });
+  vi.mocked(api.results).mockRejectedValue(
+    new ApiError(409, "RESULTS_NOT_READY"),
+  );
+  render(<Workspace sampleId={samples[1].sample_id} />);
+  const button = await screen.findByRole("button", {
+    name: "Run Extraction Pipeline",
+  });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(api.submit).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByRole("button", { name: "Extraction in Progress…" }),
+  ).toBeDisabled();
+  finish({ ...job, status: "QUEUED" });
+  expect(await screen.findByText("New extraction attempt")).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "Original PDF source" }),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: "Cancel job" }),
+  ).toBeEnabled();
+  expect(screen.getByText("Gemini Visual")).toBeInTheDocument();
+});
+
+it("keeps Gemini in the plan while earlier reader stages are running", () => {
+  render(
+    <Pipeline
+      job={{
+        ...job,
+        planned_stages: {
+          structural: ["PADDLE_OCR", "DOCTR_VERIFICATION", "GEMINI_VISUAL"],
+        },
+      }}
+      stages={[
+        {
+          stage: "PADDLE_OCR",
+          role: "structural",
+          status: "RUNNING",
+          execution_kind: "FRESH_INFERENCE",
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByText("Gemini Visual")).toBeInTheDocument();
+  expect(screen.getAllByText("Queued")).toHaveLength(2);
+});
+
+it("reports submission errors while keeping the new-run action usable", async () => {
+  vi.mocked(api.sample).mockResolvedValue(samples[1]);
+  vi.mocked(api.jobs).mockResolvedValue({ jobs: [] });
+  vi.mocked(api.submit).mockRejectedValue(new Error("Backend unavailable"));
+  render(<Workspace sampleId={samples[1].sample_id} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Run Extraction Pipeline" }),
+  );
+  expect(await screen.findByText("Backend unavailable")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Run Extraction Pipeline" }),
+  ).toBeEnabled();
+});
+
+it.each(["RUNNING", "PARTIAL"])(
+  "uses supported job controls for %s work",
+  async (status) => {
+    vi.mocked(api.page).mockReturnValue(new Promise(() => {}));
+    vi.mocked(api.sample).mockResolvedValue(samples[1]);
+    vi.mocked(api.jobs).mockResolvedValue({ jobs: [] });
+    vi.mocked(api.submit).mockResolvedValue({ ...job, status });
+    vi.mocked(api.status).mockResolvedValue({ ...job, status });
+    vi.mocked(api.results).mockRejectedValue(
+      new ApiError(409, "RESULTS_NOT_READY"),
+    );
+    vi.mocked(api.action)
+      .mockClear()
+      .mockResolvedValue({ ...job, status: "CANCELLED" });
+    render(<Workspace sampleId={samples[1].sample_id} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Run Extraction Pipeline" }),
+    );
+    const action =
+      status === "RUNNING" ? "Cancel job" : "Resume supported work";
+    fireEvent.click(await screen.findByRole("button", { name: action }));
+    await waitFor(() =>
+      expect(api.action).toHaveBeenCalledWith(
+        job.job_id,
+        status === "RUNNING" ? "cancel" : "resume",
+      ),
+    );
+  },
+);
+
+it("labels compatible reader inference distinctly from fresh processing", () => {
+  render(
+    <Pipeline
+      job={job}
+      stages={[
+        {
+          stage: "PADDLE_OCR",
+          role: "structural",
+          status: "SUCCEEDED",
+          execution_kind: "COMPATIBLE_INFERENCE_CACHE",
+          model: {
+            engine: "paddle",
+            engine_version: "fixture",
+            config: { private: "DO_NOT_DISPLAY_READER_INTERNALS" },
+          },
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByText("Compatible Inference Cache")).toBeInTheDocument();
 });

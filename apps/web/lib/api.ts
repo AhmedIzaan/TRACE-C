@@ -81,7 +81,7 @@ export const api = {
     ),
   jobs: workspaceJobs,
   submit: (id: string) =>
-    request<Job>("/extractions", {
+    request<Job>("/extractions?execution=new_attempt", {
       method: "POST",
       body: JSON.stringify({ sample_id: id }),
     }),

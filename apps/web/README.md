@@ -31,9 +31,15 @@ from `outputs/demo_pipeline_validation_03/jobs` when available. Missing local da
 explicit unavailable state. No samples, transcription answers or model results are mocked
 in the application. Synthetic fixtures exist only in `tests/`.
 
-`Run Evidence Extraction` sends only a sample ID. The server decides applicable processing.
-No browser action grants cloud consent. The workspace server exposes no live-provider
-configuration; historical Gemini proposals are read-only and remain unverified.
+`Run Extraction Pipeline` sends only a sample ID plus an explicit new-attempt intent
+in the endpoint query. The server decides applicable processing. Legacy POST without
+the query remains idempotent. Concurrent clicks share the current active job; completed
+runs remain preserved.
+No browser action grants cloud consent. Gemini is always planned and runs automatically when a protected operator policy
+authorizes the exact source/crop and prerequisites/budgets permit. Without that policy
+it reports NOT_AUTHORIZED. Historical Gemini proposals are separate and remain unverified.
+See docs/demo/DEMO_EXTRACTION_ACTION_FIX.md for operator configuration; no new cloud
+request is authorized by this frontend.
 
 Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
 `npm run test:e2e -- live.spec.ts` is an **opt-in local development acceptance run** requiring both servers,
@@ -44,3 +50,9 @@ and source content remain ignored under the repository's outputs directory.
 Use `TRACE_C_QA_OUTPUT=../../outputs/<fresh-campaign>` for every browser campaign.
 The targeted `finish.spec.ts` checks saved history/mobile review without new inference;
 run it separately with a fresh output directory. Neither browser suite is ordinary CI.
+
+For server-owned reader demonstrations use `--diagnostic-trace` on the Python command.
+It preserves reliable native evidence while tracing bounded readers. Run a real one-click
+acceptance campaign with `npm run test:e2e -- action.spec.ts` only after both servers are
+ready and with a fresh TRACE_C_QA_OUTPUT. Recovery tests require an explicit existing job;
+TRACE_C_QA_OBSERVE_ONLY=1 is read-only and never repeats extraction.

@@ -1479,3 +1479,19 @@ footer {
     transition: none !important;
   }
 }
+
+.previous-runs {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+.previous-runs summary {
+  cursor: pointer;
+  padding: 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.workspace-heading .button.primary {
+  min-height: 3.3rem;
+  font-size: 0.9rem;
+}

@@ -19,9 +19,9 @@ test("final history availability, current evidence and responsive review", async
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/samples/curated-sample-7194fb235379bf056740b33b");
   await expect(
-    page.getByRole("button", { name: "Run Evidence Extraction" }),
+    page.getByRole("button", { name: "Run Extraction Pipeline" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Run Evidence Extraction" }).click();
+  await page.getByRole("button", { name: "Run Extraction Pipeline" }).click();
   await expect(
     page.getByRole("button", { name: /Locate citation/ }).first(),
   ).toBeVisible({ timeout: 90000 });

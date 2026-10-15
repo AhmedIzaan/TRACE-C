@@ -59,6 +59,10 @@ export type Stage = {
   execution_kind?: string;
   runtime_seconds?: number;
   runtime?: number;
+  started_at?: number;
+  finished_at?: number;
+  source_token_ids?: string[];
+  model?: unknown;
 };
 export type Job = {
   job_id: string;
@@ -73,6 +77,8 @@ export type Job = {
   historical?: boolean;
   read_only?: boolean;
   reused?: boolean;
+  reuse_kind?: string;
+  execution_intent?: string;
   partial_results_available?: boolean;
   stage_progress?: Record<string, Stage[]>;
   planned_stages?: Record<string, string[]>;

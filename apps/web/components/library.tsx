@@ -50,7 +50,7 @@ export function SampleCard({ sample }: { sample: Sample }) {
         <div className="card-bottom">
           <span className="validated">✓ Source validated</span>
           <Link href={"/samples/" + sample.sample_id}>
-            Inspect source <span aria-hidden="true">↗</span>
+            Open extraction workspace <span aria-hidden="true">↗</span>
           </Link>
         </div>
       </div>

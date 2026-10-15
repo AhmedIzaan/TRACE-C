@@ -15,6 +15,7 @@ it("submits no model, path or authorization controls", async () => {
   });
   vi.stubGlobal("fetch", f);
   await api.submit("synthetic");
+  expect(f.mock.calls[0][0]).toContain("/extractions?execution=new_attempt");
   expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({
     sample_id: "synthetic",
   });
