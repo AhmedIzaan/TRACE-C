@@ -150,6 +150,22 @@ class ExecutionTests(unittest.TestCase):
         self.assertTrue(service.allow_live)
         self.assertEqual(service.consents[consent.sample_id],consent)
         self.assertFalse(service.pilot_directory.exists())
+        # The standard launcher discovers this exact-source policy itself;
+        # startup and GET never initialize a provider or submit inference.
+        default=self.root/'outputs/demo_workspace_gemini_policy.json'
+        default.parent.mkdir(parents=True,exist_ok=True)
+        save_json(default,seal({'schema_version':1,'consents':[asdict(consent)]}))
+        with patch('socket.socket.connect',side_effect=AssertionError('Network prohibited')):
+            with TestClient(create_app(sample_root=self.root/'prepared',job_root=self.root/'auto-jobs',
+                    workspace=self.root,launcher=fake_launcher)) as client:
+                configured=client.app.state.jobs.visual_service.service
+                self.assertTrue(configured.allow_live)
+                self.assertEqual(configured.consents[consent.sample_id],consent)
+                self.assertEqual(client.get('/api/v1/datasets').status_code,200)
+        self.assertFalse(service.pilot_directory.exists())
+        with TestClient(create_app(sample_root=self.root/'prepared',job_root=self.root/'offline-jobs',
+                workspace=self.root,launcher=fake_launcher,visual_service=VisualService())) as client:
+            self.assertFalse(client.app.state.jobs.visual_service.service.allow_live)
         bad=asdict(replace(consent,crop_sha256='0'*64))
         save_json(target,seal({'schema_version':1,'consents':[bad]}))
         with self.assertRaises(DemoError):load_visual_service(target,self.app.state.registry)

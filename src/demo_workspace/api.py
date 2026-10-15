@@ -36,7 +36,12 @@ def create_app(*, archive_root=None, visual_service=None, visual_policy=None, **
         @asynccontextmanager
         async def lifespan(app):
             registry = CuratedRegistry(sample_root, workspace)
-            configured = load_visual_service(visual_policy, registry) if visual_policy else service
+            # The owner-approved local policy is source/crop bound. Loading it
+            # automatically avoids any confirmation step during extraction;
+            # new or changed documents are never enrolled implicitly.
+            default_policy = workspace / 'outputs/demo_workspace_gemini_policy.json'
+            policy = visual_policy or (default_policy if visual_service is None and default_policy.exists() else None)
+            configured = load_visual_service(policy, registry) if policy else service
             app.state.registry = registry
             app.state.jobs = WorkspaceJobs(registry,
                 kwargs.get('job_root') or workspace / 'outputs/demo_frontend_jobs',

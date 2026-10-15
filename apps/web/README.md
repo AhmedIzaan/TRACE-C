@@ -35,6 +35,13 @@ in the application. Synthetic fixtures exist only in `tests/`.
 in the endpoint query. The server decides applicable processing. Legacy POST without
 the query remains idempotent. Concurrent clicks share the current active job; completed
 runs remain preserved.
+On this workstation, the owner has authorized the five existing Oaks/San Gabriel crops.
+The backend automatically loads `outputs/demo_workspace_gemini_policy.json` on startup;
+no approval prompt or `--visual-policy` argument is needed. The local policy stays ignored
+by Git. It authorizes bounded images only, with existing one-request-per-approved-crop
+budgets and zero retries. Existing consumed pilot records are preserved. Restart the
+backend to load it; no provider request occurs until an eligible extraction job runs.
+
 No browser action grants cloud consent. Gemini is always planned and runs automatically when a protected operator policy
 authorizes the exact source/crop and prerequisites/budgets permit. Without that policy
 it reports NOT_AUTHORIZED. Historical Gemini proposals are separate and remain unverified.
@@ -44,7 +51,10 @@ request is authorized by this frontend.
 Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
 `npm run test:e2e -- live.spec.ts` is an **opt-in local development acceptance run** requiring both servers,
 authorized source data and installed Google Chrome. It performs one bounded native-routed
-extraction, never Gemini, and requires a fresh `TRACE_C_QA_OUTPUT` directory. Screenshots
+extraction and requires a fresh `TRACE_C_QA_OUTPUT` directory. With an approved local
+Gemini policy loaded, browser tests that submit jobs can also consume an approved live
+request; do not run them unless that is intended. Ordinary unit tests use synthetic
+sources and perform no live requests. Screenshots
 and source content remain ignored under the repository's outputs directory.
 
 Use `TRACE_C_QA_OUTPUT=../../outputs/<fresh-campaign>` for every browser campaign.
