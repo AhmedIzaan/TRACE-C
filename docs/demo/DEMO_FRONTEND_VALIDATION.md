@@ -157,3 +157,21 @@ page panning may still be in progress in those captures. Campaign 05 separately 
 for the selected polygon center inside the source viewport before recording it.
 At a different responsive viewport size, use Focus observation again or Fit page to
 recenter the source; the model polygon itself is never modified.
+
+## Local startup connection correction
+
+A subsequent operator session reproduced `Backend unavailable` at the Next.js-advertised
+`http://127.0.0.1:3000` URL. The same backend returned HTTP 200 and all five samples at
+`http://localhost:3000`; browser diagnostics showed a rejected CORS preflight for the
+numeric-loopback origin. The workspace wrapper now allows exactly those two origins.
+Other ports (including 3001), external hosts, lookalike domains and null origins remain
+blocked. Legacy API configuration and extraction engines are unchanged.
+
+Focused workspace tests: **13 passed in 5.839 s**, including both successful preflights
+and negative-origin checks. The full Python suite was not redundantly rerun for this
+workspace-only middleware setting; the earlier 889-test result applies to the original
+implementation. No extraction, OCR or cloud inference was initiated for this correction.
+
+After restarting both local servers, real Chrome checks passed at both allowed origins:
+overview and sample library each rendered five cards and zero application error notices
+(four successful page/origin combinations). No extraction submission was made.

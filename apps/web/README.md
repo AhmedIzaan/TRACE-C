@@ -17,7 +17,9 @@ npm ci
 NEXT_TELEMETRY_DISABLED=1 npm run dev
 ```
 
-Open **http://localhost:3000** (the existing CORS policy permits this exact origin).
+Open **http://localhost:3000** or **http://127.0.0.1:3000**.
+The workspace CORS policy permits only these two exact frontend origins; other ports
+and external origins remain blocked.
 The API defaults to localhost:8000. A different trusted API origin can be configured
 with `NEXT_PUBLIC_API_ORIGIN` before building. Never put credentials in public variables.
 

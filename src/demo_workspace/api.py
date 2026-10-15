@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 from fastapi import Request
 from fastapi.responses import Response
+from fastapi.middleware.cors import CORSMiddleware
 from src.demo_pipeline.api import create_app as pipeline_app
 from src.demo_pipeline.contracts import Profile
 from src.demo_pipeline.visual import VisualService
@@ -13,6 +14,12 @@ from .archive import Archive, public
 
 def create_app(*, archive_root=None, **kwargs):
     app = pipeline_app(visual_service=VisualService(), **kwargs)
+    # Next.js advertises the numeric loopback URL; support both exact local origins.
+    # Do not broaden access to other ports, LAN hosts, or arbitrary origins.
+    for middleware in app.user_middleware:
+        if middleware.cls is CORSMiddleware:
+            middleware.kwargs['allow_origins'] = [
+                'http://localhost:3000', 'http://127.0.0.1:3000']
     pages = SourcePages()
     workspace = Path(kwargs.get('workspace') or Path(__file__).resolve().parents[2])
     archive = Path(archive_root) if archive_root is not None else workspace/'outputs/demo_pipeline_validation_03/jobs'

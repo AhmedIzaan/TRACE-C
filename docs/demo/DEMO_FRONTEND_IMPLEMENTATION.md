@@ -32,8 +32,9 @@ cancel and resume endpoints. POST extraction contains **only sample_id**. Browse
 cannot select models, file paths, thresholds, provider credentials or consent.
 
 `src/demo_workspace/api.py` is a small wrapper around the existing Milestone B factory.
-Run it with `projenv/bin/python -m src.demo_workspace.api`. It preserves localhost binding,
-existing narrow CORS and request/error handling. It adds:
+Run it with `projenv/bin/python -m src.demo_workspace.api`. It preserves localhost binding, narrow CORS and request/error handling.
+The workspace allows exactly http://localhost:3000 and http://127.0.0.1:3000,
+covering both local Next.js URLs without permitting other ports or external origins. It adds:
 
 - GET `/api/v1/samples/{sample_id}/source-page`: validated overview metadata.
 - GET `/api/v1/samples/{sample_id}/source-page/image`: bounded original-page PNG.

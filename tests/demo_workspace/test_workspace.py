@@ -48,6 +48,23 @@ class WorkspaceAPITests(unittest.TestCase):
         self.app=create_app(sample_root=self.root/'prepared',job_root=self.root/'jobs',archive_root=self.root/'history',workspace=self.root,launcher=fake_launcher)
         self.client=TestClient(self.app);self.client.__enter__();self.addCleanup(lambda:self.client.__exit__(None,None,None))
         self.sample=next(iter(self.app.state.registry.samples))
+    def test_cors_accepts_only_the_two_exact_local_frontend_origins(self):
+        for origin in ('http://localhost:3000', 'http://127.0.0.1:3000'):
+            with self.subTest(origin=origin):
+                r=self.client.options('/api/v1/datasets',headers={
+                    'Origin':origin,'Access-Control-Request-Method':'GET',
+                    'Access-Control-Request-Headers':'content-type'})
+                self.assertEqual(r.status_code,200)
+                self.assertEqual(r.headers.get('access-control-allow-origin'),origin)
+                r=self.client.get('/api/v1/datasets',headers={'Origin':origin})
+                self.assertEqual(r.headers.get('access-control-allow-origin'),origin)
+        for origin in ('http://localhost:3001','http://127.0.0.1:3001',
+                       'http://localhost.evil.example:3000','https://example.com','null'):
+            with self.subTest(origin=origin):
+                r=self.client.options('/api/v1/datasets',headers={
+                    'Origin':origin,'Access-Control-Request-Method':'GET'})
+                self.assertEqual(r.status_code,400)
+                self.assertNotIn('access-control-allow-origin',r.headers)
     def test_source_metadata_image_and_hash(self):
         response=self.client.get('/api/v1/samples/'+self.sample+'/source-page');self.assertEqual(response.status_code,200,response.text);m=response.json()
         image=self.client.get(m['image_url']);self.assertEqual(image.status_code,200)
