@@ -1,0 +1,44 @@
+# TRACE-C evidence workspace
+
+Requires Node >=20.9, the existing Python virtual environment, and the authorized local
+curated sample campaign. Private PDFs/images and model outputs are not bundled here.
+
+From the repository root:
+
+```bash
+projenv/bin/python -m src.demo_workspace.api
+```
+
+In another terminal:
+
+```bash
+cd apps/web
+npm ci
+NEXT_TELEMETRY_DISABLED=1 npm run dev
+```
+
+Open **http://localhost:3000** (the existing CORS policy permits this exact origin).
+The API defaults to localhost:8000. A different trusted API origin can be configured
+with `NEXT_PUBLIC_API_ORIGIN` before building. Never put credentials in public variables.
+
+Production: `npm run build`, then `npm start` (both bind to localhost by default).
+The new Python entry point extends Milestone B; legacy entry points remain unchanged.
+
+Current runs use `outputs/demo_frontend_jobs`; read-only historical runs are validated
+from `outputs/demo_pipeline_validation_03/jobs` when available. Missing local data is an
+explicit unavailable state. No samples, transcription answers or model results are mocked
+in the application. Synthetic fixtures exist only in `tests/`.
+
+`Run Evidence Extraction` sends only a sample ID. The server decides applicable processing.
+No browser action grants cloud consent. The workspace server exposes no live-provider
+configuration; historical Gemini proposals are read-only and remain unverified.
+
+Checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
+`npm run test:e2e -- live.spec.ts` is an **opt-in local development acceptance run** requiring both servers,
+authorized source data and installed Google Chrome. It performs one bounded native-routed
+extraction, never Gemini, and requires a fresh `TRACE_C_QA_OUTPUT` directory. Screenshots
+and source content remain ignored under the repository's outputs directory.
+
+Use `TRACE_C_QA_OUTPUT=../../outputs/<fresh-campaign>` for every browser campaign.
+The targeted `finish.spec.ts` checks saved history/mobile review without new inference;
+run it separately with a fresh output directory. Neither browser suite is ordinary CI.
