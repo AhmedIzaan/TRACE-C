@@ -18,6 +18,15 @@ coding agents. Read it completely before running or changing the repository.
 
 ## Current status
 
+**Local demo backend:** automatic bounded sample preparation for the exposed Oaks
+and San Gabriel pairs, independent crop validation, and an optional localhost
+FastAPI service support evidence review without a rectangle-selection UI. Jobs use
+bounded native extraction through existing APIs; raster OCR and Gemini are not
+enabled by this adapter. Topic groups are unverified candidates, never compliance
+judgments. See [sample preparation](docs/demo/DEMO_SAMPLE_PREPARATION.md),
+[backend operations](docs/demo/FASTAPI_BACKEND.md), and the
+[local validation report](docs/demo/DEMO_VALIDATION_REPORT.md).
+
 **Semantic discovery (Phase 4):** default-off `--semantic-discovery` adds parallel
 v2 candidates, explicit within-document links, exact Decimal values and source
 citations under `semantic/`. Unseen source labels are retained without inventing
