@@ -179,7 +179,11 @@ export function Workspace({
           {busy || running
             ? "Extraction in Progress…"
             : "Run Extraction Pipeline"}
-          <span aria-hidden="true">↗</span>
+          {busy || running ? (
+            <span className="action-spinner" aria-hidden="true" />
+          ) : (
+            <span aria-hidden="true">↗</span>
+          )}
         </button>
       </div>
       {error && <Notice error>{error}</Notice>}

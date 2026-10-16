@@ -4,7 +4,7 @@ import Link from "next/link";
 import { api, datasetName, label } from "@/lib/api";
 import type { Job } from "@/lib/types";
 import { Badge, Loading, Notice } from "./ui";
-export function Jobs() {
+export function Jobs({ compact = false }: { compact?: boolean }) {
   const [jobs, setJobs] = useState<Job[]>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -29,9 +29,15 @@ export function Jobs() {
   }, []);
   return (
     <>
-      <div className="page-heading">
+      <div
+        className={compact ? "section-heading recent-heading" : "page-heading"}
+      >
         <div className="eyebrow">EXTRACTION HISTORY</div>
-        <h1>Every run, traceable.</h1>
+        {compact ? (
+          <h2>Recent extraction runs</h2>
+        ) : (
+          <h1>Every run, traceable.</h1>
+        )}
         <p>
           Current jobs and validated saved artifacts. Opening a result never
           triggers inference.
@@ -60,7 +66,7 @@ export function Jobs() {
               </tr>
             </thead>
             <tbody>
-              {jobs.map((j) => (
+              {(compact ? jobs.slice(0, 3) : jobs).map((j) => (
                 <tr key={j.job_id}>
                   <td>
                     <code>{j.job_id}</code>
