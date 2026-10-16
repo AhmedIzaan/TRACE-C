@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { navigateTabs } from "@/lib/tabs";
 import type { Point, ResultSide, Token } from "@/lib/types";
 import { label } from "@/lib/api";
 import { Badge, Notice, Value } from "./ui";
@@ -10,6 +11,7 @@ export function EvidencePanel({
   side: ResultSide;
   onSelect: (points: Point[]) => void;
 }) {
+  const panelId = useId();
   const [tab, setTab] = useState("evidence");
   const [reader, setReader] = useState("native");
   const tokens = side.tokens || [];
@@ -56,7 +58,12 @@ export function EvidencePanel({
   }
   return (
     <>
-      <div className="tabs" role="tablist" aria-label="Results view">
+      <div
+        className="tabs"
+        role="tablist"
+        aria-label="Results view"
+        onKeyDown={navigateTabs}
+      >
         {[
           ["evidence", "Evidence"],
           ["readers", "Reader observations"],
@@ -66,13 +73,21 @@ export function EvidencePanel({
             key={id}
             role="tab"
             aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
+            id={panelId + "-" + id}
+            aria-controls={panelId}
             onClick={() => setTab(id)}
           >
             {title}
           </button>
         ))}
       </div>
-      <div className="result-content">
+      <div
+        className="result-content"
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={panelId + "-" + tab}
+      >
         <Notice>
           FOUND indicates software source grounding. All engineering
           applicability requires human review.
@@ -142,6 +157,7 @@ export function EvidencePanel({
               className="reader-tabs"
               role="tablist"
               aria-label="Reader selection"
+              onKeyDown={navigateTabs}
             >
               {[
                 ["native", `Native (${native.length})`],
@@ -153,6 +169,7 @@ export function EvidencePanel({
                   key={id}
                   role="tab"
                   aria-selected={reader === id}
+                  tabIndex={reader === id ? 0 : -1}
                   onClick={() => setReader(id)}
                 >
                   {title}

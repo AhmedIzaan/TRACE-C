@@ -101,7 +101,10 @@ export function SourceViewer({
             ) * 8;
           el.scrollTo({
             ...focusScroll(mapped, scale, el.clientWidth, el.clientHeight),
-            behavior: "smooth",
+            behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "instant"
+              : "smooth",
           });
         }
       }, 80);

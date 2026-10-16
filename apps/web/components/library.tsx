@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Dataset, Sample } from "@/lib/types";
 import { library, datasetName, imageUrl, label, sampleTitle } from "@/lib/api";
 import { Loading, Notice } from "./ui";
+import { Jobs } from "./jobs";
 export function SampleCard({ sample }: { sample: Sample }) {
   const role = Object.keys(sample.sides)[0] as "structural" | "geotechnical";
   const side = sample.sides[role]!;
@@ -113,9 +114,14 @@ export function Library({ overview = false }: { overview?: boolean }) {
         <p>
           {overview
             ? "Inspect authentic drawings and reports, follow extraction, and review every observation at its source."
-            : "Five prepared source regions. Original documents, transparent provenance, no manual crop selection."}
+            : "Prepared source regions. Original documents, transparent provenance, no manual crop selection."}
         </p>
       </div>
+      {overview && (
+        <Link className="button primary overview-action" href="/samples">
+          Explore sample library <span aria-hidden="true">↗</span>
+        </Link>
+      )}
       {overview && (
         <>
           <div className="stats">
@@ -124,7 +130,11 @@ export function Library({ overview = false }: { overview?: boolean }) {
               <strong>
                 {data.datasets.length.toString().padStart(2, "0")}
               </strong>
-              <small>Oaks & San Gabriel</small>
+              <small>
+                {data.datasets
+                  .map((d) => datasetName(d.dataset_id))
+                  .join(" · ")}
+              </small>
             </div>
             <div>
               <span>Registered samples</span>
@@ -250,6 +260,11 @@ export function Library({ overview = false }: { overview?: boolean }) {
         </div>
         {!samples.length && <Notice>No samples match these filters.</Notice>}
       </section>
+      {overview && (
+        <section className="recent-runs">
+          <Jobs compact />
+        </section>
+      )}
     </>
   );
 }

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "./brand";
+import { Icon, type IconName } from "./icons";
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   return (
@@ -16,20 +17,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="nav-label">WORKSPACE</div>
         <nav aria-label="Main navigation">
           {[
-            ["/", "Overview", "◫"],
-            ["/samples", "Sample library", "▤"],
-            ["/jobs", "Extraction jobs", "↗"],
+            ["/", "Overview", "overview"],
+            ["/samples", "Sample library", "library"],
+            ["/jobs", "Extraction jobs", "activity"],
           ].map(([href, title, icon]) => (
             <Link
               key={href}
               href={href}
+              aria-current={
+                path === href || (href !== "/" && path.startsWith(href))
+                  ? "page"
+                  : undefined
+              }
               className={
                 path === href || (href !== "/" && path.startsWith(href))
                   ? "active"
                   : ""
               }
             >
-              <span aria-hidden="true">{icon}</span>
+              <span>
+                <Icon name={icon as IconName} />
+              </span>
               {title}
             </Link>
           ))}
