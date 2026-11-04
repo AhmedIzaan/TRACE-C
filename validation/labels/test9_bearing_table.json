@@ -1,0 +1,16 @@
+{
+ "page": 31,
+ "sheet": "S-101",
+ "anchor": "ALLOW SOIL BEARING PRESSURES",
+ "note": "Hand-labeled from the 110 dpi image. The increase header spans two cells: per additional ft of depth, then of width.",
+ "row": "FOOTING",
+ "cells": [
+  {"header": "BASIC ALLOW (PSF)", "raw": "3,000", "value": 3000},
+  {"header": "MIN DEPT (IN)", "raw": "12", "value": 12},
+  {"header": "MIN WIDTH (IN)", "raw": "12", "value": 12},
+  {"header": "INCREASE PER ADDITIONAL FT DEPTH - WIDTH", "part": "1 of 2", "raw": "1000", "value": 1000},
+  {"header": "INCREASE PER ADDITIONAL FT DEPTH - WIDTH", "part": "2 of 2", "raw": "750", "value": 750},
+  {"header": "MAXIMUM ALLOW (PSF)", "raw": "5,000", "value": 5000}
+ ],
+ "footnote": "* ONE THIRD INCREASE OF ALLOWABLE SOIL PRESSURE IS ALLOWED FOR LOAD COMBINATIONS INCLUDING WIND OR SEISMIC LOADS."
+}

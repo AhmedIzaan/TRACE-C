@@ -1,0 +1,49 @@
+{
+  "source": "RMC22022_RFB_2026-01_Exhibit_D_Geotechnical_Reports.pdf",
+  "checked_against": "rendered page images, read by Claude; needs a spot-check by a team member",
+  "seismic_pattern": "^\\d+\\.\\d+g?$",
+  "groups": [
+    {"report": "2016", "page": 10, "items": [
+      ["Ss", "Acceleration, Ss", "2.834g"], ["S1", "Acceleration, S1", "0.976g"],
+      ["Fa", "”, Fa", "1.0"], ["Fv", "”, Fv", "1.5"],
+      ["SMS", "Second, SMS", "2.834g"], ["SM1", "Second, SM1", "0.976g"],
+      ["SDS", "Second, SDS", "1.889g"], ["SD1", "second, SD1", "0.651g"]
+    ]},
+    {"report": "2019", "page": 48, "items": [
+      ["Ss", "Acceleration, Ss", "2.834g"], ["S1", "Acceleration, S1", "0.976g"],
+      ["Fa", "”, Fa", "1.0"], ["Fv", "”, Fv", "1.0"]
+    ]},
+    {"report": "2019", "page": 49, "items": [
+      ["SMS", "Second, SMS", "2.834g"], ["SM1", "Second, SM1", "0.976g"],
+      ["SDS", "Second, SDS", "1.889g"], ["SD1", "second, SD1", "0.651g"],
+      ["PGAM", "PGAM", "0.976g"], ["SDC", "Seismic Design Category", "E", "^[A-F]$"]
+    ]},
+    {"report": "2020", "page": 93, "items": [
+      ["Ss", "Acceleration, Ss", "1.849g"], ["S1", "Acceleration, S1", "0.716g"],
+      ["Fa", ",” Fa", "1.2"], ["Fv", ",” Fv", "1.4"],
+      ["SMS", "Second, SMS", "2.219g"], ["SM1", "Second, SM1", "1.003g"],
+      ["SDS", "Second, SDS", "1.479g"], ["SD1", "second, SD1", "0.668g"],
+      ["PGAM", "Acceleration, PGAM", "0.947g"], ["SDC", "Seismic Design Category", "D", "^[A-F]$"]
+    ]},
+    {"report": "2016", "page": 14, "items": [
+      ["min_depth_in", "Perimeter Beam Depth", "12", "^\\d+$"],
+      ["min_width_in", "Minimum Foundation Width", "12", "^\\d+$"]
+    ]}
+  ],
+  "prose": [
+    ["2016", 14, "bearing_psf", "bearing capacity of ([\\d,]+)", "4,000"],
+    ["2016", 14, "depth_increase_psf", "increased by ([\\d,]+) pounds", "300"],
+    ["2016", 14, "width_increase_psf", "and ([\\d,]+) pounds per square foot for each additional 12 inches in width", "200"],
+    ["2016", 14, "max_bearing_psf", "maximum value of ([\\d,]+) psf", "5,000"],
+    ["2016", 14, "passive_psf_per_ft", "density of ([\\d,]+) psf", "300"],
+    ["2016", 14, "friction", "concrete of ([\\d.]+)", "0.4"],
+    ["2019", 48, "site_class", "Site Class ([A-F]) is considered", "B"],
+    ["2019", 53, "bearing_psf", "bearing capacity of ([\\d,]+)", "3,000"],
+    ["2019", 53, "depth_increase_psf", "increased by ([\\d,]+) pounds", "1,000"],
+    ["2019", 53, "width_increase_psf", "and ([\\d,]+) pounds per square foot for each additional 12 inches in width", "750"],
+    ["2019", 53, "max_bearing_psf", "maximum value of ([\\d,]+) psf", "5,000"],
+    ["2019", 53, "passive_psf_per_ft", "density of ([\\d,]+) psf", "300"],
+    ["2019", 53, "friction", "concrete of ([\\d.]+)", "0.44"],
+    ["2020", 92, "site_class", "Site Class “([A-F])” be", "C"]
+  ]
+}

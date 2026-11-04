@@ -1,0 +1,13 @@
+{
+ "note": "Seen by eye before the run: Test 11 crops (civil) and the S-202 title block at 200 dpi. Only these are labeled; other sheets are reported, not scored.",
+ "set_date_from": "TS-00 title block date, JUNE 1 2026",
+ "expired": [
+  {"sheet": "C-1.00", "expires": "2026-03-31", "discipline": "civil"},
+  {"sheet": "C2", "expires": "2026-03-31", "discipline": "civil"},
+  {"sheet": "S-202", "expires": "2021-03-31", "discipline": "structural"},
+  {"sheet": "S-202", "expires": "2021-05-31", "discipline": "landscape"}
+ ],
+ "valid": [
+  {"sheet": "L-2.00", "expires": "2027-05-31", "discipline": "landscape"}
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "note": "Hand-labeled from crops before the title-block code was written. Dates as YYYY-MM-DD (month only: YYYY-MM). A field left out was not checked. Seal license numbers left out where not legible.",
+ "sheets": {
+  "1": {"sheet_number": "TS-00", "sheet_title": "TITLE SHEET", "date": "2026-06-01", "drawn_by": "KT", "checked_by": "LD", "project_no": "OS2019",
+        "revisions": [["2026-05-16", "PLAN REVISIONS"], ["2026-05-16", "BID ALTERNATES"], ["2026-05-16", "CXT RESTROOM"]],
+        "firms": ["Lynne Dwyer Landscape Architect"],
+        "seals": [{"name": "LYNNE DWYER", "discipline": "landscape architect", "expires": "2027-05-31"}]},
+  "22": {"sheet_number": "C2", "sheet_title": "GRADING PLAN", "date": "2023-04-27", "drawn_by": "K.H.", "checked_by": "I.C.", "project_no": "042723",
+         "revisions": [],
+         "firms": ["CalCivic Engineering Group"],
+         "seals": [{"name": "IVAN W. K. CHIU", "discipline": "civil", "license": "C44672", "expires": "2026-03-31", "signed": true}]},
+  "34": {"sheet_number": "S-202", "sheet_title": "SECTIONS AND DETAILS", "date": "2019-12", "drawn_by": "PS", "checked_by": "OC", "project_no": "OS2019",
+         "revisions": [],
+         "firms": ["BlueGreen Open Space Planning & Design", "Costa & Associates"],
+         "seals": [{"name": "LYNNE DWYER", "discipline": "landscape architect", "expires": "2021-05-31"},
+                   {"name": "ORLANDO S. COSTA", "discipline": "structural", "license": "SE 2265", "expires": "2021-03-31", "signed": true}]},
+  "40": {"sheet_number": "CXT-1.00", "sheet_title": "CXT RESTROOM", "date": "2026-06-01", "drawn_by": "KT", "checked_by": "LD", "project_no": "OS2019",
+         "revisions": [["2026-05-16", "PLAN REVISIONS"], ["2026-05-16", "BID ALTERNATES"], ["2026-05-16", "CXT RESTROOM"]],
+         "firms": ["Lynne Dwyer Landscape Architect"],
+         "seals": [{"name": "LYNNE DWYER", "discipline": "landscape architect", "expires": "2027-05-31"}]}
+ }
+}

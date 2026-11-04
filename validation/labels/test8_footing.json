@@ -1,0 +1,22 @@
+{
+ "page": 34,
+ "view": "2/S-202 TYP FOOTING DETAIL",
+ "note": "Hand-labeled from the 110 dpi image before the grouping code was written. Text as printed; values in inches.",
+ "phrases": [
+  {"text": "GRID", "tag": "grid"},
+  {"text": "CL FTG", "tag": "grid"},
+  {"text": "MASONRY BENCH, SEE LANDSCAPE DWGS", "tag": "note", "see": "LANDSCAPE DWGS"},
+  {"text": "TOOL JOINT", "tag": "note"},
+  {"text": "EXT GRADE, SEE CIVIL", "tag": "note", "see": "CIVIL"},
+  {"text": "SLAB ON GRADE SEE PLAN", "tag": "note", "see": "PLAN"},
+  {"text": "SEE PLAN TOF", "tag": "level", "see": "PLAN"},
+  {"text": "1' - 2\" THK", "tag": "dimension", "inches": 14},
+  {"text": "STD HOOK (TYP)", "tag": "note"},
+  {"text": "4-#6 CONT T&B", "tag": "rebar", "count": 4, "bar": 6},
+  {"text": "#4 AT 9\" OC T&B", "tag": "rebar", "bar": 4, "spacing_inches": 9},
+  {"text": "SEE PLAN", "tag": "note", "see": "PLAN"},
+  {"text": "TYP FOOTING DETAIL", "tag": "title"},
+  {"text": "2 S-202", "tag": "reference", "detail": "2", "sheet": "S-202"},
+  {"text": "1\" = 1'-0\"", "tag": "scale"}
+ ]
+}

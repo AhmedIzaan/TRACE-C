@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Project data and drawings (kept outside git)
+data.zip
+*.pdf
+
+# Separate project with its own git history
+TRACE-C/
+
+# Generated
+__pycache__/
+cache/
+validation/results/
