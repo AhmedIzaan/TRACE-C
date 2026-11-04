@@ -1,4 +1,4 @@
-"""Checks compare facts and give findings. Code decides; nothing here calls a model.
+﻿"""Checks compare facts and give findings. Code decides; nothing here calls a model.
 
 A finding says what is wrong, how sure we are, and which facts it rests on, so the reviewer can see
 the source of each value. Only facts with status "ok" are compared; others are listed for review.
@@ -7,14 +7,19 @@ import re
 
 BEARING = ["allowable_bearing", "min_footing_depth", "min_footing_width", "bearing_increase_depth",
            "bearing_increase_width", "bearing_max", "short_term_increase"]
+SEISMIC = ["site_class", "ss", "s1", "fa", "fv", "sds", "sd1", "seismic_design_category"]
 
 
 def same(a, b):
+    if isinstance(a, str) or isinstance(b, str):
+        return str(a).strip().upper() == str(b).strip().upper()
     return a is not None and b is not None and abs(a - b) <= 0.005 * max(abs(a), abs(b), 1e-9)
 
 
 def show(value):
-    return f"{value:.3g}" if isinstance(value, float) and value < 1 else f"{value:,.0f}" if isinstance(value, (int, float)) else str(value)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return f"{value:,.0f}" if value >= 10 and float(value).is_integer() else f"{value:.4g}"
+    return str(value)
 
 
 def cited_reports_present(reports, drawing_facts, report_facts):
@@ -40,45 +45,67 @@ def cited_reports_present(reports, drawing_facts, report_facts):
             for date, why in sorted(missing.items())]
 
 
-def bearing(reports, drawing_facts, report_facts, missing_dates=()):
-    """Drawing bearing values against the governing report: the latest cited report that gives them."""
+def against_governing(check, types, reports, drawing_facts, report_facts, missing_dates=()):
+    """Drawing values against the governing report: the latest report cited by the drawing that gives them.
+
+    Every other report giving a different value is listed for the reviewer, saying whether it is older,
+    or newer and not cited by the drawing (the stronger case).
+    """
     cited = {f["value"] for f in drawing_facts if f["type"] == "cites_report"}
-    giving = [r for r in reports if any(f["type"] in BEARING and f["status"] == "ok" for f in report_facts.get(r["id"], []))]
+    giving = [r for r in reports if any(f["type"] in types and f["status"] == "ok" for f in report_facts.get(r["id"], []))]
     pool = [r for r in giving if r["date"] in cited] or giving
     if not pool:
-        return {"governing": None, "rows": [], "findings": [{"check": "bearing", "severity": "review",
-                                                            "message": "No report gives bearing values"}]}
+        return {"governing": None, "rows": [], "findings": [{"check": check, "severity": "review",
+                                                            "message": f"No report gives {check} values"}]}
     governing = max(pool, key=lambda r: r["date"])
-    rows, findings = [], []
-    for d in (f for f in drawing_facts if f["type"] in BEARING):
+    rows, findings, newer = [], [], {}
+    for d in (f for f in drawing_facts if f["type"] in types):
         ok = [f for f in report_facts[governing["id"]] if f["type"] == d["type"] and f["status"] == "ok"]
         doubtful = [f for f in report_facts[governing["id"]] if f["type"] == d["type"] and f["status"] != "ok"]
         if any(same(d["value"], f["value"]) for f in ok):
             result = "match"
         elif ok:
             result = "differs"
-            findings.append({"check": "bearing", "severity": "problem",
+            findings.append({"check": check, "severity": "problem",
                              "message": f"{d['source']['doc']} {d['type']} = {show(d['value'])} but report {governing['id']} "
                                         f"gives {', '.join(show(f['value']) for f in ok)}",
                              "facts": [d["id"]] + [f["id"] for f in ok]})
         else:
             result = "needs review" if doubtful else "not in report"
-            findings.append({"check": "bearing", "severity": "review",
+            findings.append({"check": check, "severity": "review",
                              "message": f"{d['type']} on {d['source']['doc']}: report {governing['id']} value "
                                         f"{'failed the rule checks' if doubtful else 'not found'}",
                              "facts": [d["id"]] + [f["id"] for f in doubtful]})
         others = {r["id"]: [f["value"] for f in report_facts[r["id"]] if f["type"] == d["type"] and f["status"] == "ok"]
                   for r in giving if r is not governing}
-        differ = {rid: vals for rid, vals in others.items() if vals and not any(same(d["value"], v) for v in vals)}
         rows.append({"type": d["type"], "drawing": d["value"], "report": [f["value"] for f in ok], "result": result,
                      "other_reports": others})
-        for rid, vals in differ.items():
-            findings.append({"check": "bearing", "severity": "review",
-                             "message": f"{d['type']}: older report {rid} gives {', '.join(show(v) for v in vals)}; "
-                                        f"drawing follows report {governing['id']}. Confirm {governing['id']} governs.",
-                             "facts": [d["id"]]})
+        for rid, vals in others.items():
+            if not vals or any(same(d["value"], v) for v in vals):
+                continue
+            if rid > governing["id"] and rid not in cited:
+                shown = ", ".join(dict.fromkeys(show(v) for v in vals))
+                newer.setdefault(rid, []).append(f"{d['type']} {shown} (drawing {show(d['value'])})")
+            else:
+                findings.append({"check": check, "severity": "review",
+                                 "message": f"{d['type']}: older report {rid} gives {', '.join(show(v) for v in vals)}; "
+                                            f"drawing follows report {governing['id']}. Confirm {governing['id']} governs.",
+                                 "facts": [d["id"]]})
+    for rid, diffs in newer.items():
+        findings.append({"check": check, "severity": "problem",
+                         "message": f"Newer report {rid}, not cited by the drawing, differs: {'; '.join(diffs)}. "
+                                    f"Drawing follows {governing['id']}. Confirm which report governs."})
     if missing_dates:
-        findings.append({"check": "bearing", "severity": "review",
+        findings.append({"check": check, "severity": "review",
                          "message": f"Cited report(s) {', '.join(sorted(missing_dates))} are missing and may change these values; "
-                                    "bearing cannot be fully confirmed."})
+                                    f"{check} cannot be fully confirmed."})
     return {"governing": governing["id"], "rows": rows, "findings": findings}
+
+
+def bearing(reports, drawing_facts, report_facts, missing_dates=()):
+    return against_governing("bearing", BEARING, reports, drawing_facts, report_facts, missing_dates)
+
+
+def seismic(reports, drawing_facts, report_facts, missing_dates=()):
+    return against_governing("seismic", SEISMIC, reports, drawing_facts, report_facts, missing_dates)
+

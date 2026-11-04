@@ -29,6 +29,20 @@ TYPES = {
     "site_class": ("text", "seismic site class"),
     "defers_to": ("text", "the paragraph tells the reader to take design values from another document"),
 }
+# Seismic values sit in ruled tables and are read by rules, not by the model. Kept out of TYPES so the
+# model prompt (and its cache) stays the same.
+SEISMIC = {
+    "ss": ("g", "mapped 0.2 second spectral acceleration Ss"),
+    "s1": ("g", "mapped 1.0 second spectral acceleration S1"),
+    "fa": ("ratio", "site coefficient Fa"),
+    "fv": ("ratio", "site coefficient Fv"),
+    "sms": ("g", "MCE spectral response acceleration at 0.2 second SMS"),
+    "sm1": ("g", "MCE spectral response acceleration at 1.0 second SM1"),
+    "sds": ("g", "design spectral response acceleration at 0.2 second SDS"),
+    "sd1": ("g", "design spectral response acceleration at 1 second SD1"),
+    "pgam": ("g", "site modified peak ground acceleration PGAM"),
+    "seismic_design_category": ("text", "seismic design category"),
+}
 KEYWORDS = re.compile(r"bearing capacity|allowable bearing|passive (?:earth )?pressure|coefficient of friction|"
                       r"footing design|foundation width|foundation depth|site class", re.I)
 SECTION = re.compile(r"(?:(?<=\s)|^)([1-9]\d?(?:\.\d{1,2})+)\s+(?=[A-Z])")  # 5.3.1.1, not 0.2 or 34.2299
@@ -158,6 +172,68 @@ def from_report(doc, report, gemini):
             "read_by": gemini.model, "status": "needs review" if problems else "ok", "problems": problems,
         })
     return facts, found
+
+
+SEISMIC_ROW = re.compile(r"(?:[,”\"]\s*|^)(Ss|S1|Fa|Fv|SMS|SM1|SDS|SD1|PGAM)$")  # also Class “C,” Fa
+SITE_CLASS_ROW = re.compile(r"Site Class\s*[“\"]\s*([A-F])\s*[,”\"]")
+
+
+def _fact(fid, kind, value, raw, source, read_by="rule"):
+    unit = {**TYPES, **SEISMIC}[kind][0]
+    return {"id": fid, "type": kind, "value": value, "unit": unit, "raw": raw, "applies_to": None, "conditions": [],
+            "source": source, "read_by": read_by, "status": "ok", "problems": []}
+
+
+def seismic_from_report(doc, report):
+    """Seismic table rows by rules: the symbol ending the row label names the value (Test 4 tables)."""
+    from .report_tables import joined_rows
+
+    found, seen = [], set()
+    for number in range(report["first_page"], report["last_page"] + 1):
+        if "Spectral" not in doc[number - 1].get_text():
+            continue
+        for row in joined_rows(doc, number):
+            if len(row) != 2 or not row[1]:
+                continue
+            label, raw = " ".join(row[0].split()), row[1].strip()
+            m, kind, value = SEISMIC_ROW.search(label), None, None
+            if m:
+                kind, value = m[1].lower(), number_g(raw)
+            elif label.lower() == "seismic design category":
+                kind, value = "seismic_design_category", raw
+            site = SITE_CLASS_ROW.search(label)
+            source = {"doc": f"report {report['id']}", "title": report["title"], "page": number, "row": label}
+            if site and "site_class" not in seen:
+                seen.add("site_class")
+                found.append(_fact(f"report {report['id']} site_class", "site_class", site[1], label, source))
+            if kind and kind not in seen and value is not None:
+                seen.add(kind)
+                found.append(_fact(f"report {report['id']} {kind}", kind, value, raw, source))
+    return found
+
+
+def number_g(raw):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*g?", raw)
+    return float(m[1]) if m else None
+
+
+DRAWING_SEISMIC = [
+    ("site_class", r"SITE CLASS:\s*([A-F])\b"), ("ss", r"\bSs\s*=\s*([\d.]+)"), ("s1", r"\bS1\s*=\s*([\d.]+)"),
+    ("fa", r"\bFa\s*=\s*([\d.]+)"), ("fv", r"\bFv\s*=\s*([\d.]+)"), ("sds", r"\bSDS\s*=\s*([\d.]+)"),
+    ("sd1", r"\bSD1\s*=\s*([\d.]+)"), ("seismic_design_category", r"SEISMIC DESIGN CATEGORY:\s*([A-F])\b"),
+]
+
+
+def seismic_from_notes(page_text, sheet, page):
+    """Earthquake parameters written in drawing notes (S-101: SITE CLASS: B ... Ss = 2.834 ...)."""
+    text = " ".join(page_text.split())
+    found = []
+    for kind, pattern in DRAWING_SEISMIC:
+        m = re.search(pattern, text)
+        if m:
+            value = m[1] if SEISMIC.get(kind, TYPES.get(kind))[0] == "text" else float(m[1].rstrip("."))
+            found.append(_fact(f"{sheet} note {kind}", kind, value, m[0], {"doc": sheet, "page": page, "quote": m[0]}))
+    return found
 
 
 # Drawing side, by rules. Header words -> fact type; a header split into parts gives one type per part.
