@@ -12,3 +12,5 @@ TRACE-C/
 __pycache__/
 cache/
 validation/results/
+
+output/

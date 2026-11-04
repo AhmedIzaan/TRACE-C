@@ -1,0 +1,21 @@
+project:
+  name: Oaks Stairway & Overlook (Oaks River Access)
+  jurisdiction: Los Angeles County, CA
+  address: E. Fork Road, Angeles National Forest
+  parcel: null
+  permit_type: public works (bid package)
+  submission: initial
+  cycle: 1
+  code_editions: null        # to be found by extraction
+  engineer_of_record: null
+sources:
+  plans: oaks/Plans.pdf
+  geo: oaks/RMC22022_RFB_2026-01_Exhibit_D_Geotechnical_Reports.pdf
+slots:
+  - {slot: drawings, source: plans, pages: 1-44}
+  - {slot: geotech_report, source: geo, pages: 1-39, note: GeoTek 1536-CR, 2016-10-11}
+  - {slot: geotech_report, source: geo, pages: 40-89, note: GeoTek 2209-CR, 2019-09-11}
+  - {slot: geotech_report, source: geo, pages: 90-111, note: GeoTek 2209-CR, 2020-07-01}
+known_gaps:
+  - geotech addendum dated 2019-10-22 is cited but not provided
+  - no structural calculations

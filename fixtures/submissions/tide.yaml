@@ -1,0 +1,26 @@
+project:
+  name: The Tide at Wylder, Building Type A
+  jurisdiction: City of Port St. Lucie, FL
+  address: 10420 Glades Cut Off Road, Port St. Lucie, FL
+  parcel: null
+  permit_type: new building (apartment community)
+  submission: resubmittal
+  cycle: 3                   # set dated 2026-08-28, after permit responses 01 and 02
+  permit_numbers: [2625120, 2625247, 2625256]
+  code_editions: null
+  engineer_of_record: null
+sources:
+  plans: tide/Building_Type_A_-_The_Tide_at_Wylder_-_Port_St._Lucie_-_8.28.26.pdf
+  geo: tide/Geotechnical_Reports_23-320.Proposed_Development_10420_Glade_Cut_Off_Road_SS_geo_rpt.pdf
+slots:
+  - {slot: correction_response, source: plans, pages: 1-2, note: permit response 02, Building A}
+  - {slot: correction_response, source: plans, pages: 3-4, note: letter 2026-04-06}
+  - {slot: correction_response, source: plans, pages: 5-7, note: permit response 01, permits}
+  - {slot: correction_response, source: plans, pages: 8-10, note: permit response 01, Building A}
+  - {slot: correction_response, source: plans, pages: 11-16, note: letter 2026-02-27 with MEP responses}
+  - {slot: drawings, source: plans, pages: 17-173}
+  - {slot: geotech_report, source: geo, pages: 1-28, note: TGS 23-320, 2023-05-11, appendices bookmarked}
+known_gaps:
+  - no structural calculations
+notes:
+  - correction responses quote the reviewer's comments with code sections (FBC); useful as labels for review agents

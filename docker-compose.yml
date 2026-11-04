@@ -1,0 +1,33 @@
+# Development stack. Credentials here are local-only defaults.
+services:
+  db:
+    image: postgres:17
+    environment: {POSTGRES_USER: fyp, POSTGRES_PASSWORD: fyp, POSTGRES_DB: fyp}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U fyp"], interval: 3s, retries: 20}
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+  storage:
+    # S3-compatible object storage (SeaweedFS; MinIO images are no longer published). Any S3 store works.
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333
+    ports: ["8333:8333"]
+    volumes: [objects:/data]
+  api:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /code/backend/app --reload-dir /code/pipeline"
+    env_file: [backend/dev.env]
+    ports: ["8000:8000"]
+    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline"]
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
+  worker:
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: rq worker --url redis://redis:6379/0 intake extraction
+    env_file: [backend/dev.env]
+    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline"]
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
+volumes:
+  pgdata:
+  objects:

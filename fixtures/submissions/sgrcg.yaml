@@ -1,0 +1,18 @@
+project:
+  name: San Gabriel River Center and Water Conservation Demonstration Gardens (SGRCG)
+  jurisdiction: Los Angeles County, CA
+  address: 12936 Valley Boulevard, La Puente, CA
+  parcel: 8110-029-908
+  permit_type: public works (bid package)
+  submission: initial
+  cycle: 1
+  code_editions: null
+  engineer_of_record: null
+sources:
+  plans: sgrcg/EXHIBIT B 2026-May-06_SGRCG Compiled Bid Dwgs.pdf
+  geo: sgrcg/EXHIBIT D SGRCG-geotech-rpt.pdf
+slots:
+  - {slot: drawings, source: plans, pages: 1-89}
+  - {slot: geotech_report, source: geo, pages: 1-76, note: Earth Systems Pacific LA-02026-01, 2022-03-31, plates appended}
+known_gaps:
+  - no structural calculations
