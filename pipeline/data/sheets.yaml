@@ -1,0 +1,33 @@
+# Words and shapes for step 3 (drawing sheet structure). Domain vocabulary lives here, not in code.
+
+# A sheet number as printed in a title block or a callout: TS-00, L-2.50, C2, G0.01, E7.01A, S-101.
+sheet_number: '[A-Z]{1,3}[-.]?\d{1,3}(?:[.-]\d{1,3})?[A-Z]?'
+# A detail id: one or two letters, or letters with digits (A, SG2, 12). Used in bubbles and DETAIL X.
+detail_id: '(?:[A-Z]{1,2}\d{0,2}|\d{1,2})'
+
+# Title block: the band along the page edge where it is looked for (share of width / height).
+edge_right: 0.75
+edge_bottom: 0.85
+
+# Written cross-references. {sheet} and {detail} are filled with the shapes above.
+references:
+  - 'DETAILS?\s+(?P<detail>{detail}(?:\s*(?:,|&|AND)\s*{detail})*)\s*(?:[,/]\s*|\s+)(?:ON\s+)?(?:SHEETS?\s+)?(?P<sheet>{sheet})\b'
+  - '\b(?P<detail>{detail})\s*/\s*(?P<sheet>{sheet})\b'
+  - '\b(?:SEE|REFER\s+TO|PER)\s+(?:SHEETS?\s+)?(?P<sheet>{sheet})\b'
+# Cross-references that name only a discipline's drawings: kept, never resolved to a sheet.
+discipline_refs: '\b(?:SEE|REFER\s+TO|PER)\s+(?:THE\s+)?(?:{discipline})(?:\s+(?:DWGS?|DRAWINGS|PLANS|SHEETS))?\b'
+disciplines: [CIVIL, LANDSCAPE, ARCHITECTURAL, STRUCTURAL, MECHANICAL, ELECTRICAL, PLUMBING, SIGNAGE, IRRIGATION]
+
+# Drawing notes that cite a report (geotechnical or other).
+citation_cues:
+  - GEOTECHNICAL REPORT
+  - GEOTECHNICAL EVALUATION
+  - GEOTECHNICAL INVESTIGATION
+  - GEOTECHNICAL ENGINEERING REPORT
+  - SOILS REPORT
+  - SOIL REPORT
+  - SUPPLEMENTAL GEOTECHNICAL
+  - ADDENDUM TO
+# (Lines naming the firm of a report in the same project are cues too; firms come from step 2.)
+# Words that only point at "the report" without naming it: resolved when the project has exactly one.
+unnamed_report: '\b(?:THE\s+)?(?:GEOTECHNICAL|SOILS?)\s+REPORT\b'

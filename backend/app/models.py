@@ -228,6 +228,7 @@ class Statement(Base):
     text: Mapped[str] = mapped_column(Text)
     box: Mapped[list | None] = _box()
     topics: Mapped[list] = mapped_column(JSONB, default=list)
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)   # how it was read: {"inferred": true} when labels came from layout
     step: Mapped[str] = mapped_column(String(20))
     tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', text)", persisted=True))
     __table_args__ = (Index("ix_statements_tsv", "tsv", postgresql_using="gin"),)
@@ -246,4 +247,5 @@ class Link(Base):
     to_page_id: Mapped[str | None] = mapped_column(ForeignKey("pages.id", ondelete="SET NULL"))
     to_document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)   # e.g. how the reference was drawn (text, bubble)
     step: Mapped[str] = mapped_column(String(20))

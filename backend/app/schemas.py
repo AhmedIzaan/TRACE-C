@@ -141,3 +141,52 @@ class ProjectDetail(ProjectOut):
     files: list[FileOut]
     jobs: list[JobOut]
     intake: IntakeReport
+
+
+class SheetOut(BaseModel):
+    """A drawing sheet (step 3). seal: true when a seal was found on the sheet, null when not (yet) seen."""
+    id: str
+    page_id: str
+    file_name: str
+    page: int
+    number: str | None
+    title: str | None
+    number_box: list | None
+    title_box: list | None
+    seal: bool | None
+    seal_box: list | None
+    sources: dict
+    confidence: str
+    flags: list
+
+
+class LinkOut(BaseModel):
+    """A drawing reference (target = sheet number) or a citation of a report (to_file = the report's file)."""
+    id: str
+    kind: str
+    file_name: str
+    page: int
+    page_id: str
+    box: list | None
+    text: str
+    target: str | None
+    detail: str | None
+    parsed: dict
+    to_page: int | None
+    to_file: str | None
+    to_document_id: str | None
+    resolved: bool
+    info: dict
+
+
+class StatementOut(BaseModel):
+    id: str
+    kind: str
+    file_name: str
+    page: int
+    page_id: str
+    heading: str | None
+    number: str | None
+    text: str
+    box: list | None
+    info: dict

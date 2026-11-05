@@ -26,7 +26,8 @@ services:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: rq worker --url redis://redis:6379/0 intake extraction
     env_file: [backend/dev.env]
-    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline"]
+    # The Gemini key file is mounted read-only (never baked into the image); answers are cached in ./cache.
+    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./cache:/code/cache", "./.env:/code/.env:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
 volumes:
   pgdata:

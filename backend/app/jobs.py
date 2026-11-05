@@ -1,5 +1,6 @@
 """Background jobs, run by the RQ worker. Each job row records its status, step, progress and a
 summary per step (counts, seconds, notes) so a reviewer can see what was done and what was not."""
+import os
 import time
 import traceback
 
@@ -8,11 +9,11 @@ from redis import Redis
 from rq import Queue
 from sqlalchemy import delete, insert, select, update
 
-from pipeline import doctype, ingest, intake
+from pipeline import doctype, ingest, intake, sheet_structure, sheet_vision
 
 from . import config, storage
 from .db import Session
-from .models import Block, Document, Job, Page, Project, SubmittedFile, now
+from .models import Block, Document, Job, Link, Page, Project, Region, Sheet, Statement, SubmittedFile, now
 
 
 def enqueue(job):
@@ -135,9 +136,97 @@ def step_documents(session, job, project, share):
     return summary
 
 
+def _gemini():
+    """The vision reader when switched on (GEMINI_VISION=1 and the key file mounted), else None."""
+    if os.environ.get("GEMINI_VISION") != "1":
+        return None
+    from pipeline.gemini import Gemini
+    return Gemini()
+
+
+def step_sheets(session, job, project, share):
+    """Step 3: each drawing sheet's number, title and seal; cross-references; notes; report citations."""
+    for model in (Sheet, Link, Statement, Region):
+        query = delete(model).where(model.project_id == project.id)
+        if model in (Statement, Region):
+            query = query.where(model.step == "sheets")
+        session.execute(query)
+    docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
+    reports = [{"key": d.id, "firm": d.firm, "date": d.date, "number": d.number, "kind": d.kind}
+               for d in docs if d.kind != "drawing_set"]
+    summary = {"sheets": 0, "confidence": {}, "flagged": 0, "references": 0, "resolved": 0, "notes": 0,
+               "inferred_notes": 0, "citations": 0, "cited_found": 0, "seals": 0}
+    for file in stored_files(project):
+        sets = [d for d in docs if d.file_id == file.id and d.kind == "drawing_set"]
+        if not sets:
+            continue
+        all_pages = load_pages(session, file)
+        outline = (file.info or {}).get("outline") or []
+        gemini = _gemini()
+        pdf = pymupdf.open(stream=storage.get(file.object_key), filetype="pdf") if gemini else None
+        for doc in sets:
+            pages = [p for p in all_pages if doc.first_page <= p["number"] <= doc.last_page]
+            ids = {p["number"]: p["id"] for p in pages}
+            sheet_list = sheet_structure.sheets(pages, outline)
+            found_seals = {p["number"]: sheet_structure.seals(p) for p in pages}
+            vision = {}
+            if gemini:  # what the text left open goes to a vision read (cached; see pipeline/sheet_vision.py)
+                ask = sheet_vision.wanted(sheet_list, {n for n, f in found_seals.items() if f})
+                vision = sheet_vision.read_title_blocks(gemini, pdf, ask, tag=file.name)
+                summary["vision_sheets"] = summary.get("vision_sheets", 0) + len(ask)
+                for s in sheet_list:
+                    if s["page"] in ask:
+                        sheet_vision.merge_sheet(s, vision.get(s["page"]))
+            for s in sheet_list:
+                session.add(Sheet(project_id=project.id, page_id=ids[s["page"]], document_id=doc.id, number=s["number"],
+                                  title=s["title"], number_box=s["number_box"], title_box=s["title_box"],
+                                  sources=s["sources"], confidence=s["confidence"], flags=s["flags"]))
+                summary["sheets"] += 1
+                summary["confidence"][s["confidence"]] = summary["confidence"].get(s["confidence"], 0) + 1
+                summary["flagged"] += bool(s["flags"])
+            for p in pages:
+                for seal in found_seals[p["number"]]:
+                    session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=seal["box"],
+                                       label="seal", info={"found_by": "ring letters", "chars": seal["chars"]}, step="sheets"))
+                    summary["seals"] += 1
+                if not found_seals[p["number"]] and (vision.get(p["number"]) or {}).get("seal"):
+                    session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=None, label="seal",
+                                       info={"found_by": "vision"}, step="sheets"))
+                    summary["seals"] += 1
+            for r in sheet_structure.references(pages, sheet_list):
+                session.add(Link(project_id=project.id, kind="reference", page_id=ids[r["page"]], box=r["box"], text=r["text"],
+                                 target={"sheet": r["sheet"], "detail": r["detail"]},
+                                 to_page_id=ids.get(r["to_page"]), resolved=r["resolved"], info={"drawn_as": r["kind"]},
+                                 step="sheets"))
+                summary["references"] += 1
+                summary["resolved"] += r["resolved"]
+            notes = sheet_structure.notes(pages)
+            if gemini:
+                for page_no in sorted({n["page"] for n in notes if n.get("inferred")}):
+                    read = sheet_vision.read_note_labels(gemini, pdf, page_no, tag=file.name)
+                    page = next(p for p in pages if p["number"] == page_no)
+                    relabelled, added = sheet_vision.apply_note_read(notes, page, read)
+                    summary["notes_relabelled_by_vision"] = summary.get("notes_relabelled_by_vision", 0) + relabelled
+                    summary["notes_added_by_vision"] = summary.get("notes_added_by_vision", 0) + added
+            for n in notes:
+                session.add(Statement(project_id=project.id, page_id=ids[n["page"]], document_id=doc.id, kind="note",
+                                      heading=n["heading"], number=n["number"], text=n["text"], box=n["box"],
+                                      info={k: n[k] for k in ("inferred", "labels_by") if n.get(k)}, step="sheets"))
+                summary["notes"] += 1
+                summary["inferred_notes"] += bool(n.get("inferred"))
+            for c in sheet_structure.citations(sheet_structure.cited_paragraphs(pages, notes), reports):
+                session.add(Link(project_id=project.id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
+                                 target=c["target"], to_document_id=c["to_report"], resolved=c["resolved"], step="sheets"))
+                summary["citations"] += 1
+                summary["cited_found"] += c["resolved"]
+    session.commit()
+    return summary
+
+
 # Steps of the extraction job, in order (PHASE_A_SPEC §4). Later steps are added here as they are built.
 STEPS = [("pages", "Pages, text and OCR", step_pages),
-         ("documents", "Documents and parts", step_documents)]
+         ("documents", "Documents and parts", step_documents),
+         ("sheets", "Sheets, references and notes", step_sheets)]
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]

@@ -5,14 +5,15 @@ import re
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
+from sqlalchemy.orm import aliased
 
 from pipeline import intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Block, Document, Job, Page, Project, SubmittedFile
-from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, PageDetail, PageOut, ProjectDetail, ProjectIn,
-                      ProjectOut, SearchHit, Slot)
+from .models import Block, Document, Job, Link, Page, Project, Region, Sheet, Statement, SubmittedFile
+from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail,
+                      ProjectIn, ProjectOut, SearchHit, SheetOut, Slot, StatementOut)
 
 app = FastAPI(title="Plan review platform")
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
@@ -164,6 +165,57 @@ def list_documents(project_id: str, session=Depends(get_session)):
                         last_page=d.last_page, title=d.title, firm=d.firm, date=d.date, number=d.number,
                         parts=(d.info or {}).get("parts", []), info=d.info or {}, flags=d.flags or [])
             for d, name in rows]
+
+
+@app.get("/projects/{project_id}/sheets", response_model=list[SheetOut])
+def list_sheets(project_id: str, session=Depends(get_session)):
+    """Drawing sheets (step 3) in page order, with what each source said and flags."""
+    get_project(session, project_id)
+    seals = {}
+    for r in session.scalars(select(Region).where(Region.project_id == project_id, Region.kind == "seal")):
+        seals.setdefault(r.page_id, r.box)
+    rows = session.execute(select(Sheet, Page.number, SubmittedFile.name).join(Page, Sheet.page_id == Page.id)
+                           .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Sheet.project_id == project_id)
+                           .order_by(SubmittedFile.uploaded_at, Page.number)).all()
+    return [SheetOut(id=s.id, page_id=s.page_id, file_name=name, page=n, number=s.number, title=s.title,
+                     number_box=s.number_box, title_box=s.title_box, seal=True if s.page_id in seals else None,
+                     seal_box=seals.get(s.page_id), sources=s.sources or {}, confidence=s.confidence, flags=s.flags or [])
+            for s, n, name in rows]
+
+
+@app.get("/projects/{project_id}/links", response_model=list[LinkOut])
+def list_links(project_id: str, kind: str | None = None, session=Depends(get_session)):
+    """Cross-references between sheets and citations of reports (step 3)."""
+    get_project(session, project_id)
+    to_page = aliased(Page)
+    query = (select(Link, Page.number, SubmittedFile.name, to_page.number, Document.file_id)
+             .join(Page, Link.page_id == Page.id).join(SubmittedFile, Page.file_id == SubmittedFile.id)
+             .outerjoin(to_page, Link.to_page_id == to_page.id).outerjoin(Document, Link.to_document_id == Document.id)
+             .where(Link.project_id == project_id))
+    if kind:
+        query = query.where(Link.kind == kind)
+    names = {f.id: f.name for f in session.scalars(select(SubmittedFile).where(SubmittedFile.project_id == project_id))}
+    out = []
+    for link, n, name, to_n, to_file in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number)).all():
+        t = link.target or {}
+        out.append(LinkOut(id=link.id, kind=link.kind, file_name=name, page=n, page_id=link.page_id, box=link.box,
+                           text=link.text, target=t.get("sheet"), detail=t.get("detail"), parsed=t, to_page=to_n,
+                           to_file=names.get(to_file), to_document_id=link.to_document_id, resolved=link.resolved,
+                           info=link.info or {}))
+    return out
+
+
+@app.get("/projects/{project_id}/statements", response_model=list[StatementOut])
+def list_statements(project_id: str, kind: str | None = None, session=Depends(get_session)):
+    """Notes on drawings (step 3) and, later, report recommendations (step 4)."""
+    get_project(session, project_id)
+    query = (select(Statement, Page.number, SubmittedFile.name).join(Page, Statement.page_id == Page.id)
+             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Statement.project_id == project_id))
+    if kind:
+        query = query.where(Statement.kind == kind)
+    return [StatementOut(id=s.id, kind=s.kind, file_name=name, page=n, page_id=s.page_id, heading=s.heading,
+                         number=s.number, text=s.text, box=s.box, info=s.info or {})
+            for s, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Statement.id)).all()]
 
 
 @app.get("/pages/{page_id}", response_model=PageDetail)
