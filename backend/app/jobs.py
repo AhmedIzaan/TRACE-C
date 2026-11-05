@@ -9,11 +9,11 @@ from redis import Redis
 from rq import Queue
 from sqlalchemy import delete, insert, select, update
 
-from pipeline import doctype, ingest, intake, sheet_structure, sheet_vision
+from pipeline import doctype, ingest, intake, report_structure, sheet_structure, sheet_vision
 
 from . import config, storage
 from .db import Session
-from .models import Block, Document, Job, Link, Page, Project, Region, Sheet, Statement, SubmittedFile, now
+from .models import Block, Document, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
 
 
 def enqueue(job):
@@ -148,7 +148,7 @@ def step_sheets(session, job, project, share):
     """Step 3: each drawing sheet's number, title and seal; cross-references; notes; report citations."""
     for model in (Sheet, Link, Statement, Region):
         query = delete(model).where(model.project_id == project.id)
-        if model in (Statement, Region):
+        if model in (Statement, Region, Link):
             query = query.where(model.step == "sheets")
         session.execute(query)
     docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
@@ -224,9 +224,48 @@ def step_sheets(session, job, project, share):
 
 
 # Steps of the extraction job, in order (PHASE_A_SPEC §4). Later steps are added here as they are built.
+def step_reports(session, job, project, share):
+    """Step 4: each report's sections (numbered or styled headings) and the other reports it cites."""
+    session.execute(delete(Section).where(Section.project_id == project.id))
+    session.execute(delete(Link).where(Link.project_id == project.id, Link.step == "reports"))
+    docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
+    summary = {"reports": 0, "sections": 0, "citations": 0, "cited_found": 0}
+    for file in stored_files(project):
+        reports = [d for d in docs if d.file_id == file.id and d.kind != "drawing_set"]
+        if not reports:
+            continue
+        all_pages = load_pages(session, file)
+        for doc in reports:
+            pages = [p for p in all_pages if doc.first_page <= p["number"] <= doc.last_page]
+            ids = {p["number"]: p["id"] for p in pages}
+            secs = report_structure.sections(pages, (doc.info or {}).get("parts") or [])
+            parents = []   # (level, Section) of the open headings
+            for i, s in enumerate(secs):
+                while parents and parents[-1][0] >= s["level"]:
+                    parents.pop()
+                row = Section(project_id=project.id, document_id=doc.id, parent_id=parents[-1][1].id if parents else None,
+                              order=i, level=s["level"], number=s["number"], title=s["title"], page_id=ids[s["page"]],
+                              last_page_id=ids[s["last_page"]], box=s["box"], source="heading")
+                session.add(row)
+                session.flush()
+                parents.append((s["level"], row))
+            others = [{"key": d.id, "firm": d.firm, "date": d.date, "number": d.number, "kind": d.kind}
+                      for d in docs if d.kind != "drawing_set" and d.id != doc.id]
+            for c in report_structure.citations(pages, secs, others):
+                session.add(Link(project_id=project.id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
+                                 target=c["target"], to_document_id=c["to_report"], resolved=c["resolved"], step="reports"))
+                summary["citations"] += 1
+                summary["cited_found"] += c["resolved"]
+            summary["reports"] += 1
+            summary["sections"] += len(secs)
+    session.commit()
+    return summary
+
+
 STEPS = [("pages", "Pages, text and OCR", step_pages),
          ("documents", "Documents and parts", step_documents),
-         ("sheets", "Sheets, references and notes", step_sheets)]
+         ("sheets", "Sheets, references and notes", step_sheets),
+         ("reports", "Report sections and citations", step_reports)]
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]

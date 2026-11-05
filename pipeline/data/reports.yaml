@@ -1,0 +1,10 @@
+# Words for step 4 (report structure). Domain vocabulary lives here, not in code.
+
+# Share of the page height at top and bottom where running headers, footers and page numbers sit.
+margin_share: 0.07
+# Lines that are captions or labels, not section headings.
+captions: '^(?:figure|fig\.|table|plate|photo(?:graph)?|exhibit|appendix\s+[a-z0-9]+\s*$|page\b|project\s+no|sheet\b|boring\b|note:|dear\b|re:|enclosures?\b|attachments?\b|cc:|distribution\b)'
+# Titles of a references list.
+references_titles: '^(?:selected\s+)?(?:references?|bibliography|literature\s+cited|documents\s+reviewed)\s*$'
+# A reference-list entry that names a project report (not a published code or paper).
+report_entry: '\b(?:geotechnical|soils?|geologic|supplemental|addendum|evaluation|investigation|study|report)\b'

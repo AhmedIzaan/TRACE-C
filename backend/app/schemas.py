@@ -190,3 +190,17 @@ class StatementOut(BaseModel):
     text: str
     box: list | None
     info: dict
+
+
+class SectionOut(BaseModel):
+    id: str
+    parent_id: str | None
+    order: int
+    level: int
+    number: str | None
+    title: str
+    page: int
+    page_id: str
+    last_page: int
+    box: list | None
+    source: str

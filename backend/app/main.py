@@ -11,8 +11,8 @@ from pipeline import intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Block, Document, Job, Link, Page, Project, Region, Sheet, Statement, SubmittedFile
-from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail,
+from .models import Block, Document, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile
+from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, SearchHit, SheetOut, Slot, StatementOut)
 
 app = FastAPI(title="Plan review platform")
@@ -216,6 +216,17 @@ def list_statements(project_id: str, kind: str | None = None, session=Depends(ge
     return [StatementOut(id=s.id, kind=s.kind, file_name=name, page=n, page_id=s.page_id, heading=s.heading,
                          number=s.number, text=s.text, box=s.box, info=s.info or {})
             for s, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Statement.id)).all()]
+
+
+@app.get("/documents/{document_id}/sections", response_model=list[SectionOut])
+def list_sections(document_id: str, session=Depends(get_session)):
+    """A report's outline (step 4), in reading order; parent_id gives the tree."""
+    last = aliased(Page)
+    query = (select(Section, Page.number, last.number).join(Page, Section.page_id == Page.id)
+             .join(last, Section.last_page_id == last.id).where(Section.document_id == document_id).order_by(Section.order))
+    return [SectionOut(id=s.id, parent_id=s.parent_id, order=s.order, level=s.level, number=s.number, title=s.title,
+                       page=n, page_id=s.page_id, last_page=ln, box=s.box, source=s.source)
+            for s, n, ln in session.execute(query).all()]
 
 
 @app.get("/pages/{page_id}", response_model=PageDetail)
