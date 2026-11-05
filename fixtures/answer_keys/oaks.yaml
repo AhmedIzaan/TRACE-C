@@ -1,0 +1,261 @@
+# Answer key: Oaks Stairway & Overlook (steps 2-4). Human-checked ground truth, used only to score.
+# Drafted 2026-11-05 by Claude from page images (title strips, thumbnails) and printed tables of
+# contents, NOT from pipeline output. Status: DRAFT, awaiting user check.
+# Pages are 1-based PDF pages within each file. `check:` marks items the drafter was unsure of.
+project: oaks
+status: draft
+
+files:
+  01_drawings.pdf:
+    documents:
+      - {kind: drawing_set, pages: [1, 44], title: Oaks Stairway & Overlook}
+    # Printed in each sheet's title block. Bookmarks disagree on some (e.g. p3 bookmark says
+    # "Construction Plan"); the title block is the truth here.
+    sheets:
+      - {page: 1, number: TS-00, title: TITLE SHEET, seal: true}
+      - {page: 2, number: D-1.00, title: DEMOLITION PLAN, seal: true}
+      - {page: 3, number: L-1.00, title: PROJECT HISTORY & DESIGN INTENT, seal: true}
+      - {page: 4, number: L-2.00, title: CONSTRUCTION PLAN, seal: true}
+      - {page: 5, number: L-2.01, title: CONSTRUCTION PLAN, seal: true}
+      - {page: 6, number: L-2.50, title: CONSTRUCTION DETAILS, seal: true}
+      - {page: 7, number: L-2.51, title: CONSTRUCTION DETAILS, seal: true}
+      - {page: 8, number: L-2.52, title: CONSTRUCTION DETAILS, seal: true}
+      - {page: 9, number: L-2.53, title: CONSTRUCTION DETAILS, seal: true}
+      - {page: 10, number: L-2.54, title: SHADE TRELLIS & KIOSK DETAILS, seal: true}
+      - {page: 11, number: L-3.00, title: SIGNAGE PLAN, seal: true}
+      - {page: 12, number: L-3.50, title: SIGNAGE DETAILS, seal: true}
+      - {page: 13, number: L-4.00, title: PLANTING PLAN, seal: true}
+      - {page: 14, number: L-4.50, title: PLANTING & IRRIGATION NOTES, seal: true}
+      - {page: 15, number: L-5.00, title: ENVIRONMENTAL PROTECTION MEASURES, seal: true}
+      - {page: 16, number: L-5.01, title: ENVIRONMENTAL PROTECTION GUIDELINES, seal: true}
+      - {page: 17, number: L-6.00, title: STREET IMPROVEMENTS NOTES AND BMPs, seal: true}
+      - {page: 18, number: L-6.01, title: EAST FORK ROAD, seal: true}
+      - {page: 19, number: L-6.02, title: EAST FORK ROAD, seal: true}
+      # p20-27: scanned civil sheets (text only through OCR)
+      - {page: 20, number: C-1.00, title: GRADING PLAN GENERAL NOTES, seal: true}
+      - {page: 21, number: C-1.01, title: EROSION CONTROL PLAN, seal: true}
+      - {page: 22, number: C2, title: GRADING PLAN, seal: true}
+      - {page: 23, number: C3, title: GRADING PLAN, seal: true}
+      - {page: 24, number: C-3.01, title: "SECTION AND TRAIL PROFILE #1", seal: true}
+      - {page: 25, number: C-3.02, title: SECTION AND DETAILS, seal: true}
+      - {page: 26, number: C4, title: HORIZONTAL CONTROL PLAN, seal: true}
+      - {page: 27, number: C5, title: GRADING PLAN, seal: true}
+      - {page: 28, number: S-1.50, title: SHADE TRELLIS & KIOSK DETAILS, seal: true}
+      - {page: 29, number: S-1.51, title: SHADE TRELLIS & KIOSK DETAILS, seal: true}
+      - {page: 30, number: S-1.52, title: SHADE TRELLIS & KIOSK DETAILS, seal: true}
+      - {page: 31, number: S-101, title: GENERAL NOTES, seal: true}
+      - {page: 32, number: S-102, title: TYPICAL DETAILS, seal: true}
+      - {page: 33, number: S-201, title: SHADE STRUCTURE FRAMING PLANS, seal: true}
+      - {page: 34, number: S-202, title: SECTIONS AND DETAILS, seal: true}
+      - {page: 35, number: S-203, title: "KIOSK FRAMING PLANS, ELEVATION AND DETAILS", seal: true}
+      - {page: 36, number: CS-0.00, title: SHADE STRUCTURE COLOR PALETTE, seal: true}
+      - {page: 37, number: CS-1.00, title: SHADE STRUCTURE DRAWINGS, seal: true}
+      - {page: 38, number: CS-2.00, title: SHADE STRUCTURE COLOR PALETTE, seal: true}
+      - {page: 39, number: CS-3.00, title: SHADE STRUCTURE COLOR PALETTE, seal: true}
+      - {page: 40, number: CXT-1.00, title: CXT RESTROOM, seal: true}
+      - {page: 41, number: CXT-2.00, title: CXT RESTROOM, seal: true}
+      - {page: 42, number: CXT-3.00, title: CXT RESTROOM, seal: true}
+      - {page: 43, number: CXT-4.00, title: CXT RESTROOM, seal: true}
+      - {page: 44, number: W-1.00, title: BID ALTERNATE A4 STAMPED CONCRETE BARRIER WALL, seal: true}
+    references:   # from page -> sheet it points to (to_page in this file); text as printed
+      - {page: 4, text: "SEE DETAIL A, L-2.50", sheet: L-2.50, to_page: 6}
+      - {page: 4, text: "SEE DETAIL F, L-2.51", sheet: L-2.51, to_page: 7}
+      - {page: 4, text: "SEE DETAIL A & DETAIL B, L-2.52", sheet: L-2.52, to_page: 8}
+      - {page: 4, text: "SEE DETAIL B, L-2.54", sheet: L-2.54, to_page: 10}
+      - {page: 4, text: "SEE DETAIL G, SHEET L-3.50", sheet: L-3.50, to_page: 12}
+      - {page: 28, text: "SEE DETAIL B/S-1.50", sheet: S-1.50, to_page: 28}
+      - {page: 28, text: "SEE SHEET L-2.52", sheet: L-2.52, to_page: 8}
+      - {page: 29, text: "SEE DETAIL C/S-1.50", sheet: S-1.50, to_page: 28}
+      - {page: 33, text: "REFER TO SHEET S-101", sheet: S-101, to_page: 31}
+      - {page: 34, text: "6 S-202 (bubble)", sheet: S-202, to_page: 34}
+      - {page: 34, text: "4 S-202 (bubble)", sheet: S-202, to_page: 34}
+      - {page: 35, text: "1 S-203 (bubble)", sheet: S-203, to_page: 35}
+      - {page: 35, text: "SEE LANDSCAPE DWGS", sheet: null, to_page: null}   # discipline only: must stay unresolved
+    # Numbered notes, complete for these headings. Scored on (page, heading, number).
+    statements:
+      - {page: 31, heading: INTENT OF DRAWINGS, numbers: 5}
+      - {page: 31, heading: CODE, numbers: 1}
+      - {page: 31, heading: HORIZONTAL LOADS, numbers: 3}
+      - {page: 31, heading: SOIL, numbers: 6}
+      - {page: 31, heading: CONCRETE, numbers: 10}
+      - {page: 31, heading: REINFORCEMENT, numbers: 6}
+      - {page: 31, heading: STRUCTURAL STEEL, numbers: 10}
+      - {page: 31, heading: ANCHOR BOLTS, numbers: 3}
+      - {page: 31, heading: STEEL DECK, numbers: 7}   # note 2 wraps onto a line starting "33." (ASTM A653 grade 33): not a note
+      - {page: 20, heading: GENERAL NOTES, numbers: 11}   # scanned (OCR)
+    citations:
+      - {page: 31, text: "GEOTEK, INC., PROJECT No. 2209-CR, DATED: OCTOBER 11,2016", to_file: 02_geotech_report.pdf}   # printed project no. is wrong (2016 report is 1536-CR); dated match
+      - {page: 31, text: "LIMITED SUPPLEMENTAL GEOTECHNICAL EVALUATION, PROJECT No. 2209-CR, DATED: SEPTEMBER 11, 2019", to_file: 03_geotech_report.pdf}
+      - {page: 31, text: "ADDENDUM ... PROJECT No. 2209-CR, DATED: OCTOBER 22, 2019", to_file: null}   # not in the package
+
+  02_geotech_report.pdf:
+    documents:
+      - kind: report
+        pages: [1, 39]
+        title: Geotechnical Evaluation
+        firm: GeoTek, Inc.
+        client: B & E Engineers
+        date: 2016-10-11
+        number: 1536-CR
+        parts:
+          - {kind: front, pages: [1, 4]}        # title page, transmittal letter, table of contents
+          - {kind: body, pages: [5, 22]}
+          - {kind: figures, pages: [23, 26]}   # p26 is Plate 2
+          - {kind: appendix, label: A, title: Results of Laboratory Testing, pages: [27, 30]}
+          - {kind: appendix, label: B, title: General Grading Guidelines, pages: [31, 39]}
+    # From the printed table of contents; page = printed page + 4. Levels from numbering.
+    sections:
+      - {number: "1", title: PURPOSE AND SCOPE OF SERVICES, page: 5}
+      - {number: "2", title: SITE DESCRIPTION AND PROPOSED DEVELOPMENT, page: 5}
+      - {number: "2.1", title: SITE DESCRIPTION, page: 5}
+      - {number: "2.2", title: PROPOSED DEVELOPMENT, page: 6}
+      - {number: "3", title: FIELD EXPLORATION AND LABORATORY TESTING, page: 7}
+      - {number: "3.1", title: FIELD EXPLORATION, page: 7}
+      - {number: "3.2", title: LABORATORY TESTING, page: 7}
+      - {number: "4", title: GEOLOGIC AND SOILS CONDITIONS, page: 7}
+      - {number: "4.1", title: REGIONAL SETTING, page: 7}
+      - {number: "4.2", title: EARTH MATERIALS, page: 8}
+      - {number: "4.2.1", title: Undocumented Artificial Fill (Af), page: 8}
+      - {number: "4.2.2", title: Alluvium (Qg), page: 9}
+      - {number: "4.2.3", title: Bedrock (gn), page: 9}
+      - {number: "4.3", title: SURFACE WATER AND GROUNDWATER, page: 9}
+      - {number: "4.3.1", title: Surface Water, page: 9}
+      - {number: "4.3.2", title: Groundwater, page: 9}
+      - {number: "4.4", title: FAULTING AND SEISMICITY, page: 9}
+      - {number: "4.4.1", title: Surface Fault Rupture, page: 9}
+      - {number: "4.4.2", title: Seismic Design Parameters, page: 10}
+      - {number: "4.4.3", title: Liquefaction/Seismic Settlement, page: 10}
+      - {number: "4.4.4", title: Other Seismic Hazards, page: 11}
+      - {number: "5", title: CONCLUSIONS AND RECOMMENDATIONS, page: 11}
+      - {number: "5.1", title: GENERAL, page: 11}
+      - {number: "5.2", title: EARTHWORK CONSIDERATIONS, page: 11}
+      - {number: "5.2.1", title: General, page: 11}
+      - {number: "5.2.2", title: Site Clearing and Preparation, page: 12}
+      - {number: "5.2.3", title: Remedial Grading, page: 12}
+      - {number: "5.2.4", title: Engineered Fill, page: 12}
+      - {number: "5.2.5", title: Slopes, page: 12}
+      - {number: "5.2.6", title: Excavation Characteristics, page: 12}
+      - {number: "5.2.7", title: "Temporary Excavations, Trench Excavations and Backfill", page: 13}
+      - {number: "5.3", title: DESIGN RECOMMENDATIONS, page: 13}
+      - {number: "5.3.1", title: Foundation Design Criteria, page: 13}
+      - {number: "5.3.2", title: Miscellaneous Foundation Recommendations, page: 14}
+      - {number: "5.3.3", title: Foundation Set Backs, page: 14}
+      - {number: "5.4", title: RETAINING WALL DESIGN AND CONSTRUCTION, page: 15}
+      - {number: "5.4.1", title: General Design Criteria, page: 15}
+      - {number: "5.4.2", title: Cantilevered Walls, page: 16}
+      - {number: "5.4.3", title: Restrained Retaining Walls, page: 17}
+      - {number: "5.4.4", title: Wall Backfill and Drainage, page: 17}
+      - {number: "5.4.5", title: Other Design Considerations, page: 17}
+      - {number: "5.5", title: CONCRETE CONSTRUCTION, page: 18}
+      - {number: "5.5.1", title: General, page: 18}
+      - {number: "5.5.2", title: Concrete Mix Design, page: 18}
+      - {number: "5.5.3", title: Concrete Flatwork, page: 18}
+      - {number: "5.5.4", title: Concrete Performance, page: 18}
+      - {number: "5.6", title: POST CONSTRUCTION CONSIDERATIONS, page: 19}
+      - {number: "5.6.1", title: Landscape Maintenance and Planting, page: 19}
+      - {number: "5.6.2", title: Drainage, page: 20}
+      - {number: "5.7", title: PLAN REVIEW AND CONSTRUCTION OBSERVATIONS, page: 20}
+      - {number: "6", title: LIMITATIONS, page: 21}
+      - {number: "7", title: SELECTED REFERENCES, page: 22}
+    citations: []   # cites only published references, no project reports
+
+  03_geotech_report.pdf:
+    documents:
+      - kind: report
+        pages: [1, 50]
+        title: Limited Supplemental Geotechnical Evaluation
+        firm: GeoTek, Inc.
+        client: BlueGreen Consulting
+        date: 2019-09-11
+        number: 2209-CR
+        parts:
+          - {kind: front, pages: [1, 4]}
+          - {kind: body, pages: [5, 24]}
+          - {kind: figures, pages: [25, 27]}
+          - {kind: appendix, label: A, title: Logs of Exploratory Borings, pages: [28, 36]}
+          - {kind: appendix, label: B, title: Laboratory Test Results, pages: [37, 42]}   # p37 is the Appendix B cover
+          - {kind: appendix, label: C, title: General Grading Guidelines, pages: [43, 50]}
+    sections:   # printed page + 4
+      - {number: "1", title: PURPOSE AND SCOPE OF SERVICES, page: 5}
+      - {number: "2", title: SITE DESCRIPTION AND PROPOSED DEVELOPMENT, page: 5}
+      - {number: "2.1", title: SITE DESCRIPTION, page: 5}
+      - {number: "2.2", title: PROPOSED DEVELOPMENT, page: 6}
+      - {number: "3", title: FIELD EXPLORATION AND LABORATORY TESTING, page: 7}
+      - {number: "3.1", title: FIELD EXPLORATION, page: 7}
+      - {number: "3.2", title: LABORATORY TESTING, page: 7}
+      - {number: "4", title: GEOLOGIC AND SOILS CONDITIONS, page: 7}
+      - {number: "4.1", title: REGIONAL SETTING, page: 7}
+      - {number: "4.2", title: EARTH MATERIALS, page: 8}
+      - {number: "4.2.1", title: Undocumented Artificial Fill (Af), page: 8}
+      - {number: "4.2.2", title: Alluvial Gravel & Sand (Qg), page: 8}
+      - {number: "4.2.3", title: Bedrock (gn), page: 8}
+      - {number: "4.3", title: SURFACE WATER AND GROUNDWATER, page: 9}
+      - {number: "4.3.1", title: Surface Water, page: 9}
+      - {number: "4.3.2", title: Groundwater, page: 9}
+      - {number: "4.4", title: FAULTING AND SEISMICITY, page: 9}
+      - {number: "4.4.1", title: Surface Fault Rupture, page: 9}
+      - {number: "4.4.2", title: Seismic Design Parameters, page: 9}
+      - {number: "4.4.3", title: Liquefaction/Seismic Settlement, page: 10}
+      - {number: "4.4.4", title: Other Seismic Hazards, page: 10}
+      - {number: "5", title: CONCLUSIONS AND RECOMMENDATIONS, page: 11}
+      - {number: "5.1", title: GENERAL, page: 11}
+      - {number: "5.2", title: EARTHWORK CONSIDERATIONS, page: 11}
+      - {number: "5.2.1", title: General, page: 11}
+      - {number: "5.2.2", title: Site Clearing and Preparation, page: 11}
+      - {number: "5.2.3", title: Remedial Grading, page: 11}
+      - {number: "5.2.4", title: Engineered Fill, page: 12}
+      - {number: "5.2.5", title: Excavation Characteristics, page: 12}
+      - {number: "5.2.6", title: "Temporary Excavations, Trench Excavations and Backfill", page: 12}
+      - {number: "5.3", title: DESIGN RECOMMENDATIONS, page: 13}
+      - {number: "5.3.1", title: Foundation Design Criteria, page: 13}
+      - {number: "5.3.2", title: Miscellaneous Foundation Recommendations, page: 14}
+      - {number: "5.3.3", title: Foundation Set Backs, page: 14}
+      - {number: "5.3.4", title: Import Soils, page: 14}
+      - {number: "5.4", title: Soil Corrosivity, page: 15}
+      - {number: "5.4.1", title: Soil Sulfate Content, page: 15}
+      - {number: "5.5", title: RETAINING WALL DESIGN AND CONSTRUCTION, page: 15}
+      - {number: "5.5.1", title: General Design Criteria, page: 15}
+      - {number: "5.5.2", title: Cantilevered Walls, page: 16}
+      - {number: "5.5.3", title: Restrained Retaining Walls, page: 17}
+      - {number: "5.5.4", title: Wall Backfill and Drainage, page: 17}
+      - {number: "5.5.5", title: Other Design Considerations, page: 18}
+      - {number: "5.6", title: PRELIMINARY PAVEMENT DESIGN, page: 18}
+      - {number: "5.7", title: CONCRETE CONSTRUCTION, page: 19}
+      - {number: "5.7.1", title: General, page: 19}
+      - {number: "5.7.2", title: Concrete Mix Design, page: 19}
+      - {number: "5.7.3", title: Concrete Flatwork, page: 19}
+      - {number: "5.7.4", title: Concrete Performance, page: 19}
+      - {number: "5.8", title: POST CONSTRUCTION CONSIDERATIONS, page: 20}
+      - {number: "5.8.1", title: Landscape Maintenance and Planting, page: 20}
+      - {number: "5.8.2", title: Drainage, page: 21}
+      - {number: "5.9", title: PLAN REVIEW AND CONSTRUCTION OBSERVATIONS, page: 21}
+      - {number: "6", title: LIMITATIONS, page: 22}
+      - {number: "7", title: SELECTED REFERENCES, page: 23}
+    citations:
+      - {page: 23, text: "______, 2016, Geotechnical Evaluation, Proposed Oaks River Access ... October 11", to_file: 02_geotech_report.pdf}
+
+  04_geotech_report.pdf:
+    documents:
+      - kind: report        # letter-format report: no table of contents, unnumbered underlined headings
+        pages: [1, 22]
+        title: Additional Geotechnical Study
+        firm: GeoTek, Inc.
+        client: BlueGreen Consulting
+        date: 2020-07-01
+        number: 2209-CR
+        parts:
+          - {kind: body, pages: [1, 6]}
+          - {kind: figures, pages: [7, 8]}
+          - {kind: appendix, label: A, title: Logs of Exploratory Borings, pages: [9, 15]}
+          - {kind: appendix, label: B, title: Laboratory Test Results, pages: [16, 22]}
+    sections:   # underlined headings (not bold); no numbers
+      - {number: null, title: Site Reconnaissance, page: 2}
+      - {number: null, title: Field Investigation, page: 2}
+      - {number: null, title: Laboratory Testing, page: 3}
+      - {number: null, title: Summary of Findings, page: 3}
+      - {number: null, title: 2019 CBC Seismic Design Criteria, page: 3}
+      - {number: null, title: Supplemental Foundation Design and Grading Recommendations, page: 4}
+      - {number: null, title: REFERENCES, page: 6}
+    citations:
+      - {page: 6, text: "GeoTek, Inc., 2019a, Limited Supplemental Geotechnical Evaluation ... Project No. 2209-CR, dated September 11", to_file: 03_geotech_report.pdf}
+      - {page: 6, text: "____, 2019b, Addendum to Limited Supplemental Geotechnical evaluation ... dated October 22", to_file: null}   # not in the package

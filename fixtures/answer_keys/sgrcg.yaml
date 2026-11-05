@@ -1,0 +1,188 @@
+# Answer key: San Gabriel River Center (SGRCG) (steps 2-4). Ground truth used only to score.
+# Drafted 2026-11-05 by Claude from page images (title-block crops, thumbnails) and the printed table
+# of contents, NOT from pipeline output. Status: DRAFT, awaiting user check.
+# Bookmarks in both files are unreliable (many point to page 1), so they are not a source here.
+project: sgrcg
+status: draft
+
+files:
+  01_drawings.pdf:
+    documents:
+      - {kind: drawing_set, pages: [1, 89], title: San Gabriel River Center & Gardens}
+    # seal: null = not checked yet (seal circles sit mid-strip on most sheets)
+    sheets:
+      - {page: 1, number: G0.01, title: COVER SHEET}
+      - {page: 2, number: G0.21, title: PROJECT INFORMATION & SHEET INDEX}
+      - {page: 3, number: G0.31, title: GENERAL NOTES & FIRE DEPT NOTES}
+      - {page: 4, number: G0.35, title: SYMBOLS & ABBREVIATIONS}
+      - {page: 5, number: G2.11, title: "FIRE-LIFE SAFETY PLANS, AREA & PLMB FIXT CALCS"}
+      - {page: 6, number: G7.01, title: PHASE I REFERENCE DRAWINGS - SITE ACCESSIBILITY}
+      - {page: 7, number: G7.02, title: PHASE I REFERENCE DRAWINGS - FIRE APPARATUS ACCESS}
+      - {page: 8, number: G7.03, title: PHASE I REFERENCE DRAWINGS - PARKING}
+      - {page: 9, number: G7.04, title: PHASE I REFERENCE DRAWINGS - EXISTING RESTROOMS}
+      - {page: 10, number: G7.05, title: TOPOGRAPHIC SURVEY}
+      - {page: 11, number: G7.06, title: TOPOGRAPHIC SURVEY}
+      - {page: 12, number: C0.00, title: TITLE SHEET AND GENERAL NOTES}
+      - {page: 13, number: C0.001, title: GENERAL NOTES & LEGEND}
+      - {page: 14, number: C0.01, title: TYPICAL DETAILS}
+      - {page: 15, number: C0.02, title: DEMOLITION PLAN}
+      - {page: 16, number: C0.03, title: GRADING PLAN}
+      - {page: 17, number: C0.04, title: UTILITY PLAN}
+      - {page: 18, number: C0.05, title: HORIZONTAL CONTROL PLAN}
+      - {page: 19, number: C0.06, title: EROSION CONTROL PLAN}
+      - {page: 20, number: C0.011, title: TYPICAL DETAILS}   # number inside a revision cloud
+      # p21-26: a consultant's sheets with a different title-block layout
+      - {page: 21, number: GW-101, title: GREYWATER/RAINWATER SYSTEMS - OVERVIEW}
+      - {page: 22, number: GW-201, title: RAINWATER HARVESTING SYSTEM - ROOF AND SYSTEM PLAN}
+      - {page: 23, number: GW-202, title: RAINWATER HARVESTING SYSTEM DETAILS}
+      - {page: 24, number: GW-301, title: GREYWATER IRRIGATION - OVERALL PLAN}
+      - {page: 25, number: GW-302, title: GREYWATER IRRIGATION SYSTEM DETAILS}
+      - {page: 26, number: GW-401, title: HEALTH DEPARTMENT APPROVAL LETTER}
+      - {page: 27, number: A0.01, title: ACCESSIBILITY NOTES & DIAGRAMS}
+      - {page: 28, number: A0.02, title: ACCESSIBILITY NOTES & DIAGRAMS - SIGNAGE}
+      - {page: 29, number: A1.01, title: SITE PLAN}
+      - {page: 30, number: A2.01, title: FLOOR PLAN}
+      - {page: 31, number: A2.02, title: ROOF PLAN}
+      - {page: 32, number: A2.11, title: REFLECTED CEILING PLAN}
+      - {page: 33, number: A3.01, title: EXTERIOR ELEVATIONS}
+      - {page: 34, number: A3.02, title: EXTERIOR ELEVATIONS}
+      - {page: 35, number: A3.11, title: 3D VIEWS}
+      - {page: 36, number: A3.21, title: BUILDING SECTIONS}
+      - {page: 37, number: A4.01, title: ENLARGED FLOOR PLANS & INTERIOR ELEVATIONS}
+      - {page: 38, number: A4.02, title: ENLARGED FLOOR PLANS & INTERIOR ELEVATIONS}
+      - {page: 39, number: A4.03, title: INTERIOR ELEVATIONS}
+      - {page: 40, number: A4.04, title: INTERIOR ELEVATIONS}
+      - {page: 41, number: A6.01, title: PARTITION TYPES & ACOUSTICAL DETAILS}
+      - {page: 42, number: A6.11, title: DOOR & WINDOW SCHEDULES}
+      - {page: 43, number: A6.21, title: MATERIAL AND ROOM FINISH SCHEDULES}
+      - {page: 44, number: A7.01, title: EXTERIOR DETAILS - BUILDING ENVELOPE}
+      - {page: 45, number: A7.21, title: DOOR AND WINDOW DETAILS}
+      - {page: 46, number: A7.51, title: "PERGOLA, AWNING DETAILS"}
+      - {page: 47, number: A7.52, title: GUARDRAIL DETAILS}
+      - {page: 48, number: A8.31, title: INTERIOR DETAILS - MILLWORK}
+      - {page: 49, number: S0.01, title: GENERAL NOTES}   # notes are a full-page image under a typed title block
+      - {page: 50, number: S0.02, title: GENERAL NOTES}   # same
+      - {page: 51, number: S0.03, title: "SPECIAL INSPECTIONS, ABBREVIATIONS & GENERAL SYMBOLS"}
+      - {page: 52, number: S1.10, title: TYPICAL CONCRETE DETAILS}
+      - {page: 53, number: S1.11, title: TYPICAL FOUNDATION DETAILS}
+      - {page: 54, number: S2.01, title: GROUND FLOOR FOUNDATION PLAN (PERGOLA)}
+      - {page: 55, number: S2.02, title: ROOF FRAMING PLAN (PERGOLA)}
+      - {page: 56, number: S7.01, title: FRAMING DETAILS}
+      - {page: 57, number: E0.01, title: ELECTRICAL FRONT SHEET}
+      - {page: 58, number: E0.02, title: ELECTRICAL LEGEND AND ABBREVIATIONS}
+      - {page: 59, number: E0.03, title: SINGLE LINE DIAGRAM AND LOAD CALCULATION}
+      - {page: 60, number: E0.04, title: LIGHT FIXTURE SCHEDULE}
+      - {page: 61, number: E0.04C, title: LIGHT FIXTURE SCHEDULE}
+      - {page: 62, number: E0.05, title: ELECTRICAL PANEL SCHEDULES}
+      - {page: 63, number: E1.01, title: ELECTRICAL SITE POWER PLAN}
+      - {page: 64, number: E2.00, title: ELECTRICAL SITE LIGHTING PLAN}
+      - {page: 65, number: E2.00A, title: ELECTRICAL SITE EGRESS PHOTOMETRIC PLAN}
+      - {page: 66, number: E2.01, title: ELECTRICAL ENLARGED POWER PLANS}
+      - {page: 67, number: E2.11, title: ELECTRICAL FLOOR LIGHTING PLAN}
+      - {page: 68, number: E2.11C, title: ELECTRICAL FLOOR LIGHTING PLAN}
+      - {page: 69, number: E2.12, title: ELECTRICAL LIGHTING CONTROLS}
+      - {page: 70, number: E2.13, title: ELECTRICAL LIGHTING CONTROLS WIRING DIAGRAM}
+      - {page: 71, number: E4.01, title: ELECTRICAL OUTDOOR LIGHTING TITLE-24 FORMS}
+      - {page: 72, number: E5.01, title: ELECTRICAL DETAILS}
+      - {page: 73, number: E5.02, title: ELECTRICAL DETAILS}
+      - {page: 74, number: E5.03, title: ELECTRICAL DETAILS}
+      - {page: 75, number: E5.04, title: ELECTRICAL DETAILS}
+      - {page: 76, number: E5.05, title: ELECTRICAL DETAILS}
+      - {page: 77, number: E5.06, title: ELECTRICAL DETAILS}
+      - {page: 78, number: E5.07, title: ELECTRICAL DETAILS}
+      - {page: 79, number: E6.01, title: ELECTRICAL SPECIFICATIONS}
+      - {page: 80, number: E6.02, title: ELECTRICAL SPECIFICATIONS}
+      - {page: 81, number: E6.03, title: ELECTRICAL SPECIFICATIONS}
+      - {page: 82, number: E7.01A, title: SCE PLANS FOR REFERENCE ONLY}
+      - {page: 83, number: E7.01B, title: SCE PLANS FOR REFERENCE ONLY}
+      - {page: 84, number: PV2.21, title: PHOTOVOLTAIC ROOF PLAN}
+      - {page: 85, number: PV2.22, title: PHOTOVOLTAIC DETAILS}
+      - {page: 86, number: P0.01, title: PLUMBING FRONT SHEET}
+      - {page: 87, number: P0.02, title: PLUMBING WATER CALCULATIONS}
+      - {page: 88, number: P1.01, title: PLUMBING SITE PLAN}
+      - {page: 89, number: P6.01, title: PLUMBING SPECIFICATIONS}
+    references:   # partial: text references only; drawn bubble callouts still to add (check)
+      - {page: 27, text: "SEE DETAIL 1/A0.01", sheet: A0.01, to_page: 27}
+      - {page: 27, text: "SEE 18/G0.22", sheet: G0.22, to_page: null}   # no G0.22 in the set: must be flagged as missing
+      - {page: 28, text: "SEE DETAIL 6/A0.02", sheet: A0.02, to_page: 28}
+      - {page: 28, text: "PER DETAIL 2/A0.02", sheet: A0.02, to_page: 28}
+      - {page: 28, text: "SEE DETAIL 1 / A0.02", sheet: A0.02, to_page: 28}
+      - {page: 63, text: "SEE SHEET E7.01", sheet: E7.01, to_page: null}   # ambiguous: E7.01A and E7.01B exist; must be flagged
+      - {page: 83, text: "SEE SHEET E1.01", sheet: E1.01, to_page: 63}
+    # S0.01 structural general notes (image page: text only through OCR). Top-level lettered items
+    # per numbered heading; nested 1) / a. items are not counted. Heading 6 starts with an unlettered
+    # sentence, then b)-f).
+    statements:
+      - {page: 49, heading: GENERAL, number: "1", letters: [a, f]}
+      - {page: 49, heading: SUBMITTALS, number: "2", letters: [a, c]}
+      - {page: 49, heading: SPECIAL INSPECTION REQUIREMENTS AND TESTING, number: "3", letters: [a, f]}
+      - {page: 49, heading: STRUCTURAL OBSERVATIONS, number: "4", letters: [a, e]}
+      - {page: 49, heading: DESIGN BASIS, number: "5", letters: [a, f]}
+      - {page: 49, heading: "FOUNDATION, FILL, AND SITE WORK", number: "6", letters: [b, f]}
+      - {page: 49, heading: UNDER-SLAB VAPOR BARRIER, number: "7", letters: [a, c]}
+      - {page: 49, heading: CONCRETE, number: "8", letters: [a, s]}
+      - {page: 49, heading: FORMWORK, number: "9", letters: [a, d]}
+      - {page: 49, heading: REINFORCING STEEL, number: "10", letters: [a, b], check: continues on S0.02}
+    citations:
+      - {page: 49, text: "FOUNDATION DESIGN IS BASED ON A GEOTECHNICAL REPORT PREPARED BY: EARTH SYSTEM PACIFIC DATED: 03/31/2022", to_file: 02_geotech_report.pdf}
+      - {page: 54, text: "REFERENCE GEOTECHNICAL REPORT FOR SUBGRADE PREPARATION ...", to_file: 02_geotech_report.pdf}   # unnamed: the project's report
+      - {page: 55, text: "REFERENCE GEOTECHNICAL REPORT FOR SUBGRADE PREPARATION ...", to_file: 02_geotech_report.pdf}
+
+  02_geotech_report.pdf:
+    documents:
+      - kind: report
+        pages: [1, 76]
+        title: Preliminary Geotechnical Engineering Report
+        firm: Earth Systems
+        client: Page & Turnbull
+        date: 2022-03-31
+        number: LA-02026-01   # file no.; the client's project no. is 305068-001
+        parts:
+          - {kind: front, pages: [1, 3]}          # title page, transmittal letter (scanned), table of contents
+          - {kind: body, pages: [4, 31]}          # p29 signature/closure page is scanned
+          - {kind: figures, pages: [32, 38]}      # p32 lists the plates; Plates I-VI follow
+          - {kind: appendix, label: A, title: Exploration Logs, pages: [39, 52]}
+          - {kind: appendix, label: B, title: Laboratory Test Results, pages: [53, 61]}
+          - {kind: appendix, label: C, title: Infiltration Test Results, pages: [62, 63]}
+          - {kind: appendix, label: D, title: Seismic Data, pages: [64, 71]}
+          - {kind: appendix, label: E, title: Results of Liquefaction and Earthquake-Induced Ground Subsidence Analyses, pages: [72, 76]}
+    # Printed page + 3. Unnumbered capital headings; recommendations lettered as printed (the report
+    # itself repeats F and G).
+    sections:
+      - {number: null, title: INTRODUCTION, page: 4}
+      - {number: null, title: SITE DESCRIPTION, page: 4}
+      - {number: null, title: PROJECT DESCRIPTION, page: 5}
+      - {number: null, title: PURPOSE AND SCOPE OF SERVICES, page: 5}
+      - {number: null, title: SITE HISTORY, page: 6}
+      - {number: null, title: FIELD EXPLORATION, page: 7}
+      - {number: null, title: LABORATORY TESTING, page: 8}
+      - {number: null, title: GEOLOGIC SETTING, page: 9}
+      - {number: null, title: SUBSURFACE CONDITIONS, page: 9}
+      - {number: null, title: GROUNDWATER, page: 9}
+      - {number: null, title: INFILTRATION TESTING, page: 10}
+      - {number: null, title: DISCUSSION AND CONCLUSIONS, page: 11}
+      - {number: null, title: SEISMIC DESIGN PARAMETERS, page: 11, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: LIQUEFACTION, page: 11, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: EARTHQUAKE INDUCED SUBSIDENCE AND GROUND DAMAGE, page: 12, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: SLOPE STABILITY, page: 13, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: LOS ANGELES COUNTY SECTION 111 STATEMENT, page: 13, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: SITE GRADING, page: 13, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: SOIL COMPACTION, page: 13, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: FOUNDATION DESIGN AND SETTLEMENTS, page: 14, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: STORMWATER INFILTRATION, page: 14, parent: DISCUSSION AND CONCLUSIONS}
+      - {number: null, title: RECOMMENDATIONS, page: 15}
+      - {number: A, title: Site Preparation, page: 15, parent: RECOMMENDATIONS}
+      - {number: B, title: Excavations, page: 18, parent: RECOMMENDATIONS}
+      - {number: C, title: Conventional Foundations, page: 18, parent: RECOMMENDATIONS}
+      - {number: D, title: Pier Design, page: 20, parent: RECOMMENDATIONS}
+      - {number: E, title: Pier Installation, page: 22, parent: RECOMMENDATIONS}
+      - {number: F, title: Slab-on-Grade Construction, page: 22, parent: RECOMMENDATIONS}
+      - {number: G, title: Retaining Walls, page: 24, parent: RECOMMENDATIONS}
+      - {number: F, title: Expansive Soil, page: 26, parent: RECOMMENDATIONS}
+      - {number: G, title: Utility Trenches, page: 26, parent: RECOMMENDATIONS}
+      - {number: H, title: Soil Chemical Testing, page: 27, parent: RECOMMENDATIONS}
+      - {number: null, title: CLIENT OPTIONAL SERVICES, page: 27}
+      - {number: null, title: LIMITATIONS AND UNIFORMITY OF CONDITIONS, page: 28}
+      - {number: null, title: CLOSURE, page: 29}   # scanned page
+      - {number: null, title: REFERENCES, page: 30}
+    citations: []   # check: references list cites published works and a boring log by others only

@@ -75,6 +75,7 @@ class Job(Base):
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     error: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[dict] = mapped_column(JSONB, default=dict)   # per step: counts, seconds, notes
+    steps: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")   # steps asked for; [] = all
     gemini_calls: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -88,12 +89,13 @@ class Page(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     number: Mapped[int] = mapped_column(Integer)                 # 1-based within the file
     width: Mapped[float] = mapped_column(Float)                  # display frame, points
     height: Mapped[float] = mapped_column(Float)
     rotation: Mapped[int] = mapped_column(Integer, default=0)
     pdf_words: Mapped[int] = mapped_column(Integer, default=0)   # words in the PDF text layer
-    ocr: Mapped[str] = mapped_column(String(10), default="none") # none | full | images
+    ocr: Mapped[str] = mapped_column(String(10), default="none") # full (every page) | skipped (no OCR engine)
     ocr_words: Mapped[int] = mapped_column(Integer, default=0)
     image_cover: Mapped[float] = mapped_column(Float, default=0.0)  # share of the page under large images
     preview_key: Mapped[str | None] = mapped_column(String(300))
@@ -101,6 +103,7 @@ class Page(Base):
     preview_height: Mapped[int | None] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text, default="")          # all block text, reading order
     notes: Mapped[list] = mapped_column(JSONB, default=list)     # what could not be read and why
+    unread: Mapped[list] = mapped_column(JSONB, default=list)    # areas OCR saw text but could not read: [{box, conf}]
     tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', text)", persisted=True))
     __table_args__ = (Index("ix_pages_tsv", "tsv", postgresql_using="gin"),
                       Index("ix_pages_file_number", "file_id", "number", unique=True))
@@ -120,6 +123,127 @@ class Block(Base):
     x1: Mapped[float] = mapped_column(Float)
     y1: Mapped[float] = mapped_column(Float)
     size: Mapped[float | None] = mapped_column(Float)            # font size of the first line
-    lines: Mapped[list] = mapped_column(JSONB, default=list)     # [{text, box, size, dir}]
+    lines: Mapped[list] = mapped_column(JSONB, default=list)     # [{text, box, size, dir, font, bold, conf}]
     tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', text)", persisted=True))
     __table_args__ = (Index("ix_blocks_tsv", "tsv", postgresql_using="gin"),)
+
+
+def _box():
+    return mapped_column(JSONB, nullable=True)   # [x0, y0, x1, y1], display frame points
+
+
+class Document(Base):
+    """A run of pages in one file that forms one document (step 2): drawing set, report, addendum,
+    appendix, letter."""
+    __tablename__ = "documents"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))          # kinds in pipeline/data/doctypes.yaml
+    first_page: Mapped[int] = mapped_column(Integer)
+    last_page: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str | None] = mapped_column(Text)
+    firm: Mapped[str | None] = mapped_column(String(300))
+    date: Mapped[str | None] = mapped_column(String(30))   # ISO date when parsed
+    number: Mapped[str | None] = mapped_column(String(100))  # the author's project or job number
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)  # cues and confidence
+    flags: Mapped[list] = mapped_column(JSONB, default=list)  # things a reviewer should check
+
+
+class Sheet(Base):
+    """A drawing sheet (step 3)."""
+    __tablename__ = "sheets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), unique=True)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
+    number: Mapped[str | None] = mapped_column(String(40), index=True)
+    title: Mapped[str | None] = mapped_column(Text)
+    discipline: Mapped[str | None] = mapped_column(String(40))
+    revision: Mapped[str | None] = mapped_column(String(100))
+    date: Mapped[str | None] = mapped_column(String(30))
+    number_box: Mapped[list | None] = _box()
+    title_box: Mapped[list | None] = _box()
+    sources: Mapped[dict] = mapped_column(JSONB, default=dict)   # what title block, index, bookmark each say
+    confidence: Mapped[str] = mapped_column(String(10), default="low")   # high | medium | low
+    flags: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+class Region(Base):
+    """A marked area of a page: title block, seal, notes, sheet index; later views and schedules."""
+    __tablename__ = "regions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    box: Mapped[list | None] = _box()
+    label: Mapped[str | None] = mapped_column(Text)
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)
+    step: Mapped[str] = mapped_column(String(20))        # extraction step that made it
+
+
+class Section(Base):
+    """A numbered or titled section of a report (step 4)."""
+    __tablename__ = "sections"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"))
+    order: Mapped[int] = mapped_column(Integer)
+    level: Mapped[int] = mapped_column(Integer)
+    number: Mapped[str | None] = mapped_column(String(30))
+    title: Mapped[str] = mapped_column(Text)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"))        # heading page
+    last_page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"))
+    box: Mapped[list | None] = _box()
+    text: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(20))      # bookmark | heading
+
+
+class DocTable(Base):
+    """A table read into rows and cells (step 4 report tables; step 5 drawing schedules)."""
+    __tablename__ = "tables"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    section_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"))
+    box: Mapped[list | None] = _box()
+    title: Mapped[str | None] = mapped_column(Text)
+    rows: Mapped[list] = mapped_column(JSONB, default=list)   # [[{text, box}]]
+    pages: Mapped[list] = mapped_column(JSONB, default=list)  # page ids when it runs over a page break
+    step: Mapped[str] = mapped_column(String(20))
+
+
+class Statement(Base):
+    """One note or recommendation as written, with its place and topics (steps 3 and 4)."""
+    __tablename__ = "statements"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
+    section_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(20))        # note | recommendation
+    heading: Mapped[str | None] = mapped_column(Text)    # notes heading or section title
+    number: Mapped[str | None] = mapped_column(String(20))   # note number as printed
+    text: Mapped[str] = mapped_column(Text)
+    box: Mapped[list | None] = _box()
+    topics: Mapped[list] = mapped_column(JSONB, default=list)
+    step: Mapped[str] = mapped_column(String(20))
+    tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', text)", persisted=True))
+    __table_args__ = (Index("ix_statements_tsv", "tsv", postgresql_using="gin"),)
+
+
+class Link(Base):
+    """A pointer from one place to another: a drawing reference (see 5/S-201) or a report citation."""
+    __tablename__ = "links"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))        # reference | cites
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    box: Mapped[list | None] = _box()
+    text: Mapped[str] = mapped_column(Text)              # as printed
+    target: Mapped[dict] = mapped_column(JSONB, default=dict)   # parsed: {detail, sheet} or {firm, date, title}
+    to_page_id: Mapped[str | None] = mapped_column(ForeignKey("pages.id", ondelete="SET NULL"))
+    to_document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    step: Mapped[str] = mapped_column(String(20))

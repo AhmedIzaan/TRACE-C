@@ -2,7 +2,7 @@
 extracted map (pages, text blocks, search)."""
 import re
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 
@@ -10,8 +10,8 @@ from pipeline import intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Block, Job, Page, Project, SubmittedFile
-from .schemas import (BlockOut, FileOut, IntakeReport, JobOut, PageDetail, PageOut, ProjectDetail, ProjectIn,
+from .models import Block, Document, Job, Page, Project, SubmittedFile
+from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, PageDetail, PageOut, ProjectDetail, ProjectIn,
                       ProjectOut, SearchHit, Slot)
 
 app = FastAPI(title="Plan review platform")
@@ -127,12 +127,18 @@ def intake_report(project_id: str, session=Depends(get_session)):
 
 
 @app.post("/projects/{project_id}/extract", response_model=JobOut, status_code=202)
-def extract(project_id: str, session=Depends(get_session)):
+def extract(project_id: str, steps: list[str] = Query(default=[]), session=Depends(get_session)):
+    """Queue extraction. `steps` (repeatable) reruns only those steps; their inputs must exist."""
     project = get_project(session, project_id)
     result = report(project)
     if not result.can_extract:
         raise HTTPException(409, f"Intake is '{result.status}'. Fix blocked items or accept warnings first.")
-    job = Job(project_id=project.id, kind="extraction")
+    unknown = [s for s in steps if s not in jobs.STEP_KEYS]
+    if unknown:
+        raise HTTPException(422, f"Unknown steps {unknown}; known: {jobs.STEP_KEYS}")
+    if steps and "pages" not in steps and not session.scalar(select(Page.id).where(Page.project_id == project.id).limit(1)):
+        raise HTTPException(409, "Run the pages step first.")
+    job = Job(project_id=project.id, kind="extraction", steps=steps)
     session.add(job)
     session.commit()
     jobs.enqueue(job)
@@ -145,6 +151,19 @@ def list_pages(project_id: str, file_id: str | None = None, session=Depends(get_
     if file_id:
         query = query.where(Page.file_id == file_id)
     return session.scalars(query.order_by(SubmittedFile.uploaded_at, Page.number)).all()
+
+
+@app.get("/projects/{project_id}/documents", response_model=list[DocumentOut])
+def list_documents(project_id: str, session=Depends(get_session)):
+    """Documents found in each file (step 2), with their parts."""
+    get_project(session, project_id)
+    rows = session.execute(select(Document, SubmittedFile.name).join(SubmittedFile)
+                           .where(Document.project_id == project_id)
+                           .order_by(SubmittedFile.uploaded_at, Document.first_page)).all()
+    return [DocumentOut(id=d.id, file_id=d.file_id, file_name=name, kind=d.kind, first_page=d.first_page,
+                        last_page=d.last_page, title=d.title, firm=d.firm, date=d.date, number=d.number,
+                        parts=(d.info or {}).get("parts", []), info=d.info or {}, flags=d.flags or [])
+            for d, name in rows]
 
 
 @app.get("/pages/{page_id}", response_model=PageDetail)

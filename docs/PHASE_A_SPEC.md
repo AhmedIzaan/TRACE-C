@@ -239,6 +239,9 @@ kept Oaks hardcoding.
 | **LLM topic tagging of statements** | keyword tagging from the catalog is free | if keyword tags miss too much |
 | **Full condition parsing** | hard; quote + common patterns is enough | when code rules need structured conditions |
 | **Large ontology for the catalog** | over-design risk; start ~30 fact types | grows with Phase C checks |
+| **OCR accuracy** (discussed 2026-11-05): decide OCR by area (ink not covered by PDF text) instead of the 30-word / image rules; check the PDF text layer against the render (broken encodings, hidden or white text); detect text direction and OCR rotated text upright; pick resolution from text height; keep low-confidence lines (flagged, out of search) instead of dropping; per-page "ink explained" share for coverage | step 1 is good enough to build steps 2–6 on; accuracy work needs text answer keys first | after A2, with text answer keys (character error rate, phrase recall, junk from linework) |
+| **Two independent readers for key values** (PDF/OCR text and Gemini on the crop; disagreement goes to a person) | belongs with fact extraction | step 6 |
+| **Source crop for every fact** (one click to confirm) | needs facts first | steps 6 and 8 |
 
 ## 12. Decisions
 

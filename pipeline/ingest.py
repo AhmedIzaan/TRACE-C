@@ -35,11 +35,13 @@ from .phrases import lines as pdf_lines
 
 TEXT_WORDS = 30            # fewer PDF words than this: OCR the whole page
 IMAGE_MIN_SHARE = 0.10     # an image covering at least this share of the page...
-IMAGE_MAX_WORDS = 5        # ...with at most this many PDF words over it: OCR that image
+IMAGE_MAX_TEXT_SHARE = 0.15  # ...whose area is less than this share covered by PDF word boxes: OCR it
 OCR_LONG_SIDE = 7000       # pixels on the long side of the OCR render (keeps big sheets readable)
 OCR_DPI = (150, 300)       # render resolution limits for OCR
 MIN_LINE_CONF = 60         # mean word confidence (0-100) an OCR line needs to be kept
-OVERLAP = 0.5              # an OCR line covering this share of a PDF word's box repeats it
+UNREAD_CONF = 30           # below MIN_LINE_CONF but at least this, and word-like: reported as an unread area
+UNREAD_WORD = re.compile(r"[A-Za-z]{3,}")
+OVERLAP = 0.5              # an OCR word sharing this much of the smaller box with a PDF word repeats it
 PREVIEW_LONG_SIDE = 1600   # pixels; detail views are rendered on demand from the PDF
 REAL_TOKEN = re.compile(r"[A-Za-z0-9]{2,}")
 
@@ -59,15 +61,20 @@ def ocr_available():
 
 
 def image_regions(page, words):
-    """Large images with (almost) no PDF words over them, as display-frame boxes."""
+    """Large images whose area is mostly not explained by PDF text, as display-frame boxes.
+
+    Measured by area, not word count: a full-page scan of notes with a typed title block on top has
+    hundreds of PDF words over it, but they cover a small share of the image (found on a sample
+    structural notes sheet that the earlier word-count rule skipped)."""
     page_area = abs(page.rect.width * page.rect.height) or 1
     found = []
     for info in page.get_image_info():
         raw = pymupdf.Rect(info["bbox"]) & page.mediabox
         if raw.is_empty or raw.get_area() / page_area < IMAGE_MIN_SHARE:
             continue
-        inside = sum(1 for w in words if raw.contains(pymupdf.Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)))
-        if inside <= IMAGE_MAX_WORDS:
+        text_area = sum(abs((w[2] - w[0]) * (w[3] - w[1])) for w in words
+                        if raw.contains(pymupdf.Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)))
+        if text_area / raw.get_area() < IMAGE_MAX_TEXT_SHARE:
             found.append(to_display(page, raw))
     return found
 
@@ -102,24 +109,72 @@ def _ocr_job(page, mode, regions):
     return parts
 
 
+class _Grid:
+    """PDF word boxes bucketed by area, so each OCR word is checked only against its neighbours."""
+    CELL = 64.0
+
+    def __init__(self, boxes):
+        self.cells = {}
+        for box in boxes:
+            for key in self._keys(box):
+                self.cells.setdefault(key, []).append(box)
+
+    def _keys(self, box):
+        c = self.CELL
+        return [(i, j) for i in range(int(box.x0 // c), int(box.x1 // c) + 1)
+                for j in range(int(box.y0 // c), int(box.y1 // c) + 1)]
+
+    def repeats(self, box):
+        """True if this OCR word mostly covers, or is mostly covered by, a PDF word."""
+        for key in self._keys(box):
+            for p in self.cells.get(key, ()):
+                if box.intersects(p):
+                    common = (box & p).get_area()
+                    if common >= OVERLAP * min(p.get_area(), box.get_area()):
+                        return True
+        return False
+
+
+def _runs(words, keep):
+    """Split a line's words into runs of consecutive kept words."""
+    runs, run = [], []
+    for word, ok in zip(words, keep):
+        if ok:
+            run.append(word)
+        elif run:
+            runs.append(run)
+            run = []
+    return runs + [run] if run else runs
+
+
 def _ocr_blocks(images, pdf_boxes):
-    """Run Tesseract on the rendered images; OCR blocks in display points, plus counts."""
-    blocks, dropped, words_kept = {}, 0, 0
+    """Run Tesseract on the rendered images; OCR blocks in display points, plus counts and unread areas.
+
+    Repeats of PDF text are removed word by word: Tesseract often joins text from neighbouring columns
+    into one line, part already in the PDF text layer and part not, and only the new part is kept.
+    Lines too unsure to keep but that look like words are returned as unread areas for a reviewer."""
+    grid = _Grid(pdf_boxes)
+    blocks, unread, dropped, words_kept = {}, [], 0, 0
     for n, (png, zoom, ox, oy) in enumerate(images):
         for block_no, words in _tesseract(png):
-            conf = sum(w[1] for w in words) / len(words)
-            text = " ".join(w[0] for w in words)
-            if conf < MIN_LINE_CONF or not REAL_TOKEN.search(text):
-                dropped += 1
-                continue
-            box = pymupdf.Rect(min(w[2] for w in words) + ox, min(w[3] for w in words) + oy,
-                               max(w[4] for w in words) + ox, max(w[5] for w in words) + oy) / zoom
-            if any((box & p).get_area() >= OVERLAP * p.get_area() for p in pdf_boxes if box.intersects(p)):
-                continue
-            blocks.setdefault((n, block_no), []).append(
-                {"text": text, "box": _box(box), "size": round(box.height, 1), "dir": [1, 0], "conf": round(conf)})
-            words_kept += len(words)
-    return list(blocks.values()), words_kept, dropped
+            boxes = [pymupdf.Rect(w[2] + ox, w[3] + oy, w[4] + ox, w[5] + oy) / zoom for w in words]
+            keep = [not grid.repeats(b) for b in boxes]
+            for run in _runs(list(zip(words, boxes)), keep):
+                text = " ".join(w[0] for w, _ in run)
+                conf = sum(w[1] for w, _ in run) / len(run)
+                if not REAL_TOKEN.search(text):
+                    continue
+                box = pymupdf.Rect(min(b.x0 for _, b in run), min(b.y0 for _, b in run),
+                                   max(b.x1 for _, b in run), max(b.y1 for _, b in run))
+                if conf < MIN_LINE_CONF:
+                    dropped += 1
+                    if conf >= UNREAD_CONF and len(UNREAD_WORD.findall(text)) >= 2:
+                        unread.append({"box": _box(box), "conf": round(conf)})
+                    continue
+                blocks.setdefault((n, block_no), []).append(
+                    {"text": text, "box": _box(box), "size": round(box.height, 1), "dir": [1, 0], "conf": round(conf)})
+                words_kept += len(run)
+    return list(blocks.values()), words_kept, dropped, unread
 
 
 def _pdf_part(page, ocr):
@@ -132,34 +187,37 @@ def _pdf_part(page, ocr):
             by_block[key] = {"source": key[0], "lines": []}
             blocks.append(by_block[key])
         by_block[key]["lines"].append({"text": line.text, "box": _box(to_display(page, line.box)), "size": line.size,
-                                       "dir": _direction(page, line.dir)})
+                                       "dir": _direction(page, line.dir),
+                                       "font": line.font, "bold": line.bold})
     regions = image_regions(page, words)
-    mode = "full" if len(words) < TEXT_WORDS else "images" if regions else "none"
-    notes = []
-    if mode != "none" and not ocr:
-        notes.append(f"OCR needed ({mode}) but not run")
-        mode = "skipped"
-    images = _ocr_job(page, mode, regions) if mode in ("full", "images") else []
+    # Every page is read by OCR as a second reader: text can hide in pasted images of any size and in
+    # lettering drawn as vector lines, and no cheap rule finds all of it (2026-11-05 check: rules based
+    # on word count and image size missed ~13,000 words on one sample set).
+    mode = "full" if ocr else "skipped"
+    notes = [] if ocr else ["OCR not available; only the PDF text layer was read"]
+    images = _ocr_job(page, "full", []) if ocr else []
     page_area = abs(page.rect.width * page.rect.height) or 1
     result = {
         "number": page.number + 1, "width": round(page.rect.width, 2), "height": round(page.rect.height, 2),
         "rotation": page.rotation, "pdf_words": len(words), "ocr": mode, "ocr_words": 0, "ocr_dropped_lines": 0,
         "image_cover": round(min(1.0, sum(r.get_area() for r in regions) / page_area), 3),
-        "blocks": blocks, "notes": notes,
+        "blocks": blocks, "notes": notes, "unread": [],
     }
-    pdf_boxes = [to_display(page, w[:4]) for w in words]
+    # Text OCR would repeat: PDF words, plus annotation lines (comments, stamps) that are not in the words.
+    pdf_boxes = [to_display(page, w[:4]) for w in words] + [
+        pymupdf.Rect(line["box"]) for b in blocks if b["source"] == "annotation" for line in b["lines"]]
     return result, images, pdf_boxes
 
 
 def _finish(result, ocr_output):
     if ocr_output is not None:
-        blocks, kept, dropped = ocr_output
+        blocks, kept, dropped, unread = ocr_output
         result["blocks"] += [{"source": "ocr", "lines": group} for group in blocks]
-        result["ocr_words"], result["ocr_dropped_lines"] = kept, dropped
-        if not blocks:
-            result["notes"].append("OCR found no readable text" + (" on the page" if result["ocr"] == "full" else " in its large images"))
-    if result["ocr"] == "full" and result["pdf_words"]:
-        result["notes"].append(f"only {result['pdf_words']} PDF words; page read by OCR")
+        result["ocr_words"], result["ocr_dropped_lines"], result["unread"] = kept, dropped, unread
+        if unread:
+            result["notes"].append(f"{len(unread)} text area(s) OCR could not read confidently")
+    if result["pdf_words"] < TEXT_WORDS and not result["ocr_words"]:
+        result["notes"].append("no text found on this page (PDF text layer or OCR)")
     for n, block in enumerate(result["blocks"]):
         xs = [v for line in block["lines"] for v in (line["box"][0], line["box"][2])]
         ys = [v for line in block["lines"] for v in (line["box"][1], line["box"][3])]

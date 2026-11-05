@@ -83,6 +83,7 @@ class PageOut(BaseModel):
     preview_width: int | None
     preview_height: int | None
     notes: list
+    unread: list = []
 
 
 class BlockOut(BaseModel):
@@ -117,6 +118,23 @@ class SearchHit(BaseModel):
     snippet: str              # matched words wrapped in [[ ]]
     boxes: list[list[float]]  # lines holding a query word, display frame points
     rank: float
+
+
+class DocumentOut(BaseModel):
+    """A document in a file (step 2). `parts` (front, body, figures, appendix) come from info."""
+    id: str
+    file_id: str
+    file_name: str
+    kind: str
+    first_page: int
+    last_page: int
+    title: str | None
+    firm: str | None
+    date: str | None
+    number: str | None
+    parts: list
+    info: dict
+    flags: list
 
 
 class ProjectDetail(ProjectOut):

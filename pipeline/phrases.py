@@ -20,10 +20,11 @@ TITLE_SIZE = 15
 
 
 class Line:
-    def __init__(self, text, box, direction, size, block=None):
+    def __init__(self, text, box, direction, size, block=None, font=None, bold=False):
         self.text, self.box, self.size = " ".join(text.split()), pymupdf.Rect(box), size
         self.dir = (round(direction[0]), round(direction[1]))
         self.block = block   # index of the PDF text block holding this line; None for annotations
+        self.font, self.bold = font, bold   # first span's font name; bold from flags or font name
 
     def along(self):
         """(start, end) along the reading direction."""
@@ -75,7 +76,9 @@ def lines(page):
         text = " ".join(replace.get(w[5:8], w[4]) for w in parts)
         if not text.strip():
             continue
-        found.append(Line(text, line["bbox"], line["dir"], round(line["spans"][0]["size"], 1), held[number][0]))
+        span = line["spans"][0]
+        bold = bool(span["flags"] & 16) or "bold" in span["font"].lower()
+        found.append(Line(text, line["bbox"], line["dir"], round(span["size"], 1), held[number][0], span["font"], bold))
         for w in parts:
             for box in grow.get(w[5:8], []):
                 found[-1].box |= pymupdf.Rect(box)

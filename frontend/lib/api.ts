@@ -10,7 +10,7 @@ export type SubmittedFile = {
 };
 
 export type PagesSummary = {
-  files: number; pages: number; ocr_full: number; ocr_images: number; ocr_words: number; ocr_dropped_lines: number;
+  files: number; pages: number; ocr_full: number; ocr_words: number; ocr_dropped_lines: number; unread_areas?: number; pages_with_unread?: number;
   blocks: number; pages_with_notes: number; ocr_available: boolean; seconds?: number;
 };
 

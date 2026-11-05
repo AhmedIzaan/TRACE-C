@@ -93,7 +93,7 @@ function JobRow({ job }: { job: Job }) {
 function PagesSummaryView({ s }: { s: PagesSummary }) {
   const items: [string, string | number][] = [
     ["Pages read", s.pages], ["Text blocks", s.blocks.toLocaleString()],
-    ["Pages read whole by OCR", s.ocr_full], ["Pages with images OCR'd", s.ocr_images],
+    ["Pages read by OCR", s.ocr_full], ["Pages with unreadable text areas", s.pages_with_unread ?? 0],
     ["OCR words kept", s.ocr_words.toLocaleString()], ["Low-confidence OCR lines dropped", s.ocr_dropped_lines],
     ["Pages with notes", s.pages_with_notes], ["Time", s.seconds != null ? `${s.seconds} s` : "…"],
   ];
