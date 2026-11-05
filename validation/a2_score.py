@@ -127,7 +127,8 @@ def score_links(key, links, field, kind, score):
                 ok = got is not None and got.get("to_file") == want["to_file"] and (want["to_file"] is not None or not got.get("resolved"))
             score.item(got, ok, f"{fname} p{want['page']} {want['text'][:60]!r}"
                        + (f" -> got to_page={got.get('to_page')} to_file={got.get('to_file')}" if got and not ok else ""))
-        score.extra += sum(len(v) for v in pool.values())
+        if kind != "reference":  # reference keys are samples (sheets have many more callouts): extras are not errors
+            score.extra += sum(len(v) for v in pool.values())
 
 
 def score_sections(key, docs, api, score):

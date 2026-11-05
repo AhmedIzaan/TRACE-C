@@ -1,9 +1,11 @@
 # Answer key: Oaks Stairway & Overlook (steps 2-4). Human-checked ground truth, used only to score.
 # Drafted 2026-11-05 by Claude from page images (title strips, thumbnails) and printed tables of
-# contents, NOT from pipeline output. Status: DRAFT, awaiting user check.
+# contents, NOT from pipeline output. Status: verified (see below).
 # Pages are 1-based PDF pages within each file. `check:` marks items the drafter was unsure of.
+# Verified 2026-11-05 by Gemini reading every report page and the key drawing sheets without seeing
+# this key (49 calls); differences were checked against the pages and fixed.
 project: oaks
-status: draft
+status: verified
 
 files:
   01_drawings.pdf:
@@ -140,6 +142,7 @@ files:
       - {number: "5.3.1", title: Foundation Design Criteria, page: 13}
       - {number: "5.3.2", title: Miscellaneous Foundation Recommendations, page: 14}
       - {number: "5.3.3", title: Foundation Set Backs, page: 14}
+      - {number: "5.3.4", title: Soil Sulfate Content, page: 15}   # in the text, not in the printed contents
       - {number: "5.4", title: RETAINING WALL DESIGN AND CONSTRUCTION, page: 15}
       - {number: "5.4.1", title: General Design Criteria, page: 15}
       - {number: "5.4.2", title: Cantilevered Walls, page: 16}

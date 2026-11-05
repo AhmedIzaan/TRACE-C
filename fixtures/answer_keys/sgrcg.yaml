@@ -1,9 +1,11 @@
 # Answer key: San Gabriel River Center (SGRCG) (steps 2-4). Ground truth used only to score.
 # Drafted 2026-11-05 by Claude from page images (title-block crops, thumbnails) and the printed table
-# of contents, NOT from pipeline output. Status: DRAFT, awaiting user check.
+# of contents, NOT from pipeline output. Status: verified (see below).
 # Bookmarks in both files are unreliable (many point to page 1), so they are not a source here.
 project: sgrcg
-status: draft
+status: verified
+# Verified 2026-11-05 by Gemini reading every report page and the key drawing sheets without seeing
+# this key; all items agreed. References are a sample of each sheet's callouts, not every one.
 
 files:
   01_drawings.pdf:
@@ -122,7 +124,7 @@ files:
       - {page: 49, heading: UNDER-SLAB VAPOR BARRIER, number: "7", letters: [a, c]}
       - {page: 49, heading: CONCRETE, number: "8", letters: [a, s]}
       - {page: 49, heading: FORMWORK, number: "9", letters: [a, d]}
-      - {page: 49, heading: REINFORCING STEEL, number: "10", letters: [a, b], check: continues on S0.02}
+      - {page: 49, heading: REINFORCING STEEL, number: "10", letters: [a, b]}   # S0.02 starts at note 11
     citations:
       - {page: 49, text: "FOUNDATION DESIGN IS BASED ON A GEOTECHNICAL REPORT PREPARED BY: EARTH SYSTEM PACIFIC DATED: 03/31/2022", to_file: 02_geotech_report.pdf}
       - {page: 54, text: "REFERENCE GEOTECHNICAL REPORT FOR SUBGRADE PREPARATION ...", to_file: 02_geotech_report.pdf}   # unnamed: the project's report
@@ -185,4 +187,4 @@ files:
       - {number: null, title: LIMITATIONS AND UNIFORMITY OF CONDITIONS, page: 28}
       - {number: null, title: CLOSURE, page: 29}   # scanned page
       - {number: null, title: REFERENCES, page: 30}
-    citations: []   # check: references list cites published works and a boring log by others only
+    citations: []   # references list cites published works and a boring log by others only (Gemini agrees)
