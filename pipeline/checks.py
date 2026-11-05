@@ -1,4 +1,6 @@
-﻿"""Checks compare facts and give findings. Code decides; nothing here calls a model.
+"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+
+Checks compare facts and give findings. Code decides; nothing here calls a model.
 
 A finding says what is wrong, how sure we are, and which facts it rests on, so the reviewer can see
 the source of each value. Only facts with status "ok" are compared; others are listed for review.

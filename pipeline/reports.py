@@ -1,4 +1,6 @@
-"""Split a combined geotechnical PDF into its reports, and read each report's own reference list.
+"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+
+Split a combined geotechnical PDF into its reports, and read each report's own reference list.
 
 A report starts at its opening letter (a date near the top, with Attention/Subject/Dear/Project No).
 Body pages repeat the report title and date in a running header, so they are not starts.

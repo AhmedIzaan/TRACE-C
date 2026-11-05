@@ -1,4 +1,6 @@
-"""Facts: one value with its type, unit, conditions and source (Part 4, format B).
+"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+
+Facts: one value with its type, unit, conditions and source (Part 4, format B).
 
 Reports: Gemini reads each foundation paragraph into fields copied exactly as printed. It does no
 arithmetic and no unit conversion; code does both. Every answer is then checked by rules: the quote

@@ -58,5 +58,11 @@ ul.checks li.info { background: var(--info-bg); color: var(--quiet); }
 .banner.blocked { background: var(--bad-bg); }
 .banner.checking { background: var(--info-bg); }
 .error { color: var(--bad); }
+.preview { position: relative; margin-top: 10px; border: 1px solid var(--line); }
+.preview img { display: block; width: 100%; height: auto; }
+.hitbox { position: absolute; border: 2px solid var(--bad); background: rgba(163, 39, 29, .08); border-radius: 2px; }
+dl.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 16px; margin: 8px 0 0; font-size: 14px; }
+dl.summary dt { color: var(--quiet); font-size: 12px; }
+dl.summary dd { margin: 0; font-weight: 600; }
 table.list { width: 100%; border-collapse: collapse; }
 table.list td, table.list th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }

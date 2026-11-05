@@ -11,7 +11,7 @@ import pymupdf
 
 from . import values
 from .sheets import SHEET
-from .text import find_fractions
+from .text import find_fractions, text_dict
 
 SCALE = re.compile(r"""^(\d+(?:\s+\d+/\d+|/\d+)?\s*["”]\s*=\s*\d+\s*['’](?:\s*-\s*\d+\s*["”])?|N\.?T\.?S\.?|NOT TO SCALE)$""", re.I)
 LEVEL = re.compile(r"\b(TOF|TOS|TOW|TOC|BOF|EL|ELEV|T\.O\.[A-Z]+)\b")
@@ -20,9 +20,10 @@ TITLE_SIZE = 15
 
 
 class Line:
-    def __init__(self, text, box, direction, size):
+    def __init__(self, text, box, direction, size, block=None):
         self.text, self.box, self.size = " ".join(text.split()), pymupdf.Rect(box), size
         self.dir = (round(direction[0]), round(direction[1]))
+        self.block = block   # index of the PDF text block holding this line; None for annotations
 
     def along(self):
         """(start, end) along the reading direction."""
@@ -44,7 +45,8 @@ def lines(page):
     """Text lines with stacked fractions rebuilt in place, plus annotations as lines of their own."""
     # A fraction's pieces are replaced by word position, not by text. Each word goes to the smallest
     # line box holding its center; the words' own block and line numbers don't match the dict's.
-    all_lines = [line for b in page.get_text("dict")["blocks"] for line in b.get("lines", [])]
+    held = [(n, line) for n, b in enumerate(text_dict(page)["blocks"]) for line in b.get("lines", [])]
+    all_lines = [line for _, line in held]
     boxes = [line["bbox"] for line in all_lines]
     texts = ["".join(span["text"] for span in line["spans"]).split() for line in all_lines]
     words = {}
@@ -73,7 +75,7 @@ def lines(page):
         text = " ".join(replace.get(w[5:8], w[4]) for w in parts)
         if not text.strip():
             continue
-        found.append(Line(text, line["bbox"], line["dir"], round(line["spans"][0]["size"], 1)))
+        found.append(Line(text, line["bbox"], line["dir"], round(line["spans"][0]["size"], 1), held[number][0]))
         for w in parts:
             for box in grow.get(w[5:8], []):
                 found[-1].box |= pymupdf.Rect(box)

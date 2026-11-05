@@ -9,9 +9,20 @@ export type SubmittedFile = {
   info: { disciplines?: Record<string, number>; bookmarks?: number }; uploaded_at: string;
 };
 
+export type PagesSummary = {
+  files: number; pages: number; ocr_full: number; ocr_images: number; ocr_words: number; ocr_dropped_lines: number;
+  blocks: number; pages_with_notes: number; ocr_available: boolean; seconds?: number;
+};
+
 export type Job = {
   id: string; kind: "intake" | "extraction"; file_id: string | null; status: "queued" | "running" | "done" | "failed";
   step: string | null; progress: number; error: string | null; created_at: string; finished_at: string | null;
+  summary: { pages?: PagesSummary };
+};
+
+export type SearchHit = {
+  page_id: string; block_id: string | null; file_name: string; slot: string; page: number; width: number; height: number;
+  source: "pdf" | "annotation" | "ocr" | "page"; snippet: string; boxes: number[][]; rank: number;
 };
 
 export type ProjectForm = {
@@ -54,4 +65,6 @@ export const api = {
   },
   deleteFile: (fileId: string) => call<void>(`/files/${fileId}`, { method: "DELETE" }),
   extract: (id: string) => call<Job>(`/projects/${id}/extract`, { method: "POST" }),
+  search: (id: string, q: string) => call<SearchHit[]>(`/projects/${id}/search?q=${encodeURIComponent(q)}&limit=40`),
+  previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview`,
 };

@@ -29,3 +29,12 @@ def get(key):
 
 def delete(key):
     client().delete_object(Bucket=config.S3_BUCKET, Key=key)
+
+
+def delete_prefix(prefix):
+    """Delete every object whose key starts with prefix (e.g. a file's page previews)."""
+    pages = client().get_paginator("list_objects_v2").paginate(Bucket=config.S3_BUCKET, Prefix=prefix)
+    for page in pages:
+        keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+        for i in range(0, len(keys), 1000):
+            client().delete_objects(Bucket=config.S3_BUCKET, Delete={"Objects": keys[i:i + 1000]})

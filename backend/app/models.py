@@ -1,12 +1,13 @@
-"""Platform tables for A0: projects (the application form), submitted files (one per slot upload), jobs.
+"""Platform tables: projects (the application form), submitted files (one per slot upload), jobs,
+and the extraction map, starting with pages and text blocks (step 1).
 
-Extraction tables (documents, pages, regions, blocks, facts...) arrive in A1 as new migrations.
+Boxes are in the display frame (the page as a person sees it, rotation applied), in PDF points.
 """
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import BigInteger, Boolean, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -73,8 +74,52 @@ class Job(Base):
     step: Mapped[str | None] = mapped_column(String(100))
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     error: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[dict] = mapped_column(JSONB, default=dict)   # per step: counts, seconds, notes
     gemini_calls: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     project: Mapped[Project] = relationship(back_populates="jobs")
+
+
+class Page(Base):
+    """One page of one submitted file, as ingested (step 1)."""
+    __tablename__ = "pages"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)                 # 1-based within the file
+    width: Mapped[float] = mapped_column(Float)                  # display frame, points
+    height: Mapped[float] = mapped_column(Float)
+    rotation: Mapped[int] = mapped_column(Integer, default=0)
+    pdf_words: Mapped[int] = mapped_column(Integer, default=0)   # words in the PDF text layer
+    ocr: Mapped[str] = mapped_column(String(10), default="none") # none | full | images
+    ocr_words: Mapped[int] = mapped_column(Integer, default=0)
+    image_cover: Mapped[float] = mapped_column(Float, default=0.0)  # share of the page under large images
+    preview_key: Mapped[str | None] = mapped_column(String(300))
+    preview_width: Mapped[int | None] = mapped_column(Integer)
+    preview_height: Mapped[int | None] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text, default="")          # all block text, reading order
+    notes: Mapped[list] = mapped_column(JSONB, default=list)     # what could not be read and why
+    tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', text)", persisted=True))
+    __table_args__ = (Index("ix_pages_tsv", "tsv", postgresql_using="gin"),
+                      Index("ix_pages_file_number", "file_id", "number", unique=True))
+
+
+class Block(Base):
+    """A block of text on a page: PDF text block, annotation, or OCR block. Lines keep their own boxes."""
+    __tablename__ = "blocks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)                 # order on the page
+    source: Mapped[str] = mapped_column(String(12))              # pdf | annotation | ocr
+    text: Mapped[str] = mapped_column(Text)
+    x0: Mapped[float] = mapped_column(Float)
+    y0: Mapped[float] = mapped_column(Float)
+    x1: Mapped[float] = mapped_column(Float)
+    y1: Mapped[float] = mapped_column(Float)
+    size: Mapped[float | None] = mapped_column(Float)            # font size of the first line
+    lines: Mapped[list] = mapped_column(JSONB, default=list)     # [{text, box, size, dir}]
+    tsv = mapped_column(TSVECTOR, Computed("to_tsvector('english', text)", persisted=True))
+    __table_args__ = (Index("ix_blocks_tsv", "tsv", postgresql_using="gin"),)

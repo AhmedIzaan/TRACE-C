@@ -1,14 +1,18 @@
-"""API for A0: projects (application form), slot uploads with intake checks, intake report, jobs."""
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+"""API: projects (application form), slot uploads with intake checks, intake report, jobs, and the
+extracted map (pages, text blocks, search)."""
+import re
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from pipeline import intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Job, Project, SubmittedFile
-from .schemas import FileOut, IntakeReport, JobOut, ProjectDetail, ProjectIn, ProjectOut, Slot
+from .models import Block, Job, Page, Project, SubmittedFile
+from .schemas import (BlockOut, FileOut, IntakeReport, JobOut, PageDetail, PageOut, ProjectDetail, ProjectIn,
+                      ProjectOut, SearchHit, Slot)
 
 app = FastAPI(title="Plan review platform")
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
@@ -112,6 +116,7 @@ def delete_file(file_id: str, session=Depends(get_session)):
         raise HTTPException(404, "File not found")
     if row.object_key:
         storage.delete(row.object_key)
+        storage.delete_prefix(jobs.preview_prefix(row))
     session.delete(row)
     session.commit()
 
@@ -132,6 +137,86 @@ def extract(project_id: str, session=Depends(get_session)):
     session.commit()
     jobs.enqueue(job)
     return job
+
+
+@app.get("/projects/{project_id}/pages", response_model=list[PageOut])
+def list_pages(project_id: str, file_id: str | None = None, session=Depends(get_session)):
+    query = select(Page).join(SubmittedFile).where(Page.project_id == project_id)
+    if file_id:
+        query = query.where(Page.file_id == file_id)
+    return session.scalars(query.order_by(SubmittedFile.uploaded_at, Page.number)).all()
+
+
+@app.get("/pages/{page_id}", response_model=PageDetail)
+def read_page(page_id: str, session=Depends(get_session)):
+    page = session.get(Page, page_id)
+    if page is None:
+        raise HTTPException(404, "Page not found")
+    file = session.get(SubmittedFile, page.file_id)
+    blocks = session.scalars(select(Block).where(Block.page_id == page_id).order_by(Block.number)).all()
+    return PageDetail(**PageOut.model_validate(page).model_dump(), file_name=file.name, slot=file.slot,
+                      blocks=[BlockOut.model_validate(b) for b in blocks])
+
+
+@app.get("/pages/{page_id}/preview")
+def page_preview(page_id: str, session=Depends(get_session)):
+    page = session.get(Page, page_id)
+    if page is None or not page.preview_key:
+        raise HTTPException(404, "Preview not found")
+    return Response(storage.get(page.preview_key), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _stems(session, q):
+    return [s for s in session.execute(text("SELECT lexeme FROM unnest(to_tsvector('english', :q))"), {"q": q}).scalars()]
+
+
+def _matching_lines(lines, stems):
+    """Boxes of lines with a word starting with a query stem (bearing -> bear), for highlighting."""
+    boxes = []
+    for line in lines:
+        words = re.findall(r"[a-z0-9]+", line["text"].lower())
+        if any(w.startswith(s) for w in words for s in stems):
+            boxes.append(line["box"])
+    return boxes
+
+
+SEARCH_BLOCKS = text("""
+SELECT b.id, b.page_id, b.source, b.lines, b.x0, b.y0, b.x1, b.y1, p.number, p.width, p.height, f.name, f.slot,
+       ts_headline('english', b.text, q, 'StartSel=[[, StopSel=]], MaxFragments=2, MaxWords=30, MinWords=10') AS snippet,
+       ts_rank_cd(b.tsv, q) AS rank
+FROM blocks b JOIN pages p ON p.id = b.page_id JOIN files f ON f.id = p.file_id,
+     websearch_to_tsquery('english', :q) q
+WHERE b.project_id = :project AND b.tsv @@ q AND (CAST(:slot AS text) IS NULL OR f.slot = :slot)
+ORDER BY rank DESC LIMIT :limit""")
+
+# Pages where the words match only across blocks (a phrase broken over two text blocks).
+SEARCH_PAGES = text("""
+SELECT p.id, p.number, p.width, p.height, f.name, f.slot,
+       ts_headline('english', p.text, q, 'StartSel=[[, StopSel=]], MaxFragments=2, MaxWords=30, MinWords=10') AS snippet,
+       ts_rank_cd(p.tsv, q) AS rank
+FROM pages p JOIN files f ON f.id = p.file_id, websearch_to_tsquery('english', :q) q
+WHERE p.project_id = :project AND p.tsv @@ q AND (CAST(:slot AS text) IS NULL OR f.slot = :slot)
+  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.page_id = p.id AND b.tsv @@ q)
+ORDER BY rank DESC LIMIT :limit""")
+
+
+@app.get("/projects/{project_id}/search", response_model=list[SearchHit])
+def search(project_id: str, q: str, slot: Slot | None = None, limit: int = 30, session=Depends(get_session)):
+    """Full-text search over every page of the project (PDF text, annotations and OCR)."""
+    get_project(session, project_id)
+    params = {"project": project_id, "q": q, "slot": slot, "limit": min(limit, 200)}
+    stems = _stems(session, q)
+    hits = [SearchHit(page_id=r.page_id, block_id=r.id, file_name=r.name, slot=r.slot, page=r.number, width=r.width,
+                      height=r.height, source=r.source, snippet=r.snippet, rank=r.rank,
+                      boxes=_matching_lines(r.lines, stems) or [[r.x0, r.y0, r.x1, r.y1]])
+            for r in session.execute(SEARCH_BLOCKS, params)]
+    for r in session.execute(SEARCH_PAGES, params):
+        lines = [line for b in session.scalars(select(Block).where(Block.page_id == r.id)) for line in b.lines]
+        hits.append(SearchHit(page_id=r.id, block_id=None, file_name=r.name, slot=r.slot, page=r.number, width=r.width,
+                              height=r.height, source="page", snippet=r.snippet, rank=r.rank,
+                              boxes=_matching_lines(lines, stems)))
+    return sorted(hits, key=lambda h: -h.rank)[:params["limit"]]
 
 
 @app.get("/jobs/{job_id}", response_model=JobOut)

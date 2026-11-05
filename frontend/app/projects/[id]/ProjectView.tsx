@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, Check, Job, ProjectDetail, SubmittedFile } from "@/lib/api";
+import { api, Check, Job, PagesSummary, ProjectDetail, SubmittedFile } from "@/lib/api";
+import Search from "./Search";
 
 const SLOT_HELP: Record<string, string> = {
   drawings: "The full drawing set as one PDF (or one per discipline). Full-size sheets, bookmarked by sheet.",
@@ -84,7 +85,23 @@ function JobRow({ job }: { job: Job }) {
         <div className="bar" style={{ marginTop: 8 }}><div style={{ width: `${Math.round(job.progress * 100)}%` }} /></div>
       )}
       {job.error && <div className="error">{job.error}</div>}
+      {job.summary.pages && <PagesSummaryView s={job.summary.pages} />}
     </div>
+  );
+}
+
+function PagesSummaryView({ s }: { s: PagesSummary }) {
+  const items: [string, string | number][] = [
+    ["Pages read", s.pages], ["Text blocks", s.blocks.toLocaleString()],
+    ["Pages read whole by OCR", s.ocr_full], ["Pages with images OCR'd", s.ocr_images],
+    ["OCR words kept", s.ocr_words.toLocaleString()], ["Low-confidence OCR lines dropped", s.ocr_dropped_lines],
+    ["Pages with notes", s.pages_with_notes], ["Time", s.seconds != null ? `${s.seconds} s` : "…"],
+  ];
+  return (
+    <>
+      <dl className="summary">{items.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {!s.ocr_available && <p className="error">OCR is not installed on the worker; pages without text were not read.</p>}
+    </>
   );
 }
 
@@ -157,6 +174,13 @@ export default function ProjectView({ id }: { id: string }) {
         <>
           <h2>Processing</h2>
           <div className="panel">{extractions.map((j) => <JobRow key={j.id} job={j} />)}</div>
+        </>
+      )}
+
+      {extractions.some((j) => j.status === "done") && (
+        <>
+          <h2>Search</h2>
+          <Search projectId={id} />
         </>
       )}
 

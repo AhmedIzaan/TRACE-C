@@ -1,4 +1,6 @@
-"""Footing sizes from foundation plans and footing details, by rules, then checked against the minimums.
+"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+
+Footing sizes from foundation plans and footing details, by rules, then checked against the minimums.
 
 A foundation plan gives each footing's width (a dimension labeled FTG) and its top (TOF, from the
 reference finish floor). The plan's reference bubbles point to the footing detail, which gives the

@@ -49,6 +49,7 @@ class JobOut(BaseModel):
     step: str | None
     progress: float
     error: str | None
+    summary: dict
     created_at: datetime
     finished_at: datetime | None
 
@@ -65,6 +66,57 @@ class IntakeReport(BaseModel):
     can_extract: bool
     project_checks: list
     files: list[FileOut]
+
+
+class PageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    file_id: str
+    number: int
+    width: float
+    height: float
+    rotation: int
+    pdf_words: int
+    ocr: str
+    ocr_words: int
+    image_cover: float
+    preview_width: int | None
+    preview_height: int | None
+    notes: list
+
+
+class BlockOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    number: int
+    source: str
+    text: str
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    size: float | None
+    lines: list
+
+
+class PageDetail(PageOut):
+    file_name: str
+    slot: str
+    blocks: list[BlockOut]
+
+
+class SearchHit(BaseModel):
+    page_id: str
+    block_id: str | None      # None when the words match across blocks of the page
+    file_name: str
+    slot: str
+    page: int
+    width: float
+    height: float
+    source: str               # pdf | annotation | ocr | page
+    snippet: str              # matched words wrapped in [[ ]]
+    boxes: list[list[float]]  # lines holding a query word, display frame points
+    rank: float
 
 
 class ProjectDetail(ProjectOut):

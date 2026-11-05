@@ -41,6 +41,12 @@ This creates the project, uploads each slot file and prints the intake report.
 | DELETE | `/files/{id}` | Remove a file |
 | GET | `/projects/{id}/intake` | Intake report: status, can_extract, project checks, files |
 | POST | `/projects/{id}/extract` | Start extraction. Returns 409 unless intake is ok, or has warnings that were accepted |
-| GET | `/jobs/{id}` | Job status, step and progress |
+| GET | `/jobs/{id}` | Job status, step, progress and per-step summary |
+| GET | `/projects/{id}/pages` | Pages: size, PDF words, OCR mode and words, notes |
+| GET | `/pages/{id}` | One page with its text blocks and line boxes |
+| GET | `/pages/{id}/preview` | Page preview JPEG (1600 px) |
+| GET | `/projects/{id}/search?q=` | Full-text search over all pages (PDF text, comments, OCR) with boxes |
 
-Extraction is a placeholder in A0: it steps through the stage names. A1 replaces it with the real pipeline.
+Extraction runs the steps built so far (`STEPS` in `backend/app/jobs.py`); step 1 = pages, text, OCR.
+
+Check a project after extraction: `python validation/a1_pages.py <project id>`.

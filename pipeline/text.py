@@ -9,6 +9,13 @@ LEADING = re.compile(r"^(.*?)(\d+)$")
 PIECE = re.compile(r'^(2|4|8|16|32|64)"(.*)$')
 
 
+def text_dict(page, textpage=None):
+    """Text blocks and lines only. The default "dict" also copies every embedded image's bytes, which
+    took 4 s on a sheet with large photos and is never used."""
+    flags = pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES
+    return page.get_text("dict", flags=flags, textpage=textpage)
+
+
 def text_pieces(page, split_annotations=False):
     """(text, display box) for every PDF word and every annotation. Annotations can be split into words."""
     pieces = [(w[4], to_display(page, w[:4])) for w in page.get_text("words")]
@@ -30,17 +37,16 @@ def annotation_readings(page):
 
 def word_directions(page):
     """Map each word box to its text direction, which words alone don't report."""
-    lines = []
-    for block in page.get_text("dict")["blocks"]:
-        for line in block.get("lines", []):
-            lines.append((pymupdf.Rect(line["bbox"]), line["dir"]))
+    lines = [(tuple(line["bbox"]), line["dir"]) for block in text_dict(page)["blocks"] for line in block.get("lines", [])]
+    known = {}
 
     def direction(word):
-        cx, cy = (word[0] + word[2]) / 2, (word[1] + word[3]) / 2
-        for box, line_dir in lines:
-            if box.contains(pymupdf.Point(cx, cy)):
-                return line_dir
-        return (1.0, 0.0)
+        # Plain comparisons with PyMuPDF's rule (x0 <= x < x1); Rect.contains here took 100 s on a dense sheet.
+        key = tuple(word[:4])
+        if key not in known:
+            cx, cy = (word[0] + word[2]) / 2, (word[1] + word[3]) / 2
+            known[key] = next((d for (x0, y0, x1, y1), d in lines if x0 <= cx < x1 and y0 <= cy < y1), (1.0, 0.0))
+        return known[key]
     return direction
 
 
