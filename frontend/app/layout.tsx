@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import "./globals.css";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import TopBar from "@/components/TopBar";
+import "./styles/base.css";
+import "./styles/components.css";
+import "./styles/viewer.css";
+
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["300", "400", "600"], variable: "--font-sans", display: "swap" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Plan Review",
@@ -9,13 +15,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <header className="top">
-          <Link href="/">Plan Review</Link>
-          <span>Structural and geotechnical submissions</span>
-        </header>
-        <main>{children}</main>
+        <a className="skip" href="#main">Skip to content</a>
+        <TopBar />
+        <main className="app-body" id="main" tabIndex={-1}>{children}</main>
       </body>
     </html>
   );

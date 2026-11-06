@@ -3,26 +3,27 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 export type Level = "blocked" | "warning" | "info";
 export type Check = { level: Level; code: string; message: string; pages?: number[] };
 
+/** [x0, y0, x1, y1] in PDF points, origin top-left. */
+export type Box = number[];
+
 export type SubmittedFile = {
   id: string; slot: string; note: string | null; name: string; sha256: string; size: number;
   pages: number | null; status: "checking" | "ok" | "warnings" | "blocked"; checks: Check[];
   info: { disciplines?: Record<string, number>; bookmarks?: number }; uploaded_at: string;
 };
 
-export type PagesSummary = {
-  files: number; pages: number; ocr_full: number; ocr_words: number; ocr_dropped_lines: number; unread_areas?: number; pages_with_unread?: number;
-  blocks: number; pages_with_notes: number; ocr_available: boolean; seconds?: number;
-};
+export type StepKey = "pages" | "documents" | "sheets" | "reports";
+export const STEP_KEYS: StepKey[] = ["pages", "documents", "sheets", "reports"];
 
 export type Job = {
   id: string; kind: "intake" | "extraction"; file_id: string | null; status: "queued" | "running" | "done" | "failed";
   step: string | null; progress: number; error: string | null; created_at: string; finished_at: string | null;
-  summary: { pages?: PagesSummary };
+  steps: StepKey[]; summary: Partial<Record<StepKey, Record<string, number | boolean | string>>>;
 };
 
 export type SearchHit = {
   page_id: string; block_id: string | null; file_name: string; slot: string; page: number; width: number; height: number;
-  source: "pdf" | "annotation" | "ocr" | "page"; snippet: string; boxes: number[][]; rank: number;
+  source: "pdf" | "annotation" | "ocr" | "page"; snippet: string; boxes: Box[]; rank: number;
 };
 
 export type ProjectForm = {
@@ -33,10 +34,48 @@ export type ProjectForm = {
 };
 
 export type Project = ProjectForm & { id: string; warnings_accepted: boolean; created_at: string };
-
 export type Intake = { status: "checking" | "blocked" | "warnings" | "ok"; can_extract: boolean; project_checks: Check[]; files: SubmittedFile[] };
-
 export type ProjectDetail = Project & { files: SubmittedFile[]; jobs: Job[]; intake: Intake };
+
+export type PageRow = {
+  id: string; file_id: string; number: number; width: number; height: number; rotation: number; pdf_words: number;
+  ocr: string; ocr_words: number; image_cover: number; preview_width: number | null; preview_height: number | null;
+  notes: string[]; unread: { box: Box; conf: number }[];
+};
+
+export type PageBlock = { id: string; number: number; source: string; text: string; size: number | null };
+export type PageDetail = PageRow & { file_name: string; slot: string; blocks: PageBlock[] };
+
+export type DocPart = { kind: string; first_page: number; last_page: number; title?: string | null };
+export type DocumentRow = {
+  id: string; file_id: string; file_name: string; kind: string; first_page: number; last_page: number;
+  title: string | null; firm: string | null; date: string | null; number: string | null;
+  parts: DocPart[]; info: Record<string, unknown>; flags: string[];
+};
+
+export type Confidence = "high" | "medium" | "low";
+export type Sheet = {
+  id: string; page_id: string; file_name: string; page: number; number: string | null; title: string | null;
+  number_box: Box | null; title_box: Box | null; seal: boolean | null; seal_box: Box | null;
+  sources: Record<string, { number?: string | null; title?: string | null; page?: number } | undefined>;
+  confidence: Confidence; flags: string[];
+};
+
+export type LinkRow = {
+  id: string; kind: "reference" | "cites"; file_name: string; page: number; page_id: string; box: Box | null;
+  text: string; target: string | null; detail: string | null; parsed: Record<string, unknown>;
+  to_page: number | null; to_file: string | null; to_document_id: string | null; resolved: boolean; info: Record<string, unknown>;
+};
+
+export type Statement = {
+  id: string; kind: string; file_name: string; page: number; page_id: string; heading: string | null;
+  number: string | null; text: string; box: Box | null; info: { inferred?: boolean; labels_by?: string } & Record<string, unknown>;
+};
+
+export type Section = {
+  id: string; parent_id: string | null; order: number; level: number; number: string | null; title: string;
+  page: number; page_id: string; last_page: number; box: Box | null; source: string;
+};
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const reply = await fetch(`${API}${path}`, init);
@@ -64,7 +103,15 @@ export const api = {
     return call<SubmittedFile>(`/projects/${id}/files`, { method: "POST", body });
   },
   deleteFile: (fileId: string) => call<void>(`/files/${fileId}`, { method: "DELETE" }),
-  extract: (id: string) => call<Job>(`/projects/${id}/extract`, { method: "POST" }),
+  extract: (id: string, steps: StepKey[] = []) =>
+    call<Job>(`/projects/${id}/extract${steps.length ? `?${steps.map((s) => `steps=${s}`).join("&")}` : ""}`, { method: "POST" }),
+  pages: (id: string) => call<PageRow[]>(`/projects/${id}/pages`),
+  page: (pageId: string) => call<PageDetail>(`/pages/${pageId}`),
+  documents: (id: string) => call<DocumentRow[]>(`/projects/${id}/documents`),
+  sheets: (id: string) => call<Sheet[]>(`/projects/${id}/sheets`),
+  links: (id: string, kind?: "reference" | "cites") => call<LinkRow[]>(`/projects/${id}/links${kind ? `?kind=${kind}` : ""}`),
+  notes: (id: string) => call<Statement[]>(`/projects/${id}/statements?kind=note`),
+  sections: (documentId: string) => call<Section[]>(`/documents/${documentId}/sections`),
   search: (id: string, q: string) => call<SearchHit[]>(`/projects/${id}/search?q=${encodeURIComponent(q)}&limit=40`),
   previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview`,
 };

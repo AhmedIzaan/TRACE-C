@@ -50,6 +50,7 @@ class JobOut(BaseModel):
     progress: float
     error: str | None
     summary: dict
+    steps: list = []          # steps asked for; [] = all
     created_at: datetime
     finished_at: datetime | None
 

@@ -1,0 +1,29 @@
+export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+export const fmtBytes = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+
+export function fmtDate(value: string | null | undefined) {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+export function fmtDateTime(value: string | null | undefined) {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+const KIND: Record<string, string> = { drawing_set: "Drawing set", report: "Report", calcs: "Calculations" };
+export const kindLabel = (kind: string) => KIND[kind] ?? kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const SOURCE: Record<string, string> = {
+  index: "Sheet index", bookmark: "Bookmark", title_block: "Title block", vision: "Read from image", ocr: "OCR",
+};
+export const sourceLabel = (key: string) => SOURCE[key] ?? key.replace(/_/g, " ");
+
+export const pageRange = (first: number, last: number) => (first === last ? `p. ${first}` : `pp. ${first}–${last}`);
+
+/** Matched words come back from the search API wrapped in [[ ]]. */
+export const splitHits = (text: string) => text.split(/(\[\[.*?\]\])/g).filter(Boolean).map((part) =>
+  part.startsWith("[[") ? { hit: true, text: part.slice(2, -2) } : { hit: false, text: part });

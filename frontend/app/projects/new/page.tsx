@@ -1,20 +1,27 @@
 "use client";
 
+import { ArrowRight } from "@carbon/icons-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Checkbox, Notice, PageHead } from "@/components/ui";
 import { api, ProjectForm } from "@/lib/api";
 
-const TEXT_FIELDS: [keyof ProjectForm, string, boolean][] = [
-  ["name", "Project name", true],
-  ["jurisdiction", "Jurisdiction (county or city)", true],
-  ["address", "Site address", false],
-  ["parcel", "Parcel number (APN)", false],
-  ["permit_type", "Permit type", false],
-  ["occupancy", "Occupancy group", false],
-  ["risk_category", "Risk category", false],
-  ["code_edition", "Code edition claimed (e.g. 2022 CBC)", false],
-  ["engineer_name", "Engineer of record", false],
-  ["engineer_license", "Engineer license number", false],
+type TextKey = "name" | "jurisdiction" | "address" | "parcel" | "permit_type" | "occupancy" | "risk_category" | "code_edition" | "engineer_name" | "engineer_license";
+type Group = { legend: string; fields: [TextKey, string, boolean, string?][] };
+
+const GROUPS: Group[] = [
+  { legend: "Project", fields: [
+    ["name", "Project name", true], ["jurisdiction", "Jurisdiction (county or city)", true],
+    ["permit_type", "Permit type", false], ["code_edition", "Code edition claimed", false, "For example 2022 CBC"],
+  ] },
+  { legend: "Site", fields: [
+    ["address", "Site address", false], ["parcel", "Parcel number (APN)", false],
+    ["occupancy", "Occupancy group", false], ["risk_category", "Risk category", false],
+  ] },
+  { legend: "Engineer of record", fields: [
+    ["engineer_name", "Name", false], ["engineer_license", "License number", false],
+  ] },
 ];
 
 export default function NewProject() {
@@ -24,11 +31,12 @@ export default function NewProject() {
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const set = (key: keyof ProjectForm, value: unknown) => setForm({ ...form, [key]: value });
+  const set = <K extends keyof ProjectForm>(key: K, value: ProjectForm[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
+    setError("");
     try {
       const project = await api.createProject(form);
       router.push(`/projects/${project.id}`);
@@ -39,40 +47,51 @@ export default function NewProject() {
   }
 
   return (
-    <form onSubmit={save}>
-      <h1>New project</h1>
-      <div className="muted">The application form. Documents are uploaded on the next page.</div>
-      <div className="panel" style={{ marginTop: 18 }}>
-        <div className="grid">
-          {TEXT_FIELDS.map(([key, label, required]) => (
-            <label className="field" key={key}>
-              {label}{required && " *"}
-              <input required={required} value={(form[key] as string) ?? ""} onChange={(e) => set(key, e.target.value)} />
-            </label>
-          ))}
+    <form className="page" style={{ maxWidth: 880, margin: "0 auto" }} onSubmit={save}>
+      <PageHead title="New project" sub="The application form. You upload the drawings and reports on the next page." />
+      {GROUPS.map((g) => (
+        <fieldset className="fieldset enter" key={g.legend}>
+          <legend>{g.legend}</legend>
+          <div className="form-grid">
+            {g.fields.map(([key, label, required, hint]) => (
+              <label className="field" key={key}>
+                <span className="field__label">{label}{required ? " (required)" : ""}</span>
+                <input className="input" required={required} value={form[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
+                {hint && <span className="helper">{hint}</span>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <fieldset className="fieldset enter">
+        <legend>Submission</legend>
+        <div className="form-grid">
           <label className="field">
-            Submission
-            <select value={form.submission_type} onChange={(e) => set("submission_type", e.target.value)}>
+            <span className="field__label">Submission type</span>
+            <select className="select" value={form.submission_type} onChange={(e) => set("submission_type", e.target.value as ProjectForm["submission_type"])}>
               <option value="initial">Initial submission</option>
               <option value="resubmittal">Resubmittal</option>
             </select>
           </label>
           <label className="field">
-            Review cycle
-            <input type="number" min={1} value={form.cycle} onChange={(e) => set("cycle", Number(e.target.value))} />
+            <span className="field__label">Review cycle</span>
+            <input className="input" type="number" min={1} value={form.cycle} onChange={(e) => set("cycle", Number(e.target.value))} />
           </label>
         </div>
-        <label className="field" style={{ marginTop: 12 }}>
-          Scope of work
-          <textarea rows={2} value={form.scope ?? ""} onChange={(e) => set("scope", e.target.value)} />
+        <label className="field" style={{ marginTop: 24 }}>
+          <span className="field__label">Scope of work</span>
+          <textarea className="textarea" rows={3} value={form.scope ?? ""} onChange={(e) => set("scope", e.target.value)} />
         </label>
-        <div className="row" style={{ marginTop: 12 }}>
-          <label><input type="checkbox" style={{ width: "auto" }} checked={form.new_foundations} onChange={(e) => set("new_foundations", e.target.checked)} /> New foundations (geotechnical report required)</label>
-          <label><input type="checkbox" style={{ width: "auto" }} checked={form.structural_work} onChange={(e) => set("structural_work", e.target.checked)} /> Structural work (calculations expected)</label>
+        <div className="checks">
+          <Checkbox label="New foundations (a geotechnical report is required)" checked={form.new_foundations} onChange={() => set("new_foundations", !form.new_foundations)} />
+          <Checkbox label="Structural work (calculations are expected)" checked={form.structural_work} onChange={() => set("structural_work", !form.structural_work)} />
         </div>
+      </fieldset>
+      {error && <Notice tone="red" title="The project was not created">{error}</Notice>}
+      <div className="form-actions">
+        <button className="btn btn--primary" disabled={saving}>{saving ? "Creating…" : "Create project"} <ArrowRight size={16} aria-hidden /></button>
+        <Link href="/" className="btn btn--ghost">Cancel</Link>
       </div>
-      {error && <p className="error">{error}</p>}
-      <button disabled={saving}>{saving ? "Saving…" : "Create project"}</button>
     </form>
   );
 }
