@@ -193,6 +193,19 @@ class StatementOut(BaseModel):
     info: dict
 
 
+class RegionOut(BaseModel):
+    """A marked area of a sheet: view, notes block, table, legend, image, title block, seal...
+    info has title, scale, description (what it shows), checks and found_by."""
+    id: str
+    kind: str
+    file_name: str
+    page: int
+    page_id: str
+    label: str | None
+    box: list | None
+    info: dict
+
+
 class SectionOut(BaseModel):
     id: str
     parent_id: str | None

@@ -9,7 +9,8 @@ from redis import Redis
 from rq import Queue
 from sqlalchemy import delete, insert, select, update
 
-from pipeline import doctype, ingest, intake, report_structure, sheet_structure, sheet_vision
+from pipeline import (doctype, grounding, ingest, intake, region_read, report_structure, sheet_read, sheet_structure,
+                      sheet_vision)
 
 from . import config, storage
 from .db import Session
@@ -151,6 +152,7 @@ def step_sheets(session, job, project, share):
         if model in (Statement, Region, Link):
             query = query.where(model.step == "sheets")
         session.execute(query)
+    session.execute(delete(Block).where(Block.project_id == project.id, Block.source == "image"))
     docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
     reports = [{"key": d.id, "firm": d.firm, "date": d.date, "number": d.number, "kind": d.kind}
                for d in docs if d.kind != "drawing_set"]
@@ -167,16 +169,69 @@ def step_sheets(session, job, project, share):
         for doc in sets:
             pages = [p for p in all_pages if doc.first_page <= p["number"] <= doc.last_page]
             ids = {p["number"]: p["id"] for p in pages}
+            reads, read_flags = {}, {}
+            if gemini:  # Gemini reads every sheet once (cached; pipeline/sheet_read.py); its text wins over OCR where both read.
+                pdf_pages = {p["number"]: pdf[p["number"] - 1] for p in pages}
+                our = {p["number"]: [l for b in p["blocks"] if b["source"] != "ocr" for l in b["lines"]] for p in pages}
+
+                def tick(n, total, what):
+                    job.step = f"Sheets: {what} {n}/{total} on {file.name}"
+                    job.progress = share[0] + (share[1] - share[0]) * (0.5 * n / max(total, 1) if what == "sheet reads"
+                                                                         else 0.5 + 0.45 * n / max(total, 1))
+                    session.commit()
+                answers = gemini.map(lambda p: sheet_read.read_sheet(gemini, pdf_pages[p["number"]], p, our[p["number"]], tag=file.name),
+                                     pages, done=lambda n, t: tick(n, t, "sheet reads"))
+                for p, ans in zip(pages, answers):
+                    lines = our[p["number"]]
+                    if not ans:
+                        continue
+                    read_flags[p["number"]] = sheet_read.check(ans, p, lines)
+                    reads[p["number"]] = ans
+                    p["blocks"] = sheet_read.merge_blocks(p["blocks"], ans)
+                summary["sheets_read"] = summary.get("sheets_read", 0) + len(reads)
+                sheet_read.clean_titles(reads, pages)
             sheet_list = sheet_structure.sheets(pages, outline)
             found_seals = {p["number"]: sheet_structure.seals(p) for p in pages}
-            vision = {}
-            if gemini:  # what the text left open goes to a vision read (cached; see pipeline/sheet_vision.py)
+            vision = {n: {"number": a["title_block"]["sheet_number"], "title": a["title_block"]["sheet_title"],
+                          "seal": a["title_block"]["seal"]} for n, a in reads.items()}
+            if gemini and not reads:  # older title-block-only vision pass, when the sheet read gave nothing
                 ask = sheet_vision.wanted(sheet_list, {n for n, f in found_seals.items() if f})
                 vision = sheet_vision.read_title_blocks(gemini, pdf, ask, tag=file.name)
                 summary["vision_sheets"] = summary.get("vision_sheets", 0) + len(ask)
+            for s in sheet_list:
+                if s["page"] in vision:
+                    sheet_vision.merge_sheet(s, vision[s["page"]])
+                ans = reads.get(s["page"])
+                if ans:
+                    sheet_read.agree(s, ans)
+                    s["flags"] += read_flags[s["page"]]
+                    s["sources"]["read"] = {"summary": ans["summary"], "title_block": ans["title_block"],
+                                            "seals": ans.get("seals", [])}
+            # Design v2: a high-resolution re-read of each notes and table region (structure only), then
+            # references and notes from Gemini, grounded on our text and checked against the set.
+            region_reads, tables, refs = {}, [], []
+            if reads:
+                todo = [(p, r) for p in pages for r in reads.get(p["number"], {}).get("regions", [])
+                        if r["kind"] in ("notes", "table") and r["box"]]
+                got_all = gemini.map(lambda pr: region_read.read_region(gemini, pdf_pages[pr[0]["number"]], pr[0], pr[1],
+                                                                         grounding.page_lines(pr[0]), tag=file.name),
+                                     todo, done=lambda n, t: tick(n, t, "region reads"))
+                for (p, r), got in zip(todo, got_all):
+                    if not got:
+                        continue
+                    if r["kind"] == "table":
+                        r["table"] = grounding.table(p, got)
+                        tables.append(r["table"])
+                    else:
+                        r["notes_read"] = sum(len(g["notes"]) for g in got["groups"])
+                        region_reads.setdefault(p["number"], []).append((r, got))
+                summary["region_reads"] = summary.get("region_reads", 0) + len(todo)
+                refs = grounding.references(reads, pages, sheet_list, grounding.index_numbers(tables, sheet_list))
+                missed = grounding.missed_references(pages, refs)
                 for s in sheet_list:
-                    if s["page"] in ask:
-                        sheet_vision.merge_sheet(s, vision.get(s["page"]))
+                    if missed.get(s["page"]):
+                        m = missed[s["page"]]
+                        s["flags"].append(f"possible missed references ({len(m)}): " + "; ".join(m[:3]))
             for s in sheet_list:
                 session.add(Sheet(project_id=project.id, page_id=ids[s["page"]], document_id=doc.id, number=s["number"],
                                   title=s["title"], number_box=s["number_box"], title_box=s["title_box"],
@@ -189,29 +244,51 @@ def step_sheets(session, job, project, share):
                     session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=seal["box"],
                                        label="seal", info={"found_by": "ring letters", "chars": seal["chars"]}, step="sheets"))
                     summary["seals"] += 1
-                if not found_seals[p["number"]] and (vision.get(p["number"]) or {}).get("seal"):
+                ans = reads.get(p["number"])
+                for r in (ans or {}).get("regions", []):
+                    if r["kind"] == "seal" and found_seals[p["number"]]:
+                        continue  # the seal found from its ring letters has the exact box
+                    session.add(Region(project_id=project.id, page_id=p["id"], kind=r["kind"], box=r["box"],
+                                       label=r["label"] or r["title"] or r["kind"],
+                                       info={"found_by": "sheet read", "title": r["title"], "scale": r["scale"],
+                                             "description": r["description"], "checks": r.get("checks", {}),
+                                             **({"table": r["table"]} if r.get("table") else {}),
+                                             **({"notes_read": r["notes_read"]} if "notes_read" in r else {})},
+                                       step="sheets"))
+                    summary["regions"] = summary.get("regions", 0) + 1
+                    summary["views"] = summary.get("views", 0) + (r["kind"] == "view")
+                    summary["seals"] += r["kind"] == "seal"
+                if ans and ans["title_block"]["seal"] and not found_seals[p["number"]]                         and not any(r["kind"] == "seal" for r in ans["regions"]):
+                    session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=None, label="seal",
+                                       info={"found_by": "sheet read title block"}, step="sheets"))
+                    summary["seals"] += 1
+                if ans and ans["missing_text"]:
+                    session.execute(insert(Block), [
+                        {"project_id": project.id, "page_id": p["id"], "number": 10000 + i, "source": "image",
+                         "text": b["text"], "x0": b["box"][0], "y0": b["box"][1], "x1": b["box"][2], "y1": b["box"][3],
+                         "size": b["size"], "lines": b["lines"]} for i, b in enumerate(sheet_read.image_blocks(ans))])
+                    summary["image_lines"] = summary.get("image_lines", 0) + len(ans["missing_text"])
+                elif not found_seals[p["number"]] and (vision.get(p["number"]) or {}).get("seal"):
                     session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=None, label="seal",
                                        info={"found_by": "vision"}, step="sheets"))
                     summary["seals"] += 1
-            for r in sheet_structure.references(pages, sheet_list):
+            for r in refs:
                 session.add(Link(project_id=project.id, kind="reference", page_id=ids[r["page"]], box=r["box"], text=r["text"],
                                  target={"sheet": r["sheet"], "detail": r["detail"]},
-                                 to_page_id=ids.get(r["to_page"]), resolved=r["resolved"], info={"drawn_as": r["kind"]},
+                                 to_page_id=ids.get(r["to_page"]), resolved=r["resolved"], info=r["info"],
                                  step="sheets"))
                 summary["references"] += 1
                 summary["resolved"] += r["resolved"]
-            notes = sheet_structure.notes(pages)
-            if gemini:
-                for page_no in sorted({n["page"] for n in notes if n.get("inferred")}):
-                    read = sheet_vision.read_note_labels(gemini, pdf, page_no, tag=file.name)
-                    page = next(p for p in pages if p["number"] == page_no)
-                    relabelled, added = sheet_vision.apply_note_read(notes, page, read)
-                    summary["notes_relabelled_by_vision"] = summary.get("notes_relabelled_by_vision", 0) + relabelled
-                    summary["notes_added_by_vision"] = summary.get("notes_added_by_vision", 0) + added
+            numbers = [s["number"] for s in sheet_list]
+            notes = [n for p in pages for n in grounding.notes(p, region_reads.get(p["number"], []), numbers)]
+            for p in pages:
+                m = grounding.missed_notes(p, region_reads.get(p["number"], []), notes)
+                summary["possible_missed_notes"] = summary.get("possible_missed_notes", 0) + len(m)
             for n in notes:
                 session.add(Statement(project_id=project.id, page_id=ids[n["page"]], document_id=doc.id, kind="note",
                                       heading=n["heading"], number=n["number"], text=n["text"], box=n["box"],
-                                      info={k: n[k] for k in ("inferred", "labels_by") if n.get(k)}, step="sheets"))
+                                      info=n["info"],
+                                      step="sheets"))
                 summary["notes"] += 1
                 summary["inferred_notes"] += bool(n.get("inferred"))
             for c in sheet_structure.citations(sheet_structure.cited_paragraphs(pages, notes), reports):

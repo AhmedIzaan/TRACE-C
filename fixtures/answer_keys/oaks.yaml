@@ -59,6 +59,182 @@ files:
       - {page: 42, number: CXT-3.00, title: CXT RESTROOM, seal: true}
       - {page: 43, number: CXT-4.00, title: CXT RESTROOM, seal: true}
       - {page: 44, number: W-1.00, title: BID ALTERNATE A4 STAMPED CONCRETE BARRIER WALL, seal: true}
+    # Views checked by eye (2026-11-07) on five sheets. box = [x0, y0, x1, y1] in percent of the
+    # sheet as displayed (rotation applied), drawn loosely around the view and its title.
+    # label null = no id printed. Untitled details keep title null.
+    views:
+      - {page: 6, label: A, title: CONCRETE PAVING WITH EXPOSED AGGREGATE, box: [4, 4, 29, 35]}
+      - {page: 6, label: B, title: DECOMPOSED GRANITE SURFACE WITH CURB AND/OR VANHORN CONNECTION, box: [29, 4, 68, 35]}
+      - {page: 6, label: C, title: FLUSH CURB WITH WASHED AGGREGATE SURFACE, box: [68, 4, 89, 35]}
+      - {page: 6, label: D, title: CONCRETE PATH WITH MONOLITHIC CURB, box: [4, 35, 29, 66]}
+      - {page: 6, label: E, title: ASPHALT WITH CHIP SEAL SURFACE, box: [29, 35, 47, 66]}
+      - {page: 6, label: F, title: 6" CURB WITH EXPOSED AGGREGATE SURFACE, box: [47, 35, 68, 66]}
+      - {page: 6, label: G, title: BOULDER PLACEMENT, box: [68, 35, 89, 66]}
+      - {page: 6, label: H, title: BOULDER SIZING, box: [4, 66, 29, 98]}
+      - {page: 6, label: I, title: ACCESSIBLE PARKING SPACES AND PARALLEL CURB RAMP, box: [29, 66, 68, 98]}
+      - {page: 6, label: J, title: PERPENDICULAR CURB RAMP, box: [68, 66, 89, 98]}
+      - {page: 27, label: A, title: CONC. GUTTER DETAIL, box: [2, 4, 18, 21]}
+      - {page: 27, label: C, title: CONC. CURB AND GUTTER, box: [25, 3, 43, 21]}
+      - {page: 27, label: B, title: 6" CONCRETE CURB ONLY, box: [2, 25, 16, 44]}
+      - {page: 27, label: D, title: RAIN GARDEN, box: [16, 23, 53, 56]}
+      - {page: 27, label: E, title: JUNCTION STRUCTURE WITH COLLAR AT CHANNEL WALL, box: [47, 2, 87, 32]}
+      - {page: 27, label: 1A, title: CALPIPE REMOLABLE 4" STEEL BOLLARD, box: [2, 57, 28, 97]}
+      - {page: 27, label: 2A, title: CALPIPE FIXED 4" STEEL BOLLARD, box: [29, 57, 52, 97]}
+      - {page: 27, label: null, title: "CURB/ENTRY RAMP & CROSSWALK ENTRANCE #1", box: [53, 48, 67, 83]}
+      - {page: 27, label: null, title: "CURB/ENTRY RAMP & CROSSWALK ENTRANCE #2", box: [73, 35, 93, 63]}
+      - {page: 27, label: null, title: SECTION A-A, box: [75, 65, 89, 74]}
+      - {page: 27, label: null, title: ENTRY CURB RAMP SECTIONS, box: [70, 74, 90, 97]}
+      - {page: 32, label: SG2, title: SLAB ON GRADE JOINTING AT STEEL COLUMN, box: [27, 6, 46, 37]}
+      - {page: 32, label: R1, title: TYPICAL REINFORCING BAR DETAILS, box: [48, 4, 68, 53]}
+      - {page: 32, label: F1, title: TYPICAL STEPPED FOOTING DETAIL, box: [70, 5, 89, 25]}
+      - {page: 32, label: F4, title: PIPE TRENCH EXCAVATION ADJACENT TO FTG, box: [70, 28, 89, 57]}
+      - {page: 32, label: SD9, title: TYPICAL DETAIL FOR LEVEL BEARING OF STEEL DECK, box: [28, 39, 47, 62]}
+      - {page: 32, label: SG1, title: TYPICAL JOINT FOR SLAB ON GRADE, box: [48, 55, 68, 96]}
+      - {page: 34, label: "1", title: TYP BASE PLATE DETAIL, box: [71, 5, 88, 38]}
+      - {page: 34, label: "2", title: TYP FOOTING DETAIL, box: [48, 5, 70, 34]}
+      - {page: 34, label: "3", title: null, box: [30, 6, 46, 33]}
+      - {page: 34, label: "4", title: null, box: [8, 6, 26, 33]}
+      - {page: 34, label: "5", title: null, box: [71, 42, 88, 66]}
+      - {page: 34, label: "6", title: null, box: [56, 39, 71, 64]}
+      - {page: 34, label: "7", title: null, box: [36, 36, 52, 62]}
+      - {page: 34, label: "8", title: TYP SLAB EDGE DETAIL, box: [16, 37, 35, 58]}
+      - {page: 35, label: "1", title: KIOSK FOOTING DETAIL, box: [7, 11, 32, 36]}
+      - {page: 35, label: A, title: FRAME ELEVATION, box: [36, 6, 57, 36]}
+      - {page: 35, label: null, title: KIOSK ROOF FRAMING PLAN, box: [62, 4, 89, 35]}
+      - {page: 35, label: null, title: KIOSK FOUNDATION PLAN, box: [64, 43, 89, 71]}
+      - {page: 35, label: "2", title: null, box: [42, 37, 62, 62]}
+      - {page: 35, label: "3", title: null, box: [26, 40, 41, 63]}
+      - {page: 35, label: "4", title: DETAIL AT SIGN SUPPORTS, box: [6, 40, 24, 76]}
+      - {page: 35, label: "5", title: null, box: [41, 65, 58, 81]}
+    # Reference reading v2 (checked by eye 2026-11-07). Each entry is one callout as drawn.
+    # expect: view = resolves to that detail (any labelled region) on to_page; sheet = resolves to the
+    # sheet only (no detail named); not_in_set = sheet not in this set; detail_missing = sheet exists, no
+    # such detail on it. On complete pages every sheet/detail callout is listed: anything else found there
+    # is an extra (a view's own title bubble is not a reference).
+    refs_complete_pages: [34, 35]
+    refs:
+      - {page: 34, sheet: S-102, detail: SD9, expect: view, to_page: 32}
+      - {page: 34, sheet: S-202, detail: "4", expect: view, to_page: 34}
+      - {page: 34, sheet: S-202, detail: "4", expect: view, to_page: 34}
+      - {page: 34, sheet: S-202, detail: "4", expect: view, to_page: 34}
+      - {page: 34, sheet: S-202, detail: "4", expect: view, to_page: 34}
+      - {page: 34, sheet: S-202, detail: "3", expect: view, to_page: 34}
+      - {page: 34, sheet: S-202, detail: "3", expect: view, to_page: 34}
+      - {page: 34, sheet: S-202, detail: "6", expect: view, to_page: 34}
+      - {page: 35, sheet: S-203, detail: "3", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "3", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "3", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "1", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "1", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "4", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: A, expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: A, expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "5", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "2", expect: view, to_page: 35}
+      - {page: 35, sheet: S-203, detail: "2", expect: view, to_page: 35}
+      - {page: 35, sheet: S-202, detail: "1", expect: view, to_page: 34}
+      - {page: 35, sheet: S-101, detail: null, expect: sheet, to_page: 31}
+      - {page: 35, sheet: S-101, detail: null, expect: sheet, to_page: 31}
+      - {page: 35, sheet: S-102, detail: null, expect: sheet, to_page: 32}
+      - {page: 35, sheet: S-102, detail: null, expect: sheet, to_page: 32}
+      # p4 legend (sample, not complete)
+      - {page: 4, sheet: L-2.54, detail: C, expect: view, to_page: 10}
+      - {page: 4, sheet: S-101, detail: null, expect: sheet, to_page: 31}   # printed "S101"
+      - {page: 4, sheet: S-102, detail: null, expect: sheet, to_page: 32}
+      - {page: 4, sheet: S-203, detail: null, expect: sheet, to_page: 35}
+      - {page: 4, sheet: L-2.52, detail: D, expect: view, to_page: 8}
+      - {page: 4, sheet: L-6.00, detail: null, expect: sheet, to_page: 17}
+      - {page: 4, sheet: L-2.50, detail: I, expect: view, to_page: 6}
+      - {page: 4, sheet: A-1.00, detail: null, expect: not_in_set, to_page: null}
+      - {page: 4, sheet: L-2.50, detail: E, expect: view, to_page: 6}
+      - {page: 4, sheet: C5, detail: null, expect: sheet, to_page: 27}
+      - {page: 4, sheet: T-02, detail: F, expect: not_in_set, to_page: null}   # "SEE DETAIL F, T-02, T-03, T-04"
+      - {page: 4, sheet: L-2.53, detail: B, expect: view, to_page: 9}
+      # p8 (sample): two callouts name a detail that is on another sheet (SG2 is on S-102)
+      - {page: 8, sheet: S-102, detail: SG2, expect: view, to_page: 32}
+      - {page: 8, sheet: S-202, detail: SG2, expect: detail_missing, to_page: 34}
+      - {page: 8, sheet: S-202, detail: SG2, expect: detail_missing, to_page: 34}
+      - {page: 8, sheet: L-2.52, detail: B, expect: view, to_page: 8}   # B is a lettered notes block
+      - {page: 8, sheet: L-2.54, detail: C, expect: view, to_page: 10}
+      # earlier sample
+      - {page: 28, sheet: S-1.50, detail: B, expect: view, to_page: 28}
+      - {page: 28, sheet: L-2.52, detail: null, expect: sheet, to_page: 8}
+      - {page: 29, sheet: S-1.50, detail: C, expect: view, to_page: 28}
+      - {page: 33, sheet: S-101, detail: null, expect: sheet, to_page: 31}
+    discipline_refs:   # per page, complete on refs_complete_pages
+      - {page: 34, count: 3}   # SEE CIVIL, SEE CIVIL DWGS, SEE LANDSCAPE DWGS
+      - {page: 35, count: 5}   # SEE LANDSCAPE DWGS x2, SEE CIVIL, SEE LANDSCAPE OR CIVIL DWGS/DRAWINGS x2
+    not_refs:   # look-alikes that must not come out as references
+      - {page: 4, sheet: A8}     # bid alternates "A1, A2, A3, A8"
+      - {page: 36, sheet: A653}  # steel grades in the materials table (A36 / A653)
+    index:   # p1 SHEET INDEX as printed; omit = struck through / OMIT (not in set)
+      page: 1
+      rows:
+        - [TS-00, TITLE SHEET]
+        - [D-1.00, DEMOLITION PLAN]
+        - [L-1.00, DESIGN INTENT]
+        - [L-2.00, CONSTRUCTION PLAN]
+        - [L-2.01, CONSTRUCTION PLAN]
+        - [L-2.50, CONSTRUCTION DETAILS]
+        - [L-2.51, CONSTRUCTION DETAILS]
+        - [L-2.52, CONSTRUCTION DETAILS]
+        - [L-2.53, CONSTRUCTION DETAILS]
+        - [L-2.54, CONSTRUCTION DETAILS]
+        - [L-3.00, INTERPRETIVE PLAN]
+        - [L-3.50, SIGNAGE DETAILS]
+        - [L-4.00, PLANTING PLAN]
+        - [L-4.50, PLANTING NOTES]
+        - [L-5.00, ENVIRONMENTAL PROTECTION MEASURES]
+        - [L-5.01, ENVIRONMENTAL PROTECTION GUIDELINES]
+        - [L-6.00, STREET IMPROVEMENTS NOTES]
+        - [L-6.01, EAST FORK ROAD]
+        - [L-6.02, EAST FORK ROAD]
+        - [C-1.00, GRADING PLAN GENERAL NOTES]
+        - [C-1.01, EROSION CONTROL PLAN]
+        - [C-2, GRADING PLAN]
+        - [C-3, GRADING PLAN]
+        - [C-3.01, "SECTION TRAIL PROFILE #1"]
+        - [C-3.02, SECTION AND DETAILS]
+        - [C-4, HORIZONTAL CONTROL]
+        - [C-5, DETAILS]
+        - [S-1.50, SHADE STRUCTURE ELEVATIONS]
+        - [S-1.51, SHADE STRUCTURE DETAILS]
+        - [S-1.52, SHADE STRUCTURE DETAILS]
+        - [S-101, GENERAL NOTES]
+        - [S-102, TYPICAL DETAILS]
+        - [S-201, SHADE TRELLIS FRAMING PLAN]
+        - [S-202, SHADE TRELLIS SECTIONS & DETAILS]
+        - [S-203, KIOSK PLANS & DETAILS]
+        - [A-1.0, ROMTEC RESTROOM TITLE PAGE, omit]
+        - [A-1.1, ROMTEC RESTROOM FLOOR PLAN, omit]
+        - [A-2.1, ROMTEC RESTROOM ELEVATION, omit]
+        - [A-2.2, ROMTEC RESTROOM ELEVATION, omit]
+        - [S-3.1, ROMTEC RESTROOM STRUCTURAL CMU PLAN & DETAILS, omit]
+        - [S-4.1, ROMTEC RESTROOM FOUNDATION PLAN AND DETAILS, omit]
+        - [CS-0.00, POLIGON COVER SHEET]
+        - [CS-1.00, POLIGON ARCHITECTURAL ELEVATIONS]
+        - [CS-2.00, POLIGON STRUCTURAL FRAMING PLAN]
+        - [CS-3.00, POLIGON COLUMN LAYOUT]
+        - [CXT-1.00, CXT BUILDING ELEVATIONS]
+        - [CXT-2.00, CXT INTERIOR ELEVATIONS]
+        - [CXT-3.00, CXT FLOOR PLAN]
+        - [CXT-4.00, CXT TYPICAL TRANSPORT CONFIGURATION]
+        - [W-1.00, STAMPED CONCRETE BARRIER WALL BID ALTERNATE A4]
+    tables:   # cells as printed
+      - page: 7
+        title: GEOTECHNICAL RECOMMENDATIONS FOR FOUNDATION DESIGN
+        header: [Design Parameter, "\u201cVery Low\u201d Expansion Potential 0\u2264EI\u226420"]
+        rows:
+          - [Foundation Depth or Minimum Perimeter Beam Depth (inches below the lowest adjacent grade), "12"]
+          - [Minimum Foundation Width (inches)*, "12"]
+          - ["Minimum Footing Reinforcement for Continuous Footings, Grade Beams and Retaining Wall Footings", "Two No. 4 reinforcing bars, one placed near the top and one near the bottom"]
+        footnote: "*Code minimums per Table 1809.7 of the 2013 CBC"
+      - page: 31
+        title: ALLOW SOIL BEARING PRESSURES (PSF) *
+        header: [FOOTING, BASIC ALLOW (PSF), MIN DEPT (IN), MIN WIDTH (IN), INCREASE PER ADDITIONAL FT DEPTH - WIDTH, "", MAXIMUM ALLOW (PSF)]
+        rows:
+          - [FOOTING, "3,000", "12", "12", "1000", "750", "5,000"]
+        footnote: "* ONE THIRD INCREASE OF ALLOWABLE SOIL PRESSURE IS ALLOWED FOR LOAD COMBINATIONS INCLUDING WIND OR SEISMIC LOADS."
     references:   # from page -> sheet it points to (to_page in this file); text as printed
       - {page: 4, text: "SEE DETAIL A, L-2.50", sheet: L-2.50, to_page: 6}
       - {page: 4, text: "SEE DETAIL F, L-2.51", sheet: L-2.51, to_page: 7}
