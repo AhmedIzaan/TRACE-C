@@ -5,12 +5,15 @@ The key is read from FYP/.env and never printed; errors have it replaced with [k
 import hashlib
 import json
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = "gemini-3.8-flash"
 CACHE = ROOT / "cache" / "gemini"
+WORKERS = int(os.environ.get("GEMINI_WORKERS", "16"))   # requests in flight at once
 
 
 class Gemini:
@@ -19,14 +22,31 @@ class Gemini:
         self.model, self.offline, self.client, self.key = model, offline, None, ""
         CACHE.mkdir(parents=True, exist_ok=True)
 
+    _lock = threading.Lock()
+
     def _connect(self):
-        if self.client is None:
+        with self._lock:
+            if self.client is not None:
+                return
             from dotenv import load_dotenv
             from google import genai
 
             load_dotenv(ROOT / ".env")
             self.key = os.environ["GEMINI_API_KEY"]
             self.client = genai.Client(api_key=self.key)
+
+    def map(self, fn, items, done=None):
+        """fn(item) for every item, WORKERS at a time (calls are network-bound). Results in item order.
+        done(n_finished, n_total) is called on the caller's thread after each one."""
+        items = list(items)
+        out = [None] * len(items)
+        with ThreadPoolExecutor(max_workers=max(1, WORKERS)) as pool:
+            futures = {pool.submit(fn, item): i for i, item in enumerate(items)}
+            for n, f in enumerate(as_completed(futures), 1):
+                out[futures[f]] = f.result()
+                if done:
+                    done(n, len(items))
+        return out
 
     def ask(self, prompt, images=(), schema=None, label="", attempts=4, pause=2):
         """Ask about PNG images (Pixmaps or bytes). Returns a dict if a Pydantic schema is given, else text.

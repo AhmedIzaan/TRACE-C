@@ -6,9 +6,8 @@
   of a group; the title is the large text in the title block that changes from sheet to sheet.
   The sheet index (a cover-sheet table) and the PDF bookmarks are second sources; agreement sets the
   confidence, disagreement is flagged, never guessed away.
-- Cross-references: written ones (SEE DETAIL A, L-2.50; 3/S-501; REFER TO SHEET S-101) and bubbles
-  (a detail id stacked over a sheet number), resolved to the page of that sheet.
-- Notes: headed groups of numbered notes become statements (heading, note label, text, box).
+- References and notes come from Gemini (sheet_read, region_read) checked by grounding.py; the
+  reference patterns in data/sheets.yaml are only used there to flag possible misses.
 - Citations: notes naming a report, matched to the reports in the project by date, then number.
 
 Pure functions on page dicts ({number, width, height, blocks: [{source, lines: [{text, box, size, dir}]}]}).
@@ -425,214 +424,15 @@ def seals(page):
     return out
 
 
-# ---------------------------------------------------------------- cross-references
-
-def references(pages, sheet_list):
-    """Callouts on each page: [{page, text, box, kind, sheet, detail, to_page, resolved}]."""
-    v = vocab()
-    by_number = {plain(s["number"]): s["page"] for s in sheet_list if s["number"]}
-    own = {s["page"]: s.get("number_box") for s in sheet_list}
-    out = []
-
-    def add(page, text, box, kind, sheet, detail):
-        to = by_number.get(plain(sheet)) if sheet else None
-        if sheet and to is None:  # OCR reads 0 as O inside a number (CO.01): accepted only if it then resolves
-            to = by_number.get(plain(re.sub(r"(?<=[A-Z])O(?=[.\-]?\d)", "0", sheet.upper())))
-        out.append({"page": page, "text": text, "box": box, "kind": kind, "sheet": sheet, "detail": detail,
-                    "to_page": to, "resolved": to is not None})
-
-    for p in pages:
-        ls = unique_lines(p)
-        for l in ls:
-            if l["box"] == own.get(p["number"]):
-                continue
-            text, taken = clean(l["text"]).upper(), []
-            for pat in v["refs_re"]:
-                for m in pat.finditer(text):
-                    if any(a <= m.start() < b for a, b in taken):
-                        continue
-                    taken.append((m.start(), m.end()))
-                    d = m.groupdict()
-                    add(p["number"], m.group(0), l["box"], "text", d["sheet"], d.get("detail"))
-            for m in v["discipline_re"].finditer(text):
-                if not any(a <= m.start() < b for a, b in taken):
-                    add(p["number"], m.group(0), l["box"], "discipline", None, None)
-            # A reference wrapped over two lines ('... SEE' / 'SHEET L-2.52 FOR ...'): the end of the line
-            # just above, in the same column, is put in front; only matches that cross the break count.
-            up = _line_above(l, ls)
-            if up:
-                head = " ".join(clean(up["text"]).upper().split()[-3:]) + " "
-                joined = head + text
-                for pat in v["refs_re"]:
-                    for m in pat.finditer(joined):
-                        if m.start() < len(head) <= m.end() - 1 and m.end() > len(head) + 1:
-                            d = m.groupdict()
-                            box = [min(up["box"][0], l["box"][0]), up["box"][1], max(up["box"][2], l["box"][2]), l["box"][3]]
-                            add(p["number"], m.group(0), box, "text", d["sheet"], d.get("detail"))
-        # Bubbles: a detail id with a sheet number right under it, centred on it.
-        ids = [l for l in ls if v["detail_re"].match(clean(l["text"]).upper())]
-        nums = [l for l in ls if is_number(l["text"]) and l["box"] != own.get(p["number"])]
-        for i in ids:
-            h = i["box"][3] - i["box"][1]
-            cx = (i["box"][0] + i["box"][2]) / 2
-            under = [n for n in nums if 0 <= n["box"][1] - i["box"][3] <= 0.8 * h
-                     and abs((n["box"][0] + n["box"][2]) / 2 - cx) <= 0.8 * h and abs(n["size"] - i["size"]) <= 0.3 * i["size"]]
-            if under:
-                n = under[0]
-                box = [min(i["box"][0], n["box"][0]), i["box"][1], max(i["box"][2], n["box"][2]), n["box"][3]]
-                add(p["number"], f"{clean(i['text'])} {clean(n['text'])} (bubble)", box, "bubble", clean(n["text"]).upper(), clean(i["text"]).upper())
-    return out
-
-
-def _line_above(line, ls):
-    """The line right above, in the same column (starts within a few characters, gap under one line)."""
-    x0, y0, s_ = line["box"][0], line["box"][1], line["size"]
-    up = [o for o in ls if o is not line and 0 <= y0 - o["box"][3] <= 0.8 * s_ and abs(o["box"][0] - x0) <= 3 * s_
-          and tuple(o.get("dir") or [1, 0]) == tuple(line.get("dir") or [1, 0]) == (1, 0)]
-    return max(up, key=lambda o: o["box"][3]) if up else None
-
-
-# ---------------------------------------------------------------- notes
+# ---------------------------------------------------------------- note line shapes (recall check, citations)
 
 NUM_ITEM = re.compile(r"^(\d{1,2})[.)]\s+(.*)")
 LET_ITEM = re.compile(r"^\(?([a-z])[.)]\s+(.*)")
-NUM_HEAD = re.compile(r"^(\d{1,2})[.)]\s+([A-Z][A-Z0-9 ,&/()'\-]{2,60})$")
 
 
 def _text(line):
     t = clean(line["text"])
     return re.sub(r"^((?:[A-Z] ){3,}[A-Z])$", lambda m: m.group(1).replace(" ", ""), t)  # spaced capitals
-
-
-def _caps_heading(t):
-    return 2 < len(t) <= 60 and t == t.upper() and re.search(r"[A-Z]{3}", t) and not t.endswith((".", ","))         and not re.match(r"^[\d(]", t) and not re.search(r"[|=]|:.", t)         and not NUM_ITEM.match(t) and not LET_ITEM.match(t) and len(t.split()) <= 8
-
-
-def _first_label(line, others, gap=10):
-    """The first numbered or lettered line under this one in the same column (a lead-in may come first)."""
-    x0, y1, s = line["box"][0], line["box"][3], line["size"]
-    under = [o for o in others if o is not line and 0 <= o["box"][1] - y1 <= gap * s and -2 * s <= o["box"][0] - x0 <= 6 * s
-             and (NUM_ITEM.match(_text(o)) or LET_ITEM.match(_text(o)))]
-    return min(under, key=lambda o: o["box"][1]) if under else None
-
-
-def notes(pages):
-    """Headed, numbered notes: [{page, heading, number, text, box}].
-
-    Two layouts: a heading in capitals over notes 1, 2, 3...; or a numbered heading (1. GENERAL) over
-    notes a, b, c... Lines are matched by position, since stored line order does not follow columns.
-    Labels must run in order; a line that only looks like the next label (a wrapped 'GRADE 33.') or a
-    sub-list inside a note is part of the note."""
-    out = []
-    for p in pages:
-        ls = [l for l in unique_lines(p) if tuple(l.get("dir") or [1, 0]) == (1, 0)]
-        heads = []
-        for l in ls:
-            t = _text(l)
-            nxt = _first_label(l, ls)
-            nt = _text(nxt) if nxt else ""
-            nh = NUM_HEAD.match(t)
-            if nh and LET_ITEM.match(nt) and LET_ITEM.match(nt).group(1) in "ab":
-                heads.append((l, nh.group(2), True))
-            elif _caps_heading(t) and LET_ITEM.match(nt) and LET_ITEM.match(nt).group(1) == "a":
-                heads.append((l, t.rstrip(":"), True))
-            elif _caps_heading(t) and NUM_ITEM.match(nt) and NUM_ITEM.match(nt).group(1) == "1":
-                heads.append((l, t.rstrip(":"), False))
-        if not heads:
-            continue
-        # On a notes sheet, a heading whose labels are not in the text layer (drawn as graphics): a short
-        # line in capitals with an indented paragraph under it. Its notes are its paragraphs.
-        style = any(h[2] is True for h in heads)  # the sheet's main notes are lettered under numbered headings
-        taken = {id(h[0]) for h in heads}
-        for l in ls:
-            t = _text(l)
-            if not style or id(l) in taken or not _caps_heading(t) or NUM_HEAD.match(t) or re.search(r"\d", t):
-                continue
-            s_ = l["size"]
-            under = [o for o in ls if 0 <= o["box"][1] - l["box"][3] <= 4.5 * s_ and 0.8 * s_ <= o["box"][0] - l["box"][0] <= 4 * s_]
-            over = [o for o in ls if 0 <= l["box"][1] - o["box"][3] <= 1.2 * s_ and abs(o["box"][0] - l["box"][0]) <= 4 * s_]
-            if under and not over and not (NUM_ITEM.match(_text(under[0])) or LET_ITEM.match(_text(under[0]))):
-                heads.append((l, t.rstrip(":"), "paragraphs:" + ("let" if style else "num")))
-        head_lines = {id(h[0]) for h in heads}
-        groups = defaultdict(list)
-        for l in ls:
-            if id(l) in head_lines:
-                continue
-            x0, y0, s = l["box"][0], l["box"][1], l["size"]
-            above = [h for h in heads if h[0]["box"][3] <= y0 + 1 and -6 * s <= x0 - h[0]["box"][0] <= 6 * s]
-            if above:
-                groups[id(min(above, key=lambda h: y0 - h[0]["box"][3])[0])].append((0, y0, l))
-            else:
-                # No heading above in this column: the notes may continue from the column to the left,
-                # under that column's lowest heading.
-                left = [h for h in heads if h[0]["box"][0] < x0 - 20 * s]
-                if left:
-                    h = max(left, key=lambda h: (round(h[0]["box"][0] / (20 * s)), h[0]["box"][1]))
-                    groups[id(h[0])].append((1, y0, l))
-        for h, heading, lettered in heads:
-            col = _reading_order(groups[id(h)])
-            if isinstance(lettered, str):  # unlabeled: one note per paragraph, labels counted in print order
-                _paragraph_notes(p["number"], heading, col, lettered.endswith("let"), out)
-                continue
-            last, cur = 0, None
-            first = next((LET_ITEM.match(_text(l)).group(1) for l in col if LET_ITEM.match(_text(l))), "a") if lettered else "1"
-            for l in col:
-                t = _text(l)
-                m = (LET_ITEM if lettered else NUM_ITEM).match(t)
-                want = chr(ord(first) + last) if lettered else str(last + 1)
-                if m and m.group(1) == want and (cur is None or l["box"][0] <= cur["x0"] + l["size"] or l["box"][1] < cur["box"][1]):
-                    last += 1
-                    cur = {"page": p["number"], "heading": heading, "number": m.group(1), "text": m.group(2),
-                           "box": list(l["box"]), "x0": l["box"][0]}
-                    out.append(cur)
-                elif cur and -1.2 * l["size"] <= l["box"][1] - cur["box"][3] <= 2.5 * l["size"] and abs(l["box"][0] - cur["x0"]) <= 8 * l["size"]:
-                    cur["text"] += " " + t
-                    b = cur["box"]
-                    cur["box"] = [min(b[0], l["box"][0]), b[1], max(b[2], l["box"][2]), max(b[3], l["box"][3])]
-    for n in out:
-        n.pop("x0", None)
-    return out
-
-
-def _reading_order(entries):
-    """(part, y, line) entries in reading order: part (own column first, then continued), then rows
-    top to bottom, left to right within a row (a bullet and its text share a row)."""
-    out = []
-    for part in sorted({e[0] for e in entries}):
-        ls = sorted((e[2] for e in entries if e[0] == part), key=lambda l: l["box"][1])
-        row = []
-        for l in ls:
-            if row and l["box"][1] - row[0]["box"][1] > 0.5 * min(l["size"], row[0]["size"]):
-                out += sorted(row, key=lambda o: o["box"][0])
-                row = []
-            row.append(l)
-        out += sorted(row, key=lambda o: o["box"][0])
-    return out
-
-
-def _paragraph_notes(page, heading, col, lettered, out):
-    """Notes whose labels are not in the text: split the column at blank-line gaps; stop at the next heading."""
-    if not col:
-        return
-    pitch = median([b["box"][1] - a["box"][1] for a, b in zip(col, col[1:]) if 0 < b["box"][1] - a["box"][1] < 3 * a["size"]] or [col[0]["size"] * 1.5])
-    x_body = min(l["box"][0] for l in col[:3])
-    paras, cur, prev = [], None, None
-    for l in col:
-        if l["box"][0] < x_body - 0.5 * l["size"]:
-            break  # outdented: a new heading or another block
-        if prev is not None and l["box"][1] - prev["box"][1] > 4 * pitch:
-            break
-        if prev is None or l["box"][1] - prev["box"][1] > 1.5 * pitch:
-            cur = {"page": page, "heading": heading, "text": _text(l), "box": list(l["box"]), "inferred": True}
-            paras.append(cur)
-        else:
-            cur["text"] += " " + _text(l)
-            b = cur["box"]
-            cur["box"] = [min(b[0], l["box"][0]), b[1], max(b[2], l["box"][2]), max(b[3], l["box"][3])]
-        prev = l
-    for i, para in enumerate(paras):
-        para["number"] = chr(ord("a") + i) if lettered else str(i + 1)
-        out.append(para)
 
 
 # ---------------------------------------------------------------- citations of reports

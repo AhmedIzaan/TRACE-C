@@ -31,3 +31,8 @@ citation_cues:
 # (Lines naming the firm of a report in the same project are cues too; firms come from step 2.)
 # Words that only point at "the report" without naming it: resolved when the project has exactly one.
 unnamed_report: '\b(?:THE\s+)?(?:GEOTECHNICAL|SOILS?)\s+REPORT\b'
+
+# US National CAD Standard discipline designators: a discipline reference ("SEE CIVIL DWGS") points to the
+# sheets whose number starts with this letter.
+discipline_letters: {CIVIL: C, LANDSCAPE: L, ARCHITECTURAL: A, STRUCTURAL: S, MECHANICAL: M, ELECTRICAL: E,
+                     PLUMBING: P, FIRE: F, GEOTECHNICAL: B, SURVEY: V, DEMOLITION: D}

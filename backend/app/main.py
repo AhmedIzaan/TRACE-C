@@ -13,7 +13,7 @@ from . import config, jobs, storage
 from .db import get_session
 from .models import Block, Document, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile
 from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
-                      ProjectIn, ProjectOut, SearchHit, SheetOut, Slot, StatementOut)
+                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut)
 
 app = FastAPI(title="Plan review platform")
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
@@ -216,6 +216,22 @@ def list_statements(project_id: str, kind: str | None = None, session=Depends(ge
     return [StatementOut(id=s.id, kind=s.kind, file_name=name, page=n, page_id=s.page_id, heading=s.heading,
                          number=s.number, text=s.text, box=s.box, info=s.info or {})
             for s, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Statement.id)).all()]
+
+
+@app.get("/projects/{project_id}/regions", response_model=list[RegionOut])
+def list_regions(project_id: str, kind: str | None = None, page_id: str | None = None, session=Depends(get_session)):
+    """Regions of drawing sheets (step 3): views with id, title, scale and description; notes blocks,
+    tables, legends, images, title blocks, seals."""
+    get_project(session, project_id)
+    query = (select(Region, Page.number, SubmittedFile.name).join(Page, Region.page_id == Page.id)
+             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Region.project_id == project_id))
+    if kind:
+        query = query.where(Region.kind == kind)
+    if page_id:
+        query = query.where(Region.page_id == page_id)
+    return [RegionOut(id=r.id, kind=r.kind, file_name=name, page=n, page_id=r.page_id, label=r.label, box=r.box,
+                      info=r.info or {})
+            for r, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Region.id)).all()]
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])
