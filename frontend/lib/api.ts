@@ -54,23 +54,55 @@ export type DocumentRow = {
 };
 
 export type Confidence = "high" | "medium" | "low";
+export type Seal = { box: Box | null; name: string | null; expiry: string | null; license_number: string | null };
+export type SheetSource = { number?: string | null; title?: string | null; page?: number };
+export type SheetRead = SheetSource & {
+  summary?: string | null; seals?: Seal[];
+  title_block?: Record<string, string | boolean | null | undefined>;
+};
 export type Sheet = {
   id: string; page_id: string; file_name: string; page: number; number: string | null; title: string | null;
   number_box: Box | null; title_box: Box | null; seal: boolean | null; seal_box: Box | null;
-  sources: Record<string, { number?: string | null; title?: string | null; page?: number } | undefined>;
+  sources: { read?: SheetRead } & Record<string, SheetSource | SheetRead | Record<string, unknown> | undefined>;
   confidence: Confidence; flags: string[];
 };
 
+/** How a drawn reference came out. The backend sets this; the labels live in lib/refs.ts. */
+export type RefStatus = "view" | "sheet" | "not_in_set" | "detail_missing" | "discipline";
+export type LinkInfo = {
+  status?: RefStatus; drawn_as?: string; read_text?: string; read_box?: Box; in_index?: boolean; same_sheet?: boolean;
+  detail_unchecked?: boolean; our_text?: string | null; source?: "pdf" | "ocr" | "image"; grounded?: boolean;
+  sheets?: number[]; discipline?: string;
+} & Record<string, unknown>;
 export type LinkRow = {
   id: string; kind: "reference" | "cites"; file_name: string; page: number; page_id: string; box: Box | null;
   text: string; target: string | null; detail: string | null; parsed: Record<string, unknown>;
-  to_page: number | null; to_file: string | null; to_document_id: string | null; resolved: boolean; info: Record<string, unknown>;
+  to_page: number | null; to_file: string | null; to_document_id: string | null; resolved: boolean; info: LinkInfo;
 };
 
 export type Statement = {
   id: string; kind: string; file_name: string; page: number; page_id: string; heading: string | null;
-  number: string | null; text: string; box: Box | null; info: { inferred?: boolean; labels_by?: string } & Record<string, unknown>;
+  number: string | null; text: string; box: Box | null;
+  info: { inferred?: boolean; labels_by?: string; grounded?: boolean; source?: "pdf" | "ocr" | "image" } & Record<string, unknown>;
 };
+
+export type RegionKind = "view" | "table" | "notes" | "seal" | "title_block" | "revision_block" | "legend" | "key_plan" | "image" | "other";
+export type TableInfo = { title?: string | null; header: string[]; rows: string[][]; footnotes: string[]; cells_grounded: number; cells: number };
+export type Region = {
+  id: string; kind: RegionKind; file_name: string; page: number; page_id: string; label: string | null; box: Box;
+  info: { scale?: string | null; title?: string | null; description?: string | null; notes_read?: number; table?: TableInfo } & Record<string, unknown>;
+};
+
+export type Fact = {
+  id: string; file_name: string; document_id: string; page: number; page_id: string; topic: string;
+  value_text: string; value_num: number | null; unit: string | null; condition: string | null; quote: string; box: Box | null;
+  source: "note" | "table" | "page"; ok: boolean;
+  info: { checks?: Record<string, string>; printed?: { value?: string | null; unit?: string | null; per?: string | null } } & Record<string, unknown>;
+};
+
+export type CompareStatus = "match" | "matches_latest" | "matches_older" | "differs" | "drawing_only" | "report_only";
+export type CompareReport = { document: string; date: string | null; facts: Fact[]; same: boolean };
+export type CompareRow = { topic: string; status: CompareStatus; drawing: Fact[]; reports: CompareReport[] };
 
 export type Section = {
   id: string; parent_id: string | null; order: number; level: number; number: string | null; title: string;
@@ -111,6 +143,9 @@ export const api = {
   sheets: (id: string) => call<Sheet[]>(`/projects/${id}/sheets`),
   links: (id: string, kind?: "reference" | "cites") => call<LinkRow[]>(`/projects/${id}/links${kind ? `?kind=${kind}` : ""}`),
   notes: (id: string) => call<Statement[]>(`/projects/${id}/statements?kind=note`),
+  regions: (id: string) => call<Region[]>(`/projects/${id}/regions`),
+  facts: (id: string) => call<Fact[]>(`/projects/${id}/facts`),
+  compare: (id: string) => call<CompareRow[]>(`/projects/${id}/facts/compare`),
   sections: (documentId: string) => call<Section[]>(`/documents/${documentId}/sections`),
   search: (id: string, q: string) => call<SearchHit[]>(`/projects/${id}/search?q=${encodeURIComponent(q)}&limit=40`),
   previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview`,

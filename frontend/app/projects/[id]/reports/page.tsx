@@ -4,8 +4,9 @@ import { ChevronRight, Search } from "@carbon/icons-react";
 import { useMemo, useState } from "react";
 import { StepGate } from "@/components/RunStep";
 import { Empty, LoadError, Mono, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
-import { DocumentRow } from "@/lib/api";
+import { DocumentRow, LinkRow } from "@/lib/api";
 import { SectionRow, useProjectData } from "@/lib/data";
+import { citeStatus } from "@/lib/refs";
 import { fmtDate, kindLabel, pageRange, plural } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
 import { useViewer } from "@/lib/viewer";
@@ -20,10 +21,50 @@ function flatten(sections: SectionRow[]): Node[] {
   return [...sections].sort((a, b) => a.order - b.order).map((s) => ({ ...s, depth: depthOf(s), hasKids: kids.has(s.id) }));
 }
 
+function Citations({ doc, links }: { doc: DocumentRow; links: LinkRow[] }) {
+  const { documentById, sheetByPage } = useProjectData();
+  const viewer = useViewer();
+  const cites = links.filter((l) => l.kind === "cites");
+  const citedBy = cites.filter((l) => l.to_document_id === doc.id);
+  const makes = cites.filter((l) => l.file_name === doc.file_name && l.page >= doc.first_page && l.page <= doc.last_page);
+  if (!citedBy.length && !makes.length) return null;
+  const row = (l: LinkRow, text: string) => (
+    <li key={l.id}>
+      <button className="cite" onClick={() => viewer.open(l.page_id, { focus: l.box ? `link:${l.id}` : null })}>
+        <span className="mono cite__where" title={l.file_name}>{sheetByPage.get(l.page_id)?.number ?? l.file_name}</span>
+        <span className="cite__text">{text}</span>
+        <span className="helper">p. {l.page}</span>
+      </button>
+    </li>
+  );
+  const clip = (t: string) => (t.length > 150 ? `${t.slice(0, 150).trimEnd()}…` : t);
+  return (
+    <div className="cites">
+      {citedBy.length > 0 && (
+        <section>
+          <h3 className="cites__head">Cited by <span className="helper">{citedBy.length}</span></h3>
+          <ul className="cites__list">{citedBy.map((l) => row(l, clip(l.text)))}</ul>
+        </section>
+      )}
+      {makes.length > 0 && (
+        <section>
+          <h3 className="cites__head">Cites other reports <span className="helper">{makes.length}</span></h3>
+          <ul className="cites__list">
+            {makes.map((l) => {
+              const meta = citeStatus(l, l.to_document_id ? documentById.get(l.to_document_id) : undefined);
+              return row(l, `${meta.label}. ${meta.text}`);
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 const reportLabel = (d: DocumentRow) => d.firm || d.title || d.file_name;
 
 export default function ReportsPage() {
-  const { documents, sections, steps } = useProjectData();
+  const { documents, sections, links, steps } = useProjectData();
   const viewer = useViewer();
   const reports = (documents.data ?? []).filter((d) => d.kind !== "drawing_set");
   const [pick, setPick] = useState<string | null>(null);
@@ -54,7 +95,7 @@ export default function ReportsPage() {
       {loadingDocs && <TableSkeleton rows={10} cols={2} />}
       {documents.error && !documents.data && <LoadError what="reports" message={documents.error} onRetry={documents.reload} />}
       {documents.data && reports.length === 0 && (
-        <Empty title="No reports in this submission">Upload a geotechnical report on the Overview, then run the documents step.</Empty>
+        <Empty title="No reports in this submission">Upload a geotechnical report under Files and processing, then run the documents step.</Empty>
       )}
 
       {doc && (
@@ -63,7 +104,7 @@ export default function ReportsPage() {
             <Tabs label="Report" value={doc.id} onChange={(v) => { setPick(v); setQ(""); }} options={labels} />
           )}
           <div>
-            <h2 className="section__title" style={{ marginBottom: 8 }}>{doc.title ?? doc.file_name}</h2>
+            <h2 className="section__title" style={{ marginBottom: 8, textWrap: "balance", maxWidth: "60ch" }}>{doc.title ?? doc.file_name}</h2>
             <div className="doc-meta">
               <span>{kindLabel(doc.kind)}</span>
               {doc.firm && <span><b>{doc.firm}</b></span>}
@@ -77,6 +118,8 @@ export default function ReportsPage() {
               </ul>
             )}
           </div>
+
+          <Citations doc={doc} links={links.data ?? []} />
 
           {sections.loading && !sections.data && <TableSkeleton rows={8} cols={2} />}
           {sections.data && nodes.length === 0 && (ran

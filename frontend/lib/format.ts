@@ -8,6 +8,13 @@ export function fmtDate(value: string | null | undefined) {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+/** "Jul 2020" */
+export function fmtMonth(value: string | null | undefined) {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
+}
+
 export function fmtDateTime(value: string | null | undefined) {
   if (!value) return "";
   const d = new Date(value);
@@ -18,7 +25,7 @@ const KIND: Record<string, string> = { drawing_set: "Drawing set", report: "Repo
 export const kindLabel = (kind: string) => KIND[kind] ?? kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const SOURCE: Record<string, string> = {
-  index: "Sheet index", bookmark: "Bookmark", title_block: "Title block", vision: "Read from image", ocr: "OCR",
+  index: "Sheet index", bookmark: "Bookmark", title_block: "Title block", read: "Read from the sheet", vision: "Read from the sheet", ocr: "OCR",
 };
 export const sourceLabel = (key: string) => SOURCE[key] ?? key.replace(/_/g, " ");
 

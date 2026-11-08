@@ -1,12 +1,14 @@
 "use client";
 
 import {
-  ArrowLeft, Catalog, Checkmark, Dashboard, DocumentMultiple_01, Link as LinkIcon, Notebook, Search,
+  ArrowLeft, Catalog, Checkmark, Compare, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table,
 } from "@carbon/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
-import { needsCheck, ProjectDataProvider, useProjectData } from "@/lib/data";
+import { factNeedsCheck, needsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } from "@/lib/data";
+import { REF_STATUS, refStatus } from "@/lib/refs";
+import { COMPARE } from "@/lib/topics";
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
 import { Skeleton } from "./ui";
@@ -15,21 +17,22 @@ import ViewerPanel from "./ViewerPanel";
 type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number };
 
 function SideNav() {
-  const { id, project, sheets, links, notes, checked } = useProjectData();
+  const { id, project, sheets, links, notes, facts, compare, findings, documents, checked } = useProjectData();
   const path = usePathname();
   const base = `/projects/${id}`;
 
-  const sheetTodo = sheets.data ? sheets.data.filter((s) => needsCheck(s) && !checked.has(`sheet:${s.id}`)).length : undefined;
-  const linkTodo = links.data ? links.data.filter((l) => !l.resolved && !checked.has(`link:${l.id}`)).length : undefined;
-  const noteTodo = notes.data ? notes.data.filter((n) => n.info.inferred && !checked.has(`note:${n.id}`)).length : undefined;
+  const count = <T,>(list: T[] | undefined, test: (t: T) => boolean, tick: (t: T) => string) =>
+    list ? list.filter((t) => test(t) && !checked.has(tick(t))).length : undefined;
+  const drawingDoc = new Set((documents.data ?? []).filter((d) => d.kind === "drawing_set").map((d) => d.id));
 
   const items: NavItem[] = [
-    { href: base, label: "Overview", icon: Dashboard },
-    { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, todo: sheetTodo },
+    { href: base, label: "Findings", icon: Flag, todo: findings.length ? findings.filter((f) => !checked.has(f.id)).length : (links.data && sheets.data ? 0 : undefined) },
+    { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
+    { href: `${base}/references`, label: "References", icon: LinkIcon, todo: count(links.data, (l) => l.kind === "reference" && REF_STATUS[refStatus(l)].todo, (l) => `link:${l.id}`) },
+    { href: `${base}/notes`, label: "Notes", icon: Notebook, todo: count(notes.data, noteNeedsCheck, (n) => `note:${n.id}`) },
     { href: `${base}/reports`, label: "Reports", icon: Catalog },
-    { href: `${base}/references`, label: "References", icon: LinkIcon, todo: linkTodo },
-    { href: `${base}/notes`, label: "Notes", icon: Notebook, todo: noteTodo },
-    { href: `${base}/search`, label: "Search", icon: Search },
+    { href: `${base}/values`, label: "Design values", icon: Table, todo: count(facts.data?.filter((f) => drawingDoc.has(f.document_id)), factNeedsCheck, (f) => f.id) },
+    { href: `${base}/compare`, label: "Compare", icon: Compare, todo: count(compare.data, (r) => COMPARE[r.status].todo, (r) => `cmp:${r.topic}`) },
   ];
 
   return (
@@ -61,6 +64,13 @@ function SideNav() {
             </li>
           );
         })}
+      </ul>
+      <ul className="sidenav__list sidenav__list--foot">
+        <li>
+          <Link href={`${base}/setup`} className="sidenav__link" aria-current={path.startsWith(`${base}/setup`) ? "page" : undefined} title="Files and processing">
+            <Settings size={20} aria-hidden /><span className="sidenav__label">Files and processing</span>
+          </Link>
+        </li>
       </ul>
     </nav>
   );

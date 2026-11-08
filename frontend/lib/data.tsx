@@ -2,8 +2,10 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import {
-  api, DocumentRow, Job, LinkRow, PageRow, ProjectDetail, Section, Sheet, Statement, StepKey, STEP_KEYS,
+  api, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
 } from "./api";
+import { buildFindings, Finding } from "./findings";
+import { sealsOf, sealState } from "./seals";
 import { useChecked } from "./checked";
 import { invalidate, Resource, useApi } from "./useApi";
 
@@ -21,7 +23,11 @@ export type StepState = {
 
 export type SectionRow = Section & { document_id: string };
 
-export const needsCheck = (s: Sheet) => s.confidence !== "high" || s.flags.length > 0;
+export const sealExpired = (s: Sheet) => sealsOf(s).some((seal) => sealState(seal) === "expired");
+export const needsCheck = (s: Sheet) => s.confidence !== "high" || s.flags.length > 0 || sealExpired(s);
+/** A note the page text does not contain: it came from the image alone, so check it against the sheet. */
+export const noteNeedsCheck = (n: Statement) => n.info.grounded === false;
+export const factNeedsCheck = (f: Fact) => !f.ok;
 
 /** Where each step stands, from the newest job that touched it. */
 function stepStates(jobs: Job[]): StepState[] {
@@ -55,6 +61,10 @@ type ProjectData = {
   sheets: Resource<Sheet[]>;
   links: Resource<LinkRow[]>;
   notes: Resource<Statement[]>;
+  regions: Resource<Region[]>;
+  facts: Resource<Fact[]>;
+  compare: Resource<CompareRow[]>;
+  findings: Finding[];
   pages: Resource<PageRow[]>;
   sections: Resource<SectionRow[]>;
   steps: StepState[];
@@ -69,6 +79,8 @@ type ProjectData = {
   sheetByPage: Map<string, Sheet>;
   documentById: Map<string, DocumentRow>;
   neighbours: (pageId: string) => { prev?: string; next?: string; index: number; total: number };
+  /** Where a link leads: the page, and the labelled view on it when the callout names a detail. */
+  linkTarget: (link: LinkRow) => { pageId: string; focus: string | null } | undefined;
 };
 
 const Ctx = createContext<ProjectData | null>(null);
@@ -85,6 +97,9 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   const sheets = useApi(`p:${id}:sheets`, () => api.sheets(id));
   const links = useApi(`p:${id}:links`, () => api.links(id));
   const notes = useApi(`p:${id}:notes`, () => api.notes(id));
+  const regions = useApi(`p:${id}:regions`, () => api.regions(id));
+  const facts = useApi(`p:${id}:facts`, () => api.facts(id));
+  const compare = useApi(`p:${id}:compare`, () => api.compare(id));
   const pages = useApi(`p:${id}:pages`, () => api.pages(id));
 
   const reportIds = (documents.data ?? []).filter((d) => d.kind !== "drawing_set").map((d) => d.id);
@@ -124,9 +139,26 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
       byFile.set(p.file_id, [...(byFile.get(p.file_id) ?? []), p]);
     }
     for (const list of byFile.values()) list.sort((a, b) => a.number - b.number);
+    const pageIdAt = (name: string, page: number) => idAt.get(`${name}|${page}`);
+    const docs = new Map((documents.data ?? []).map((d) => [d.id, d]));
+    const squash = (t: string | null | undefined) => (t ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const viewsByPage = new Map<string, Region[]>();
+    for (const r of regions.data ?? []) if (r.kind === "view") viewsByPage.set(r.page_id, [...(viewsByPage.get(r.page_id) ?? []), r]);
+    const linkTarget = (l: LinkRow) => {
+      if (l.kind === "reference") {
+        const pageId = l.to_page ? pageIdAt(l.to_file ?? l.file_name, l.to_page) : undefined;
+        if (!pageId) return undefined;
+        const view = l.detail ? (viewsByPage.get(pageId) ?? []).find((v) => squash(v.label) === squash(l.detail)) : undefined;
+        return { pageId, focus: view ? `view:${view.id}` : null };
+      }
+      const doc = l.to_document_id ? docs.get(l.to_document_id) : undefined;
+      const pageId = doc ? pageIdAt(doc.file_name, doc.first_page) : undefined;
+      return pageId ? { pageId, focus: null } : undefined;
+    };
     return {
       pageById,
-      pageIdAt: (name: string, page: number) => idAt.get(`${name}|${page}`),
+      linkTarget,
+      pageIdAt,
       fileNameOf: (p: PageRow) => fileName.get(p.file_id) ?? "",
       sheetByPage: new Map((sheets.data ?? []).map((s) => [s.page_id, s])),
       documentById: new Map((documents.data ?? []).map((d) => [d.id, d])),
@@ -137,10 +169,15 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
         return { prev: list[at - 1]?.id, next: list[at + 1]?.id, index: at, total: list.length };
       },
     };
-  }, [pages.data, project.data?.files, sheets.data, documents.data]);
+  }, [pages.data, project.data?.files, sheets.data, documents.data, regions.data]);
+
+  const findings = useMemo(
+    () => buildFindings({ links: links.data, sheets: sheets.data, compare: compare.data, documents: documents.data, sheetByPage: index.sheetByPage }),
+    [links.data, sheets.data, compare.data, documents.data, index.sheetByPage],
+  );
 
   const value: ProjectData = {
-    id, project, documents, sheets, links, notes, pages, sections,
+    id, project, documents, sheets, links, notes, regions, facts, compare, findings, pages, sections,
     steps: stepStates(jobs), busy, checked, toggleChecked: toggle,
     refresh: () => invalidate(`p:${id}:`),
     ...index,
