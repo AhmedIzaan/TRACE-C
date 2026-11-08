@@ -93,21 +93,52 @@ function compareFindings(src: FindingSources, docs: Map<string, DocumentRow>): F
   return out;
 }
 
+/** What a reference finding is about: callouts with the same cause are one finding (every "see architectural
+ * drawings" in a set with no architectural sheets, every callout to the same missing sheet or detail). */
+function refCause(l: LinkRow, status: string) {
+  const key = (x: string | null | undefined) => (x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  switch (status) {
+    case "discipline_missing": return `${status}|${key(l.info.discipline) || "other"}`;
+    case "detail_missing": return `${status}|${l.to_page ?? key(l.target)}|${key(l.detail)}`;
+    case "number_typo": return `${status}|${key(l.target)}|${l.to_page}`;
+    default: return `${status}|${key(l.target)}`;
+  }
+}
+
 function referenceFindings(src: FindingSources): Finding[] {
-  const out: Finding[] = [];
+  const groups = new Map<string, LinkRow[]>();
   for (const l of src.links ?? []) {
     if (l.kind !== "reference") continue;
     const status = refStatus(l);
-    const meta = REF_STATUS[status];
-    if (!meta.todo) continue;
-    const { text, sub } = refSentence(l, (n) => `p. ${n}`);
+    if (!REF_STATUS[status].todo) continue;
+    const k = refCause(l, status);
+    groups.set(k, [...(groups.get(k) ?? []), l]);
+  }
+  const out: Finding[] = [];
+  for (const [k, refs] of groups) {
+    const l = refs[0];
+    const meta = REF_STATUS[refStatus(l)];
+    const { text, sub } = refSentence(l, (pg) => {   // a mistyped number: name the sheet it most likely means, "L-2.50 (p. 6)"
+      const sheet = (src.sheets ?? []).find((x) => x.page === pg && x.file_name === l.file_name);
+      return sheet?.number && refStatus(l) === "number_typo" ? `${sheet.number} (p. ${pg})` : `p. ${pg}`;
+    });
+    const n = refs.length;
+    const sentence = n === 1
+      ? `“${l.text}” ${text.charAt(0).toLowerCase()}${text.slice(1)}`
+      : `${n} ${refStatus(l) === "discipline_missing" ? "notes" : "callouts"} ${text.replace(/^Points/, "point")}`;
+    const quotes = [...new Set(refs.map((r) => r.text))];
+    const shownQuotes = quotes.slice(0, 3).map((q) => `“${q.length > 70 ? `${q.slice(0, 70).trimEnd()}…` : q}”`).join("; ");
     out.push({
-      id: `link:${l.id}`, kind: "reference", tone: meta.tone === "red" ? "red" : "yellow", status: meta.label, rank: meta.rank,
-      sentence: `“${l.text}” ${text.charAt(0).toLowerCase()}${text.slice(1)}`, sub,
-      where: whereOf(src, l.page_id, l.file_name, l.page), pageId: l.page_id, focus: l.box ? `link:${l.id}` : null, also: [],
+      id: n === 1 ? `link:${l.id}` : `refs:${k}`, kind: "reference", tone: meta.tone === "red" ? "red" : "yellow",
+      status: meta.label, rank: meta.rank * 1000 - n, sentence,
+      sub: n === 1 ? sub : [sub, `${shownQuotes}${quotes.length > 3 ? ` and ${quotes.length - 3} more` : ""}.`].filter(Boolean).join(" "),
+      where: whereOf(src, l.page_id, l.file_name, l.page), pageId: l.page_id, focus: l.box ? `link:${l.id}` : null,
+      also: refs.slice(1).map((r) => ({
+        label: whereOf(src, r.page_id, r.file_name, r.page), pageId: r.page_id, focus: r.box ? `link:${r.id}` : null,
+      })),
     });
   }
-  // in REF_STATUS order; sheet order inside each
+  // in REF_STATUS order, larger groups first
   return out.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
 }
 

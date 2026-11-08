@@ -113,8 +113,8 @@ export default function FindingsPage() {
                               {f.sub && <div className="helper">{f.sub}</div>}
                               {f.also.length > 0 && (
                                 <div className="rowflags" style={{ marginTop: 4 }}>
-                                  {f.also.map((a) => (
-                                    <button key={a.label} className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); viewer.open(a.pageId, { focus: a.focus }); }}>{a.label}</button>
+                                  {f.also.map((a, k) => (
+                                    <button key={k} className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); viewer.open(a.pageId, { focus: a.focus }); }}>{a.label}</button>
                                   ))}
                                 </div>
                               )}
