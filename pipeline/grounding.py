@@ -8,10 +8,9 @@ Gemini extracts; these rules never add items. Three checks, the same for every i
 - recall check: simple patterns over our text; lines no Gemini item covers become "possible miss" flags.
 """
 import re
+from collections import Counter
 
-import pymupdf
-
-from .sheet_structure import NUM_ITEM, LET_ITEM, clean, norm, plain, vocab
+from .sheet_structure import NUM_ITEM, LET_ITEM, bookmark_reads, clean, norm, plain, vocab
 
 NEAR = 0.012    # share of the sheet's long side: how far our line may sit from Gemini's box
 START = 18      # characters of a note's label + first words used to find its first line
@@ -270,19 +269,92 @@ def table(page, ans):
     ours = norm(" ".join(l["text"] for l in page_lines(page) if _in_clip(clip, l["box"])))
     cells = [c for row in ans["header"] + ans["rows"] for c in row if norm(c)]
     found = sum(norm(c) in ours for c in cells)
-    return {"title": ans["title"], "header": ans["header"], "rows": ans["rows"], "footnotes": ans["footnotes"],
+    return {"page": page["number"], "title": ans["title"], "header": ans["header"], "rows": ans["rows"], "footnotes": ans["footnotes"],
             "box": ans["box"], "cells": len(cells), "cells_grounded": found}
 
 
-def index_numbers(tables, sheet_list):
-    """Sheet numbers listed in the set's sheet index: the table whose first column holds the most of the
-    set's sheet numbers (at least half of its rows)."""
+def index_rows(tables, numbers):
+    """The set's sheet index: {plain number: (number, title, page)} from the table whose first column holds
+    the most of the set's sheet numbers (at least half of its rows are sheet numbers)."""
     v = vocab()
-    have = {plain(s["number"]) for s in sheet_list if s["number"]}
-    best, score = [], 0
+    have = {plain(n) for n in numbers if n}
+    best, score = {}, 0
     for t in tables:
-        firsts = [clean(r[0]).upper() for r in t["rows"] if r and v["sheet_re"].match(clean(r[0]).upper())]
-        hits = sum(plain(f) in have for f in firsts)
-        if len(firsts) >= max(5, len(t["rows"]) / 2) and hits > score:
-            best, score = firsts, hits
+        rows = [r for r in t["rows"] if r and v["sheet_re"].match(clean(r[0]).upper())]
+        hits = sum(plain(r[0]) in have for r in rows)
+        if len(rows) >= max(5, len(t["rows"]) / 2) and hits > score:
+            best = {plain(r[0]): (clean(r[0]).upper(), clean(" ".join(r[1:2])) or None, t["page"]) for r in rows}
+            score = hits
     return best
+
+
+# ---------------------------------------------------------------- sheet identity
+
+def _same(a, b):
+    a, b = norm(a).replace("AND", ""), norm(b).replace("AND", "")
+    return bool(a and b) and (a in b or b in a)
+
+
+def _title_box(title, lines, area):
+    """Our lines in the title block that together spell the title: (box, share of the title covered)."""
+    want = norm(title)
+    parts = [l for l in lines if _in_clip(area, l["box"]) and len(norm(l["text"])) >= 3 and norm(l["text"]) in want]
+    if not parts or not want:
+        return None, 0.0
+    got = sum(len(norm(l["text"])) for l in {norm(l["text"]): l for l in parts}.values())
+    box = [min(l["box"][0] for l in parts), min(l["box"][1] for l in parts),
+           max(l["box"][2] for l in parts), max(l["box"][3] for l in parts)]
+    return box, min(1.0, got / len(want))
+
+
+def sheets(reads, pages, outline=None, index=None):
+    """Sheet identity from the sheet read's title block, checked against what is certain: our text
+    (grounding), the sheet index and the PDF bookmarks. Returns one record per page:
+    {page, number, title, number_box, title_box, sources, confidence, flags}."""
+    marks = bookmark_reads(outline)
+    index = index or {}
+    out = []
+    for p in pages:
+        ans = reads.get(p["number"])
+        tb = ans["title_block"] if ans else {}
+        number, title = clean(tb.get("sheet_number") or "") or None, clean(tb.get("sheet_title") or "") or None
+        lines = page_lines(p)
+        blocks = [r["box"] for r in (ans or {}).get("regions", []) if r["kind"] == "title_block" and r["box"]]
+        area = max(blocks, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])) if blocks else [0, 0, p["width"], p["height"]]
+        hits = [l for l in lines if number and norm(l["text"]) == norm(number)]
+        inside = [l for l in hits if _in_clip(area, l["box"])] or hits
+        num_line = max(inside, key=lambda l: l["size"]) if inside else None
+        title_box, covered = _title_box(title, lines, area) if title else (None, 0.0)
+        bm, ix = marks.get(p["number"]), index.get(plain(number)) if number else None
+        sources = {"read": {"number": number, "title": title},
+                   "number_text": {"source": num_line["source"], "box": num_line["box"]} if num_line else None,
+                   "title_covered": round(covered, 2),
+                   "index": {"title": ix[1], "page": ix[2]} if ix else None,
+                   "bookmark": {"number": bm[0], "title": bm[1]} if bm else None}
+        flags = []
+        if not ans:
+            flags.append("sheet not read")
+        if not number:
+            flags.append("sheet number not found")
+        elif not num_line:
+            flags.append(f"sheet number {number} is not in the text (read from image)")
+        if not title:
+            flags.append("sheet title not found")
+        if bm and number and plain(bm[0]) != plain(number):
+            flags.append(f"bookmark says {bm[0]}")
+        if ix and title and ix[1] and not _same(ix[1], title):
+            flags.append(f"sheet index title: {ix[1]}")
+        if index and number and not ix:
+            flags.append(f"sheet {number} is not in the sheet index")
+        number_ok = bool(num_line) or bool(bm and number and plain(bm[0]) == plain(number)) or bool(ix)
+        title_ok = covered >= 0.8 or bool(ix and _same(ix[1], title)) or bool(bm and _same(bm[1], title))
+        confidence = "low" if not number or not title else "high" if number_ok and title_ok else "medium"
+        out.append({"page": p["number"], "number": number, "title": title,
+                    "number_box": num_line["box"] if num_line else None, "title_box": title_box,
+                    "sources": sources, "confidence": confidence, "flags": flags})
+    dup = Counter(plain(s["number"]) for s in out if s["number"])
+    for s in out:
+        if s["number"] and dup[plain(s["number"])] > 1:
+            s["flags"].append(f"sheet number {s['number']} used on {dup[plain(s['number'])]} pages")
+            s["confidence"] = "low"
+    return out

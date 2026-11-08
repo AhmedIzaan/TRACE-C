@@ -9,12 +9,11 @@ from redis import Redis
 from rq import Queue
 from sqlalchemy import delete, insert, select, update
 
-from pipeline import (doctype, grounding, ingest, intake, region_read, report_structure, sheet_read, sheet_structure,
-                      sheet_vision)
+from pipeline import doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read, sheet_structure
 
 from . import config, storage
 from .db import Session
-from .models import Block, Document, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
+from .models import Block, Document, Fact, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
 
 
 def enqueue(job):
@@ -189,27 +188,10 @@ def step_sheets(session, job, project, share):
                     reads[p["number"]] = ans
                     p["blocks"] = sheet_read.merge_blocks(p["blocks"], ans)
                 summary["sheets_read"] = summary.get("sheets_read", 0) + len(reads)
-                sheet_read.clean_titles(reads, pages)
-            sheet_list = sheet_structure.sheets(pages, outline)
             found_seals = {p["number"]: sheet_structure.seals(p) for p in pages}
-            vision = {n: {"number": a["title_block"]["sheet_number"], "title": a["title_block"]["sheet_title"],
-                          "seal": a["title_block"]["seal"]} for n, a in reads.items()}
-            if gemini and not reads:  # older title-block-only vision pass, when the sheet read gave nothing
-                ask = sheet_vision.wanted(sheet_list, {n for n, f in found_seals.items() if f})
-                vision = sheet_vision.read_title_blocks(gemini, pdf, ask, tag=file.name)
-                summary["vision_sheets"] = summary.get("vision_sheets", 0) + len(ask)
-            for s in sheet_list:
-                if s["page"] in vision:
-                    sheet_vision.merge_sheet(s, vision[s["page"]])
-                ans = reads.get(s["page"])
-                if ans:
-                    sheet_read.agree(s, ans)
-                    s["flags"] += read_flags[s["page"]]
-                    s["sources"]["read"] = {"summary": ans["summary"], "title_block": ans["title_block"],
-                                            "seals": ans.get("seals", [])}
-            # Design v2: a high-resolution re-read of each notes and table region (structure only), then
+            # A high-resolution re-read of each notes and table region (structure only); then sheets,
             # references and notes from Gemini, grounded on our text and checked against the set.
-            region_reads, tables, refs = {}, [], []
+            region_reads, tables = {}, []
             if reads:
                 todo = [(p, r) for p in pages for r in reads.get(p["number"], {}).get("regions", [])
                         if r["kind"] in ("notes", "table") and r["box"]]
@@ -226,12 +208,18 @@ def step_sheets(session, job, project, share):
                         r["notes_read"] = sum(len(g["notes"]) for g in got["groups"])
                         region_reads.setdefault(p["number"], []).append((r, got))
                 summary["region_reads"] = summary.get("region_reads", 0) + len(todo)
-                refs = grounding.references(reads, pages, sheet_list, grounding.index_numbers(tables, sheet_list))
-                missed = grounding.missed_references(pages, refs)
-                for s in sheet_list:
-                    if missed.get(s["page"]):
-                        m = missed[s["page"]]
-                        s["flags"].append(f"possible missed references ({len(m)}): " + "; ".join(m[:3]))
+            index = grounding.index_rows(tables, [a["title_block"]["sheet_number"] for a in reads.values()])
+            sheet_list = grounding.sheets(reads, pages, outline, index)
+            refs = grounding.references(reads, pages, sheet_list, list(index))
+            missed = grounding.missed_references(pages, refs)
+            for s in sheet_list:
+                ans = reads.get(s["page"])
+                if ans:
+                    s["flags"] += read_flags[s["page"]]
+                    s["sources"]["read"].update(summary=ans["summary"], title_block=ans["title_block"], seals=ans.get("seals", []))
+                if missed.get(s["page"]):
+                    m = missed[s["page"]]
+                    s["flags"].append(f"possible missed references ({len(m)}): " + "; ".join(m[:3]))
             for s in sheet_list:
                 session.add(Sheet(project_id=project.id, page_id=ids[s["page"]], document_id=doc.id, number=s["number"],
                                   title=s["title"], number_box=s["number_box"], title_box=s["title_box"],
@@ -268,10 +256,6 @@ def step_sheets(session, job, project, share):
                          "text": b["text"], "x0": b["box"][0], "y0": b["box"][1], "x1": b["box"][2], "y1": b["box"][3],
                          "size": b["size"], "lines": b["lines"]} for i, b in enumerate(sheet_read.image_blocks(ans))])
                     summary["image_lines"] = summary.get("image_lines", 0) + len(ans["missing_text"])
-                elif not found_seals[p["number"]] and (vision.get(p["number"]) or {}).get("seal"):
-                    session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=None, label="seal",
-                                       info={"found_by": "vision"}, step="sheets"))
-                    summary["seals"] += 1
             for r in refs:
                 session.add(Link(project_id=project.id, kind="reference", page_id=ids[r["page"]], box=r["box"], text=r["text"],
                                  target={"sheet": r["sheet"], "detail": r["detail"]},
@@ -339,10 +323,79 @@ def step_reports(session, job, project, share):
     return summary
 
 
+def step_facts(session, job, project, share):
+    """Step 5: design values from drawing notes and tables and from report pages, each with the exact text
+    that states it (Gemini reads, rules check: pipeline/fact_read.py)."""
+    session.execute(delete(Fact).where(Fact.project_id == project.id))
+    gemini = _gemini()
+    summary = {"calls": 0, "facts": 0, "ok": 0, "failed_calls": 0, "checks": {}}
+    if not gemini:
+        summary["note"] = "Gemini is off (GEMINI_VISION=1 and the key are needed); no facts read."
+        session.commit()
+        return summary
+    docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
+    jobs_ = []   # (document, batch of units)
+    for file in stored_files(project):
+        mine = [d for d in docs if d.file_id == file.id]
+        if not mine:
+            continue
+        all_pages = load_pages(session, file)
+        number = {p["id"]: p["number"] for p in all_pages}
+        for i, doc in enumerate(mine):
+            if doc.kind == "drawing_set":
+                notes = [{"id": s.id, "page": number[s.page_id], "heading": s.heading, "number": s.number, "text": s.text,
+                          "box": s.box}
+                         for s in session.scalars(select(Statement).where(Statement.document_id == doc.id, Statement.kind == "note"))]
+                tables = [{"id": r.id, "page": number[r.page_id], "box": r.box, **r.info["table"]}
+                          for r in session.scalars(select(Region).join(Page).where(Region.project_id == project.id,
+                                                                                    Page.file_id == file.id))
+                          if (r.info or {}).get("table")]
+                notes.sort(key=lambda n: (n["page"], (n["box"] or [0, 0])[1], (n["box"] or [0])[0]))
+                tables.sort(key=lambda t: t["page"])
+                u = fact_read.drawing_units(notes, tables)
+                u = [{**x, "id": f"d{i}{x['id']}"} for x in u]
+            else:
+                pages = [p for p in all_pages if doc.first_page <= p["number"] <= doc.last_page]
+                u = fact_read.report_units(pages, (doc.info or {}).get("parts") or [], f"r{i}")
+            ids = {p["number"]: p["id"] for p in all_pages}
+            for x in u:
+                x["doc"], x["page_id"] = doc.id, ids[x["page"]]
+            jobs_ += [(doc, b) for b in fact_read.batches(u)]
+    summary["calls"] = len(jobs_)
+    tick = lambda n, total: _update(session, job, progress=share[0] + (share[1] - share[0]) * n / max(total, 1))
+    answers = gemini.map(lambda j: fact_read.read(gemini, j[1], f"{j[0].kind} {j[1][0]['id']}"), jobs_, tick)
+    facts = []
+    for (doc, batch), ans in zip(jobs_, answers):
+        if ans is None:
+            summary["failed_calls"] += 1
+            continue
+        by_id = {u["id"]: u for u in batch}   # ids are unique within a document, not across files
+        for raw in ans:
+            f = fact_read.check(raw, batch)
+            u = by_id.get(raw["unit_id"])
+            if not u or "page" not in f:
+                summary["checks"]["unit_id"] = summary["checks"].get("unit_id", 0) + 1
+                continue
+            facts.append({**f, "doc": u["doc"], "page_id": u["page_id"]})
+    facts = fact_read.dedupe(facts)
+    for f in facts:
+        session.add(Fact(project_id=project.id, document_id=f["doc"], page_id=f["page_id"], topic=f["topic"],
+                         value_text=f["value_text"], value_num=f["value_num"], unit=f["unit"], condition=f["condition"],
+                         quote=f["quote"], box=f["box"], source=f["kind"], ok=f["ok"],
+                         info={"printed": f["printed"], "checks": f["checks"], "ref": f["ref"]}, step="facts"))
+        summary["facts"] += 1
+        summary["ok"] += f["ok"]
+        for k in f["checks"]:
+            summary["checks"][k] = summary["checks"].get(k, 0) + 1
+    session.commit()
+    return summary
+
+
 STEPS = [("pages", "Pages, text and OCR", step_pages),
          ("documents", "Documents and parts", step_documents),
          ("sheets", "Sheets, references and notes", step_sheets),
-         ("reports", "Report sections and citations", step_reports)]
+         ("reports", "Report sections and citations", step_reports),
+         ("facts", "Design values (facts)", step_facts)]
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]

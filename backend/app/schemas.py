@@ -193,6 +193,25 @@ class StatementOut(BaseModel):
     info: dict
 
 
+class FactOut(BaseModel):
+    """A design value as stated (step 5): topic, value in the topic's unit, and the exact quote and box."""
+    id: str
+    file_name: str
+    document_id: str | None
+    page: int
+    page_id: str
+    topic: str
+    value_text: str
+    value_num: float | None
+    unit: str | None
+    condition: str | None
+    quote: str
+    box: list | None
+    source: str
+    ok: bool
+    info: dict
+
+
 class RegionOut(BaseModel):
     """A marked area of a sheet: view, notes block, table, legend, image, title block, seal...
     info has title, scale, description (what it shows), checks and found_by."""

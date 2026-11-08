@@ -249,3 +249,23 @@ class Link(Base):
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
     info: Mapped[dict] = mapped_column(JSONB, default=dict)   # e.g. how the reference was drawn (text, bubble)
     step: Mapped[str] = mapped_column(String(20))
+
+
+class Fact(Base):
+    """A typed design value as stated in a drawing note, drawing table or report page (step 5)."""
+    __tablename__ = "facts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
+    topic: Mapped[str] = mapped_column(String(40), index=True)    # pipeline/data/fact_topics.yaml
+    value_text: Mapped[str] = mapped_column(Text)                 # as printed
+    value_num: Mapped[float | None] = mapped_column(Float)        # in unit, when a number
+    unit: Mapped[str | None] = mapped_column(String(20))          # the topic's unit (psf, in, g, text...)
+    condition: Mapped[str | None] = mapped_column(Text)           # what it applies to, as stated
+    quote: Mapped[str] = mapped_column(Text)                      # the exact text that states it
+    box: Mapped[list | None] = _box()
+    source: Mapped[str] = mapped_column(String(12))               # note | table | page
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)      # passed every check
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)       # printed value/unit/per, checks, statement or region id
+    step: Mapped[str] = mapped_column(String(20))

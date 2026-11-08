@@ -244,5 +244,22 @@ What agents get, for every item (sheet, view, note, reference, table, value): pa
 - Old reference and note rules removed (2026-11-07): `sheet_structure.references/notes`, the note-label
   call in `sheet_vision`. The reference patterns in `sheets.yaml` remain only for the recall check.
   Without Gemini, or with sheet reads in the old format (SGRCG until re-read), step 3 now gives no
-  references and no notes. Title-block rules (`sheets`, `agree`, `merge_sheet`, `clean_titles`) stay
-  for now: they are not yet replaced.
+  references and no notes. Title-block rules also removed: sheet number and title come from the
+  sheet read's title block (`grounding.sheets`), grounded on our text and checked against the sheet
+  index (read as a table) and the bookmarks; `sheet_vision.py` deleted. Same score (sheets 43/44).
+
+### Facts, step 5 (built 2026-11-07)
+- `pipeline/fact_read.py`, `pipeline/data/fact_topics.yaml` (33 topics, units, number words, aliases,
+  report parts read = front + body). Text only: drawing notes + drawing tables + report pages, packed
+  ~16k characters per call. Gemini copies value, unit, "per", condition and quote as printed.
+- Rules check: topic on the list, quote in our text (page facts get the box of the lines holding the
+  quote), value in the quote, unit suits the topic; numbers converted in code. Failing facts are kept
+  with `ok = false` and the reason. Table `facts` (migration d7a41e9c2b30), step `facts`,
+  `GET /projects/{id}/facts`, `GET /projects/{id}/facts/compare` (rules only).
+- Oaks: 15 calls (~$0.15), 115 facts (113 ok). Key 76 facts: found 76/76, wrong 0
+  (`validation/score_facts.py`).
+- Drawings vs reports (Oaks): S-101 bearing values match the 2019 report and differ from 2016
+  (4,000/300/200); S-101 seismic values match 2016/2019 (site class B, SDC E) but the latest report
+  (2020) gives site class C, SDC D under the 2019 CBC and on p1 recommends redesign to the 2019 CBC,
+  while S-101 is designed to the 2016 CBC. S-101 also lists the 2016 report as project 2209-CR (it is
+  1536-CR).

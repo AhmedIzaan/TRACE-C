@@ -1,20 +1,15 @@
 """Step 3: structure of a drawing set, read from the stored page text (step 1 output).
 
-- Sheet identity. The title block is found by repetition: the labels that recur on the edge of most
-  sheets. Sets with several consultants' borders give several groups of sheets, each with its own
-  title block. The sheet number is the number-shaped text that sits at the same spot on most sheets
-  of a group; the title is the large text in the title block that changes from sheet to sheet.
-  The sheet index (a cover-sheet table) and the PDF bookmarks are second sources; agreement sets the
-  confidence, disagreement is flagged, never guessed away.
-- References and notes come from Gemini (sheet_read, region_read) checked by grounding.py; the
-  reference patterns in data/sheets.yaml are only used there to flag possible misses.
+- Sheet identity, references and notes come from Gemini (sheet_read, region_read) checked by
+  grounding.py. Here: the vocabulary (data/sheets.yaml; the reference patterns only flag possible
+  misses), PDF bookmarks naming sheets, and seals found from their ring letters.
 - Citations: notes naming a report, matched to the reports in the project by date, then number.
 
 Pure functions on page dicts ({number, width, height, blocks: [{source, lines: [{text, box, size, dir}]}]}).
 Wording lives in data/sheets.yaml.
 """
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 from statistics import median
@@ -24,11 +19,6 @@ import yaml
 from .doctype import clean, iso_dates, lines
 
 DATA = Path(__file__).parent / "data" / "sheets.yaml"
-LABEL_SHARE = 0.5      # text on at least this share of a group's sheets is a title-block label, not content
-GROUP_MATCH = 0.35     # a sheet joins a group when it carries this share of the group's labels
-NUMBER_NEAR = 0.04     # a sheet number must sit within this share of the page from the group's usual spot
-TITLE_SIZE_TOL = 0.15  # title lines: within this share of the group's title text size
-INDEX_MIN = 5          # a page listing at least this many of the set's sheet numbers is a sheet index
 
 
 @lru_cache(maxsize=1)
@@ -64,238 +54,7 @@ def unique_lines(page):
     return out
 
 
-def rel(page, line):
-    x0, y0, x1, y1 = line["box"]
-    return (x0 + x1) / 2 / page["width"], (y0 + y1) / 2 / page["height"]
-
-
-def on_edge(page, line):
-    x, y = rel(page, line)
-    return x >= vocab()["edge_right"] or y >= vocab()["edge_bottom"]
-
-
-def is_number(text):
-    return bool(vocab()["sheet_re"].match(clean(text).upper()))
-
-
-# ---------------------------------------------------------------- title blocks and sheet identity
-
-def _edge_texts(page):
-    return {norm(l["text"]) for l in unique_lines(page) if on_edge(page, l) and len(norm(l["text"])) >= 3
-            and not is_number(l["text"])}
-
-
-def border_groups(pages):
-    """Sheets that share a title block, by the edge labels they share. [(pages, labels)]"""
-    sigs = {p["number"]: _edge_texts(p) for p in pages}
-    common = Counter(t for s in sigs.values() for t in s)
-    groups = []  # [pages, labels]
-    for p in pages:
-        sig = {t for t in sigs[p["number"]] if common[t] >= 2}
-        best = max(groups, key=lambda g: len(sig & g[1]) / (len(g[1]) or 1), default=None)
-        if best and best[1] and len(sig & best[1]) / len(best[1]) >= GROUP_MATCH:
-            best[0].append(p)
-            counts = Counter(t for q in best[0] for t in sigs[q["number"]] & {u for u in common if common[u] >= 2})
-            best[1] = {t for t, c in counts.items() if c >= max(2, LABEL_SHARE * len(best[0]))}
-        else:
-            groups.append([[p], sig])
-    return [(g, labels) for g, labels in groups]
-
-
-CONNECTORS = {"&", "AND", "-", "+", "/"}
-
-
-def _inside(page, line, areas):
-    x, y = rel(page, line)
-    return any(a[0] <= x <= a[2] and a[1] <= y <= a[3] for a in areas)
-
-
-def _spot(page, line):
-    x, y = rel(page, line)
-    return round(x / 0.02), round(y / 0.02)
-
-
-def _centre(page, box):
-    return (box[0] + box[2]) / 2 / page["width"], (box[1] + box[3]) / 2 / page["height"]
-
-
-def _same_title(a, b):
-    a, b = norm(a), norm(b)
-    return bool(a and b) and (a == b or (min(len(a), len(b)) >= 6 and (a in b or b in a)))
-
-
-def title_block_reads(group, labels, index=None):
-    """{page number: {number, number_box, title, title_box}} for one border group.
-
-    Number: the largest number-shaped text on the edge, at the group's usual number spot.
-    Title: a run of stacked lines on the edge that changes from sheet to sheet, at the group's usual
-    offset from the number. The offset is learned from sheets whose title the sheet index confirms;
-    without an index, from the largest varying run next to the number."""
-    index = index or {}
-    v = vocab()
-    out = {p["number"]: {"number": None, "number_box": None, "title": None, "title_box": None} for p in group}
-    # Labels are judged by spot, not by text alone: a title can also appear as a label elsewhere
-    # (a revision row naming the sheet's building).
-    page_lines = {p["number"]: [l for l in unique_lines(p) if on_edge(p, l)] for p in group}
-    # Text at the same spot on most sheets of the group (project name, firm, job number) is border.
-    spots = Counter(k for p in group for k in {(norm(l["text"]), _spot(p, l)) for l in page_lines[p["number"]]})
-    fixed = lambda p, l: len(group) > 2 and spots[(norm(l["text"]), _spot(p, l))] > LABEL_SHARE * len(group)
-
-    # Sheet number
-    nums = {p["number"]: [l for l in page_lines[p["number"]] if is_number(l["text"]) and not fixed(p, l)
-                          and norm(l["text"]) not in labels] for p in group}
-    top = [(_spot(p, max(nums[p["number"]], key=lambda l: l["size"])), p) for p in group if nums[p["number"]]]
-    if top:
-        (qx, qy), _ = Counter(s for s, _ in top).most_common(1)[0]
-        sx, sy = qx * 0.02, qy * 0.02
-        for p in group:
-            near = [l for l in nums[p["number"]] if abs(rel(p, l)[0] - sx) <= NUMBER_NEAR and abs(rel(p, l)[1] - sy) <= NUMBER_NEAR]
-            if near:
-                best = max(near, key=lambda l: (l["size"], -abs(rel(p, l)[0] - sx) - abs(rel(p, l)[1] - sy)))
-                out[p["number"]].update(number=clean(best["text"]).upper(), number_box=best["box"], number_size=best["size"])
-
-    # Title
-    # Runs are built from all non-label lines; a run is border when the whole run repeats at one spot
-    # (a title's first line may repeat on sheets of the same building while the run as a whole does not).
-    every = {}
-    for p in group:
-        r = out[p["number"]]
-        cands = [l for l in page_lines[p["number"]] if l["box"] != r["number_box"] and _title_text(l)
-                 and not (norm(l["text"]) in labels and fixed(p, l))]
-        every[p["number"]] = _title_runs(p, cands)
-    run_key = lambda p, r: (norm(r[0]), tuple(round(c / 0.02) for c in _centre(p, r[1])))
-    run_count = Counter(k for p in group for k in {run_key(p, r) for r in every[p["number"]]})
-    runs = {p["number"]: ([r for r in every[p["number"]] if len(group) <= 2 or run_count[run_key(p, r)] <= LABEL_SHARE * len(group)],
-                          every[p["number"]]) for p in group}
-    anchor = lambda p: out[p["number"]]["number_box"]
-    offsets, sizes = [], []
-    for p in group:
-        ix = index.get(plain(out[p["number"]]["number"])) if out[p["number"]]["number"] else None
-        if ix and anchor(p):
-            hit = [r for r in runs[p["number"]][1] if _same_title(r[0], ix[0])]
-            if hit:
-                h = max(hit, key=lambda r: r[2])
-                (nx, ny), (tx, ty) = _centre(p, anchor(p)), _centre(p, h[1])
-                offsets.append((tx - nx, ty - ny)); sizes.append(h[2])
-    if not offsets:  # no index: the largest varying run nearest the number
-        for p in group:
-            rs = runs[p["number"]][0]
-            if rs and anchor(p):
-                big = max(r[2] for r in rs)
-                (nx, ny) = _centre(p, anchor(p))
-                h = min([r for r in rs if r[2] >= (1 - TITLE_SIZE_TOL) * big],
-                        key=lambda r: abs(_centre(p, r[1])[0] - nx) + abs(_centre(p, r[1])[1] - ny))
-                (tx, ty) = _centre(p, h[1])
-                offsets.append((tx - nx, ty - ny)); sizes.append(h[2])
-    if not offsets:
-        return out
-    ox, oy = median(o[0] for o in offsets), median(o[1] for o in offsets)
-    size = median(sizes)
-    for p in group:
-        varying, every = runs[p["number"]]
-        if anchor(p):
-            nx, ny = _centre(p, anchor(p))
-        else:  # no number found: the group's usual number spot
-            nx, ny = (sx, sy) if top else (None, None)
-        if nx is None:
-            continue
-        want = (nx + ox, ny + oy)
-        dist = lambda r: abs(_centre(p, r[1])[0] - want[0]) + abs(_centre(p, r[1])[1] - want[1])
-        for pool in (varying, every):  # a title repeated on every sheet (one-building sets) is still a title
-            ok = [r for r in pool if abs(r[2] - size) <= 0.35 * size and dist(r) <= 0.08]
-            if ok:
-                text, box, _ = min(ok, key=dist)
-                out[p["number"]].update(title=text, title_box=box)
-                break
-    return out
-
-
-def _title_text(line):
-    t = clean(line["text"])
-    if t.upper() in CONNECTORS:
-        return True
-    return len(norm(t)) >= 3 and not is_number(t) and not iso_dates(t) and not t.endswith(":") \
-        and not re.search(r"\b(?:SCALE|DATE|DRAWN|CHECKED|JOB|PROJECT NO|SHEET NO)\b", t.upper())
-
-
-def _size_bands(ls):
-    """Lines split into bands of similar text size (neighbours within TITLE_SIZE_TOL)."""
-    ls = sorted(ls, key=lambda l: l["size"])
-    bands, band = [], []
-    for l in ls:
-        if band and l["size"] > band[-1]["size"] * (1 + TITLE_SIZE_TOL):
-            bands.append(band)
-            band = []
-        band.append(l)
-    return bands + ([band] if band else [])
-
-
-def _title_runs(page, cands):
-    """Groups of same-size lines stacked together (a title over two or three lines): [(text, box, size)].
-    PDF text is preferred over OCR text when both are there (OCR can pick up drawing content).
-    A connector line ('&') joins the run it sits in whatever its size."""
-    if any("conf" not in l for l in cands):
-        cands = [l for l in cands if "conf" not in l]
-    conn = [l for l in cands if clean(l["text"]).upper() in CONNECTORS]
-    words = [l for l in cands if clean(l["text"]).upper() not in CONNECTORS]
-    out = []
-    by_dir = defaultdict(list)
-    for l in words:
-        by_dir[tuple(l.get("dir") or [1, 0])].append(l)
-    for d, dl in by_dir.items():
-        across = 0 if d[0] == 0 else 1  # vertical text stacks along x, horizontal along y
-        along = 1 - across
-        for band in _size_bands(dl):
-            size = median(l["size"] for l in band)
-            ls = band + [c for c in conn if tuple(c.get("dir") or [1, 0]) == d]
-            parent = list(range(len(ls)))
-
-            def find(i):
-                while parent[i] != i:
-                    parent[i] = parent[parent[i]]
-                    i = parent[i]
-                return i
-            for i, a in enumerate(ls):
-                for j in range(i + 1, len(ls)):
-                    b = ls[j]
-                    gap = max(a["box"][across], b["box"][across]) - min(a["box"][across + 2], b["box"][across + 2])
-                    ov = min(a["box"][along + 2], b["box"][along + 2]) - max(a["box"][along], b["box"][along])
-                    short = min(a["box"][along + 2] - a["box"][along], b["box"][along + 2] - b["box"][along])
-                    if gap <= 0.8 * size and ov >= 0.3 * short:
-                        parent[find(i)] = find(j)
-            groups = defaultdict(list)
-            for i, l in enumerate(ls):
-                groups[find(i)].append(l)
-            for run in groups.values():
-                if all(clean(l["text"]).upper() in CONNECTORS for l in run):
-                    continue
-                run.sort(key=lambda l: -l["box"][0] if d == (0, 1) else l["box"][across])
-                text = clean(" ".join(l["text"] for l in run))
-                box = [min(l["box"][0] for l in run), min(l["box"][1] for l in run),
-                       max(l["box"][2] for l in run), max(l["box"][3] for l in run)]
-                out.append((text, box, size))
-    out.sort(key=lambda r: -r[2])
-    return out
-
-
-def sheet_index(pages, numbers):
-    """{plain number: (title, page)} from pages that list many of the set's sheet numbers in a table."""
-    known = {plain(n) for n in numbers if n}
-    found = {}
-    for p in pages:
-        ls = unique_lines(p)
-        hits = [l for l in ls if is_number(l["text"]) and plain(clean(l["text"])) in known]
-        if len({plain(clean(l["text"])) for l in hits}) < INDEX_MIN:
-            continue
-        for h in hits:
-            cy, hgt = (h["box"][1] + h["box"][3]) / 2, h["box"][3] - h["box"][1]
-            right = [l for l in ls if l is not h and l["box"][0] >= h["box"][2] - 1 and abs((l["box"][1] + l["box"][3]) / 2 - cy) <= 0.6 * hgt
-                     and not is_number(l["text"]) and l["box"][0] - h["box"][2] < 40 * hgt]
-            if right:
-                t = min(right, key=lambda l: l["box"][0])
-                found.setdefault(plain(clean(h["text"])), (clean(t["text"]), p["number"]))
-    return found
-
+# ---------------------------------------------------------------- bookmarks and seals
 
 def bookmark_reads(outline):
     """{page: (number, title)} from the first bookmark on each page that names a sheet number."""
@@ -306,52 +65,6 @@ def bookmark_reads(outline):
         if m and page not in out:
             rest = clean(re.sub(r"^[\W_]+|[\W_]+$", "", title[m.end():]))
             out[page] = (m.group(1), rest or None)
-    return out
-
-
-def sheets(pages, outline=None):
-    """One record per drawing page: number, title, boxes, what each source says, confidence, flags."""
-    groups = border_groups(pages)
-    marks = bookmark_reads(outline)
-    first = [r["number"] for g, labels in groups for r in title_block_reads(g, labels).values()]
-    index = sheet_index(pages, first + [m[0] for m in marks.values()])
-    reads = {}
-    for group, labels in groups:
-        for n, r in title_block_reads(group, labels, index).items():
-            r["group_size"] = len(group)
-            reads[n] = r
-    out = []
-    for p in pages:
-        r, flags = reads[p["number"]], []
-        bm = marks.get(p["number"])
-        ix = index.get(plain(r["number"])) if r["number"] else None
-        sources = {"title_block": {"number": r["number"], "title": r["title"]},
-                   "index": {"title": ix[0], "page": ix[1]} if ix else None,
-                   "bookmark": {"number": bm[0], "title": bm[1]} if bm else None}
-        number, title = r["number"], r["title"]
-        if not number and bm:
-            number, flags = bm[0], flags + ["sheet number from bookmark only"]
-        if not title and ix:
-            title, flags = ix[0], flags + ["title from sheet index only"]
-        agree = sum(1 for s in (bm and bm[0], ix and r["number"]) if s and plain(s) == plain(number))
-        if bm and number and plain(bm[0]) != plain(number):
-            flags.append(f"bookmark says {bm[0]}")
-        if ix and title and norm(ix[0]) != norm(title):
-            flags.append(f"sheet index title: {ix[0]}")
-        if not number:
-            flags.append("sheet number not found")
-        if not title:
-            flags.append("sheet title not found")
-        if r["group_size"] == 1:
-            flags.append("title block not confirmed by other sheets")
-        confidence = "low" if not number or not title else "high" if agree >= 1 and len(flags) == 0 else "medium"
-        out.append({"page": p["number"], "number": number, "title": title, "number_box": r["number_box"],
-                    "title_box": r["title_box"], "sources": sources, "confidence": confidence, "flags": flags})
-    dup = Counter(plain(s["number"]) for s in out if s["number"])
-    for s in out:
-        if s["number"] and dup[plain(s["number"])] > 1:
-            s["flags"].append(f"sheet number {s['number']} used on {dup[plain(s['number'])]} pages")
-            s["confidence"] = "low"
     return out
 
 

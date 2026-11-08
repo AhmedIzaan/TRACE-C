@@ -1,0 +1,81 @@
+# Fact topics (step 5). Domain vocabulary lives here, not in code.
+# unit: the canonical unit facts are stored in (text = compared as normalised text, ratio = plain number).
+# what: given to the model, so it knows what the topic means.
+topics:
+  # soil and foundations
+  allowable_bearing:          {unit: psf,    what: basic allowable soil bearing pressure}
+  bearing_increase_depth:     {unit: psf/ft, what: increase of allowable bearing for each additional depth}
+  bearing_increase_width:     {unit: psf/ft, what: increase of allowable bearing for each additional width}
+  bearing_max:                {unit: psf,    what: maximum allowable bearing pressure after increases}
+  short_term_increase:        {unit: ratio,  what: allowed increase of bearing for short-term loads such as wind or seismic (one-third = 0.333)}
+  min_footing_depth:          {unit: in,     what: minimum footing depth (or the depth the bearing value is based on, or depth below grade)}
+  min_footing_width:          {unit: in,     what: minimum footing width (or the width the bearing value is based on)}
+  passive_pressure:           {unit: psf/ft, what: passive earth pressure as equivalent fluid density}
+  passive_max:                {unit: psf,    what: maximum passive earth pressure}
+  active_pressure:            {unit: psf/ft, what: active earth pressure as equivalent fluid density}
+  at_rest_pressure:           {unit: psf/ft, what: at-rest earth pressure as equivalent fluid density}
+  friction_coefficient:       {unit: ratio,  what: coefficient of friction between soil and concrete}
+  passive_reduction_combined: {unit: ratio,  what: reduction of passive pressure when combined with friction}
+  expansion_index:            {unit: text,   what: expansion index or expansion potential of the soil}
+  defers_to:                  {unit: text,   what: the text says design values must be taken from another document (value = that document as printed)}
+  # seismic
+  site_class:                 {unit: text,   what: seismic site class}
+  ss:                         {unit: g,      what: mapped 0.2 second spectral acceleration Ss}
+  s1:                         {unit: g,      what: mapped 1.0 second spectral acceleration S1}
+  fa:                         {unit: ratio,  what: site coefficient Fa}
+  fv:                         {unit: ratio,  what: site coefficient Fv}
+  sms:                        {unit: g,      what: MCE spectral response acceleration at 0.2 second SMS}
+  sm1:                        {unit: g,      what: MCE spectral response acceleration at 1.0 second SM1}
+  sds:                        {unit: g,      what: design spectral response acceleration at 0.2 second SDS}
+  sd1:                        {unit: g,      what: design spectral response acceleration at 1 second SD1}
+  pga_m:                      {unit: g,      what: site modified peak ground acceleration PGAM}
+  seismic_design_category:    {unit: text,   what: seismic design category}
+  risk_category:              {unit: text,   what: risk category (I to IV)}
+  # loads
+  wind_speed:                 {unit: mph,    what: basic or ultimate design wind speed}
+  wind_exposure:              {unit: text,   what: wind exposure category (B, C or D)}
+  # materials
+  concrete_fc:                {unit: psi,    what: specified concrete compressive strength f'c (condition = which element, if stated)}
+  rebar_grade:                {unit: text,   what: reinforcing bar specification and grade, e.g. ASTM A615 GRADE 60}
+  steel_grade:                {unit: text,   what: structural steel specification, e.g. ASTM A36 (condition = which shapes)}
+  # codes
+  building_code:              {unit: text,   what: building code and edition the work must comply with, e.g. 2016 CBC}
+
+# Report parts read for facts (pipeline/data/doctypes.yaml part kinds); appendices hold lab data, not design values.
+report_parts: [front, body]
+
+# Unit words as printed -> (canonical unit, factor). Matched on the lower-cased unit text, longest first.
+units:
+  pounds per square foot: [psf, 1]
+  pounds per cubic foot: [psf/ft, 1]
+  kips per square foot: [psf, 1000]
+  psf/ft: [psf/ft, 1]
+  ksf: [psf, 1000]
+  psf: [psf, 1]
+  pcf: [psf/ft, 1]
+  pounds per square inch: [psi, 1]
+  ksi: [psi, 1000]
+  psi: [psi, 1]
+  inches: [in, 1]
+  inch: [in, 1]
+  in: [in, 1]
+  '"': [in, 1]
+  feet: [in, 12]
+  foot: [in, 12]
+  ft: [in, 12]
+  "'": [in, 12]
+  mph: [mph, 1]
+  miles per hour: [mph, 1]
+  g: [g, 1]
+
+# Number words as printed.
+words: {one-third: 0.3333, one third: 0.3333, 1/3: 0.3333, one-half: 0.5, one half: 0.5, two-thirds: 0.6667}
+
+# Names folded before text values are compared ("2016 CALIFORNIA BUILDING CODE (CBC)" -> "2016 cbc").
+aliases:
+  california building code (cbc): cbc
+  california building code: cbc
+  international building code (ibc): ibc
+  international building code: ibc
+  "astm ": ""
+  "a-": "a"

@@ -7,12 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, text
 from sqlalchemy.orm import aliased
 
-from pipeline import intake
+from pipeline import fact_read, intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Block, Document, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile
-from .schemas import (BlockOut, DocumentOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
+from .models import Block, Document, Fact, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile
+from .schemas import (BlockOut, DocumentOut, FactOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut)
 
 app = FastAPI(title="Plan review platform")
@@ -232,6 +232,35 @@ def list_regions(project_id: str, kind: str | None = None, page_id: str | None =
     return [RegionOut(id=r.id, kind=r.kind, file_name=name, page=n, page_id=r.page_id, label=r.label, box=r.box,
                       info=r.info or {})
             for r, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Region.id)).all()]
+
+
+def _facts(session, project_id, topic=None):
+    query = (select(Fact, Page.number, SubmittedFile.name).join(Page, Fact.page_id == Page.id)
+             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Fact.project_id == project_id))
+    if topic:
+        query = query.where(Fact.topic == topic)
+    return [FactOut(id=f.id, file_name=name, document_id=f.document_id, page=n, page_id=f.page_id, topic=f.topic,
+                    value_text=f.value_text, value_num=f.value_num, unit=f.unit, condition=f.condition, quote=f.quote,
+                    box=f.box, source=f.source, ok=f.ok, info=f.info or {})
+            for f, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Fact.topic)).all()]
+
+
+@app.get("/projects/{project_id}/facts", response_model=list[FactOut])
+def list_facts(project_id: str, topic: str | None = None, session=Depends(get_session)):
+    """Design values (step 5), each with the quote that states it. ok = passed every check."""
+    get_project(session, project_id)
+    return _facts(session, project_id, topic)
+
+
+@app.get("/projects/{project_id}/facts/compare")
+def compare_facts(project_id: str, session=Depends(get_session)):
+    """Drawing values next to each report's values, per topic (rules only): match, matches_latest,
+    matches_older, differs, drawing_only, report_only."""
+    get_project(session, project_id)
+    docs = {d.id: {"kind": d.kind, "date": d.date, "title": d.title}
+            for d in session.scalars(select(Document).where(Document.project_id == project_id))}
+    facts = [{**f.model_dump(), "doc": f.document_id} for f in _facts(session, project_id) if f.document_id in docs]
+    return fact_read.compare(facts, docs)
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])

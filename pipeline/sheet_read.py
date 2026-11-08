@@ -183,7 +183,7 @@ SAME_LINE = 0.02     # missing_text this close to one of our lines with the same
 def check(ans, page_dict, lines):
     """Rules over Gemini's answer, in place. Our text stays the source: missing_text that repeats one of
     our lines is dropped; each view is checked for its label inside its box and for overlap with other
-    views; the title-block number is checked against the text. Returns the sheet's flags."""
+    views (the sheet number is checked in grounding.sheets). Returns the sheet's flags."""
     W, H = page_dict["width"], page_dict["height"]
     pad, near = LABEL_PAD * max(W, H), SAME_LINE * max(W, H)
     ours = {}
@@ -220,9 +220,6 @@ def check(ans, page_dict, lines):
     bad = [r for r in views if r["checks"].get("overlaps")]
     if bad:
         flags.append("view boxes overlap: " + ", ".join(str(r["label"] or r["title"]) for r in bad))
-    tb = ans["title_block"]
-    if tb["sheet_number"] and not any(_norm(tb["sheet_number"]) == _norm(t) for t, _ in all_lines):
-        flags.append(f"sheet number {tb['sheet_number']} read from image is not in the text")
     return flags
 
 
@@ -235,40 +232,6 @@ def image_blocks(ans):
                     "lines": [{"text": t["text"], "box": b, "dir": [1, 0], "bold": False, "font": "image",
                                "size": round(b[3] - b[1], 1)}]})
     return out
-
-
-def _same_title(a, b):
-    a, b = _norm(a).replace("AND", ""), _norm(b).replace("AND", "")
-    return bool(a and b) and (a in b or b in a)
-
-
-def agree(sheet, ans):
-    """Text rules and the sheet read are two independent reads of the title block.
-    - Same number and title: high confidence (unless the number is used on another sheet too).
-    - Same number, other title: the read's title wins unless the sheet index or bookmark backs the
-      text title; both are kept in flags when nothing settles it."""
-    tb = ans["title_block"]
-    if not (_norm(tb["sheet_number"]) and _norm(tb["sheet_number"]) == _norm(sheet["number"])):
-        return
-    shared = any("used on" in f for f in sheet["flags"])
-    if _same_title(tb["sheet_title"], sheet["title"]):
-        sheet["title"] = tb["sheet_title"]   # as printed: text rules sometimes join a neighbouring line
-        if not shared:
-            sheet["confidence"] = "high"
-        return
-    if not tb["sheet_title"]:
-        return
-    src = sheet["sources"]
-    others = [(src.get("index") or {}).get("title"), (src.get("bookmark") or {}).get("title")]
-    if any(_same_title(tb["sheet_title"], o) for o in others):
-        sheet["title"] = tb["sheet_title"]
-        if not shared:
-            sheet["confidence"] = "high"
-    elif any(_same_title(sheet["title"], o) for o in others):
-        sheet["flags"].append(f"sheet read title: {tb['sheet_title']}")
-    else:
-        sheet["flags"].append(f"title from sheet read; text read said {sheet['title']}")
-        sheet["title"] = tb["sheet_title"]
 
 
 def merge_blocks(blocks, ans):
@@ -285,33 +248,3 @@ def merge_blocks(blocks, ans):
         if keep:
             out.append({**b, "lines": keep})
     return out + img
-
-
-SET_WIDE = 0.5    # a line on at least this share of a set's sheets is set-wide (project name, firm)
-
-
-def clean_titles(reads, pages):
-    """Gemini sometimes adds the project name to a sheet title ('GRADING PLAN\nOAKS ...'). A title part
-    made only of set-wide lines (printed on most sheets of the set) is dropped. In place."""
-    seen = {}
-    for p in pages:
-        for t in {_norm(l["text"]) for b in p["blocks"] for l in b["lines"]}:
-            if len(t) >= 8:
-                seen[t] = seen.get(t, 0) + 1
-    wide = sorted((t for t, n in seen.items() if n >= SET_WIDE * len(pages)), key=len, reverse=True)
-    for ans in reads.values():
-        tb = ans["title_block"]
-        title = tb["sheet_title"] or ""
-        sep = " / " if " / " in title else "\n"
-        parts = [x.strip() for x in title.split(sep) if x.strip()]
-        keep = []
-        for part in parts:
-            rest = _norm(part)
-            for w in wide:
-                rest = rest.replace(w, "")
-            if rest:
-                keep.append(part)
-        if keep and len(keep) < len(parts):
-            tb["sheet_title"] = (" / " if sep == " / " else " ").join(keep)
-        elif "\n" in title:
-            tb["sheet_title"] = " ".join(parts)

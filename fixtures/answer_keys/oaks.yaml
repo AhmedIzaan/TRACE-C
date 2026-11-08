@@ -266,6 +266,31 @@ files:
       - {page: 31, text: "LIMITED SUPPLEMENTAL GEOTECHNICAL EVALUATION, PROJECT No. 2209-CR, DATED: SEPTEMBER 11, 2019", to_file: 03_geotech_report.pdf}
       - {page: 31, text: "ADDENDUM ... PROJECT No. 2209-CR, DATED: OCTOBER 22, 2019", to_file: null}   # not in the package
 
+    # Design values: [page or [pages printed on], topic, value]; numbers in the topic's unit (pipeline/data/fact_topics.yaml),
+    # text values must be contained in what is read. Not complete: extras are listed, not counted wrong.
+    facts:
+      # S-101 general notes and soil table
+      - [31, building_code, 2016 CBC]
+      - [31, wind_speed, 115]
+      - [31, risk_category, II]
+      - [31, wind_exposure, C]
+      - [31, site_class, B]
+      - [31, ss, 2.834]
+      - [31, s1, 0.976]
+      - [31, fa, 1.0]
+      - [31, fv, 1.0]
+      - [31, sds, 1.889]
+      - [31, sd1, 0.651]
+      - [31, seismic_design_category, E]
+      - [31, allowable_bearing, 3000]
+      - [31, min_footing_depth, 12]
+      - [31, min_footing_width, 12]
+      - [31, bearing_increase_depth, 1000]
+      - [31, bearing_increase_width, 750]
+      - [31, bearing_max, 5000]
+      - [31, concrete_fc, 3000]
+      - [31, rebar_grade, A615 GRADE 60]
+      - [31, steel_grade, A36]
   02_geotech_report.pdf:
     documents:
       - kind: report
@@ -338,6 +363,30 @@ files:
       - {number: "7", title: SELECTED REFERENCES, page: 22}
     citations: []   # cites only published references, no project reports
 
+    # Design values: [page or [pages printed on], topic, value]; numbers in the topic's unit (pipeline/data/fact_topics.yaml),
+    # text values must be contained in what is read. Not complete: extras are listed, not counted wrong.
+    facts:
+      - [10, site_class, B]
+      - [10, ss, 2.834]
+      - [10, s1, 0.976]
+      - [10, fa, 1.0]
+      - [10, fv, 1.5]
+      - [10, sms, 2.834]
+      - [10, sm1, 0.976]
+      - [10, sds, 1.889]
+      - [10, sd1, 0.651]
+      - [14, allowable_bearing, 4000]
+      - [14, min_footing_depth, 12]
+      - [14, min_footing_width, 12]
+      - [14, bearing_increase_depth, 300]
+      - [14, bearing_increase_width, 200]
+      - [14, bearing_max, 5000]
+      - [14, short_term_increase, 0.3333]
+      - [14, passive_pressure, 300]
+      - [14, passive_max, 4000]
+      - [14, friction_coefficient, 0.4]
+      - [14, passive_reduction_combined, 0.3333]
+      - [[13, 14], expansion_index, very low]
   03_geotech_report.pdf:
     documents:
       - kind: report
@@ -413,6 +462,30 @@ files:
     citations:
       - {page: 23, text: "______, 2016, Geotechnical Evaluation, Proposed Oaks River Access ... October 11", to_file: 02_geotech_report.pdf}
 
+    # Design values: [page or [pages printed on], topic, value]; numbers in the topic's unit (pipeline/data/fact_topics.yaml),
+    # text values must be contained in what is read. Not complete: extras are listed, not counted wrong.
+    facts:
+      - [9, site_class, B]
+      - [9, ss, 2.834]
+      - [9, s1, 0.976]
+      - [9, fa, 1.0]
+      - [9, fv, 1.0]
+      - [10, sm1, 0.976]
+      - [10, sds, 1.889]
+      - [10, sd1, 0.651]
+      - [10, pga_m, 0.976]
+      - [10, seismic_design_category, E]
+      - [14, allowable_bearing, 3000]
+      - [[13, 14], min_footing_depth, 12]
+      - [[13, 14], min_footing_width, 12]
+      - [14, bearing_increase_depth, 1000]
+      - [14, bearing_increase_width, 750]
+      - [14, bearing_max, 5000]
+      - [14, short_term_increase, 0.3333]
+      - [14, passive_pressure, 300]
+      - [14, passive_max, 4000]
+      - [14, friction_coefficient, 0.44]
+      - [14, passive_reduction_combined, 0.3333]
   04_geotech_report.pdf:
     documents:
       - kind: report        # letter-format report: no table of contents, unnumbered underlined headings
@@ -438,3 +511,19 @@ files:
     citations:
       - {page: 6, text: "GeoTek, Inc., 2019a, Limited Supplemental Geotechnical Evaluation ... Project No. 2209-CR, dated September 11", to_file: 03_geotech_report.pdf}
       - {page: 6, text: "____, 2019b, Addendum to Limited Supplemental Geotechnical evaluation ... dated October 22", to_file: null}   # not in the package
+    # Design values: [page or [pages printed on], topic, value]; numbers in the topic's unit (pipeline/data/fact_topics.yaml),
+    # text values must be contained in what is read. Not complete: extras are listed, not counted wrong.
+    facts:
+      - [3, site_class, C]
+      - [4, ss, 1.849]
+      - [4, s1, 0.716]
+      - [4, fa, 1.2]
+      - [4, fv, 1.4]
+      - [4, sms, 2.219]
+      - [4, sm1, 1.003]
+      - [4, sds, 1.479]
+      - [4, sd1, 0.668]
+      - [4, pga_m, 0.947]
+      - [4, seismic_design_category, D]
+      - [[1, 3, 4], building_code, 2019 CBC]   # p1: recommends redesign to the 2019 CBC
+      - [4, defers_to, 2019a]
