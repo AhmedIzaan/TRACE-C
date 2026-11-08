@@ -31,12 +31,18 @@ def _dist(a, b):
     return abs((a[0] + a[2]) / 2 - (b[0] + b[2]) / 2) + abs((a[1] + a[3]) / 2 - (b[1] + b[3]) / 2)
 
 
-def ground(key, box, lines, pad):
-    """Our line near box whose text holds key (normalised); the closest one, or None."""
+def _overlaps(box, line_box, pad):
+    return line_box[0] <= box[2] + pad and line_box[2] >= box[0] - pad and line_box[1] <= box[3] + pad and line_box[3] >= box[1] - pad
+
+
+def ground(key, box, lines, pad, overlap=False):
+    """Our line near box whose text holds key (normalised); the closest one, or None.
+    overlap: the line need only touch the box (for a key that is a whole callout, so it cannot match by chance)."""
     k = norm(key)
     if not k or not box:
         return None
-    hits = [l for l in lines if _near(box, l["box"], pad) and k in norm(l["text"])]
+    near = _overlaps if overlap else _near
+    hits = [l for l in lines if near(box, l["box"], pad) and k in norm(l["text"])]
     return min(hits, key=lambda l: _dist(box, l["box"])) if hits else None
 
 
@@ -61,19 +67,21 @@ def _to_page(sheet, by_number):
 
 def _details(detail):
     """'E & F', 'B&C', 'A AND B' name several details: one reference each."""
-    parts = [x.strip() for x in re.split(r"\s*(?:&|,|AND)\s*", detail or "") if x.strip()]
+    parts = [x.strip() for x in re.split(r"\s*(?:&|,|\bAND\b)\s*", detail or "") if x.strip()]
     return parts if len(parts) > 1 else [detail]
 
 
 def references(reads, pages, sheet_list, index_numbers=()):
     """Gemini's references, grounded and checked against the set.
     Returns [{page, text, box, kind, sheet, detail, to_page, resolved, info}] where info.status is one of
-    view, sheet, not_in_set, detail_missing, discipline."""
+    view, sheet, not_in_set, number_typo, detail_missing, unclear, discipline, discipline_missing."""
     v = vocab()
     letters = v.get("discipline_letters", {})
     by_number = {plain(s["number"]): s["page"] for s in sheet_list if s["number"]}
     own = {s["page"]: s["number"] for s in sheet_list}
-    labels = {n: {norm(r["label"]) for r in a["regions"] if r.get("label")} for n, a in reads.items()}
+    # a view's label ("A"); a view with no label is named by its title ("TRAIL ACCESS PROFILE NO.1")
+    labels = {n: {norm(r.get("label") or r.get("title")) for r in a["regions"]
+                  if r.get("label") or (r.get("kind") == "view" and r.get("title"))} for n, a in reads.items()}
     in_index = {plain(x) for x in index_numbers}
     out = []
     for p in pages:
@@ -90,8 +98,9 @@ def references(reads, pages, sheet_list, index_numbers=()):
             if r["kind"] == "discipline":
                 words = re.findall(r"[A-Z]+", (r["discipline"] or r["text"]).upper())
                 lets = {letters[w] for w in words if w in letters}
-                info.update(status="discipline", discipline=r["discipline"],
-                            sheets=sorted(s["page"] for s in sheet_list if s["number"] and s["number"][0] in lets))
+                sheets = sorted(s["page"] for s in sheet_list if s["number"] and s["number"][0] in lets)
+                info.update(status="discipline" if sheets or not lets else "discipline_missing",
+                            discipline=r["discipline"], sheets=sheets)
                 line = ground(r["discipline"] or r["text"], r["box"], lines, pad)
                 g = _grounded(r, line)
                 info.update(g)
@@ -106,6 +115,26 @@ def references(reads, pages, sheet_list, index_numbers=()):
     return out
 
 
+def _typo(sheet, own_number, by_number):
+    """A number not in the set that is one sheet's number written short: a dropped last 0 (L-2.5 for
+    L-2.50) or a dropped discipline prefix (2.50 on an L sheet). The page when exactly one sheet fits."""
+    tries = [sheet + "0"]
+    prefix = re.match(r"[A-Z]+-?", (own_number or "").upper())
+    if prefix and re.match(r"\d", sheet):
+        tries += [prefix.group(0) + sheet, prefix.group(0) + sheet + "0"]
+    hits = {pg for t in tries if (pg := _to_page(t, by_number)) is not None}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def _is_view(detail, read_text, labels):
+    """The detail names a labelled view: same label, or a named view the callout spells out
+    ("TRAIL ACCESS PROFILE #1" for the view labelled "TRAIL ACCESS PROFILE NO.1")."""
+    if norm(detail) in labels:
+        return True
+    said = norm(re.sub(r"#\s*", "NO", read_text or "", flags=re.I))
+    return any(len(l) >= 6 and l in said for l in labels)
+
+
 def _sheet_ref(r, detail, info, p, lines, pad, own, by_number, reads, labels, in_index, out):
     """One sheet/detail reference: set check, grounding, appended to out."""
     sheet = r["sheet"]
@@ -114,17 +143,26 @@ def _sheet_ref(r, detail, info, p, lines, pad, own, by_number, reads, labels, in
     if not sheet:
         return
     to = _to_page(sheet, by_number)
+    typo = to is None
+    if typo:
+        to = _typo(sheet, own.get(p["number"]), by_number)
+        info["in_index"] = plain(sheet) in in_index
     if to is None:
         status = "not_in_set"
-        info["in_index"] = plain(sheet) in in_index
-    elif not detail:
-        status = "sheet"
-    elif to not in reads:
-        status = "sheet"              # target sheet not read: the detail cannot be checked
-        info["detail_unchecked"] = True
+    elif not detail or to not in reads:
+        status = "number_typo" if typo else "sheet"
+        if detail:
+            info["detail_unchecked"] = True   # target sheet not read: the detail cannot be checked
     else:
-        status = "view" if norm(detail) in labels[to] else "detail_missing"
-    g = _grounded(r, ground(sheet, r["box"], lines, pad))
+        found = _is_view(detail, r["text"], labels[to])
+        if typo:
+            status, info["detail_found"] = "number_typo", found
+        elif found:
+            status = "view"
+        else:   # no sheet printed and no such view here: the callout is unclear, not a missing detail
+            status = "unclear" if info.get("same_sheet") else "detail_missing"
+    line = ground(r["text"], r["box"], lines, pad, overlap=True) or ground(sheet, r["box"], lines, pad)
+    g = _grounded(r, line)
     info.update(g, status=status)
     if g["grounded"] and any(o["page"] == p["number"] and o["box"] == g["box"] and o["sheet"] == sheet
                              and o["detail"] == detail for o in out):

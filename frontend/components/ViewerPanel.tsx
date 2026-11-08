@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, Box, LinkRow, Sheet } from "@/lib/api";
 import { useProjectData } from "@/lib/data";
-import { describeFlag } from "@/lib/flags";
+import { describeFlag, sheetFlags } from "@/lib/flags";
 import { sourceLabel } from "@/lib/format";
 import { useQueue } from "@/lib/queue";
 import { REF_STATUS, refSentence, refStatus } from "@/lib/refs";
@@ -108,11 +108,10 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
       out.push(l);
       if (!l.box) continue;
       if (l.kind === "reference") {
-        const status = refStatus(l);
-        const meta = REF_STATUS[status];
+        const meta = REF_STATUS[refStatus(l)];
         list.push({
           key: `link:${l.id}`, layer: meta.todo ? "unresolved" : "reference", box: l.box,
-          tone: !meta.todo ? "blue" : status === "discipline" ? "amber" : "red",
+          tone: !meta.todo ? "blue" : meta.tone === "red" ? "red" : "amber",
           label: l.text, sub: refSentence(l, (n) => `p. ${n}`).text,
         });
       } else {
@@ -410,9 +409,9 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
                   <Checkbox label="Mark as checked" checked={checked.has(`sheet:${sheet.id}`)} onChange={() => toggleChecked(`sheet:${sheet.id}`)} />
                 </div>
                 {sheet.sources.read?.summary && <p className="helper" style={{ marginBottom: 8 }}>{sheet.sources.read.summary}</p>}
-                {sheet.flags.length > 0 && (
+                {sheetFlags(sheet.flags).length > 0 && (
                   <ul className="flaglist">
-                    {sheet.flags.map((f, i) => {
+                    {sheetFlags(sheet.flags).map((f, i) => {
                       const d = describeFlag(f);
                       return (
                         <li key={i}><WarningAlt size={16} aria-hidden />

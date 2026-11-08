@@ -275,6 +275,8 @@ def compare(facts, docs):
     reports = sorted((d for d in docs if docs[d]["kind"] != "drawing_set"), key=lambda d: docs[d]["date"] or "")
     out = []
     for topic in TOPICS:
+        if TOPICS[topic].get("compare") is False:   # e.g. defers_to: names a document, not a value to compare
+            continue
         dv = [f for f in drawn if f["topic"] == topic]
         per_report = []
         for r in reports:

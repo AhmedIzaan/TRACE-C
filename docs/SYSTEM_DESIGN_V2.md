@@ -263,3 +263,24 @@ What agents get, for every item (sheet, view, note, reference, table, value): pa
   (2020) gives site class C, SDC D under the 2019 CBC and on p1 recommends redesign to the 2019 CBC,
   while S-101 is designed to the 2016 CBC. S-101 also lists the 2016 report as project 2209-CR (it is
   1536-CR).
+
+### Findings review (2026-11-08)
+Every Oaks finding was checked against the sheet images; rules fixed where a finding was wrong. No Gemini calls.
+- Reference statuses now: view, sheet, not_in_set, detail_missing, `number_typo` (a number written short:
+  L-2.5 or 2.50 for L-2.50, only when exactly one sheet fits; `detail_found` says if the detail is there),
+  `unclear` (no sheet printed and no such view on this sheet, e.g. "SEE MI"; not a finding), discipline
+  (not a finding) and `discipline_missing` (the set has no sheets of that discipline).
+- A view with no letter label matches by its title ("TRAIL ACCESS PROFILE #1" = "...NO.1").
+- Grounding of a reference first looks for a line holding the whole callout (touching the box), then the
+  sheet number; this fixed callouts grounded on the line below. `_details` now splits "A AND B" (the
+  regex held backspace characters instead of `\b`).
+- Compare skips topics marked `compare: false` (defers_to). A report's own title in its reference list
+  is not a citation (same date as the report).
+- Frontend: compare rows that disagree with the same reports are one finding; seals are judged against
+  the sheet date ("Expired when signed" vs "Seal has lapsed"), grouped per person and expiry; "No seal
+  found" when other sheets are sealed; "Seal read differs" when one person's seal reads differently
+  across sheets; checks on our own reading (number from image, view boxes overlap) are hidden;
+  "possible missed references" is worded as a gap in the tool's reading.
+- Oaks after: refs key 45/45, facts 76/76. Findings: 2 compare, 11 sheet missing, 24 detail not found,
+  5 number written wrong, 2 discipline not in set, 3 lapsed seals, 1 no seal, 1 seal read differs,
+  3 citations; all confirmed real on the images.

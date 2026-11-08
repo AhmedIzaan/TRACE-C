@@ -313,6 +313,8 @@ def step_reports(session, job, project, share):
             others = [{"key": d.id, "firm": d.firm, "date": d.date, "number": d.number, "kind": d.kind}
                       for d in docs if d.kind != "drawing_set" and d.id != doc.id]
             for c in report_structure.citations(pages, secs, others):
+                if doc.date and c["target"].get("date") == doc.date:
+                    continue   # the report's own title and date in its reference list: not a citation
                 session.add(Link(project_id=project.id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
                                  target=c["target"], to_document_id=c["to_report"], resolved=c["resolved"], step="reports"))
                 summary["citations"] += 1

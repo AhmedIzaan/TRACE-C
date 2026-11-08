@@ -26,6 +26,32 @@ export function sealState(seal: Seal, today = new Date()): SealState {
 
 export const sealsOf = (sheet: Sheet): Seal[] => sheet.sources.read?.seals ?? [];
 
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+/** The date printed in the title block ("JUNE 1 2026", "04/27/23", "DECEMBER 2019"), or null. */
+export function sheetDate(sheet: Sheet): Date | null {
+  const raw = sheet.sources.read?.title_block?.date;
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const m = raw.toUpperCase().match(/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+(?:(\d{1,2}),?\s+)?(\d{4})\b/);
+  if (m) return new Date(Number(m[3]), MONTHS.indexOf(m[1]), m[2] ? Number(m[2]) : 1);
+  return parseSealDate(raw);
+}
+
+/** Worst seal on a sheet: expired before the sheet's date, expired since (today), or fine. */
+export function sheetSealState(sheet: Sheet, today = new Date()): "expired_when_signed" | "lapsed" | "ok" {
+  const signed = sheetDate(sheet);
+  let worst: "expired_when_signed" | "lapsed" | "ok" = "ok";
+  for (const seal of sealsOf(sheet)) {
+    if (sealState(seal, today) !== "expired") continue;
+    if (signed && parseSealDate(seal.expiry)! < signed) return "expired_when_signed";
+    worst = "lapsed";
+  }
+  return worst;
+}
+
+/** Seals of one person share a surname; the readings of the rest of the stamp may differ between sheets. */
+export const sealPerson = (seal: Seal) => (seal.name ?? "").toUpperCase().replace(/[^A-Z ]/g, " ").trim().split(/\s+/).pop() ?? "";
+
 export function fmtSealDate(text: string | null | undefined) {
   const d = parseSealDate(text);
   return d ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : text ?? "";

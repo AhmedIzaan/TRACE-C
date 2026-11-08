@@ -6,8 +6,8 @@ import { StepGate } from "@/components/RunStep";
 import { Checkbox, ConfidenceTag, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
 import { Sheet } from "@/lib/api";
 import { needsCheck, useProjectData } from "@/lib/data";
-import { describeFlag } from "@/lib/flags";
-import { fmtSealDate, sealFocus, sealsOf, sealState, sealWho } from "@/lib/seals";
+import { describeFlag, sheetFlags } from "@/lib/flags";
+import { fmtSealDate, sealFocus, sealsOf, sealWho, sheetSealState } from "@/lib/seals";
 import { downloadCsv } from "@/lib/export";
 import { plural } from "@/lib/format";
 import { usePublishQueue } from "@/lib/queue";
@@ -25,7 +25,7 @@ export default function SheetsPage() {
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return shown
-      .filter((s) => !needle || `${s.number ?? ""} ${s.title ?? ""} ${s.flags.map((f) => describeFlag(f).text).join(" ")}`.toLowerCase().includes(needle))
+      .filter((s) => !needle || `${s.number ?? ""} ${s.title ?? ""} ${sheetFlags(s.flags).map((f) => describeFlag(f).text).join(" ")}`.toLowerCase().includes(needle))
       .sort((a, b) => (mode === "todo" ? ORDER[a.confidence] - ORDER[b.confidence] : 0));
   }, [shown, q, mode]);
 
@@ -94,11 +94,14 @@ export default function SheetsPage() {
                         <td className="keep"><ConfidenceTag level={s.confidence} /></td>
                         <td className="shrink"><Mono>{s.number ?? "–"}</Mono></td>
                         <td>{s.title ?? <span className="muted">Untitled</span>}
-                          {s.flags.length > 0 && (
-                            <div className="cell-flag" title={s.flags.map((f) => describeFlag(f).text).join(" ")}>
-                              {describeFlag(s.flags[0]).text}{s.flags.length > 1 ? ` (+${s.flags.length - 1} more)` : ""}
-                            </div>
-                          )}
+                          {(() => {
+                            const flags = sheetFlags(s.flags);
+                            return flags.length > 0 && (
+                              <div className="cell-flag" title={flags.map((f) => describeFlag(f).text).join(" ")}>
+                                {describeFlag(flags[0]).text}{flags.length > 1 ? ` (+${flags.length - 1} more)` : ""}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="hide-narrow">
                           {(() => {
@@ -111,7 +114,11 @@ export default function SheetsPage() {
                                 <span className="helper">
                                   {first.expiry ? `Expires ${fmtSealDate(first.expiry)}` : "No date read"}{seals.length > 1 ? ` · +${seals.length - 1} more` : ""}
                                 </span>
-                                {seals.some((x) => sealState(x) === "expired") && <Tag tone="red">Expired</Tag>}
+                                {(() => {
+                                  const state = sheetSealState(s);
+                                  return state === "expired_when_signed" ? <Tag tone="red">Expired when signed</Tag>
+                                    : state === "lapsed" ? <Tag tone="yellow">Lapsed since</Tag> : null;
+                                })()}
                               </div>
                             );
                           })()}

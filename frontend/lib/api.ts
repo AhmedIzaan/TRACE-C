@@ -68,11 +68,12 @@ export type Sheet = {
 };
 
 /** How a drawn reference came out. The backend sets this; the labels live in lib/refs.ts. */
-export type RefStatus = "view" | "sheet" | "not_in_set" | "detail_missing" | "discipline";
+export type RefStatus =
+  | "view" | "sheet" | "not_in_set" | "number_typo" | "detail_missing" | "unclear" | "discipline" | "discipline_missing";
 export type LinkInfo = {
   status?: RefStatus; drawn_as?: string; read_text?: string; read_box?: Box; in_index?: boolean; same_sheet?: boolean;
   detail_unchecked?: boolean; our_text?: string | null; source?: "pdf" | "ocr" | "image"; grounded?: boolean;
-  sheets?: number[]; discipline?: string;
+  sheets?: number[]; discipline?: string; detail_found?: boolean;
 } & Record<string, unknown>;
 export type LinkRow = {
   id: string; kind: "reference" | "cites"; file_name: string; page: number; page_id: string; box: Box | null;

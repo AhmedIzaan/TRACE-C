@@ -17,7 +17,7 @@ topics:
   friction_coefficient:       {unit: ratio,  what: coefficient of friction between soil and concrete}
   passive_reduction_combined: {unit: ratio,  what: reduction of passive pressure when combined with friction}
   expansion_index:            {unit: text,   what: expansion index or expansion potential of the soil}
-  defers_to:                  {unit: text,   what: the text says design values must be taken from another document (value = that document as printed)}
+  defers_to:                  {unit: text,   compare: false, what: the text says design values must be taken from another document (value = that document as printed)}
   # seismic
   site_class:                 {unit: text,   what: seismic site class}
   ss:                         {unit: g,      what: mapped 0.2 second spectral acceleration Ss}

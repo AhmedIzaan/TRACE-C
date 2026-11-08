@@ -39,7 +39,7 @@ files:
       - {page: 22, number: C2, title: GRADING PLAN, seal: true}
       - {page: 23, number: C3, title: GRADING PLAN, seal: true}
       - {page: 24, number: C-3.01, title: "SECTION AND TRAIL PROFILE #1", seal: true}
-      - {page: 25, number: C-3.02, title: SECTION AND DETAILS, seal: true}
+      - {page: 25, number: C-3.02, title: SECTION AND DETAILS, seal: false}   # checked on the image: no seal on C-3.02
       - {page: 26, number: C4, title: HORIZONTAL CONTROL PLAN, seal: true}
       - {page: 27, number: C5, title: GRADING PLAN, seal: true}
       - {page: 28, number: S-1.50, title: SHADE TRELLIS & KIOSK DETAILS, seal: true}

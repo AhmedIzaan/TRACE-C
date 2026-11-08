@@ -5,6 +5,7 @@ import {
   api, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
 } from "./api";
 import { buildFindings, Finding } from "./findings";
+import { sheetFlags } from "./flags";
 import { sealsOf, sealState } from "./seals";
 import { useChecked } from "./checked";
 import { invalidate, Resource, useApi } from "./useApi";
@@ -24,7 +25,7 @@ export type StepState = {
 export type SectionRow = Section & { document_id: string };
 
 export const sealExpired = (s: Sheet) => sealsOf(s).some((seal) => sealState(seal) === "expired");
-export const needsCheck = (s: Sheet) => s.confidence !== "high" || s.flags.length > 0 || sealExpired(s);
+export const needsCheck = (s: Sheet) => s.confidence !== "high" || sheetFlags(s.flags).length > 0 || sealExpired(s);
 /** A note the page text does not contain: it came from the image alone, so check it against the sheet. */
 export const noteNeedsCheck = (n: Statement) => n.info.grounded === false;
 export const factNeedsCheck = (f: Fact) => !f.ok;
