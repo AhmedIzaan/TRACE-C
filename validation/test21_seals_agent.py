@@ -269,7 +269,8 @@ def test_dates(directory):
 
 def stack_part(project_id, directory):
     from sqlalchemy import select
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import Version
     from app.context import Context
     directory = Path(directory)

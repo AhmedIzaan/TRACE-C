@@ -208,7 +208,8 @@ def summary(findings):
 def stack_part(project_id):
     from fastapi.testclient import TestClient
     from sqlalchemy import delete, func, select, text
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.context import Context
     from app.main import app
     from app.models import Correction, Sheet, Version

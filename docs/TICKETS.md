@@ -527,7 +527,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 Done when: county isolation tests pass for every endpoint.
 
 ### T1.1 Jurisdictions, jurisdiction_id everywhere, row-level security
-- Status: decided
+- Status: done
 - Goal: a `jurisdictions` table; every table has `jurisdiction_id`; Postgres row-level security uses the request's
   jurisdiction.
 - Starting decisions: B1, B2, B5; ARCHITECTURE §7.
@@ -562,6 +562,14 @@ Done when: county isolation tests pass for every endpoint.
      A sees only A, no variable sees nothing, inserting a row for B while set to A fails; the API with header A gets
      404 for B's project and lists only A's. Oaks scores 45/45 and 76/76 through the API (dev default = demo); the
      agents step runs on Oaks; frontend still loads (dev default). Backup first; `restore-check` still passes.
+- Outcome (2026-11-12): `jurisdictions` table + "Demo County" (`demo`) holding all existing data; `jurisdiction_id`
+  on all 17 tables (`Tenant` mixin) with RLS enabled+forced; app and workers connect as `fyp_app` (no owner, no
+  BYPASSRLS), alembic/backups as owner (migration `d4e1a7c93b58`). Variable set per transaction from a contextvar
+  (`after_begin`); API takes `X-Jurisdiction` or the dev default; jobs carry the jurisdiction. Shared-object check
+  across counties via a `SECURITY DEFINER` yes/no function. Checked: test26 94/94 (no variable → 0 rows in all 17
+  tables; cross-county read/write refused; API 404s on every endpoint for another county); scores 45/45, 76/76;
+  agents 31 findings as `fyp_app`; restore-check OK. Left: header/dev default removed in T1.3; changing dev.env needs
+  containers recreated (RUNNING.md); prod owner needs BYPASSRLS for pg_dump.
 
 ### T1.2 Users, passwords, sessions, password reset
 - Status: decided

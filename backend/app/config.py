@@ -1,4 +1,4 @@
-﻿import os
+import os
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://fyp:fyp@localhost:5432/fyp")
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
@@ -10,3 +10,7 @@ CORS_ORIGINS = [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "250"))
 # Gemini requests per minute, shared by all workers (0 = no limit). Set to the tier limit once it is known.
 GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "60"))
+# Owner connection, used by alembic only (the app connects as the non-owner role in DATABASE_URL, so row-level security applies).
+MIGRATION_DATABASE_URL = os.environ.get("MIGRATION_DATABASE_URL", DATABASE_URL)
+# Dev only: the jurisdiction slug used when a request has no X-Jurisdiction header. Removed in T1.3 (leave unset in production).
+DEV_DEFAULT_JURISDICTION = os.environ.get("DEV_DEFAULT_JURISDICTION") or None

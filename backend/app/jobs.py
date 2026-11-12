@@ -14,12 +14,14 @@ from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, reg
 
 from . import config, storage
 from .context import Context
-from .db import Session
+from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
 
 
 def enqueue(job):
-    Queue(job.kind, connection=Redis.from_url(config.REDIS_URL)).enqueue(f"app.jobs.run_{job.kind}", job.id, job_timeout=6 * 3600)
+    # The worker needs the jurisdiction before it can read the job row (row-level security), so it travels with the id.
+    Queue(job.kind, connection=Redis.from_url(config.REDIS_URL)).enqueue(f"app.jobs.run_{job.kind}", job.id, job.jurisdiction_id,
+                                                                         job_timeout=6 * 3600)
 
 
 def _update(session, job, **fields):
@@ -28,9 +30,11 @@ def _update(session, job, **fields):
     session.commit()
 
 
-def _run(job_id, body):
-    with Session() as session:
-        job = session.get(Job, job_id)
+def _run(job_id, jurisdiction_id, body):
+    """Run `body` as the jurisdiction the job belongs to. The jurisdiction is set before any session opens; a job that
+    is not in that jurisdiction is not found (row-level security)."""
+    with use_jurisdiction(jurisdiction_id), Session() as session:
+        job = session.scalars(select(Job).where(Job.id == job_id)).one()
         _update(session, job, status="running", started_at=now(), progress=0.0)
         try:
             body(session, job)
@@ -41,7 +45,7 @@ def _run(job_id, body):
             raise
 
 
-def run_intake(job_id):
+def run_intake(job_id, jurisdiction_id):
     """Deeper checks on one stored file: text layer, page sizes, bookmarks, sheet numbers, seals."""
     def body(session, job):
         file = session.get(SubmittedFile, job.file_id)
@@ -52,7 +56,7 @@ def run_intake(job_id):
         checks = [c for c in file.checks if c["level"] == "blocked"] + intake.file_checks(doc, file.slot, info)
         file.info, file.pages, file.checks, file.status = info, info["pages"], checks, intake.status(checks)
         session.commit()
-    _run(job_id, body)
+    _run(job_id, jurisdiction_id, body)
 
 
 def preview_key(file, number):
@@ -166,9 +170,10 @@ def _gemini(job, step):
     from pipeline.gemini import Gemini
     from pipeline.ratelimit import RateLimiter
     project_id, version_id, job_id = job.project_id, job.version_id, job.id
+    jurisdiction_id = job.jurisdiction_id
 
-    def log(record):
-        with Session() as session:
+    def log(record):   # called from the Gemini worker threads, which do not inherit the contextvar
+        with use_jurisdiction(jurisdiction_id), Session() as session:
             session.add(LlmCall(project_id=project_id, version_id=version_id, job_id=job_id, step=step, **{**record, "label": record["label"][:200]}))
             session.commit()
     return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1", on_call=log,
@@ -473,7 +478,7 @@ STEPS = [("pages", "Pages, text and OCR", step_pages),
 STEP_KEYS = [key for key, _, _ in STEPS]
 
 
-def run_extraction(job_id):
+def run_extraction(job_id, jurisdiction_id):
     """Run the asked steps in order (all when none were asked). Each step replaces only its own rows,
     so a later step can be rerun without repeating OCR."""
     def body(session, job):
@@ -485,4 +490,4 @@ def run_extraction(job_id):
             summary[key] = step(session, job, project, (n / len(chosen), (n + 1) / len(chosen)))
             job.summary = dict(summary)
             session.commit()
-    _run(job_id, body)
+    _run(job_id, jurisdiction_id, body)

@@ -3,7 +3,8 @@ and the extracted map (pages, text blocks, search). Extraction reads take `?vers
 frozen (extracted) version."""
 import re
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import aliased
@@ -12,13 +13,31 @@ from pipeline import fact_read, intake
 
 from . import config, corrections, jobs, storage
 from .context import Context
-from .db import get_session
+from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import Block, Correction, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
 from .schemas import (BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+async def jurisdiction(request: Request):
+    """The jurisdiction of this request, kept in `db.current_jurisdiction` so the database session sees only its rows
+    (row-level security). Until accounts exist (T1.2/T1.3) it comes from the `X-Jurisdiction` header (a slug), else from
+    DEV_DEFAULT_JURISDICTION (dev only). This is `async` so the value reaches the endpoint's thread."""
+    slug = request.headers.get("X-Jurisdiction") or config.DEV_DEFAULT_JURISDICTION
+    if not slug:
+        raise HTTPException(400, "No jurisdiction: send the X-Jurisdiction header")
+    found = await run_in_threadpool(jurisdiction_id_for, slug)
+    if found is None:
+        raise HTTPException(404, "Unknown jurisdiction")
+    current_jurisdiction.set(found)
+
+
+def get_session(_=Depends(jurisdiction)):
+    with Session() as session:
+        yield session
 
 
 def get_project(session, project_id):
@@ -185,9 +204,10 @@ def delete_file(file_id: str, session=Depends(get_session)):
     if session.get(Version, row.version_id).status == "frozen":
         raise HTTPException(409, "This file belongs to a frozen version and cannot be deleted.")
     if row.object_key:
-        shared = session.scalar(select(SubmittedFile.id).where(SubmittedFile.sha256 == row.sha256,
-                                                               SubmittedFile.id != row.id).limit(1))
-        if shared is None:   # the object and its previews are shared by every file with the same bytes
+        # The object and its previews are shared by every file with the same bytes, in any jurisdiction (this one
+        # question is answered across jurisdictions by a database function; row security hides other counties' files).
+        shared = session.scalar(select(func.file_hash_in_use(row.sha256, row.id)))
+        if not shared:
             storage.delete(row.object_key)
             storage.delete_prefix(f"previews/{row.sha256}/")
     session.delete(row)

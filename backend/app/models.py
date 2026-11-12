@@ -11,7 +11,7 @@ from sqlalchemy import BigInteger, Boolean, Computed, DateTime, Float, ForeignKe
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .db import Base
+from .db import Base, jurisdiction_default
 
 
 def new_id():
@@ -22,11 +22,30 @@ def now():
     return datetime.now(timezone.utc)
 
 
-class Project(Base):
+class Jurisdiction(Base):
+    """A building authority (county or city). Global: not row-level secured; the app role can read it, not write it."""
+    __tablename__ = "jurisdictions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(60), unique=True)       # used in URLs and the X-Jurisdiction header
+    state: Mapped[str | None] = mapped_column(String(2))
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict)
+    adopted_codes: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Tenant:
+    """Mixin for every table that belongs to one jurisdiction. Postgres row-level security (migration d4e1a7c93b58)
+    shows the app role only rows whose `jurisdiction_id` is the transaction's `app.jurisdiction`. The value comes from
+    the request or job (`db.current_jurisdiction`), never from a client body."""
+    jurisdiction_id: Mapped[str] = mapped_column(String(36), ForeignKey("jurisdictions.id"), index=True, default=jurisdiction_default)
+
+
+class Project(Tenant, Base):
     __tablename__ = "projects"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(300))
-    jurisdiction: Mapped[str] = mapped_column(String(200))
+    jurisdiction: Mapped[str] = mapped_column(String(200))   # authority name as shown (free text); the tenant is jurisdiction_id
     address: Mapped[str | None] = mapped_column(String(300))
     parcel: Mapped[str | None] = mapped_column(String(100))
     permit_type: Mapped[str | None] = mapped_column(String(100))
@@ -47,7 +66,7 @@ class Project(Base):
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
 
 
-class Version(Base):
+class Version(Tenant, Base):
     """A file set of a project: v1, v2... `open` while its files can change; `frozen` once extraction has started."""
     __tablename__ = "versions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -59,7 +78,7 @@ class Version(Base):
     __table_args__ = (Index("ix_versions_project_number", "project_id", "number", unique=True),)
 
 
-class SubmittedFile(Base):
+class SubmittedFile(Tenant, Base):
     __tablename__ = "files"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -78,7 +97,7 @@ class SubmittedFile(Base):
     project: Mapped[Project] = relationship(back_populates="files")
 
 
-class Job(Base):
+class Job(Tenant, Base):
     __tablename__ = "jobs"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -98,7 +117,7 @@ class Job(Base):
     project: Mapped[Project] = relationship(back_populates="jobs")
 
 
-class LlmCall(Base):
+class LlmCall(Tenant, Base):
     """One Gemini ask: answered from the cache (cache_hit) or one API request (ok, or failed with `error`).
     Cost is not stored; compute it later from the tokens and the model."""
     __tablename__ = "llm_calls"
@@ -117,7 +136,7 @@ class LlmCall(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
-class Page(Base):
+class Page(Tenant, Base):
     """One page of one submitted file, as ingested (step 1)."""
     __tablename__ = "pages"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -144,7 +163,7 @@ class Page(Base):
                       Index("ix_pages_file_number", "file_id", "number", unique=True))
 
 
-class Block(Base):
+class Block(Tenant, Base):
     """A block of text on a page: PDF text block, annotation, or OCR block. Lines keep their own boxes."""
     __tablename__ = "blocks"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -168,7 +187,7 @@ def _box():
     return mapped_column(JSONB, nullable=True)   # [x0, y0, x1, y1], display frame points
 
 
-class Document(Base):
+class Document(Tenant, Base):
     """A run of pages in one file that forms one document (step 2): drawing set, report, addendum,
     appendix, letter."""
     __tablename__ = "documents"
@@ -187,7 +206,7 @@ class Document(Base):
     flags: Mapped[list] = mapped_column(JSONB, default=list)  # things a reviewer should check
 
 
-class Sheet(Base):
+class Sheet(Tenant, Base):
     """A drawing sheet (step 3)."""
     __tablename__ = "sheets"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -207,7 +226,7 @@ class Sheet(Base):
     flags: Mapped[list] = mapped_column(JSONB, default=list)
 
 
-class Region(Base):
+class Region(Tenant, Base):
     """A marked area of a page: title block, seal, notes, sheet index; later views and schedules."""
     __tablename__ = "regions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -221,7 +240,7 @@ class Region(Base):
     step: Mapped[str] = mapped_column(String(20))        # extraction step that made it
 
 
-class Section(Base):
+class Section(Tenant, Base):
     """A numbered or titled section of a report (step 4)."""
     __tablename__ = "sections"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -240,7 +259,7 @@ class Section(Base):
     source: Mapped[str] = mapped_column(String(20))      # bookmark | heading
 
 
-class DocTable(Base):
+class DocTable(Tenant, Base):
     """A table read into rows and cells (step 4 report tables; step 5 drawing schedules)."""
     __tablename__ = "tables"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -255,7 +274,7 @@ class DocTable(Base):
     step: Mapped[str] = mapped_column(String(20))
 
 
-class Statement(Base):
+class Statement(Tenant, Base):
     """One note or recommendation as written, with its place and topics (steps 3 and 4)."""
     __tablename__ = "statements"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -276,7 +295,7 @@ class Statement(Base):
     __table_args__ = (Index("ix_statements_tsv", "tsv", postgresql_using="gin"),)
 
 
-class Link(Base):
+class Link(Tenant, Base):
     """A pointer from one place to another: a drawing reference (see 5/S-201) or a report citation."""
     __tablename__ = "links"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -294,7 +313,7 @@ class Link(Base):
     step: Mapped[str] = mapped_column(String(20))
 
 
-class Fact(Base):
+class Fact(Tenant, Base):
     """A typed design value as stated in a drawing note, drawing table or report page (step 5)."""
     __tablename__ = "facts"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -315,7 +334,7 @@ class Fact(Base):
     step: Mapped[str] = mapped_column(String(20))
 
 
-class Finding(Base):
+class Finding(Tenant, Base):
     """What an agent found in one version, in the docs/AGENTS.md §3 format. The fingerprint is stable across runs
     and versions; one (version, agent, fingerprint) is one row. People change `status`, never agents."""
     __tablename__ = "findings"
@@ -338,7 +357,7 @@ class Finding(Base):
     __table_args__ = (Index("ix_findings_version_agent_fingerprint", "version_id", "agent", "fingerprint", unique=True),)
 
 
-class Correction(Base):
+class Correction(Tenant, Base):
     """A reviewer's fix to one extracted value. The extraction row is never changed; `Context` applies the correction
     when it hands the row to an agent. `row_id` is the row it was made on (in `version_id`); `match_key` finds the same
     thing in later versions (backend/app/corrections.py). Never edited: withdraw it (`withdrawn_at`) and add a new one."""

@@ -12,6 +12,30 @@ docker compose logs -f api worker
 - Object storage: SeaweedFS, because MinIO no longer publishes Docker images. The code uses plain S3 (boto3), so any S3 store works (set `S3_*` in `backend/dev.env`).
 - The worker (RQ) runs the queues `intake` and `extraction`. Restart it after editing `pipeline/` or `backend/app/jobs.py`: `docker compose restart worker`.
 
+## Database roles and jurisdictions (T1.1)
+
+Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.md` §7). Two logins:
+
+| Role | Used by | Setting |
+|---|---|---|
+| `fyp` (owner, superuser in dev) | alembic migrations, backups, tests that set up data | `MIGRATION_DATABASE_URL` (alembic), `PGUSER`/`PGPASSWORD` in the `backup` service |
+| `fyp_app` (not owner, no BYPASSRLS) | API and worker | `DATABASE_URL` |
+
+- `backend/dev.env`: `DATABASE_URL=postgresql+psycopg://fyp_app:fyp_app@db:5432/fyp`, `MIGRATION_DATABASE_URL=...fyp:fyp@...`,
+  `APP_DB_PASSWORD=fyp_app` (the password the migration gives `fyp_app`; in production set a real one and use it in
+  `DATABASE_URL`), `DEV_DEFAULT_JURISDICTION=demo`.
+- Every request needs a jurisdiction: the header `X-Jurisdiction: <slug>`, or, in dev, `DEV_DEFAULT_JURISDICTION` when the
+  header is missing (the frontend and `validation/score_*.py` rely on it; T1.3 removes it). Existing data is in the
+  jurisdiction `demo` ("Demo County"). Unknown slug: 404. None and no default: 400.
+- Scripts and tests that open a database session call `app.db.use_dev_default()` first (or `use_jurisdiction(id)`).
+- A new jurisdiction is inserted as the owner for now (`INSERT INTO jurisdictions ...`); the root admin screen comes in T1.4.
+- **Changing `dev.env` does not reach a running container**, because `docker restart` keeps the old environment. The
+  API container is created with `docker compose run -d --no-deps --name fyp-api-8002 -p 8002:8000 api`; after an
+  environment change remove it (`docker rm -f fyp-api-8002`) and run that again. Workers: `docker compose restart worker`
+  re-reads the env file only when the containers are recreated (`docker compose up -d --force-recreate worker`).
+- Isolation check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test26_isolation.py`
+  (creates and removes two throwaway jurisdictions; no Gemini).
+
 ## Frontend (Next.js 16)
 
 ```

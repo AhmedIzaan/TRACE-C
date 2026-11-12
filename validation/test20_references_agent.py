@@ -119,7 +119,8 @@ def diff(fe, found):
 def compare(project_id, frontend_json):
     from sqlalchemy import select
     from app.context import Context
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import Version
 
     fe = json.loads(Path(frontend_json).read_text(encoding="utf-8"))

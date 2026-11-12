@@ -195,7 +195,8 @@ def stack(project_ids):
     """Inside the api container. Reads only. Runs both agents twice on the newest frozen version."""
     from sqlalchemy import select
     from app.context import Context
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import Version
     for project_id in project_ids:
         with Session() as session:

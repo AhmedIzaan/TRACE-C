@@ -51,12 +51,12 @@ Rules:
 | Engine | `pipeline/` | Extraction steps and agents; pure Python, no web code |
 
 ## 4. Data model (starting point)
-Every table has `jurisdiction_id` unless marked *global*.
+Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on all 17 tables that exist today (projects, versions, files, jobs, llm_calls, pages, blocks, documents, sheets, regions, sections, tables, statements, links, facts, findings, corrections): `String(36)` FK to `jurisdictions`, NOT NULL, indexed, row-level security (§7). A new table must add it (model mixin `Tenant` in `backend/app/models.py`) and the migration must enable and force RLS with the standard policy; `validation/test26_isolation.py` fails if a table is missed.
 
 **Tenancy and people**
 | Table | Purpose |
 |---|---|
-| `jurisdictions` *(global)* | A building authority (county or city): name, slug for the URL, settings, adopted codes |
+| `jurisdictions` *(global)* | A building authority (county or city): `id`, `name`, `slug` (unique; URLs and the `X-Jurisdiction` header), `state`, `settings` JSONB, `adopted_codes` JSONB, `created_at`. **Built (T1.1)**: the migration makes "Demo County" (slug `demo`) and puts all existing rows in it. The app role can read it, not write it (root admin comes in T1.4). `projects.jurisdiction` (free text) stays as the authority name shown on the form |
 | `users` *(global)* | Email, password hash, name, MFA later |
 | `memberships` | User × jurisdiction × role (`county_admin`, `review_lead`, `reviewer`, `outside_reviewer`) plus the disciplines or applications they are limited to |
 | `platform_roles` *(global)* | `platform_root` users |
@@ -117,7 +117,7 @@ Every table has `jurisdiction_id` unless marked *global*.
 |---|---|
 | `activity` | Append-only log: who, what, when, on which record |
 | `outbox` | Emails, server-sent events and later webhooks; written in the same transaction, sent by the worker |
-| `llm_calls` | One row per Gemini ask: project, version, job, step (agent ids later), label, model, cache hit, tokens in/out, seconds, error (key hidden). No cost column: compute it from tokens and model. Jurisdiction comes with tenancy |
+| `llm_calls` | One row per Gemini ask: project, version, job, step (agent ids later), label, model, cache hit, tokens in/out, seconds, error (key hidden). No cost column: compute it from tokens and model |
 
 ## 5. Application states
 ```
@@ -141,8 +141,33 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   - Decisions on findings with the same fingerprint carry over.
 
 ## 7. Tenancy and access
-- **Isolation:** every query filters by jurisdiction. Postgres row-level security uses the request's jurisdiction
-  (`SET app.jurisdiction`) as a second guard.
+- **Isolation (built, T1.1):** Postgres row-level security is the guard. Every table with `jurisdiction_id` has
+  `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy
+  `USING (jurisdiction_id = current_setting('app.jurisdiction', true)) WITH CHECK (same)`: with no variable set a query
+  returns no rows, and a row for another jurisdiction cannot be inserted or moved.
+  - **Roles.** The owner `fyp` runs migrations and backups (`MIGRATION_DATABASE_URL`; in dev it is a superuser, so it
+    bypasses RLS: with a non-superuser owner it needs `BYPASSRLS` for `pg_dump`). The API and worker connect as the
+    login role `fyp_app` (`DATABASE_URL`): not owner, not superuser, no `BYPASSRLS`; SELECT/INSERT/UPDATE/DELETE on the
+    tables (default privileges cover future ones), SELECT only on `jurisdictions`. The migration creates the role;
+    its password comes from `APP_DB_PASSWORD` (`fyp_app` in dev).
+  - **Setting the variable.** `backend/app/db.py`: a contextvar `current_jurisdiction` (the jurisdiction id). A SQLAlchemy
+    `after_begin` event runs `set_config('app.jurisdiction', id, true)` (transaction-local, so a pooled connection never
+    keeps it, and it is set again in each new transaction). New rows get `jurisdiction_id` from the contextvar as a column
+    default (`jurisdiction_default`), for ORM and core inserts alike; it is never read from a request body. No context
+    set: writing raises, reading returns nothing.
+  - **API.** The dependency `jurisdiction` (`main.py`, `async` so the value reaches the endpoint) takes the slug from the
+    `X-Jurisdiction` header, else `DEV_DEFAULT_JURISDICTION` (dev.env: `demo`), resolves it to an id and sets the contextvar.
+    Unknown slug: 404; neither: 400. A project or any other row of another jurisdiction is simply not found (404).
+    This stand-in is replaced by the session user's membership in T1.2/T1.3 (the default and the header are then removed).
+  - **Worker.** A job row carries `jurisdiction_id`; the id is also passed to the RQ function
+    (`run_intake(job_id, jurisdiction_id)`, `run_extraction(...)`) because the worker cannot read the job row before the
+    jurisdiction is set. `_run` sets the contextvar before opening a session; Gemini call logging, which runs in
+    threads, sets it again.
+  - **Shared stored files.** Objects are keyed by content hash across all jurisdictions, so "is another file using this
+    hash?" (deleting a file) must see every jurisdiction: the function `file_hash_in_use(hash, except_id)` runs
+    `SECURITY DEFINER` and returns only true or false. Same-content files of two counties therefore share one object; whether to
+    separate them per county is open (T1.x / production storage layout).
+  - Checks: `validation/test26_isolation.py` (catalog, database, API).
 - **Authorization:** one function, `can(user, action, resource)`, backed by a role × action table. Endpoints call it;
   nothing checks roles inline.
 - **Outside reviewers:** limited to the applications and disciplines they are given.
