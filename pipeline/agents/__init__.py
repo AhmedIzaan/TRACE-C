@@ -3,3 +3,6 @@ each adds itself here. The `agents` step of the extraction job runs every agent 
 from .base import Agent, Finding, fingerprint  # noqa: F401
 
 REGISTRY = {}
+from .seals import SealsAgent  # noqa: E402
+
+REGISTRY[SealsAgent.id] = SealsAgent
