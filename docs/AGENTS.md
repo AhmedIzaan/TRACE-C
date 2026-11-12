@@ -44,7 +44,7 @@ reviewer corrections applied:
 
 In phase 2, custom AI agent blocks get a subset of these methods as tools.
 
-**The registry:** agents register in `pipeline/agents/__init__.py` (`REGISTRY = {id: Agent class}`, empty until T0.6).
+**The registry:** agents register in `pipeline/agents/__init__.py` (`REGISTRY = {id: Agent class}`; `references` is the first).
 Templates refer to agents by `id@version`. `Context` is `backend/app/context.py`; `Agent`, `Finding` and `fingerprint`
 are in `pipeline/agents/base.py`. An agent returns `Finding(kind, severity, sentence, evidence, keys, discipline=None,
 code_ref=None, group_key=None, info={})`; `keys` feed the fingerprint and `discipline` defaults to the agent's.

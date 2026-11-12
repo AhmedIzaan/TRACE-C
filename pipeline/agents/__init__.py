@@ -1,5 +1,6 @@
-"""The agent registry: `{agent id: Agent class}`. Empty until the first agents are written (T0.6 onward);
-each adds itself here. The `agents` step of the extraction job runs every agent in it."""
+"""The agent registry: `{agent id: Agent class}`. Each agent adds itself here (T0.6 onward). The `agents` step of the extraction job runs every agent in it."""
 from .base import Agent, Finding, fingerprint  # noqa: F401
 
-REGISTRY = {}
+from .references import ReferencesAgent  # noqa: E402
+
+REGISTRY = {ReferencesAgent.id: ReferencesAgent}
