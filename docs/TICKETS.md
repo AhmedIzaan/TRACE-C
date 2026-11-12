@@ -602,7 +602,7 @@ Done when: county isolation tests pass for every endpoint.
      token, rate limit, cross-origin POST refused, session expiry, hash is argon2id, no token stored in plain.
 
 ### T1.3 Memberships, roles and the authorization function
-- Status: todo
+- Status: decided
 - Goal: memberships (user × jurisdiction × role, limits for outside reviewers); `can(user, action, resource)`;
   isolation tests.
 - Starting decisions: P5, C3, C4, A11.
@@ -611,6 +611,29 @@ Done when: county isolation tests pass for every endpoint.
   - How are outside reviewers limited (per application, per discipline)?
 - Done when: every endpoint calls `can`; isolation and role tests pass.
 - Depends on: T1.1, T1.2
+- Decision (2026-11-12, from the founders' picks): fixed roles with fixed permissions (C4); staff roles reviewer,
+  review lead, county admin (C3; intake is a workflow step, not a role); outside reviewers are invited accounts limited
+  to given applications and disciplines (A11); platform root per P6 (T1.4).
+- Plan (lead, 2026-11-12):
+  1. **Table `memberships`** (RLS by jurisdiction): user_id, jurisdiction_id, role (`county_admin`, `review_lead`,
+     `reviewer`, `outside_reviewer`), limits JSONB (`{applications: [...], disciplines: [...]}`, outside reviewers
+     only), created_at, ended_at. `projects.owner_user_id` (nullable) for applicants (the portal comes in step 3).
+  2. **`can(user, action, resource)`** in `backend/app/authz.py`: one table `PERMISSIONS = {role: {action, …}}` plus
+     the outside-reviewer limit check and the applicant-owns-it rule. Actions named `<thing>.<verb>` (e.g.
+     `project.read`, `project.update`, `file.upload`, `extract.run`, `version.create`, `finding.read`,
+     `correction.create`, `member.manage`). No role checks anywhere else.
+  3. **Request flow:** `current_user` from the session cookie (T1.2); jurisdiction from the `X-Jurisdiction` slug,
+     accepted only if the user has an active membership there (else 404); the contextvar is set from it. Every
+     endpoint calls `can` (a dependency per route). `DEV_DEFAULT_JURISDICTION` is removed. A test lists all routes
+     from the app and fails if one doesn't call `can` (except `/health`, `/auth/*`).
+  4. **Keep dev working:** `scripts/seed_dev.py` creates a demo county admin (email and password from dev.env) with a
+     membership in `demo`; the score scripts log in with it. The frontend gets a minimal login page and sends cookies
+     (`credentials: "include"`) plus `X-Jurisdiction: demo` until the county route groups arrive in step 3; CORS allows
+     credentials for the listed origins.
+  5. **Checks** (`validation/test29_authz.py`): role × action matrix (each role allowed exactly its actions); outside
+     reviewer sees only its applications/disciplines; a user of county A gets 404 on B with a valid session; no
+     session → 401 on every route but health/auth; the every-route test; scores 45/45 and 76/76 through login; the
+     frontend loads Oaks after logging in.
 
 ### T1.4 Platform root and support grants
 - Status: todo
