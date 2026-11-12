@@ -20,6 +20,7 @@ class Gemini:
     def __init__(self, model=MODEL, offline=False):
         """offline=True answers only from the cache and returns None for anything not cached."""
         self.model, self.offline, self.client, self.key = model, offline, None, ""
+        self.misses = 0   # asks the cache could not answer: unanswered when offline, API calls when online
         CACHE.mkdir(parents=True, exist_ok=True)
 
     _lock = threading.Lock()
@@ -63,6 +64,8 @@ class Gemini:
         path = CACHE / f"{digest}.json"
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8"))["answer"]
+        with self._lock:
+            self.misses += 1
         if self.offline:
             return None
         self._connect()

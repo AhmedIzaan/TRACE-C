@@ -225,7 +225,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   Checked: duplicate upload made one object; previews and Oaks scores unchanged (refs 45/45, facts 76/76).
 
 ### T0.4 Versions and append-only extraction
-- Status: decided
+- Status: done
 - Goal: extraction output belongs to a version; old versions are never changed; unchanged files reuse their
   extraction.
 - Starting decisions: P4; ARCHITECTURE §4, §6; ARCHITECTURE_REVIEW §2.1.
@@ -263,6 +263,15 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
      `gemini_cache_misses` must be 0 (if not: stop, report the count, run nothing online). v2 scores = refs 45/45,
      facts 76/76; v1 row counts unchanged; a second extraction of v2 takes much less time (OCR and previews cached);
      v2 shares v1's file objects and previews. Then drop one file from a v3 and confirm v1/v2 untouched.
+- Outcome (2026-11-12): built as planned. `versions` table (open | frozen); `version_id` on files, jobs and all 10
+  extraction tables (migration `f1c92a7b3d54`, one v1 per project). Steps replace only their version's rows; extraction
+  freezes the version. Previews keyed by content (`a7d2e5c8b901`); Tesseract output cached in `cache/ocr/`;
+  `GEMINI_OFFLINE=1` answers from cache only and counts misses. API: `GET/POST /projects/{id}/versions`, reads take
+  `?version=n` (default newest frozen); files can't change on a frozen version (409).
+  Checked on Oaks: v2 from the same files extracted offline with **0 cache misses** and identical scores (refs 45/45,
+  facts 76/76) and row counts; v1 unchanged (checksums); second run 130 s vs 321 s (OCR and previews cached); v2/v3
+  shared v1's objects. Test versions v2/v3 were removed afterwards. `validation/test18_versions_cache.py` passes.
+  Left: the frontend has no version picker yet (T7.3); after extraction, new uploads need `POST /versions` first.
 
 ### T0.5 Agent interface, context, findings table, fingerprints
 - Status: decided

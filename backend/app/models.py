@@ -1,5 +1,6 @@
-"""Platform tables: projects (the application form), submitted files (one per slot upload), jobs,
-and the extraction map, starting with pages and text blocks (step 1).
+"""Platform tables: projects (the application form), versions (a file set), submitted files (one per slot upload
+in a version), jobs, and the extraction map, starting with pages and text blocks (step 1). Every file, job and
+extraction row belongs to a version; extraction rows of other versions are never touched.
 
 Boxes are in the display frame (the page as a person sees it, rotation applied), in PDF points.
 """
@@ -46,10 +47,23 @@ class Project(Base):
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
 
 
+class Version(Base):
+    """A file set of a project: v1, v2... `open` while its files can change; `frozen` once extraction has started."""
+    __tablename__ = "versions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="open")   # open | frozen
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    frozen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (Index("ix_versions_project_number", "project_id", "number", unique=True),)
+
+
 class SubmittedFile(Base):
     __tablename__ = "files"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     slot: Mapped[str] = mapped_column(String(40))
     note: Mapped[str | None] = mapped_column(String(300))
     name: Mapped[str] = mapped_column(String(300))
@@ -68,6 +82,7 @@ class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str | None] = mapped_column(String(36))
     kind: Mapped[str] = mapped_column(String(20))            # intake | extraction
     status: Mapped[str] = mapped_column(String(20), default="queued")   # queued | running | done | failed
@@ -88,6 +103,7 @@ class Page(Base):
     __tablename__ = "pages"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     number: Mapped[int] = mapped_column(Integer)                 # 1-based within the file
@@ -114,6 +130,7 @@ class Block(Base):
     __tablename__ = "blocks"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     number: Mapped[int] = mapped_column(Integer)                 # order on the page
     source: Mapped[str] = mapped_column(String(12))              # pdf | annotation | ocr
@@ -138,6 +155,7 @@ class Document(Base):
     __tablename__ = "documents"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(30))          # kinds in pipeline/data/doctypes.yaml
     first_page: Mapped[int] = mapped_column(Integer)
@@ -155,6 +173,7 @@ class Sheet(Base):
     __tablename__ = "sheets"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), unique=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     number: Mapped[str | None] = mapped_column(String(40), index=True)
@@ -174,6 +193,7 @@ class Region(Base):
     __tablename__ = "regions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
     box: Mapped[list | None] = _box()
@@ -187,6 +207,7 @@ class Section(Base):
     __tablename__ = "sections"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
     parent_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"))
     order: Mapped[int] = mapped_column(Integer)
@@ -205,6 +226,7 @@ class DocTable(Base):
     __tablename__ = "tables"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     section_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"))
     box: Mapped[list | None] = _box()
@@ -219,6 +241,7 @@ class Statement(Base):
     __tablename__ = "statements"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     section_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"))
@@ -239,6 +262,7 @@ class Link(Base):
     __tablename__ = "links"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(20))        # reference | cites
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     box: Mapped[list | None] = _box()
@@ -256,6 +280,7 @@ class Fact(Base):
     __tablename__ = "facts"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     topic: Mapped[str] = mapped_column(String(40), index=True)    # pipeline/data/fact_topics.yaml

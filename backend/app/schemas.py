@@ -40,6 +40,15 @@ class FileOut(BaseModel):
     uploaded_at: datetime
 
 
+class VersionOut(BaseModel):
+    id: str
+    number: int
+    status: Literal["open", "frozen"]
+    created_at: datetime
+    frozen_at: datetime | None
+    files: int
+
+
 class JobOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

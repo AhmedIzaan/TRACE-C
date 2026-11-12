@@ -1,19 +1,20 @@
-"""API: projects (application form), slot uploads with intake checks, intake report, jobs, and the
-extracted map (pages, text blocks, search)."""
+"""API: projects (application form), versions (file sets), slot uploads with intake checks, intake report, jobs,
+and the extracted map (pages, text blocks, search). Extraction reads take `?version=n`; the default is the newest
+frozen (extracted) version."""
 import re
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Block, Document, Fact, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile
+from .models import Block, Document, Fact, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
 from .schemas import (BlockOut, DocumentOut, FactOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
-                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut)
+                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
@@ -26,23 +27,55 @@ def get_project(session, project_id):
     return project
 
 
-def report(project):
+def newest_version(session, project_id):
+    """The version being worked on: the newest one."""
+    return session.scalars(select(Version).where(Version.project_id == project_id).order_by(Version.number.desc())).first()
+
+
+def read_version(session, project_id, number=None):
+    """The version a read endpoint shows: `number`, else the newest frozen one, else the newest."""
+    get_project(session, project_id)
+    query = select(Version).where(Version.project_id == project_id)
+    if number is not None:
+        found = session.scalars(query.where(Version.number == number)).first()
+        if found is None:
+            raise HTTPException(404, f"Version {number} not found")
+        return found
+    return (session.scalars(query.where(Version.status == "frozen").order_by(Version.number.desc())).first()
+            or newest_version(session, project_id))
+
+
+def version_files(session, version):
+    return session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version.id)
+                           .order_by(SubmittedFile.uploaded_at)).all()
+
+
+def open_version(session, project_id):
+    """The newest version, which must still be open for files to change."""
+    version = newest_version(session, project_id)
+    if version.status == "frozen":
+        raise HTTPException(409, f"Version {version.number} is frozen. Create a new version first (POST /projects/{project_id}/versions).")
+    return version
+
+
+def report(project, files):
     form = {"new_foundations": project.new_foundations, "structural_work": project.structural_work,
             "submission_type": project.submission_type}
-    files = [{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in project.files]
-    checks = intake.project_checks(form, files)
-    levels = {f.status for f in project.files} | {c["level"] for c in checks}
+    checks = intake.project_checks(form, [{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files])
+    levels = {f.status for f in files} | {c["level"] for c in checks}
     status = ("checking" if "checking" in levels else "blocked" if "blocked" in levels
               else "warnings" if levels & {"warning", "warnings"} else "ok")
     can = status == "ok" or (status == "warnings" and project.warnings_accepted)
     return IntakeReport(status=status, can_extract=can, project_checks=checks,
-                        files=[FileOut.model_validate(f) for f in project.files])
+                        files=[FileOut.model_validate(f) for f in files])
 
 
-def detail(project):
+def detail(session, project):
+    """The project with the files of its newest version (the set being worked on)."""
+    files = version_files(session, newest_version(session, project.id))
     return ProjectDetail(**ProjectOut.model_validate(project).model_dump(),
-                         files=[FileOut.model_validate(f) for f in project.files],
-                         jobs=[JobOut.model_validate(j) for j in project.jobs], intake=report(project))
+                         files=[FileOut.model_validate(f) for f in files],
+                         jobs=[JobOut.model_validate(j) for j in project.jobs], intake=report(project, files))
 
 
 @app.get("/health")
@@ -59,9 +92,11 @@ def slots():
 def create_project(body: ProjectIn, session=Depends(get_session)):
     project = Project(**body.model_dump())
     session.add(project)
+    session.flush()
+    session.add(Version(project_id=project.id, number=1))
     session.commit()
     session.refresh(project)
-    return detail(project)
+    return detail(session, project)
 
 
 @app.get("/projects", response_model=list[ProjectOut])
@@ -71,7 +106,7 @@ def list_projects(session=Depends(get_session)):
 
 @app.get("/projects/{project_id}", response_model=ProjectDetail)
 def read_project(project_id: str, session=Depends(get_session)):
-    return detail(get_project(session, project_id))
+    return detail(session, get_project(session, project_id))
 
 
 @app.patch("/projects/{project_id}", response_model=ProjectDetail)
@@ -83,17 +118,47 @@ def update_project(project_id: str, body: dict, session=Depends(get_session)):
             raise HTTPException(422, f"Unknown field: {key}")
         setattr(project, key, value)
     session.commit()
-    return detail(project)
+    return detail(session, project)
+
+
+@app.get("/projects/{project_id}/versions", response_model=list[VersionOut])
+def list_versions(project_id: str, session=Depends(get_session)):
+    get_project(session, project_id)
+    rows = session.execute(select(Version, func.count(SubmittedFile.id)).outerjoin(SubmittedFile, SubmittedFile.version_id == Version.id)
+                           .where(Version.project_id == project_id).group_by(Version.id).order_by(Version.number)).all()
+    return [VersionOut(id=v.id, number=v.number, status=v.status, created_at=v.created_at, frozen_at=v.frozen_at, files=n)
+            for v, n in rows]
+
+
+@app.post("/projects/{project_id}/versions", response_model=VersionOut, status_code=201)
+def create_version(project_id: str, session=Depends(get_session)):
+    """Version n+1, open, with copies of the files of version n (same stored objects: unchanged files cost nothing)."""
+    get_project(session, project_id)
+    last = newest_version(session, project_id)
+    if last.status == "open":
+        raise HTTPException(409, f"Version {last.number} is still open; change its files or extract it first.")
+    version = Version(project_id=project_id, number=last.number + 1)
+    session.add(version)
+    session.flush()
+    files = version_files(session, last)
+    for f in files:
+        session.add(SubmittedFile(project_id=project_id, version_id=version.id, slot=f.slot, note=f.note, name=f.name,
+                                  object_key=f.object_key, sha256=f.sha256, size=f.size, pages=f.pages, status=f.status,
+                                  checks=f.checks, info=f.info, uploaded_at=f.uploaded_at))
+    session.commit()
+    return VersionOut(id=version.id, number=version.number, status=version.status, created_at=version.created_at,
+                      frozen_at=None, files=len(files))
 
 
 @app.post("/projects/{project_id}/files", response_model=FileOut, status_code=201)
 async def upload(project_id: str, slot: Slot = Form(...), note: str | None = Form(None),
                  file: UploadFile = File(...), session=Depends(get_session)):
     project = get_project(session, project_id)
+    version = open_version(session, project_id)
     data = await file.read()
     doc, digest, checks = intake.open_upload(data, file.filename or "upload", config.MAX_UPLOAD_MB)
     blocked = intake.status(checks) == "blocked"
-    row = SubmittedFile(project_id=project.id, slot=slot, note=note, name=file.filename or "upload", sha256=digest,
+    row = SubmittedFile(project_id=project.id, version_id=version.id, slot=slot, note=note, name=file.filename or "upload", sha256=digest,
                         size=len(data), checks=checks, status="blocked" if blocked else "checking",
                         pages=None if doc is None else len(doc))
     session.add(row)
@@ -102,7 +167,7 @@ async def upload(project_id: str, slot: Slot = Form(...), note: str | None = For
         row.object_key = storage.file_key(digest)
         if not storage.exists(row.object_key):
             storage.put(row.object_key, data)
-        job = Job(project_id=project.id, file_id=row.id, kind="intake")
+        job = Job(project_id=project.id, version_id=version.id, file_id=row.id, kind="intake")
         session.add(job)
     project.warnings_accepted = False
     session.commit()
@@ -116,34 +181,41 @@ def delete_file(file_id: str, session=Depends(get_session)):
     row = session.get(SubmittedFile, file_id)
     if row is None:
         raise HTTPException(404, "File not found")
+    if session.get(Version, row.version_id).status == "frozen":
+        raise HTTPException(409, "This file belongs to a frozen version and cannot be deleted.")
     if row.object_key:
-        shared = session.scalar(select(SubmittedFile.id).where(SubmittedFile.object_key == row.object_key,
+        shared = session.scalar(select(SubmittedFile.id).where(SubmittedFile.sha256 == row.sha256,
                                                                SubmittedFile.id != row.id).limit(1))
-        if shared is None:   # the object is shared by every file with the same bytes
+        if shared is None:   # the object and its previews are shared by every file with the same bytes
             storage.delete(row.object_key)
-        storage.delete_prefix(jobs.preview_prefix(row))
+            storage.delete_prefix(f"previews/{row.sha256}/")
     session.delete(row)
     session.commit()
 
 
 @app.get("/projects/{project_id}/intake", response_model=IntakeReport)
 def intake_report(project_id: str, session=Depends(get_session)):
-    return report(get_project(session, project_id))
+    project = get_project(session, project_id)
+    return report(project, version_files(session, newest_version(session, project_id)))
 
 
 @app.post("/projects/{project_id}/extract", response_model=JobOut, status_code=202)
 def extract(project_id: str, steps: list[str] = Query(default=[]), session=Depends(get_session)):
-    """Queue extraction. `steps` (repeatable) reruns only those steps; their inputs must exist."""
+    """Queue extraction of the newest version, which freezes it. `steps` (repeatable) reruns only those steps;
+    their inputs must exist."""
     project = get_project(session, project_id)
-    result = report(project)
+    version = newest_version(session, project_id)
+    result = report(project, version_files(session, version))
     if not result.can_extract:
         raise HTTPException(409, f"Intake is '{result.status}'. Fix blocked items or accept warnings first.")
     unknown = [s for s in steps if s not in jobs.STEP_KEYS]
     if unknown:
         raise HTTPException(422, f"Unknown steps {unknown}; known: {jobs.STEP_KEYS}")
-    if steps and "pages" not in steps and not session.scalar(select(Page.id).where(Page.project_id == project.id).limit(1)):
+    if steps and "pages" not in steps and not session.scalar(select(Page.id).where(Page.version_id == version.id).limit(1)):
         raise HTTPException(409, "Run the pages step first.")
-    job = Job(project_id=project.id, kind="extraction", steps=steps)
+    job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=steps)
+    if version.status == "open":
+        version.status, version.frozen_at = "frozen", now()
     session.add(job)
     session.commit()
     jobs.enqueue(job)
@@ -151,19 +223,18 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), session=Depen
 
 
 @app.get("/projects/{project_id}/pages", response_model=list[PageOut])
-def list_pages(project_id: str, file_id: str | None = None, session=Depends(get_session)):
-    query = select(Page).join(SubmittedFile).where(Page.project_id == project_id)
+def list_pages(project_id: str, file_id: str | None = None, version: int | None = None, session=Depends(get_session)):
+    query = select(Page).join(SubmittedFile).where(Page.version_id == read_version(session, project_id, version).id)
     if file_id:
         query = query.where(Page.file_id == file_id)
     return session.scalars(query.order_by(SubmittedFile.uploaded_at, Page.number)).all()
 
 
 @app.get("/projects/{project_id}/documents", response_model=list[DocumentOut])
-def list_documents(project_id: str, session=Depends(get_session)):
+def list_documents(project_id: str, version: int | None = None, session=Depends(get_session)):
     """Documents found in each file (step 2), with their parts."""
-    get_project(session, project_id)
     rows = session.execute(select(Document, SubmittedFile.name).join(SubmittedFile)
-                           .where(Document.project_id == project_id)
+                           .where(Document.version_id == read_version(session, project_id, version).id)
                            .order_by(SubmittedFile.uploaded_at, Document.first_page)).all()
     return [DocumentOut(id=d.id, file_id=d.file_id, file_name=name, kind=d.kind, first_page=d.first_page,
                         last_page=d.last_page, title=d.title, firm=d.firm, date=d.date, number=d.number,
@@ -172,14 +243,14 @@ def list_documents(project_id: str, session=Depends(get_session)):
 
 
 @app.get("/projects/{project_id}/sheets", response_model=list[SheetOut])
-def list_sheets(project_id: str, session=Depends(get_session)):
+def list_sheets(project_id: str, version: int | None = None, session=Depends(get_session)):
     """Drawing sheets (step 3) in page order, with what each source said and flags."""
-    get_project(session, project_id)
+    v = read_version(session, project_id, version).id
     seals = {}
-    for r in session.scalars(select(Region).where(Region.project_id == project_id, Region.kind == "seal")):
+    for r in session.scalars(select(Region).where(Region.version_id == v, Region.kind == "seal")):
         seals.setdefault(r.page_id, r.box)
     rows = session.execute(select(Sheet, Page.number, SubmittedFile.name).join(Page, Sheet.page_id == Page.id)
-                           .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Sheet.project_id == project_id)
+                           .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Sheet.version_id == v)
                            .order_by(SubmittedFile.uploaded_at, Page.number)).all()
     return [SheetOut(id=s.id, page_id=s.page_id, file_name=name, page=n, number=s.number, title=s.title,
                      number_box=s.number_box, title_box=s.title_box, seal=True if s.page_id in seals else None,
@@ -188,17 +259,17 @@ def list_sheets(project_id: str, session=Depends(get_session)):
 
 
 @app.get("/projects/{project_id}/links", response_model=list[LinkOut])
-def list_links(project_id: str, kind: str | None = None, session=Depends(get_session)):
+def list_links(project_id: str, kind: str | None = None, version: int | None = None, session=Depends(get_session)):
     """Cross-references between sheets and citations of reports (step 3)."""
-    get_project(session, project_id)
+    v = read_version(session, project_id, version).id
     to_page = aliased(Page)
     query = (select(Link, Page.number, SubmittedFile.name, to_page.number, Document.file_id)
              .join(Page, Link.page_id == Page.id).join(SubmittedFile, Page.file_id == SubmittedFile.id)
              .outerjoin(to_page, Link.to_page_id == to_page.id).outerjoin(Document, Link.to_document_id == Document.id)
-             .where(Link.project_id == project_id))
+             .where(Link.version_id == v))
     if kind:
         query = query.where(Link.kind == kind)
-    names = {f.id: f.name for f in session.scalars(select(SubmittedFile).where(SubmittedFile.project_id == project_id))}
+    names = {f.id: f.name for f in session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == v))}
     out = []
     for link, n, name, to_n, to_file in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number)).all():
         t = link.target or {}
@@ -210,11 +281,11 @@ def list_links(project_id: str, kind: str | None = None, session=Depends(get_ses
 
 
 @app.get("/projects/{project_id}/statements", response_model=list[StatementOut])
-def list_statements(project_id: str, kind: str | None = None, session=Depends(get_session)):
+def list_statements(project_id: str, kind: str | None = None, version: int | None = None, session=Depends(get_session)):
     """Notes on drawings (step 3) and, later, report recommendations (step 4)."""
-    get_project(session, project_id)
+    v = read_version(session, project_id, version).id
     query = (select(Statement, Page.number, SubmittedFile.name).join(Page, Statement.page_id == Page.id)
-             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Statement.project_id == project_id))
+             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Statement.version_id == v))
     if kind:
         query = query.where(Statement.kind == kind)
     return [StatementOut(id=s.id, kind=s.kind, file_name=name, page=n, page_id=s.page_id, heading=s.heading,
@@ -223,12 +294,13 @@ def list_statements(project_id: str, kind: str | None = None, session=Depends(ge
 
 
 @app.get("/projects/{project_id}/regions", response_model=list[RegionOut])
-def list_regions(project_id: str, kind: str | None = None, page_id: str | None = None, session=Depends(get_session)):
+def list_regions(project_id: str, kind: str | None = None, page_id: str | None = None, version: int | None = None,
+                 session=Depends(get_session)):
     """Regions of drawing sheets (step 3): views with id, title, scale and description; notes blocks,
     tables, legends, images, title blocks, seals."""
-    get_project(session, project_id)
+    v = read_version(session, project_id, version).id
     query = (select(Region, Page.number, SubmittedFile.name).join(Page, Region.page_id == Page.id)
-             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Region.project_id == project_id))
+             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Region.version_id == v))
     if kind:
         query = query.where(Region.kind == kind)
     if page_id:
@@ -238,9 +310,9 @@ def list_regions(project_id: str, kind: str | None = None, page_id: str | None =
             for r, n, name in session.execute(query.order_by(SubmittedFile.uploaded_at, Page.number, Region.id)).all()]
 
 
-def _facts(session, project_id, topic=None):
+def _facts(session, version_id, topic=None):
     query = (select(Fact, Page.number, SubmittedFile.name).join(Page, Fact.page_id == Page.id)
-             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Fact.project_id == project_id))
+             .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Fact.version_id == version_id))
     if topic:
         query = query.where(Fact.topic == topic)
     return [FactOut(id=f.id, file_name=name, document_id=f.document_id, page=n, page_id=f.page_id, topic=f.topic,
@@ -250,20 +322,19 @@ def _facts(session, project_id, topic=None):
 
 
 @app.get("/projects/{project_id}/facts", response_model=list[FactOut])
-def list_facts(project_id: str, topic: str | None = None, session=Depends(get_session)):
+def list_facts(project_id: str, topic: str | None = None, version: int | None = None, session=Depends(get_session)):
     """Design values (step 5), each with the quote that states it. ok = passed every check."""
-    get_project(session, project_id)
-    return _facts(session, project_id, topic)
+    return _facts(session, read_version(session, project_id, version).id, topic)
 
 
 @app.get("/projects/{project_id}/facts/compare")
-def compare_facts(project_id: str, session=Depends(get_session)):
+def compare_facts(project_id: str, version: int | None = None, session=Depends(get_session)):
     """Drawing values next to each report's values, per topic (rules only): match, matches_latest,
     matches_older, differs, drawing_only, report_only."""
-    get_project(session, project_id)
+    v = read_version(session, project_id, version).id
     docs = {d.id: {"kind": d.kind, "date": d.date, "title": d.title}
-            for d in session.scalars(select(Document).where(Document.project_id == project_id))}
-    facts = [{**f.model_dump(), "doc": f.document_id} for f in _facts(session, project_id) if f.document_id in docs]
+            for d in session.scalars(select(Document).where(Document.version_id == v))}
+    facts = [{**f.model_dump(), "doc": f.document_id} for f in _facts(session, v) if f.document_id in docs]
     return fact_read.compare(facts, docs)
 
 
@@ -318,7 +389,7 @@ SELECT b.id, b.page_id, b.source, b.lines, b.x0, b.y0, b.x1, b.y1, p.number, p.w
        ts_rank_cd(b.tsv, q) AS rank
 FROM blocks b JOIN pages p ON p.id = b.page_id JOIN files f ON f.id = p.file_id,
      websearch_to_tsquery('english', :q) q
-WHERE b.project_id = :project AND b.tsv @@ q AND (CAST(:slot AS text) IS NULL OR f.slot = :slot)
+WHERE b.version_id = :version AND b.tsv @@ q AND (CAST(:slot AS text) IS NULL OR f.slot = :slot)
 ORDER BY rank DESC LIMIT :limit""")
 
 # Pages where the words match only across blocks (a phrase broken over two text blocks).
@@ -327,16 +398,16 @@ SELECT p.id, p.number, p.width, p.height, f.name, f.slot,
        ts_headline('english', p.text, q, 'StartSel=[[, StopSel=]], MaxFragments=2, MaxWords=30, MinWords=10') AS snippet,
        ts_rank_cd(p.tsv, q) AS rank
 FROM pages p JOIN files f ON f.id = p.file_id, websearch_to_tsquery('english', :q) q
-WHERE p.project_id = :project AND p.tsv @@ q AND (CAST(:slot AS text) IS NULL OR f.slot = :slot)
+WHERE p.version_id = :version AND p.tsv @@ q AND (CAST(:slot AS text) IS NULL OR f.slot = :slot)
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.page_id = p.id AND b.tsv @@ q)
 ORDER BY rank DESC LIMIT :limit""")
 
 
 @app.get("/projects/{project_id}/search", response_model=list[SearchHit])
-def search(project_id: str, q: str, slot: Slot | None = None, limit: int = 30, session=Depends(get_session)):
-    """Full-text search over every page of the project (PDF text, annotations and OCR)."""
-    get_project(session, project_id)
-    params = {"project": project_id, "q": q, "slot": slot, "limit": min(limit, 200)}
+def search(project_id: str, q: str, slot: Slot | None = None, limit: int = 30, version: int | None = None,
+           session=Depends(get_session)):
+    """Full-text search over every page of the version (PDF text, annotations and OCR)."""
+    params = {"version": read_version(session, project_id, version).id, "q": q, "slot": slot, "limit": min(limit, 200)}
     stems = _stems(session, q)
     hits = [SearchHit(page_id=r.page_id, block_id=r.id, file_name=r.name, slot=r.slot, page=r.number, width=r.width,
                       height=r.height, source=r.source, snippet=r.snippet, rank=r.rank,

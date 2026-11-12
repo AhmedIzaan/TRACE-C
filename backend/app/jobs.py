@@ -53,29 +53,33 @@ def run_intake(job_id):
     _run(job_id, body)
 
 
-def preview_prefix(file):
-    return f"projects/{file.project_id}/previews/{file.id}/"
+def preview_key(file, number):
+    """Previews are stored by file content, so versions that share a file share its previews."""
+    return f"previews/{file.sha256}/{number}.jpg"
 
 
 def step_pages(session, job, project, share):
-    """Step 1: pages, text blocks, OCR, previews. Replaces any earlier pages of the project."""
-    files = stored_files(project)
+    """Step 1: pages, text blocks, OCR, previews. Replaces any earlier pages of the version."""
+    files = stored_files(session, job.version_id)
     total = sum(f.pages or 0 for f in files) or 1
-    session.execute(delete(Page).where(Page.project_id == project.id))
+    session.execute(delete(Page).where(Page.version_id == job.version_id))
     session.commit()
     done, start = 0, time.time()
     summary = {"files": len(files), "pages": 0, "ocr_full": 0, "ocr_words": 0,
                "ocr_dropped_lines": 0, "unread_areas": 0, "pages_with_unread": 0, "blocks": 0, "pages_with_notes": 0, "ocr_available": ingest.ocr_available()}
     for file in files:
-        storage.delete_prefix(preview_prefix(file))
         doc = pymupdf.open(stream=storage.get(file.object_key), filetype="pdf")
         # Bookmarks (level, title, 1-based page) are kept for steps 2-4.
         file.info = {**(file.info or {}), "outline": [[lvl, " ".join(title.split()), pg] for lvl, title, pg in doc.get_toc()]}
         for result in ingest.read_document(doc):
-            jpg, width, height = ingest.preview(doc[result["number"] - 1])
-            key = f"{preview_prefix(file)}{result['number']}.jpg"
-            storage.put(key, jpg, "image/jpeg")
-            page = Page(project_id=project.id, file_id=file.id, number=result["number"], width=result["width"],
+            key = preview_key(file, result["number"])
+            if storage.exists(key):   # same file content as before: reuse its preview
+                shown = pymupdf.Pixmap(storage.get(key))
+                width, height = shown.width, shown.height
+            else:
+                jpg, width, height = ingest.preview(doc[result["number"] - 1])
+                storage.put(key, jpg, "image/jpeg")
+            page = Page(project_id=project.id, version_id=job.version_id, file_id=file.id, number=result["number"], width=result["width"],
                         height=result["height"], rotation=result["rotation"], pdf_words=result["pdf_words"],
                         ocr=result["ocr"], ocr_words=result["ocr_words"], image_cover=result["image_cover"],
                         preview_key=key, preview_width=width, preview_height=height, text=result["text"],
@@ -84,7 +88,7 @@ def step_pages(session, job, project, share):
             session.flush()
             if result["blocks"]:
                 session.execute(insert(Block), [
-                    {"project_id": project.id, "page_id": page.id, "number": b["number"], "source": b["source"],
+                    {"project_id": project.id, "version_id": job.version_id, "page_id": page.id, "number": b["number"], "source": b["source"],
                      "text": b["text"], "x0": b["box"][0], "y0": b["box"][1], "x1": b["box"][2], "y1": b["box"][3],
                      "size": b["size"], "lines": b["lines"]} for b in result["blocks"]])
             done += 1
@@ -103,8 +107,10 @@ def step_pages(session, job, project, share):
     return summary
 
 
-def stored_files(project):
-    return [f for f in project.files if f.object_key and f.status != "blocked"]
+def stored_files(session, version_id):
+    """The files of one version that were stored (not blocked), in upload order."""
+    return session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version_id, SubmittedFile.object_key.is_not(None),
+                                                       SubmittedFile.status != "blocked").order_by(SubmittedFile.uploaded_at)).all()
 
 
 def load_pages(session, file):
@@ -119,11 +125,11 @@ def load_pages(session, file):
 
 def step_documents(session, job, project, share):
     """Step 2: documents in each file (drawing set, report) and the parts of each report."""
-    session.execute(delete(Document).where(Document.project_id == project.id))
+    session.execute(delete(Document).where(Document.version_id == job.version_id))
     summary = {"documents": 0, "kinds": {}, "parts": 0, "flags": 0}
-    for file in stored_files(project):
+    for file in stored_files(session, job.version_id):
         for found in doctype.documents(load_pages(session, file), file.slot):
-            doc = Document(project_id=project.id, file_id=file.id, **found)
+            doc = Document(project_id=project.id, version_id=job.version_id, file_id=file.id, **found)
             session.add(doc)
             session.flush()
             session.execute(update(Page).where(Page.file_id == file.id, Page.number >= doc.first_page,
@@ -137,33 +143,34 @@ def step_documents(session, job, project, share):
 
 
 def _gemini():
-    """The vision reader when switched on (GEMINI_VISION=1 and the key file mounted), else None."""
+    """The vision reader when switched on (GEMINI_VISION=1 and the key file mounted), else None.
+    With GEMINI_OFFLINE=1 it answers only from the cache (no key, no calls) and counts what it could not answer."""
     if os.environ.get("GEMINI_VISION") != "1":
         return None
     from pipeline.gemini import Gemini
-    return Gemini()
+    return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1")
 
 
 def step_sheets(session, job, project, share):
     """Step 3: each drawing sheet's number, title and seal; cross-references; notes; report citations."""
     for model in (Sheet, Link, Statement, Region):
-        query = delete(model).where(model.project_id == project.id)
+        query = delete(model).where(model.version_id == job.version_id)
         if model in (Statement, Region, Link):
             query = query.where(model.step == "sheets")
         session.execute(query)
-    session.execute(delete(Block).where(Block.project_id == project.id, Block.source == "image"))
-    docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
+    session.execute(delete(Block).where(Block.version_id == job.version_id, Block.source == "image"))
+    docs = session.scalars(select(Document).where(Document.version_id == job.version_id)).all()
+    gemini = _gemini()
     reports = [{"key": d.id, "firm": d.firm, "date": d.date, "number": d.number, "kind": d.kind}
                for d in docs if d.kind != "drawing_set"]
     summary = {"sheets": 0, "confidence": {}, "flagged": 0, "references": 0, "resolved": 0, "notes": 0,
                "inferred_notes": 0, "citations": 0, "cited_found": 0, "seals": 0}
-    for file in stored_files(project):
+    for file in stored_files(session, job.version_id):
         sets = [d for d in docs if d.file_id == file.id and d.kind == "drawing_set"]
         if not sets:
             continue
         all_pages = load_pages(session, file)
         outline = (file.info or {}).get("outline") or []
-        gemini = _gemini()
         pdf = pymupdf.open(stream=storage.get(file.object_key), filetype="pdf") if gemini else None
         for doc in sets:
             pages = [p for p in all_pages if doc.first_page <= p["number"] <= doc.last_page]
@@ -221,7 +228,7 @@ def step_sheets(session, job, project, share):
                     m = missed[s["page"]]
                     s["flags"].append(f"possible missed references ({len(m)}): " + "; ".join(m[:3]))
             for s in sheet_list:
-                session.add(Sheet(project_id=project.id, page_id=ids[s["page"]], document_id=doc.id, number=s["number"],
+                session.add(Sheet(project_id=project.id, version_id=job.version_id, page_id=ids[s["page"]], document_id=doc.id, number=s["number"],
                                   title=s["title"], number_box=s["number_box"], title_box=s["title_box"],
                                   sources=s["sources"], confidence=s["confidence"], flags=s["flags"]))
                 summary["sheets"] += 1
@@ -229,14 +236,14 @@ def step_sheets(session, job, project, share):
                 summary["flagged"] += bool(s["flags"])
             for p in pages:
                 for seal in found_seals[p["number"]]:
-                    session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=seal["box"],
+                    session.add(Region(project_id=project.id, version_id=job.version_id, page_id=p["id"], kind="seal", box=seal["box"],
                                        label="seal", info={"found_by": "ring letters", "chars": seal["chars"]}, step="sheets"))
                     summary["seals"] += 1
                 ans = reads.get(p["number"])
                 for r in (ans or {}).get("regions", []):
                     if r["kind"] == "seal" and found_seals[p["number"]]:
                         continue  # the seal found from its ring letters has the exact box
-                    session.add(Region(project_id=project.id, page_id=p["id"], kind=r["kind"], box=r["box"],
+                    session.add(Region(project_id=project.id, version_id=job.version_id, page_id=p["id"], kind=r["kind"], box=r["box"],
                                        label=r["label"] or r["title"] or r["kind"],
                                        info={"found_by": "sheet read", "title": r["title"], "scale": r["scale"],
                                              "description": r["description"], "checks": r.get("checks", {}),
@@ -247,17 +254,17 @@ def step_sheets(session, job, project, share):
                     summary["views"] = summary.get("views", 0) + (r["kind"] == "view")
                     summary["seals"] += r["kind"] == "seal"
                 if ans and ans["title_block"]["seal"] and not found_seals[p["number"]]                         and not any(r["kind"] == "seal" for r in ans["regions"]):
-                    session.add(Region(project_id=project.id, page_id=p["id"], kind="seal", box=None, label="seal",
+                    session.add(Region(project_id=project.id, version_id=job.version_id, page_id=p["id"], kind="seal", box=None, label="seal",
                                        info={"found_by": "sheet read title block"}, step="sheets"))
                     summary["seals"] += 1
                 if ans and ans["missing_text"]:
                     session.execute(insert(Block), [
-                        {"project_id": project.id, "page_id": p["id"], "number": 10000 + i, "source": "image",
+                        {"project_id": project.id, "version_id": job.version_id, "page_id": p["id"], "number": 10000 + i, "source": "image",
                          "text": b["text"], "x0": b["box"][0], "y0": b["box"][1], "x1": b["box"][2], "y1": b["box"][3],
                          "size": b["size"], "lines": b["lines"]} for i, b in enumerate(sheet_read.image_blocks(ans))])
                     summary["image_lines"] = summary.get("image_lines", 0) + len(ans["missing_text"])
             for r in refs:
-                session.add(Link(project_id=project.id, kind="reference", page_id=ids[r["page"]], box=r["box"], text=r["text"],
+                session.add(Link(project_id=project.id, version_id=job.version_id, kind="reference", page_id=ids[r["page"]], box=r["box"], text=r["text"],
                                  target={"sheet": r["sheet"], "detail": r["detail"]},
                                  to_page_id=ids.get(r["to_page"]), resolved=r["resolved"], info=r["info"],
                                  step="sheets"))
@@ -269,17 +276,18 @@ def step_sheets(session, job, project, share):
                 m = grounding.missed_notes(p, region_reads.get(p["number"], []), notes)
                 summary["possible_missed_notes"] = summary.get("possible_missed_notes", 0) + len(m)
             for n in notes:
-                session.add(Statement(project_id=project.id, page_id=ids[n["page"]], document_id=doc.id, kind="note",
+                session.add(Statement(project_id=project.id, version_id=job.version_id, page_id=ids[n["page"]], document_id=doc.id, kind="note",
                                       heading=n["heading"], number=n["number"], text=n["text"], box=n["box"],
                                       info=n["info"],
                                       step="sheets"))
                 summary["notes"] += 1
                 summary["inferred_notes"] += bool(n.get("inferred"))
             for c in sheet_structure.citations(sheet_structure.cited_paragraphs(pages, notes), reports):
-                session.add(Link(project_id=project.id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
+                session.add(Link(project_id=project.id, version_id=job.version_id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
                                  target=c["target"], to_document_id=c["to_report"], resolved=c["resolved"], step="sheets"))
                 summary["citations"] += 1
                 summary["cited_found"] += c["resolved"]
+    summary["gemini_cache_misses"] = gemini.misses if gemini else 0
     session.commit()
     return summary
 
@@ -287,11 +295,11 @@ def step_sheets(session, job, project, share):
 # Steps of the extraction job, in order (docs/archive/PHASE_A_SPEC.md §4). Later steps are added here as they are built.
 def step_reports(session, job, project, share):
     """Step 4: each report's sections (numbered or styled headings) and the other reports it cites."""
-    session.execute(delete(Section).where(Section.project_id == project.id))
-    session.execute(delete(Link).where(Link.project_id == project.id, Link.step == "reports"))
-    docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
+    session.execute(delete(Section).where(Section.version_id == job.version_id))
+    session.execute(delete(Link).where(Link.version_id == job.version_id, Link.step == "reports"))
+    docs = session.scalars(select(Document).where(Document.version_id == job.version_id)).all()
     summary = {"reports": 0, "sections": 0, "citations": 0, "cited_found": 0}
-    for file in stored_files(project):
+    for file in stored_files(session, job.version_id):
         reports = [d for d in docs if d.file_id == file.id and d.kind != "drawing_set"]
         if not reports:
             continue
@@ -304,7 +312,7 @@ def step_reports(session, job, project, share):
             for i, s in enumerate(secs):
                 while parents and parents[-1][0] >= s["level"]:
                     parents.pop()
-                row = Section(project_id=project.id, document_id=doc.id, parent_id=parents[-1][1].id if parents else None,
+                row = Section(project_id=project.id, version_id=job.version_id, document_id=doc.id, parent_id=parents[-1][1].id if parents else None,
                               order=i, level=s["level"], number=s["number"], title=s["title"], page_id=ids[s["page"]],
                               last_page_id=ids[s["last_page"]], box=s["box"], source="heading")
                 session.add(row)
@@ -315,7 +323,7 @@ def step_reports(session, job, project, share):
             for c in report_structure.citations(pages, secs, others):
                 if doc.date and c["target"].get("date") == doc.date:
                     continue   # the report's own title and date in its reference list: not a citation
-                session.add(Link(project_id=project.id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
+                session.add(Link(project_id=project.id, version_id=job.version_id, kind="cites", page_id=ids[c["page"]], box=c["box"], text=c["text"],
                                  target=c["target"], to_document_id=c["to_report"], resolved=c["resolved"], step="reports"))
                 summary["citations"] += 1
                 summary["cited_found"] += c["resolved"]
@@ -328,16 +336,16 @@ def step_reports(session, job, project, share):
 def step_facts(session, job, project, share):
     """Step 5: design values from drawing notes and tables and from report pages, each with the exact text
     that states it (Gemini reads, rules check: pipeline/fact_read.py)."""
-    session.execute(delete(Fact).where(Fact.project_id == project.id))
+    session.execute(delete(Fact).where(Fact.version_id == job.version_id))
     gemini = _gemini()
     summary = {"calls": 0, "facts": 0, "ok": 0, "failed_calls": 0, "checks": {}}
     if not gemini:
         summary["note"] = "Gemini is off (GEMINI_VISION=1 and the key are needed); no facts read."
         session.commit()
         return summary
-    docs = session.scalars(select(Document).where(Document.project_id == project.id)).all()
+    docs = session.scalars(select(Document).where(Document.version_id == job.version_id)).all()
     jobs_ = []   # (document, batch of units)
-    for file in stored_files(project):
+    for file in stored_files(session, job.version_id):
         mine = [d for d in docs if d.file_id == file.id]
         if not mine:
             continue
@@ -349,7 +357,7 @@ def step_facts(session, job, project, share):
                           "box": s.box}
                          for s in session.scalars(select(Statement).where(Statement.document_id == doc.id, Statement.kind == "note"))]
                 tables = [{"id": r.id, "page": number[r.page_id], "box": r.box, **r.info["table"]}
-                          for r in session.scalars(select(Region).join(Page).where(Region.project_id == project.id,
+                          for r in session.scalars(select(Region).join(Page).where(Region.version_id == job.version_id,
                                                                                     Page.file_id == file.id))
                           if (r.info or {}).get("table")]
                 notes.sort(key=lambda n: (n["page"], (n["box"] or [0, 0])[1], (n["box"] or [0])[0]))
@@ -380,8 +388,9 @@ def step_facts(session, job, project, share):
                 continue
             facts.append({**f, "doc": u["doc"], "page_id": u["page_id"]})
     facts = fact_read.dedupe(facts)
+    summary["gemini_cache_misses"] = gemini.misses
     for f in facts:
-        session.add(Fact(project_id=project.id, document_id=f["doc"], page_id=f["page_id"], topic=f["topic"],
+        session.add(Fact(project_id=project.id, version_id=job.version_id, document_id=f["doc"], page_id=f["page_id"], topic=f["topic"],
                          value_text=f["value_text"], value_num=f["value_num"], unit=f["unit"], condition=f["condition"],
                          quote=f["quote"], box=f["box"], source=f["kind"], ok=f["ok"],
                          info={"printed": f["printed"], "checks": f["checks"], "ref": f["ref"]}, step="facts"))

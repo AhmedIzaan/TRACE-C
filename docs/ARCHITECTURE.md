@@ -75,14 +75,16 @@ Every table has `jurisdiction_id` unless marked *global*.
 |---|---|
 | `applications` | Record number, permit type, form answers, address (+ lat/long when geocoded), state (§5), pinned config versions, owner user |
 | `contacts` | Name, email, role (owner, engineer of record, contractor…) |
-| `versions` | A file set: v1, v2… with `submitted_at` |
-| `files` | `sha256`, name, slot, size, storage key; belongs to a version (unchanged files are reused by hash) |
+| `versions` | A file set of a project: `number` (1, 2…), `status` (`open`: files can change; `frozen`: extraction started, files fixed), `created_at`, `frozen_at` |
+| `files` | `sha256`, name, slot, size, storage key `files/<sha256>`; belongs to a version. A new version copies the previous version's rows (same stored object); previews are stored by content too (`previews/<sha256>/<n>.jpg`) |
 | `rounds` | A review cycle on one version: opened, released, outcome |
 
 **Extraction output** (per version, append-only)
 - Tables: `pages`, `blocks`, `documents`, `sheets`, `regions`, `sections`, `tables`, `statements`, `links`, `facts`.
-  These are today's tables, plus `version_id`.
-- Runs: `extraction_runs` (today's `jobs`) records each run, its steps and its progress.
+  These are today's tables, plus `version_id` (indexed FK). Each version has its own full set of rows; a run only replaces
+  the rows of its own version, so other versions are never changed.
+- Runs: `extraction_runs` (today's `jobs`, which also carry `version_id`) records each run, its steps and its progress.
+  Steps that use Gemini report `gemini_cache_misses`.
 - `corrections`: reviewer fixes (target table, row, field, old value, new value, who, when). Agents read extraction
   plus corrections.
 
@@ -116,8 +118,10 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 - `processing` = extraction for the new version. A workflow run starts only when extraction is finished.
 
 ## 6. Versions, rounds and carry-over
-- Each submit or resubmit creates a **version**. Files whose hash matches the previous version are reused, and so is
-  their extraction.
+- Each submit or resubmit creates a **version**. Files whose hash matches the previous version are reused (same stored
+  object and previews). Extraction re-runs on all files of the new version, but costs nothing for unchanged pages:
+  Gemini answers and OCR output are cached by content (`cache/gemini`, `cache/ocr`). Starting extraction freezes the
+  version. Reads default to the newest frozen version (`?version=n` for another).
 - Each version under review has one **round**. Findings and comments belong to the round.
 - **Carry-over:** when a round opens on version n+1, every open comment from round n is copied forward.
   - If the agent finding behind a comment no longer appears (same fingerprint missing), it is marked "may be resolved"

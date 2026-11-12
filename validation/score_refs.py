@@ -1,6 +1,6 @@
 """Score drawing references against the answer key (refs, refs_complete_pages, discipline_refs, not_refs).
 
-    python validation/score_refs.py <project> <project_id> [api]
+    python validation/score_refs.py <project> <project_id> [api] [version]
 
 A key ref is found when a stored reference on the same page names the same sheet and detail (each
 stored ref is used once). Then its outcome is checked: expect (view / sheet / not_in_set /
@@ -30,10 +30,10 @@ def status(r):
     return "view" if r["detail"] else "sheet"
 
 
-def main(project, pid, api="http://localhost:8002"):
+def main(project, pid, api="http://localhost:8002", version=None):
     key = yaml.safe_load((ROOT / "fixtures" / "answer_keys" / f"{project}.yaml").read_text(encoding="utf-8"))
     name, k = next((n, f) for n, f in key["files"].items() if f.get("refs"))
-    links = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/links?kind=reference"))
+    links = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/links?kind=reference" + (f"&version={version}" if version else "")))
     links = [r for r in links if r["file_name"] == name]
     sheet_refs = [r for r in links if r["info"].get("drawn_as") != "discipline" and r["target"]]
     used, out = set(), []

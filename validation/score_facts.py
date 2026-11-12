@@ -1,6 +1,6 @@
 """Score facts (step 5) against the answer key's facts, then print the drawings-vs-reports comparison.
 
-    python validation/score_facts.py <project> <project_id> [api]
+    python validation/score_facts.py <project> <project_id> [api] [version]
 
 A key fact [page or [pages], topic, value] is found when a fact that passed its checks is on the same page of the
 same file, has the topic and the value (numbers within 0.5%; text: the key is contained in the value
@@ -34,9 +34,10 @@ def same(f, value):
     return text_key(value) in text_key(f["value_text"])
 
 
-def main(project, pid, api="http://localhost:8002"):
+def main(project, pid, api="http://localhost:8002", version=None):
+    ver = f"?version={version}" if version else ""   # default: the newest extracted version
     key = yaml.safe_load((ROOT / "fixtures" / "answer_keys" / f"{project}.yaml").read_text(encoding="utf-8"))
-    facts = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/facts"))
+    facts = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/facts{ver}"))
     total = {"key": 0, "found": 0, "wrong": 0}
     for name, k in key["files"].items():
         if not k.get("facts"):
@@ -68,8 +69,8 @@ def main(project, pid, api="http://localhost:8002"):
             print(f"  check  p{f['page']} {f['topic']} {f['value_text']!r}: {f['info'].get('checks')}")
     print(f"TOTAL found {total['found']}/{total['key']}, wrong {total['wrong']}")
     print("\nDRAWINGS vs REPORTS")
-    docs = {d["id"]: d for d in json.load(urllib.request.urlopen(f"{api}/projects/{pid}/documents"))}
-    for c in json.load(urllib.request.urlopen(f"{api}/projects/{pid}/facts/compare")):
+    docs = {d["id"]: d for d in json.load(urllib.request.urlopen(f"{api}/projects/{pid}/documents{ver}"))}
+    for c in json.load(urllib.request.urlopen(f"{api}/projects/{pid}/facts/compare{ver}")):
         dv = ", ".join(sorted({f["value_text"] for f in c["drawing"]})) or "-"
         rv = "  ".join(f"{docs[r['document']]['date']}: {', '.join(sorted({f['value_text'] for f in r['facts']}))}"
                        for r in c["reports"])
