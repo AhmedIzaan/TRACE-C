@@ -29,11 +29,12 @@ sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from fastapi.routing import APIRoute  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
-from app import activity, auth, config, jobs  # noqa: E402
+from app import activity, auth, config, jobs, outbox  # noqa: E402
 from app import main as app_main  # noqa: E402
 from app.db import Session, use_jurisdiction  # noqa: E402
 from app.main import app  # noqa: E402
@@ -42,6 +43,7 @@ from app.schemas import IntakeReport  # noqa: E402
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
 checks = []
+captured = []        # (outbox id, payload) of every mail queued during this test: the invitation links, which the worker scrubs once sent
 
 
 def check(condition, what):
@@ -77,6 +79,7 @@ NO_ACTIVITY = {
     **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; a platform audit log "
                                   "(logins, resets, support-grant use) comes with the platform root (T1.4)"
        for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},
+    ("POST", "/auth/invite/preview"): "changes nothing: says what an invitation token is for",
 }
 
 
@@ -165,6 +168,32 @@ def steps(w):
             return reply
         return go
 
+    invitee = f"inv-{uuid.uuid4().hex[:8]}@authkit.invalid"
+    w.invitee = invitee
+
+    def token_for(address):
+        return [p for _, p in captured if p["to"] == address and p["template"] == "invite"][-1]["context"]["link"].split("token=")[1]
+
+    def member_id():
+        return scalar("select m.id from memberships m join users u on u.id = m.user_id where u.email = :e and m.ended_at is null", e=invitee)
+
+    def invite(client):
+        reply = client.post("/members/invitations", json={"email": invitee, "role": "reviewer"})
+        assert reply.status_code == 201, reply.text
+        state["inv"] = reply.json()["id"]
+
+    def resend(client):
+        assert client.post(f"/members/invitations/{state['inv']}/resend").status_code == 200
+
+    def revoke(client):
+        reply = client.post("/members/invitations", json={"email": f"revoke-{invitee}", "role": "reviewer"})
+        assert reply.status_code == 201, reply.text
+        assert client.delete(f"/members/invitations/{reply.json()['id']}").status_code == 204
+
+    def accept(client):          # a new person, not logged in: the joiner is the actor
+        reply = TestClient(app).post("/auth/invite/accept", json={"token": token_for(invitee), "name": "Joiner", "password": authkit.PASSWORD})
+        assert reply.status_code == 200, reply.text
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -180,6 +209,12 @@ def steps(w):
         ("POST", "/projects/{project_id}/corrections"): (call("POST", f"/projects/{p['corr']}/corrections", 201, json={
             "target": "facts", "row_id": w.fact, "field": "value_text", "new_value": "b", "reason": "misread", "who": "someone else"}), "correction.created"),
         ("POST", "/corrections/{correction_id}/withdraw"): (lambda client: call("POST", f"/corrections/{state['correction']}/withdraw", 200)(client), "correction.withdrawn"),
+        ("POST", "/members/invitations"): (invite, "member.invited"),
+        ("POST", "/members/invitations/{invitation_id}/resend"): (resend, "member.invited"),
+        ("DELETE", "/members/invitations/{invitation_id}"): (revoke, "member.invite_revoked"),
+        ("POST", "/auth/invite/accept"): (accept, "member.joined"),
+        ("PATCH", "/members/{membership_id}"): (lambda client: call("PATCH", f"/members/{member_id()}", 200, json={"role": "review_lead"})(client), "member.role_changed"),
+        ("POST", "/members/{membership_id}/end"): (lambda client: call("POST", f"/members/{member_id()}/end", 200)(client), "member.ended"),
     }
 
 
@@ -208,6 +243,11 @@ def every_route(w):
         mine = [r for r in new if r["event"] == event]
         check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
         row = mine[0]
+        if event.startswith("member."):     # about a person, not an application; a joiner is its own actor
+            actor = scalar("select id from users where email = :e", e=w.invitee) if event == "member.joined" else admin.id
+            check(row["actor_kind"] == "user" and row["actor_user_id"] == actor and row["project_id"] is None and row["target_type"] and row["target_id"],
+                  f"  {event}: actor is {'the joiner' if event == 'member.joined' else 'the admin'}, names a {row['target_type']} ({row['payload']})")
+            continue
         check(row["actor_kind"] == "user" and row["actor_user_id"] == admin.id and row["project_id"] is not None and row["target_type"] and row["target_id"],
               f"  {event}: actor is the admin, names the project and a target ({row['target_type']})")
     # a refused request leaves no row
@@ -215,6 +255,11 @@ def every_route(w):
     check(w.admin.post(f"/projects/{w.p['files']}/versions").status_code == 409, "creating a version while the last is open: 409")
     check(w.admin.patch(f"/projects/{w.p['files']}", json={"nonsense": 1}).status_code == 422, "an unknown field: 422")
     check(w.admin.delete(f"/files/{w.file_to_delete}").status_code == 404, "deleting a file twice: 404")
+    mine = scalar("select id from memberships where user_id = :u and jurisdiction_id = :j and ended_at is null", u=admin.id, j=w.id["a"])
+    check(w.admin.post(f"/members/{mine}/end").status_code == 409, "ending the last county admin: 409")
+    check(w.admin.patch(f"/members/{mine}", json={"role": "reviewer"}).status_code == 409, "demoting the last county admin: 409")
+    check(w.admin.post("/members/invitations", json={"email": "not-an-email", "role": "reviewer"}).status_code == 422, "an invalid invitation: 422")
+    check(w.admin.delete("/members/invitations/nope").status_code == 404, "revoking an unknown invitation: 404")
     check(len(rows_for(w.id["a"])) == before, "requests that fail write no activity")
     # what the events say
     up = next(r for r in rows_for(w.id["a"], event="file.uploaded") if r["project_id"] == w.p["files"])
@@ -407,9 +452,14 @@ def worker(w):
 def cleanup(w_ids):
     authkit.remove_users(owner)
     with owner.begin() as c:
+        ids = [r[0] for r in c.execute(text("select id from outbox where payload->>'to' like '%@authkit.invalid'"))]
+        c.execute(text("delete from outbox where payload->>'to' like '%@authkit.invalid'"))
+    for i in ids:        # mail files the real worker wrote (only seen when cache/ is mounted)
+        (Path("/code/cache/mail") / f"{i}.eml").unlink(missing_ok=True)
+    with owner.begin() as c:
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-            for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+            for t in ("invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from jurisdictions where id = :j"), {"j": j})
@@ -418,6 +468,14 @@ def cleanup(w_ids):
 def main():
     suffix = uuid.uuid4().hex[:6]
     world = None
+    real_add = outbox.add
+
+    def recording_add(session, kind, payload):
+        row = real_add(session, kind, payload)
+        captured.append((row.id, payload))
+        return row
+
+    outbox.add = recording_add
     try:
         world = build(suffix)
         every_route(world)

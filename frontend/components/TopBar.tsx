@@ -1,6 +1,6 @@
 "use client";
 
-import { Logout, Search } from "@carbon/icons-react";
+import { Logout, Search, UserMultiple } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -49,6 +49,8 @@ function ProjectSearch({ id }: { id: string }) {
 /** Who is logged in, and the way out. The request also sends a visitor with no session to /login (api.ts). */
 function User() {
   const me = useApi("me", api.me);
+  const access = useApi("access", api.access);        // a user with no role in the county gets an error here: no Members link
+  const admin = !!access.data?.actions.includes("member.manage");
   async function logout() {
     await api.logout().catch(() => {});
     window.location.assign("/login");       // a full load: nothing of this user stays in memory
@@ -56,6 +58,7 @@ function User() {
   if (!me.data) return null;
   return (
     <div className="topbar__user">
+      {admin && <Link href="/members" className="btn btn--ghost btn--sm">Members <UserMultiple size={16} aria-hidden /></Link>}
       <span title={me.data.email}>{me.data.name}</span>
       <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>
     </div>

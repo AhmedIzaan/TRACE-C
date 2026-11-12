@@ -17,10 +17,11 @@ from .models import Project, User
 
 STAFF = ("county_admin", "review_lead", "reviewer")
 
-# What a reviewer does: the whole review. Review lead and county admin do the same today; they differ (assigning, sign-off,
-# members) when the workflow and invitations arrive (T1.6 and the workflow tickets).
+# What a reviewer does: the whole review. Review lead and county admin do the same today, except `member.manage` (the county
+# admin's: invitations and members, T1.6); they differ more (assigning, sign-off) when the workflow tickets arrive.
+# `access.read`: every role may read its own role and actions in the county (the frontend shows only what the user may do).
 _REVIEWER = {
-    "slots.read", "project.create", "project.list", "project.read", "project.update",
+    "access.read", "slots.read", "project.create", "project.list", "project.read", "project.update",
     "version.read", "version.create", "file.upload", "file.delete", "extract.run",
     "extraction.read", "job.read", "finding.read",
     "correction.read", "correction.create", "correction.withdraw", "activity.read",
@@ -31,11 +32,11 @@ PERMISSIONS: dict[str, set[str]] = {
     "review_lead": set(_REVIEWER),
     "reviewer": set(_REVIEWER),
     # Read-only, on the applications they were given; findings only in their disciplines.
-    "outside_reviewer": {"slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read",
+    "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read",
                          "finding.read", "correction.read"},
     # Their own application: the form, files and new versions. Not the extracted map, findings or corrections (the county
     # decides later what an applicant sees of the review), and not extraction (it costs money and freezes the version).
-    "applicant": {"slots.read", "project.list", "project.read", "project.update", "version.read", "version.create",
+    "applicant": {"access.read", "slots.read", "project.list", "project.read", "project.update", "version.read", "version.create",
                   "file.upload", "file.delete", "job.read"},
 }
 ACTIONS = sorted(set().union(*PERMISSIONS.values()))

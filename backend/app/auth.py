@@ -8,6 +8,9 @@ cannot log anyone in. Errors never tell whether an email has an account: wrong e
 
 Signup and forgot-password are limited per hour (5 per email, 20 per address; over it they answer 202 and do nothing).
 
+Staff join by invitation (T1.6, `/auth/invite/*`): the emailed token names a pending invitation of one county (`invitations`,
+created by `app/members.py`); accepting creates the account when the email has none, and the membership.
+
 The CSRF check is in `app/main.py` (`csrf_origin_check`), because it covers every unsafe request, not only /auth.
 """
 import hashlib
@@ -24,9 +27,9 @@ from pydantic import BaseModel
 from redis import Redis
 from sqlalchemy import delete, select, text, update
 
-from . import config, outbox
-from .db import Session
-from .models import AuthSession, AuthToken, User
+from . import activity, authz, config, outbox
+from .db import Session, use_jurisdiction
+from .models import AuthSession, AuthToken, Invitation, Jurisdiction, Membership, User
 
 log = logging.getLogger("auth")
 
@@ -423,3 +426,92 @@ def change_password(body: ChangeIn, request: Request, user=Depends(current_user)
     end_other_sessions(session, user.id, keep=digest(request.cookies[COOKIE]))
     session.commit()
     return {"ok": True}
+
+
+# ---------- staff invitations (T1.6) ----------
+
+class InviteTokenIn(BaseModel):
+    token: str
+
+
+class InviteAcceptIn(BaseModel):
+    token: str
+    name: str | None = None          # only for an email that has no account yet
+    password: str | None = None
+
+
+BAD_INVITE = "This invitation is invalid or has expired. Ask your county admin for a new one."
+
+
+def invitation_county(session, token):
+    """The id of the county of a pending, unexpired invitation token, else 400 (the same answer for unknown, used, revoked and
+    expired). The token has no county context yet, so a database function answers this one question across counties."""
+    jurisdiction_id = session.execute(text("SELECT invitation_jurisdiction(:h)"), {"h": digest(token or "")}).scalar()
+    if jurisdiction_id is None:
+        raise HTTPException(400, BAD_INVITE)
+    return jurisdiction_id
+
+
+@router.post("/invite/preview")
+def invite_preview(body: InviteTokenIn, session=Depends(db)):
+    """What a valid invitation token is for, so the page can ask for a password (new email) or a login (existing account).
+    Only the holder of the token learns this."""
+    jurisdiction_id = invitation_county(session, body.token)
+    with use_jurisdiction(jurisdiction_id), Session() as s:
+        inv = s.scalar(select(Invitation).where(Invitation.token_hash == digest(body.token), Invitation.accepted_at.is_(None),
+                                                Invitation.revoked_at.is_(None), Invitation.valid_until > now()))
+        if inv is None:
+            raise HTTPException(400, BAD_INVITE)
+        user = s.scalar(select(User).where(User.email == inv.email))
+        return {"email": inv.email, "role": inv.role, "county": s.get(Jurisdiction, jurisdiction_id).name,
+                "has_account": user is not None and user.disabled_at is None}
+
+
+@router.post("/invite/accept")
+def invite_accept(body: InviteAcceptIn, request: Request, session=Depends(db)):
+    """Accept an invitation: the membership is created in the invitation's county. An email with no account gets one (verified:
+    the link reached its mailbox), from `name` and `password`; an existing account must be logged in as that email. The token
+    is used up in the same transaction, so any failure leaves it valid; unknown, used, revoked and expired are one 400."""
+    jurisdiction_id = invitation_county(session, body.token)
+    logged_in = session_user(session, request.cookies.get(COOKIE))[0]
+    with use_jurisdiction(jurisdiction_id), Session() as s:
+        row = s.execute(text("UPDATE invitations SET accepted_at = now() WHERE token_hash = :h AND accepted_at IS NULL "
+                             "AND revoked_at IS NULL AND valid_until > now() RETURNING id, email, role, limits, expires_at, invited_by"),
+                        {"h": digest(body.token)}).first()
+        if row is None:
+            raise HTTPException(400, BAD_INVITE)
+        user = s.scalar(select(User).where(User.email == row.email))
+        existed = user is not None
+        if existed:
+            if user.disabled_at is not None:
+                raise HTTPException(400, BAD_INVITE)
+            if logged_in is None:
+                raise HTTPException(401, f"Log in as {row.email} to accept this invitation.")
+            if logged_in.id != user.id:
+                raise HTTPException(403, f"This invitation is for {row.email}. Log out and log in as that account.")
+        else:
+            name = (body.name or "").strip()
+            if not 0 < len(name) <= 200:
+                raise HTTPException(422, "Enter your name.")
+            problem = password_problem(body.password or "", row.email)
+            if problem:
+                raise HTTPException(422, problem)
+            user = User(email=row.email, name=name, password_hash=hash_password(body.password))
+            s.add(user)
+            s.flush()
+        user.email_verified_at = user.email_verified_at or now()
+        current = s.scalar(select(Membership).where(Membership.user_id == user.id, Membership.ended_at.is_(None)))
+        if current is not None:
+            if current.expires_at is None or current.expires_at > now():
+                raise HTTPException(409, "You are already a member of this county.")
+            current.ended_at = now()                 # an expired outside-reviewer membership makes way for the new one
+            s.flush()
+        member = Membership(user_id=user.id, role=row.role, limits=row.limits, expires_at=row.expires_at)
+        s.add(member)
+        s.flush()
+        activity.record(s, authz.Access(user=user, jurisdiction_id=jurisdiction_id, role=row.role, limits=row.limits), "member.joined",
+                        target=("membership", member.id), payload={"email": activity.clip(row.email), "role": row.role,
+                                                                   "invited_by": row.invited_by, "new_account": not existed})
+        county = s.get(Jurisdiction, jurisdiction_id)
+        s.commit()
+        return {"ok": True, "county": county.slug, "county_name": county.name, "role": row.role, "new_account": not existed}

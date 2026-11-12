@@ -440,7 +440,9 @@ class Membership(Tenant, Base):
     """What a user is in one jurisdiction (T1.3): `county_admin`, `review_lead`, `reviewer` or `outside_reviewer`. Row-level
     secured like the other county tables. An outside reviewer's `limits` name the applications (project ids) and the
     disciplines of findings they may see: `{"applications": [...], "disciplines": [...]}`; for every other role it is `{}`.
-    One active (not ended) membership per user and jurisdiction. What each role may do is `app/authz.py`."""
+    One active (not ended) membership per user and jurisdiction. An outside reviewer may also have an `expires_at`: after it the
+    membership gives no access (it stays "not ended" until an admin ends it or a new invitation is accepted). What each role may
+    do is `app/authz.py`."""
     __tablename__ = "memberships"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -448,10 +450,38 @@ class Membership(Tenant, Base):
     limits: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))     # outside reviewers only: access stops then (A11)
     __table_args__ = (
         CheckConstraint("role in ('county_admin', 'review_lead', 'reviewer', 'outside_reviewer')", name="ck_memberships_role"),
         CheckConstraint("role = 'outside_reviewer' OR limits = '{}'::jsonb", name="ck_memberships_limits"),
+        CheckConstraint("role = 'outside_reviewer' OR expires_at IS NULL", name="ck_memberships_expires"),
         Index("ix_memberships_active", "user_id", "jurisdiction_id", unique=True, postgresql_where="ended_at IS NULL"),
+    )
+
+
+class Invitation(Tenant, Base):
+    """A staff invitation (T1.6, C8): a county admin invites an email to a role. A county table (row-level secured). `token_hash`
+    is the sha256 of the emailed token (single use); `valid_until` is 7 days after sending. Pending = not accepted, not revoked
+    (past `valid_until` it is "expired" but stays listed so it can be resent). One pending invitation per email and county: a new
+    one replaces the old (`revoked_at`). `limits` and `expires_at` are those of the membership it will create."""
+    __tablename__ = "invitations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    email: Mapped[str] = mapped_column(String(254))
+    role: Mapped[str] = mapped_column(String(20))
+    limits: Mapped[dict] = mapped_column(JSONB, default=dict)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    invited_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="ck_invitations_email_lower"),
+        CheckConstraint("role in ('county_admin', 'review_lead', 'reviewer', 'outside_reviewer')", name="ck_invitations_role"),
+        CheckConstraint("role = 'outside_reviewer' OR limits = '{}'::jsonb", name="ck_invitations_limits"),
+        CheckConstraint("role = 'outside_reviewer' OR expires_at IS NULL", name="ck_invitations_expires"),
+        Index("ix_invitations_pending", "jurisdiction_id", "email", unique=True, postgresql_where="accepted_at IS NULL AND revoked_at IS NULL"),
     )
 
 

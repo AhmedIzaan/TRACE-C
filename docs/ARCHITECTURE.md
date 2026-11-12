@@ -58,7 +58,8 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 |---|---|
 | `jurisdictions` *(global)* | A building authority (county or city): `id`, `name`, `slug` (unique; URLs and the `X-Jurisdiction` header), `state`, `settings` JSONB, `adopted_codes` JSONB, `created_at`. **Built (T1.1)**: the migration makes "Demo County" (slug `demo`) and puts all existing rows in it. The app role can read it, not write it (root admin comes in T1.4). `projects.jurisdiction` (free text) stays as the authority name shown on the form |
 | `users` *(global)* | Email, password hash, name, MFA later |
-| `memberships` | User × jurisdiction × role (`county_admin`, `review_lead`, `reviewer`, `outside_reviewer`) plus the disciplines or applications they are limited to |
+| `memberships` | User × jurisdiction × role (`county_admin`, `review_lead`, `reviewer`, `outside_reviewer`) plus the disciplines or applications they are limited to, and an optional end date (built, T1.3 and T1.6) |
+| `invitations` | A county admin's emailed, single-use invitation to a role (hashed token, 7 days; built, T1.6; §7 "Members and invitations") |
 | `platform_roles` *(global)* | `platform_root` users |
 | `support_grants` | County-granted, time-limited support access (C11) |
 | `sessions` *(global)* | Server sessions (httpOnly cookie) |
@@ -173,15 +174,15 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   `PERMISSIONS` (role -> set of `<thing>.<verb>` actions). `who` is the logged-in user, the county and the role there.
   Endpoints get the check from a dependency `need("<action>")` (`main.py`); no role is tested anywhere else. A test
   (`test29_authz.py`) lists the app's routes and fails when one but `/health` and `/auth/*` lacks `need(<known action>)`.
-  - **Memberships.** Table `memberships` (user, jurisdiction, role, `limits` JSONB, `ended_at`; row-level security by county
+  - **Memberships.** Table `memberships` (user, jurisdiction, role, `limits` JSONB, `ended_at`, `expires_at`; row-level security by county
     like the other county tables; one active membership per user and county). Roles: `county_admin`, `review_lead`,
     `reviewer`, `outside_reviewer`. **Lookup:** `access` first sets the contextvar from the slug (the `jurisdictions` table
     is readable and a slug is not a secret), then reads the user's active membership *under row-level security*, so only that
     county's memberships can be seen. No membership function with elevated rights is needed. No membership: if the user owns a
     project there (`projects.owner_user_id`) the role is `applicant`, else 404.
   - **Role x action** (a dot means allowed). Staff = county admin, review lead, reviewer: they have the same actions today
-    (review lead and admin differ once workflow and invitations exist); only the county admin has `member.manage`
-    (endpoints in T1.6).
+    (review lead and admin differ once workflow exists); only the county admin has `member.manage` (the member and invitation
+    endpoints, T1.6). An ended membership, or an outside reviewer's one past `expires_at`, gives no role (the lookup skips it).
 
     | Action | admin | lead | reviewer | outside | applicant |
     |---|---|---|---|---|---|
@@ -196,7 +197,8 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     | `correction.read` | . | . | . | . | |
     | `correction.create`, `correction.withdraw` | . | . | . | | |
     | `activity.read` | . | . | . | | |
-    | `member.manage` | . | | | | |
+    | `member.manage` (members and invitations, below) | . | | | | |
+    | `access.read` (`GET /me/access`: own role, limits and actions in the county) | . | . | . | . | . |
   - **Resource limits.** An outside reviewer reaches only the projects in `limits.applications` and sees only findings whose
     `discipline` is in `limits.disciplines` (empty or missing: nothing; no wildcard). An applicant reaches only projects with
     `owner_user_id` = them, and gets no extraction, findings or corrections (what an applicant sees of the review is decided
@@ -218,7 +220,9 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   - **Events** (`<thing>.<past tense>`): `project.created`, `project.updated` (field names; `warnings_accepted` value),
     `version.created`, `file.uploaded`, `file.deleted`, `extraction.requested` (by a user), `extraction.started`,
     `extraction.finished`, `extraction.failed`, `intake.finished`, `intake.failed`, `agents.run` (by the system, from the
-    worker), `correction.created`, `correction.withdrawn`. `member.*` arrive with T1.6, grant and support events with T1.4,
+    worker), `correction.created`, `correction.withdrawn`. `member.invited` (also a resend, `resent: true`, or a replacing invitation, `replaced: true`),
+    `member.invite_revoked`, `member.joined` (the joiner is the actor), `member.role_changed`, `member.ended` (T1.6; about a person, so
+    no project; the payload has the email and role, never a token or link), grant and support events with T1.4,
     decisions and comments with their tickets: each new endpoint adds its events and a step in test30.
   - **Auth events are not logged** (login, failed login, logout, password reset and change): users have no county, so a row
     would have no jurisdiction. A platform audit log (a small table without row-level security) belongs with the platform
@@ -228,6 +232,33 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     each item has the actor's current name (`actor_name`, null for the system) and the version number.
   - `Correction.who` is now the logged-in user's name (a `who` in the request body is ignored); the activity row carries the
     user's id.
+- **Members and invitations (built, T1.6; `backend/app/members.py`, accept in `auth.py`):** a county admin (`member.manage`)
+  invites by email with a role (C3, C8). A separate county table `invitations` (row-level secured; `fyp_app` has no DELETE),
+  not `auth_tokens`: a token of `auth_tokens` belongs to an existing user and has no county, while an invitation is for an email
+  that may have no account, is about one county and carries a role, limits and an end date. `token_hash` (sha256 of a random
+  token), `valid_until` (7 days), `accepted_at`, `revoked_at`; one pending row per email and county (a unique partial index; a new
+  invitation revokes the old one). The mail is the `invite` template through the outbox, with `secret: true` (the link is removed
+  once sent). Redis counter `invite_rate:<county>`: 50 invitations (new or resent) per county per hour, then 429.
+  - **Accepting** has no county context yet, so the function `invitation_jurisdiction(hash)` (`SECURITY DEFINER`, like
+    `file_hash_in_use`; it returns only the county id of a pending, unexpired token) says which county, and the rest runs with that
+    county set (row-level security applies). `POST /auth/invite/preview` {token} says what the invitation is for and whether the
+    email has an account; `POST /auth/invite/accept` {token, name, password}: an email with no account gets one (verified: the link
+    reached its mailbox; name and password required), an existing account must be logged in as that email (401 not logged in, 403
+    someone else; the token stays valid after any failure, because the use is one `UPDATE ... RETURNING` in the same transaction
+    as the membership). Unknown, used, revoked, replaced and expired tokens are one 400. An expired outside-reviewer membership
+    is ended and replaced; a current one is 409.
+  - **Admin endpoints** (all `member.manage`, in the request's county, 404 for another county's ids): `GET /members` (members
+    not ended, with `expired`, and pending invitations with `expired`), `POST /members/invitations` {email, role, limits,
+    expires_at}, `POST /members/invitations/{id}/resend` (new token and 7 days; the old link stops), `DELETE
+    /members/invitations/{id}` (revoke), `PATCH /members/{id}` {role, limits, expires_at}, `POST /members/{id}/end`. Ending sets
+    `ended_at`; sessions stay but the access check finds no membership. An outside reviewer needs `limits` with at least one
+    application of this county and one discipline (free text, lower-cased), may have `expires_at` (UTC, in the future) and no other
+    role may have either. The last active county admin cannot be ended or demoted (409; the admin rows are locked, so two admins
+    cannot remove each other at once).
+  - **Frontend.** `/accept-invite?token=` (name and password, or "log in first" when the account exists) and `/members` (admin
+    only: members, pending invitations, an invite dialog with a role select and, for outside reviewers, applications, disciplines
+    and an end date; change, end access, resend, revoke). The top bar shows a Members link only when `GET /me/access` lists
+    `member.manage`. Checks: `validation/test31_invites.py` (plus test29 and test30).
 - **Outside reviewers:** limited to the applications and disciplines they are given (above).
 - **Platform root:** manages jurisdictions and sees usage, but not application data without a support grant.
 - **Accounts, passwords and sessions (built, T1.2; `backend/app/auth.py`):** three global tables, no row-level security

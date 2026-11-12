@@ -16,10 +16,10 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, config, corrections, jobs, storage
+from . import activity, auth, authz, config, corrections, jobs, members, storage
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
@@ -57,9 +57,9 @@ def _session_user(token):
 
 def _role_in_county(user_id):
     """(role, limits) of the user in the current jurisdiction (the contextvar is set, so row-level security shows only this
-    county's memberships), else "applicant" when the user owns a project here, else None."""
+    county's memberships; an ended or expired one gives nothing), else "applicant" when the user owns a project here, else None."""
     with Session() as session:
-        found = session.execute(select(Membership.role, Membership.limits).where(Membership.user_id == user_id, Membership.ended_at.is_(None))).first()
+        found = session.execute(select(Membership.role, Membership.limits).where(Membership.user_id == user_id, members.ACTIVE)).first()
         if found:
             return found.role, found.limits
         if session.scalar(select(Project.id).where(Project.owner_user_id == user_id).limit(1)):
@@ -183,6 +183,15 @@ def detail(session, project):
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/me/access")
+def my_access(who=Depends(need("access.read")), session=Depends(get_session)):
+    """The caller's role in this county, its limits and the actions it may do (the frontend shows only what the user may do;
+    the server decides every request again)."""
+    jurisdiction = session.get(Jurisdiction, who.jurisdiction_id)
+    return {"county": {"slug": jurisdiction.slug, "name": jurisdiction.name}, "role": who.role, "limits": who.limits,
+            "actions": sorted(authz.PERMISSIONS[who.role])}
 
 
 @app.get("/slots")
@@ -647,3 +656,50 @@ def list_activity(project_id: str, limit: int = Query(50, ge=1, le=200), offset:
     items = [{**{c.name: getattr(a, c.name) for c in Activity.__table__.columns}, "actor_name": name, "version": number}
              for a, name, number in rows]
     return {"items": items, "total": session.scalar(select(func.count(Activity.id)).where(where)), "limit": limit, "offset": offset}
+
+
+# ---------- members and invitations (T1.6; app/members.py) ----------
+
+@app.get("/members")
+def list_members(who=Depends(need("member.manage")), session=Depends(get_session)):
+    """The county's members (not ended; an expired outside reviewer is flagged) and its pending invitations."""
+    return members.listing(session)
+
+
+@app.post("/members/invitations", status_code=201)
+def invite_member(body: members.InviteIn, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """Invite an email to a role. An outside reviewer needs `limits` (applications and disciplines) and may have `expires_at`.
+    A pending invitation for the same email is replaced. The mail goes out through the outbox."""
+    out = members.invite(session, who, body)
+    session.commit()
+    return out
+
+
+@app.post("/members/invitations/{invitation_id}/resend")
+def resend_invitation(invitation_id: str, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """A new link, valid 7 days again; the old link stops working."""
+    out = members.resend(session, who, invitation_id)
+    session.commit()
+    return out
+
+
+@app.delete("/members/invitations/{invitation_id}", status_code=204)
+def revoke_invitation(invitation_id: str, who=Depends(need("member.manage")), session=Depends(get_session)):
+    members.revoke(session, who, invitation_id)
+    session.commit()
+
+
+@app.patch("/members/{membership_id}")
+def change_member(membership_id: str, body: members.MemberPatch, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """Change a member's role, limits or end date. The county's last admin cannot be demoted (409)."""
+    out = members.change(session, who, membership_id, body)
+    session.commit()
+    return out
+
+
+@app.post("/members/{membership_id}/end")
+def end_member(membership_id: str, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """End a membership (access stops at once). The county's last admin cannot be ended (409)."""
+    members.end(session, who, membership_id)
+    session.commit()
+    return {"ok": True}

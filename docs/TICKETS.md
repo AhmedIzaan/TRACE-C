@@ -695,11 +695,20 @@ Done when: county isolation tests pass for every endpoint.
   county); a `failed` row needs a manual reset.
 
 ### T1.6 Staff invitations
-- Status: todo
+- Status: done
 - Goal: a county admin invites staff by email with a role.
 - Starting decisions: C8.
 - Done when: the invite → set password → membership flow works.
 - Depends on: T1.3, T1.5
+- Outcome (2026-11-13): `invitations` table (RLS, migration `d9b4f2a61c37`) + `memberships.expires_at`; SECURITY DEFINER
+  `invitation_jurisdiction(hash)` gives only the county of a pending token. Admin endpoints `/members` (list, invite,
+  resend, revoke, change role/limits, end); `/auth/invite/preview|accept`; `/me/access`. Token sha256, 7 days, single
+  use, link scrubbed after send; new email → verified account, existing account must be logged in as that email; all
+  bad tokens give one 400. Outside reviewers need applications + disciplines, optional end date. Last county admin
+  can't be ended or demoted. 50 invites/county/hour. `member.*` activity events. Frontend `/accept-invite`, `/members`
+  (link only for admins). Checked: test31 149/149 (live, real worker), test30 99/99, test29, test26 100/100, test27,
+  test28, scores 45/45 + 76/76, tsc + build, headless invite → accept → login. Left: invitation purge job; a county's
+  first admin comes from T1.4.
 
 ### T1.7 Activity log
 - Status: done

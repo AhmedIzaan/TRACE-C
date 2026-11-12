@@ -8,7 +8,7 @@ check fails).
 1. The table: `authz.PERMISSIONS` equals the role x action table written out below; memberships constraints (roles, limits,
    one active membership per user and county).
 2. Role x action matrix through HTTP: for every role and every action with an endpoint, the endpoint is allowed exactly when the
-   table says (403 otherwise); `member.manage` has no endpoint yet and is checked on `can`.
+   table says (403 otherwise). (The member endpoints themselves are checked in test31.)
 3. Scopes: an outside reviewer sees only its applications and, in them, only the disciplines it was given; an applicant only
    projects it owns; both get 404 (not 403) for other projects.
 4. Counties: a user of A has a valid session but gets 404 for B (the county, its projects and every id in it); a user with no
@@ -53,16 +53,16 @@ def scalar(sql, **params):
 
 
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
-STAFF = {"slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
+STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
          "correction.create", "correction.withdraw", "activity.read"}
 EXPECTED = {
     "county_admin": STAFF | {"member.manage"},
     "review_lead": STAFF,
     "reviewer": STAFF,
-    "outside_reviewer": {"slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
+    "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
                          "correction.read"},
-    "applicant": {"slots.read", "project.list", "project.read", "project.update", "version.read", "version.create", "file.upload",
+    "applicant": {"access.read", "slots.read", "project.list", "project.read", "project.update", "version.read", "version.create", "file.upload",
                   "file.delete", "job.read"},
 }
 ROLES = list(EXPECTED)
@@ -84,7 +84,7 @@ def table():
     exact = all(authz.can(probe(role), action) == (action in EXPECTED[role]) for role in ROLES for action in authz.ACTIONS)
     check(exact, f"can(role, action) matches the table for all {len(ROLES) * len(authz.ACTIONS)} role x action pairs")
     check(not authz.can(probe("nobody"), "project.read") and not authz.can(probe(""), "slots.read"), "an unknown role may do nothing")
-    check([r for r in ROLES if authz.can(probe(r), "member.manage")] == ["county_admin"], "member.manage: county admin only (no endpoint yet)")
+    check([r for r in ROLES if authz.can(probe(r), "member.manage")] == ["county_admin"], "member.manage: county admin only")
     check(not authz.can(probe("reviewer"), "nonsense.action"), "an unknown action is refused")
 
 
@@ -182,6 +182,8 @@ def cases(w):
         "correction.create": ("post", f"/projects/{p}/corrections", {"json": body}),
         "correction.withdraw": ("post", f"/corrections/{w.corr}/withdraw", {}),
         "activity.read": ("get", f"/projects/{p}/activity", {}),
+        "access.read": ("get", "/me/access", {}),
+        "member.manage": ("get", "/members", {}),
     }
 
 
@@ -196,7 +198,7 @@ def fresh_file(w):
 def matrix(w):
     print("role x action through HTTP")
     reqs = cases(w)
-    check(set(reqs) == set(authz.ACTIONS) - {"member.manage"}, "every action but member.manage (no endpoint yet) has a request here")
+    check(set(reqs) == set(authz.ACTIONS), "every action has a request here")
     check(w.u["county_admin"].client(w.slug["a"]).get(f"/projects/{w.p1}/intake").json()["can_extract"] is False,
           "set-up: project 1 cannot be extracted (the extract request below never queues a job)")
     wrong = []
@@ -346,7 +348,7 @@ def every_route(w):
     bad = [f"{sorted(r.methods)} {r.path}" for r in guarded if len(authz_actions(r)) != 1 or authz_actions(r)[0] not in authz.ACTIONS]
     check(not bad, f"all {len(guarded)} other routes have exactly one need(<known action>) dependency ({bad})")
     used = {authz_actions(r)[0] for r in guarded}
-    check(used == set(authz.ACTIONS) - {"member.manage"}, "the routes use every action but member.manage (no endpoint yet)")
+    check(used == set(authz.ACTIONS), "the routes use every action")
     anon = TestClient(app, headers={"X-Jurisdiction": w.slug["a"]})
     wrong = []
     for r in guarded:
@@ -370,7 +372,7 @@ def cleanup(w_ids):
     with owner.begin() as c:
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-            for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+            for t in ("invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from jurisdictions where id = :j"), {"j": j})

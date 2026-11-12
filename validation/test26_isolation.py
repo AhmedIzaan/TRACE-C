@@ -66,7 +66,7 @@ def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
                                                     "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
-    check(with_column == TENANT and len(TENANT) == 19, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
+    check(with_column == TENANT and len(TENANT) == 20, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")
     for table in with_column:
@@ -210,7 +210,7 @@ def main():
         with owner.begin() as c:
             for j in ids.values():
                 authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-                for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+                for t in ("invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                           "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                     c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
                 c.execute(text("delete from jurisdictions where id = :j"), {"j": j})

@@ -290,3 +290,17 @@ a.queue__item:hover { background: var(--row-hover); }
 .topbar__user { display: flex; align-items: center; gap: 8px; padding-left: 16px; color: var(--ink-muted); font-size: 14px; }
 .topbar__user span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) { .topbar__user span { display: none; } }
+
+/* ---------- Modal (native <dialog>) ---------- */
+.modal { border: 0; padding: 0; background: transparent; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: var(--ink); overflow: visible; }
+.modal::backdrop { background: rgba(22, 22, 22, .6); }
+.modal[open] { animation: rise var(--t-slow) var(--ease-out) both; }
+.modal__box { background: var(--canvas); display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.modal__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 8px 0 16px; }
+.modal__head h2 { font-size: 20px; line-height: 1.4; font-weight: 400; letter-spacing: 0; padding-top: 4px; }
+.modal__body { padding: 24px 16px; overflow: auto; display: grid; gap: 16px; }
+.modal__form { display: grid; gap: 24px; }
+.modal__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px; border-top: 1px solid var(--hairline); }
+.modal__apps { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; max-height: 200px; overflow: auto; }
+.modal__apps legend { padding: 0; margin-bottom: 8px; }
+.dt td .btn--ghost { padding: 0 8px; gap: 8px; }

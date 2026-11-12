@@ -4,7 +4,7 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 /** The county every request names, until the county route groups arrive (step 3). The user needs a role there. */
 export const JURISDICTION = process.env.NEXT_PUBLIC_JURISDICTION ?? "demo";
 /** Pages that work without a login. */
-export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email"];
+export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email", "/accept-invite"];
 
 export type Level = "blocked" | "warning" | "info";
 export type Check = { level: Level; code: string; message: string; pages?: number[] };
@@ -145,6 +145,27 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
 const authCall = <T,>(path: string, init?: RequestInit) => call<T>(path, init, { auth: true });
 export type Me = { id: string; email: string; name: string; email_verified: boolean };
 
+export type StaffRole = "county_admin" | "review_lead" | "reviewer" | "outside_reviewer";
+export const ROLE_LABELS: Record<StaffRole, string> = {
+  county_admin: "County admin", review_lead: "Review lead", reviewer: "Reviewer", outside_reviewer: "Outside reviewer",
+};
+/** What an outside reviewer was given: application (project) ids and the disciplines of findings. */
+export type Limits = { applications?: string[]; disciplines?: string[] };
+export type Member = {
+  id: string; user_id: string; name: string; email: string; role: StaffRole; limits: Limits;
+  expires_at: string | null; created_at: string; expired: boolean;
+};
+export type Invitation = {
+  id: string; email: string; role: StaffRole; limits: Limits; expires_at: string | null; created_at: string;
+  valid_until: string; expired: boolean; invited_by: string | null;
+};
+export type MemberList = { members: Member[]; invitations: Invitation[] };
+export type MemberInput = { role: StaffRole; limits?: Limits; expires_at?: string | null };
+/** The caller's role in the county and what it may do (GET /me/access). */
+export type Access = { county: { slug: string; name: string }; role: StaffRole | "applicant"; limits: Limits; actions: string[] };
+export type InvitePreview = { email: string; role: StaffRole; county: string; has_account: boolean };
+export type InviteAccepted = { ok: true; county: string; county_name: string; role: StaffRole; new_account: boolean };
+
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export const api = {
@@ -154,6 +175,17 @@ export const api = {
   forgotPassword: (email: string) => authCall<{ ok: true }>("/auth/password/forgot", json({ email })),
   resetPassword: (token: string, password: string) => authCall<{ ok: true }>("/auth/password/reset", json({ token, password })),
   verifyEmail: (token: string) => authCall<{ ok: true }>("/auth/verify", json({ token })),
+  /** Who is logged in, or null: for pages that work without a login (no redirect on 401). */
+  meOrNull: () => authCall<Me>("/auth/me").catch(() => null),
+  invitePreview: (token: string) => authCall<InvitePreview>("/auth/invite/preview", json({ token })),
+  inviteAccept: (token: string, name?: string, password?: string) => authCall<InviteAccepted>("/auth/invite/accept", json({ token, name, password })),
+  access: () => call<Access>("/me/access"),
+  members: () => call<MemberList>("/members"),
+  inviteMember: (email: string, input: MemberInput) => call<Invitation>("/members/invitations", json({ email, ...input })),
+  resendInvite: (id: string) => call<Invitation>(`/members/invitations/${id}/resend`, { method: "POST" }),
+  revokeInvite: (id: string) => call<void>(`/members/invitations/${id}`, { method: "DELETE" }),
+  changeMember: (id: string, input: MemberInput) => call<Member>(`/members/${id}`, { ...json(input), method: "PATCH" }),
+  endMember: (id: string) => call<{ ok: true }>(`/members/${id}/end`, { method: "POST" }),
   slots: () => call<Record<string, string>>("/slots"),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),
