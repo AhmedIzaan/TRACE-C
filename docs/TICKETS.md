@@ -416,7 +416,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   re-run after a correction yet (T5/T6).
 
 ### T0.12 AI call logging and rate limiting
-- Status: decided
+- Status: done
 - Goal: an `llm_calls` row per call; a shared Redis rate limiter; workers can run in parallel.
 - Starting decisions: G3, E8; ARCHITECTURE_REVIEW §3.7.
 - Explore first:
@@ -425,6 +425,12 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How many workers would meet 1 hour per 100 sheets?
 - Done when: Oaks calls are logged with tokens and cache hits; a parallel run stays under the limits.
 - Decision (2026-11-12, founders approved): `llm_calls` table; a simple shared Redis rate limiter with the rate set in config (our Gemini tier limits are not known yet); start with 2 workers.
+- Outcome (2026-11-12): `llm_calls` table (`a9c3e5f17b42`), one row per Gemini ask (cache hit, offline miss, or each
+  real request with tokens; key never stored). `pipeline/gemini.py` takes optional `on_call` and `limiter` (no DB code
+  in the engine); `pipeline/ratelimit.py` is a Redis per-minute limiter shared by workers, `GEMINI_RPM` in dev.env
+  (60 is a placeholder until our tier limit is known), used only before real calls. Worker runs as 2 replicas; checked:
+  two jobs ran at the same time on worker-1 and worker-2. Oaks offline replay into a temporary v2: 125 asks, 125 rows,
+  all cache hits, 0 misses; v2 deleted afterwards. Left: cost per call (from tokens) and the usage tab (step 10).
 
 ### T0.13 Nightly backups
 - Status: done
