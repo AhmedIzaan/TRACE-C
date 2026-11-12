@@ -1,242 +1,126 @@
-import type { CompareReport, CompareRow, DocumentRow, Fact, LinkRow, Seal, Sheet } from "./api";
+import type { Box, DocumentRow, Evidence, Fact, FindingRow, LinkRow, PageRow, Region, Sheet } from "./api";
 import { fmtMonth } from "./format";
-import { citeStatus, REF_STATUS, refSentence, refStatus } from "./refs";
-import { parseSealDate, sealFocus, sealPerson, sealsOf, sealState, sealWho, sheetDate } from "./seals";
-import { COMPARE, factValueShort, topicInfo } from "./topics";
+import { sealsOf } from "./seals";
 
-export type FindingKind = "compare" | "reference" | "seal" | "citation";
-export const KIND_LABEL: Record<FindingKind, string> = {
-  compare: "Drawings vs reports", reference: "References", seal: "Seals", citation: "Report citations",
+// Findings are made by the agents and stored (docs/AGENTS.md). Nothing here decides whether something is a finding,
+// how bad it is or what it says: that is `severity`, `kind`, `sentence` and `info` from the API. This file only
+// turns a stored finding into a row for the list: a tone, a place label, and where to open it in the viewer.
+
+/** Display names for the source filter, and the order sources are listed in. Unknown agents come last under their id. */
+const AGENT_LABEL: Record<string, string> = {
+  drawings_vs_reports: "Drawings vs reports", references: "References", seals: "Seals", report_citations: "Report citations",
+  completeness: "Completeness", sheet_index: "Sheet index",
 };
+const AGENT_ORDER = Object.keys(AGENT_LABEL);
+const words = (text: string) => { const w = text.replace(/[_.]/g, " "); return w.charAt(0).toUpperCase() + w.slice(1); };
+export const agentLabel = (agent: string) => AGENT_LABEL[agent] ?? words(agent);
+const agentRank = (agent: string) => { const i = AGENT_ORDER.indexOf(agent); return i < 0 ? AGENT_ORDER.length : i; };
 
 export type FindingTarget = { label: string; pageId: string; focus: string | null };
 export type Finding = {
-  /** Also the tick id kept in the browser. */
+  /** The fingerprint: stable across runs, so it is also the tick id kept in the browser. */
   id: string;
-  kind: FindingKind;
-  tone: "red" | "yellow";
+  agent: string;
+  kind: string;
+  severity: FindingRow["severity"];
+  tone: "red" | "yellow" | "gray";
+  /** Short label for the tag: the agent's own text, or the kind made readable. */
   status: string;
   sentence: string;
   sub?: string;
-  /** "S-101 · p. 31" */
+  /** "S-101 · p. 31"; empty when the evidence has no place. */
   where: string;
-  pageId: string;
+  /** The page to open, or null when the evidence has no page (a missing document points at the application form). */
+  pageId: string | null;
   focus: string | null;
-  /** Order inside its kind. */
-  rank?: number;
-  /** Other places to look at, such as the report page that says something different. */
+  /** Other places to look at (the other evidence items that have a page). */
   also: FindingTarget[];
+  evidence: Evidence[];
+  info: FindingRow["info"];
 };
+
+export const sameBox = (a: Box | null | undefined, b: Box | null | undefined) =>
+  !!a && !!b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.05);
 
 export type FindingSources = {
-  links?: LinkRow[]; sheets?: Sheet[]; compare?: CompareRow[]; documents?: DocumentRow[];
-  sheetByPage: Map<string, Sheet>;
+  links?: LinkRow[]; facts?: Fact[]; sheets?: Sheet[]; regions?: Region[]; documents?: DocumentRow[];
+  pageById: Map<string, PageRow>; fileNameOf: (page: PageRow) => string; sheetByPage: Map<string, Sheet>;
 };
 
-const pageOf = (page: number) => `p. ${page}`;
-
-function whereOf(src: FindingSources, pageId: string, file: string, page: number) {
-  const sheet = src.sheetByPage.get(pageId);
-  return sheet?.number ? `${sheet.number} · ${pageOf(page)}` : `${file} · ${pageOf(page)}`;
+/** The key the viewer gives the box a finding points at, so the page opens with that box selected. */
+export function focusFor(ev: Evidence, src: Pick<FindingSources, "links" | "facts" | "sheets" | "regions">): string | null {
+  if (!ev.page_id || !ev.box) return null;
+  const at = (page_id: string) => page_id === ev.page_id;
+  const link = src.links?.find((l) => at(l.page_id) && l.text === ev.quote && sameBox(l.box, ev.box));
+  if (link) return `link:${link.id}`;
+  const fact = src.facts?.find((f) => at(f.page_id) && f.quote === ev.quote && sameBox(f.box, ev.box));
+  if (fact) return `fact:${fact.id}`;
+  const sheet = src.sheets?.find((s) => at(s.page_id));
+  if (sheet) {
+    const seals = sealsOf(sheet);
+    const i = seals.findIndex((s) => sameBox(s.box, ev.box));
+    if (i >= 0) return `seal:${sheet.page_id}:${i}`;
+    if (!seals.some((s) => s.box) && sameBox(sheet.seal_box, ev.box)) return `seal:${sheet.page_id}`;
+    if (sameBox(sheet.number_box, ev.box)) return `number:${sheet.id}`;
+    if (sameBox(sheet.title_box, ev.box)) return `title:${sheet.id}`;
+  }
+  const region = src.regions?.find((r) => at(r.page_id) && (r.kind === "view" || r.kind === "table" || r.kind === "notes") && sameBox(r.box, ev.box));
+  return region ? `view:${region.id}` : null;
 }
 
-const sameFact = (f: Fact) => `fact:${f.id}`;
-
-function reportName(r: CompareReport, docs: Map<string, DocumentRow>) {
-  const doc = docs.get(r.document);
-  return r.date ? `${fmtMonth(r.date)} report` : doc?.firm || doc?.file_name || "a report";
-}
-const values = (facts: Fact[]) => [...new Set(facts.map((f) => factValueShort(f)))].join(" or ");
-
-function compareFindings(src: FindingSources, docs: Map<string, DocumentRow>): Finding[] {
-  // Rows that disagree with the same reports are one issue (a report that moved to a newer code changes
-  // every seismic value at once), so they become one finding listing each value.
-  const groups = new Map<string, CompareRow[]>();
-  for (const row of src.compare ?? []) {
-    if (!COMPARE[row.status]?.todo || !row.drawing.length) continue;
-    const other = row.reports.filter((r) => r.facts.length && !r.same).map((r) => r.document).sort();
-    const key = `${row.status}|${other.join(",")}`;
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  const out: Finding[] = [];
-  for (const rows of groups.values()) {
-    const row = rows[0];
-    const meta = COMPARE[row.status];
-    const reports = row.reports.filter((r) => r.facts.length);
-    const agree = reports.filter((r) => r.same);
-    const other = reports.filter((r) => !r.same);
-    const names = (rs: CompareReport[], join: string) => rs.map((r) => reportName(r, docs)).join(join);
-    const label = (r: CompareRow) => topicInfo(r.topic).label;
-    const otherVals = (r: CompareRow) => values(r.reports.filter((x) => x.facts.length && !x.same).flatMap((x) => x.facts));
-    let sentence: string;
-    if (rows.length > 1) {
-      const list = rows.map((r) => `${label(r)} ${values(r.drawing)} (${otherVals(r)})`).join("; ");
-      sentence = row.status === "matches_older"
-        ? `${rows.length} values on the drawings match the ${names(agree, " and ")} but not the ${names(other, " or ")}. Drawings (${names(other, " / ")}): ${list}.`
-        : `${rows.length} values on the drawings differ from the ${names(other, " and ")}. Drawings (reports): ${list}.`;
-    } else if (row.status === "matches_older") {
-      sentence = `${label(row)}: the drawings say ${values(row.drawing)}, which matches the ${names(agree, " and ")} but not the ${names(other, " or ")} (${otherVals(row)}).`;
-    } else {
-      sentence = `${label(row)}: the drawings say ${values(row.drawing)}; ${reports.map((r) => `the ${reportName(r, docs)} says ${values(r.facts)}`).join(", ")}.`;
-    }
-    const drawing = row.drawing[0];
-    out.push({
-      id: `cmp:${rows.map((r) => r.topic).join("+")}`, kind: "compare", tone: row.status === "differs" ? "red" : "yellow",
-      status: meta.label, sentence, sub: meta.hint,
-      where: whereOf(src, drawing.page_id, drawing.file_name, drawing.page),
-      pageId: drawing.page_id, focus: sameFact(drawing),
-      also: (other.length ? other : reports).slice(-2).map((r) => ({
-        label: `${reportName(r, docs)}, ${pageOf(r.facts[0].page)}`, pageId: r.facts[0].page_id, focus: r.facts[0].box ? sameFact(r.facts[0]) : null,
-      })),
-    });
-  }
-  return out;
-}
-
-/** What a reference finding is about: callouts with the same cause are one finding (every "see architectural
- * drawings" in a set with no architectural sheets, every callout to the same missing sheet or detail). */
-function refCause(l: LinkRow, status: string) {
-  const key = (x: string | null | undefined) => (x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  switch (status) {
-    case "discipline_missing": return `${status}|${key(l.info.discipline) || "other"}`;
-    case "detail_missing": return `${status}|${l.to_page ?? key(l.target)}|${key(l.detail)}`;
-    case "number_typo": return `${status}|${key(l.target)}|${l.to_page}`;
-    default: return `${status}|${key(l.target)}`;
-  }
-}
-
-function referenceFindings(src: FindingSources): Finding[] {
-  const groups = new Map<string, LinkRow[]>();
-  for (const l of src.links ?? []) {
-    if (l.kind !== "reference") continue;
-    const status = refStatus(l);
-    if (!REF_STATUS[status].todo) continue;
-    const k = refCause(l, status);
-    groups.set(k, [...(groups.get(k) ?? []), l]);
-  }
-  const out: Finding[] = [];
-  for (const [k, refs] of groups) {
-    const l = refs[0];
-    const meta = REF_STATUS[refStatus(l)];
-    const { text, sub } = refSentence(l, (pg) => {   // a mistyped number: name the sheet it most likely means, "L-2.50 (p. 6)"
-      const sheet = (src.sheets ?? []).find((x) => x.page === pg && x.file_name === l.file_name);
-      return sheet?.number && refStatus(l) === "number_typo" ? `${sheet.number} (p. ${pg})` : `p. ${pg}`;
-    });
-    const n = refs.length;
-    const sentence = n === 1
-      ? `“${l.text}” ${text.charAt(0).toLowerCase()}${text.slice(1)}`
-      : `${n} ${refStatus(l) === "discipline_missing" ? "notes" : "callouts"} ${text.replace(/^Points/, "point")}`;
-    const quotes = [...new Set(refs.map((r) => r.text))];
-    const shownQuotes = quotes.slice(0, 3).map((q) => `“${q.length > 70 ? `${q.slice(0, 70).trimEnd()}…` : q}”`).join("; ");
-    out.push({
-      id: n === 1 ? `link:${l.id}` : `refs:${k}`, kind: "reference", tone: meta.tone === "red" ? "red" : "yellow",
-      status: meta.label, rank: meta.rank * 1000 - n, sentence,
-      sub: n === 1 ? sub : [sub, `${shownQuotes}${quotes.length > 3 ? ` and ${quotes.length - 3} more` : ""}.`].filter(Boolean).join(" "),
-      where: whereOf(src, l.page_id, l.file_name, l.page), pageId: l.page_id, focus: l.box ? `link:${l.id}` : null,
-      also: refs.slice(1).map((r) => ({
-        label: whereOf(src, r.page_id, r.file_name, r.page), pageId: r.page_id, focus: r.box ? `link:${r.id}` : null,
-      })),
-    });
-  }
-  // in REF_STATUS order, larger groups first
-  return out.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
-}
-
-const sealDay = (d: Date) => d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-const mostCommon = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())]
-  .sort((a, b) => b[1] - a[1])[0]?.[0];
-
-function sealFindings(src: FindingSources): Finding[] {
-  const sheets = src.sheets ?? [];
-  const out: Finding[] = [];
-  const at = (s: Sheet, i: number | null): FindingTarget => ({
-    label: `${s.number ?? s.file_name}, ${pageOf(s.page)}`, pageId: s.page_id, focus: i === null ? null : sealFocus(s, i),
-  });
-  const place = (s: Sheet) => s.number ?? pageOf(s.page);
-
-  // Expired seals, one finding per person and expiry date: judged against the sheet's own date when it has one.
-  type Hit = { sheet: Sheet; i: number; seal: Seal; before: boolean };
-  const expired = new Map<string, Hit[]>();
-  for (const s of sheets) {
-    const signed = sheetDate(s);
-    sealsOf(s).forEach((seal, i) => {
-      if (sealState(seal) !== "expired") return;
-      const end = parseSealDate(seal.expiry)!;
-      const key = `${sealPerson(seal)}|${end.toDateString()}`;
-      expired.set(key, [...(expired.get(key) ?? []), { sheet: s, i, seal, before: !!signed && end < signed }]);
-    });
-  }
-  for (const [key, hits] of expired) {
-    const before = hits.filter((h) => h.before);
-    const first = (before.length ? before : hits)[0];
-    const who = sealWho({ ...first.seal, name: mostCommon(hits.map((h) => h.seal.name ?? "")) || null,
-      license_number: mostCommon(hits.map((h) => h.seal.license_number ?? "")) || null });
-    const on = hits.map((h) => place(h.sheet));
-    const day = sealDay(parseSealDate(first.seal.expiry)!);
-    out.push({
-      id: `seal:${key}`, kind: "seal", tone: before.length ? "red" : "yellow",
-      status: before.length ? "Expired when signed" : "Seal has lapsed",
-      sentence: before.length
-        ? `${who}: the seal expired ${day}, before the date on ${before.map((h) => place(h.sheet)).join(", ")}.`
-        : `${who}: the seal shows expiry ${day} on ${on.length === 1 ? `sheet ${on[0]}` : `${on.length} sheets (${on.join(", ")})`}. The sheets are dated before that, so it was current when signed; it has lapsed since.`,
-      sub: "Check the renewal date in the seal, and whether the set needs a current seal.",
-      where: whereOf(src, first.sheet.page_id, first.sheet.file_name, first.sheet.page), pageId: first.sheet.page_id,
-      focus: sealFocus(first.sheet, first.i), also: hits.filter((h) => h !== first).map((h) => at(h.sheet, h.i)),
-    });
-  }
-
-  // A sheet with no seal, in a set whose other sheets are sealed.
-  if (sheets.some((s) => sealsOf(s).length)) {
-    for (const s of sheets) {
-      if (sealsOf(s).length || s.seal !== false && s.sources.read?.title_block?.seal !== false) continue;
-      out.push({
-        id: `noseal:${s.id}`, kind: "seal", tone: "yellow", status: "No seal found",
-        sentence: `No engineer's or architect's seal was found on ${s.number ? `sheet ${s.number}` : pageOf(s.page)}.`,
-        sub: "Other sheets in the set are sealed. Check the title block by eye.",
-        where: whereOf(src, s.page_id, s.file_name, s.page), pageId: s.page_id, focus: null, also: [],
-      });
-    }
-  }
-
-  // One person's seal read differently on different sheets: the name or licence is unsure, so say so.
-  const people = new Map<string, Hit[]>();
-  for (const s of sheets) sealsOf(s).forEach((seal, i) => {
-    const k = sealPerson(seal);
-    if (k) people.set(k, [...(people.get(k) ?? []), { sheet: s, i, seal, before: false }]);
-  });
-  for (const [k, hits] of people) {
-    const reading = (h: Hit) => [h.seal.name, h.seal.license_number].filter(Boolean).join(", ").toUpperCase().replace(/\s+/g, " ");
-    const variants = [...new Set(hits.map(reading))];
-    if (variants.length < 2) continue;
-    const list = variants.map((v) => `${v} (${hits.filter((h) => reading(h) === v).map((h) => place(h.sheet)).join(", ")})`).join("; ");
-    out.push({
-      id: `sealread:${k}`, kind: "seal", tone: "yellow", status: "Seal read differs",
-      sentence: `The seal is read differently on different sheets: ${list}.`,
-      sub: "Either the stamps differ or the reading is unsure. Compare the seals by eye.",
-      where: whereOf(src, hits[0].sheet.page_id, hits[0].sheet.file_name, hits[0].sheet.page), pageId: hits[0].sheet.page_id,
-      focus: sealFocus(hits[0].sheet, hits[0].i), also: hits.slice(1).map((h) => at(h.sheet, h.i)),
-    });
-  }
-  return out;
-}
-
-function citationFindings(src: FindingSources, docs: Map<string, DocumentRow>): Finding[] {
-  const out: Finding[] = [];
-  for (const l of src.links ?? []) {
-    if (l.kind !== "cites") continue;
-    const meta = citeStatus(l, l.to_document_id ? docs.get(l.to_document_id) : undefined);
-    if (!meta.todo) continue;
-    out.push({
-      id: `link:${l.id}`, kind: "citation", tone: "yellow", status: meta.label, sentence: meta.text,
-      sub: l.text.length > 160 ? `${l.text.slice(0, 160).trimEnd()}…` : l.text,
-      where: whereOf(src, l.page_id, l.file_name, l.page), pageId: l.page_id, focus: l.box ? `link:${l.id}` : null, also: [],
-    });
-  }
-  return out;
-}
-
-/** Everything the system could not confirm, in the order a reviewer should meet it. */
-export function buildFindings(src: FindingSources): Finding[] {
+/** Stored findings in the order a reviewer should meet them: by source, then issues before possible problems, then larger groups. */
+export function buildFindings(rows: FindingRow[], src: FindingSources): Finding[] {
+  const severity = { issue: 0, possible: 1, info: 2 } as const;
+  const place = (ev: Evidence) => {
+    const page = ev.page_id ? src.pageById.get(ev.page_id) : undefined;
+    if (!ev.page_id || !page) return "";
+    const sheet = src.sheetByPage.get(ev.page_id);
+    return `${sheet?.number ?? src.fileNameOf(page)} · p. ${page.number}`;
+  };
   const docs = new Map((src.documents ?? []).map((d) => [d.id, d]));
-  return [...compareFindings(src, docs), ...referenceFindings(src), ...sealFindings(src), ...citationFindings(src, docs)];
+  const label = (ev: Evidence) => {
+    const doc = ev.document_id ? docs.get(ev.document_id) : undefined;
+    const page = ev.page_id ? src.pageById.get(ev.page_id) : undefined;
+    return ev.role === "report" && doc?.date ? `${fmtMonth(doc.date)} report, p. ${page?.number ?? "?"}` : place(ev);
+  };
+
+  const out = rows.map((f): Finding => {
+    const paged = f.evidence.filter((e) => e.page_id);
+    const first = paged[0];
+    const form = f.evidence.some((e) => e.source === "form");
+    return {
+      id: f.fingerprint, agent: f.agent, kind: f.kind, severity: f.severity,
+      tone: f.severity === "issue" ? "red" : f.severity === "possible" ? "yellow" : "gray",
+      status: f.info.label ?? f.info.status ?? words(f.kind.split(".").pop() ?? f.kind),
+      sentence: f.sentence, sub: f.info.sub ?? f.info.hint ?? f.info.note,
+      where: f.info.where ?? (first ? place(first) : form ? "Application form" : ""),
+      pageId: first?.page_id ?? null,
+      focus: first ? focusFor(first, src) : null,
+      also: paged.slice(1).map((e) => ({ label: label(e), pageId: e.page_id!, focus: focusFor(e, src) })),
+      evidence: f.evidence, info: f.info,
+    };
+  });
+  const size = (f: Finding) => (typeof f.info.count === "number" ? f.info.count : 1);
+  return out.map((f, i) => ({ f, i })).sort((a, b) =>
+    agentRank(a.f.agent) - agentRank(b.f.agent) || severity[a.f.severity] - severity[b.f.severity] || size(b.f) - size(a.f) || a.i - b.i,
+  ).map((x) => x.f);
+}
+
+/** Seal findings that say a seal has expired (the seals agent's `expired_when_signed` and `lapsed`); they carry the seal's box as evidence. */
+const isSealExpiry = (f: Finding) => f.kind === "seal.expired_when_signed" || f.kind === "seal.lapsed";
+
+/** The worst seal-expiry finding on a page, or on the seal with this box. */
+export const sealExpiryAt = (findings: Finding[], pageId: string, box?: Box | null) => findings
+  .filter((f) => isSealExpiry(f) && f.evidence.some((e) => e.page_id === pageId && (!box || sameBox(e.box, box))))
+  .sort((a, b) => a.severity.localeCompare(b.severity))[0];   // "issue" sorts before "possible"
+
+/** The fact topics the drawings-vs-reports findings list. */
+export const comparedTopics = (findings: Finding[]) => new Set(findings.filter((f) => f.agent === "drawings_vs_reports")
+  .flatMap((f) => (Array.isArray(f.info.rows) ? (f.info.rows as { topic: string }[]) : []).map((r) => r.topic)));
+
+/** The finding (from the named agent) that has this box and quote on this page as evidence, if any. `also` narrows it
+ * further (two callouts can share a box and text but differ in what they point at). */
+export function findingAt(findings: Finding[], agent: string, pageId: string, box: Box | null, quote: string, also: (f: Finding) => boolean = () => true) {
+  return box ? findings.find((f) => f.agent === agent && also(f)
+    && f.evidence.some((e) => e.page_id === pageId && e.quote === quote && sameBox(e.box, box))) : undefined;
 }

@@ -1,3 +1,5 @@
+import type { components } from "./api-types";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export type Level = "blocked" | "warning" | "info";
@@ -66,6 +68,16 @@ export type Sheet = {
   sources: { read?: SheetRead } & Record<string, SheetSource | SheetRead | Record<string, unknown> | undefined>;
   confidence: Confidence; flags: string[];
 };
+
+/** One place a finding points at. Findings about a missing document point at the application form: no document, page or box. */
+export type Evidence = {
+  document_id: string | null; page_id: string | null; box: Box | null; quote: string;
+  source: "pdf" | "ocr" | "image" | "form"; role: string;
+};
+/** What an agent put in `info`. Which keys exist depends on the agent; the ones below are the display texts. */
+export type FindingInfo = { status?: string; label?: string; sub?: string; hint?: string; note?: string; where?: string; count?: number } & Record<string, unknown>;
+/** A stored finding, as `GET /projects/{id}/findings` returns it. The OpenAPI schema leaves `evidence` and `info` open. */
+export type FindingRow = Omit<components["schemas"]["FindingOut"], "evidence" | "info"> & { evidence: Evidence[]; info: FindingInfo };
 
 /** How a drawn reference came out. The backend sets this; the labels live in lib/refs.ts. */
 export type RefStatus =
@@ -147,6 +159,7 @@ export const api = {
   regions: (id: string) => call<Region[]>(`/projects/${id}/regions`),
   facts: (id: string) => call<Fact[]>(`/projects/${id}/facts`),
   compare: (id: string) => call<CompareRow[]>(`/projects/${id}/facts/compare`),
+  findings: (id: string) => call<FindingRow[]>(`/projects/${id}/findings`),
   sections: (documentId: string) => call<Section[]>(`/documents/${documentId}/sections`),
   search: (id: string, q: string) => call<SearchHit[]>(`/projects/${id}/search?q=${encodeURIComponent(q)}&limit=40`),
   previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview`,

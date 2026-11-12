@@ -5,9 +5,9 @@ import { useMemo, useState } from "react";
 import { StepGate } from "@/components/RunStep";
 import { Checkbox, ConfidenceTag, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
 import { Sheet } from "@/lib/api";
-import { needsCheck, useProjectData } from "@/lib/data";
+import { useProjectData } from "@/lib/data";
 import { describeFlag, sheetFlags } from "@/lib/flags";
-import { fmtSealDate, sealFocus, sealsOf, sealWho, sheetSealState } from "@/lib/seals";
+import { fmtSealDate, sealFocus, sealsOf, sealWho } from "@/lib/seals";
 import { downloadCsv } from "@/lib/export";
 import { plural } from "@/lib/format";
 import { usePublishQueue } from "@/lib/queue";
@@ -17,7 +17,7 @@ import { useViewer } from "@/lib/viewer";
 const ORDER = { low: 0, medium: 1, high: 2 } as const;
 
 export default function SheetsPage() {
-  const { sheets, checked, toggleChecked, steps } = useProjectData();
+  const { sheets, checked, toggleChecked, steps, needsCheck, sealFlag } = useProjectData();
   const viewer = useViewer();
   const [q, setQ] = useState("");
 
@@ -115,9 +115,8 @@ export default function SheetsPage() {
                                   {first.expiry ? `Expires ${fmtSealDate(first.expiry)}` : "No date read"}{seals.length > 1 ? ` · +${seals.length - 1} more` : ""}
                                 </span>
                                 {(() => {
-                                  const state = sheetSealState(s);
-                                  return state === "expired_when_signed" ? <Tag tone="red">Expired when signed</Tag>
-                                    : state === "lapsed" ? <Tag tone="yellow">Lapsed since</Tag> : null;
+                                  const flag = sealFlag(s.page_id);
+                                  return flag ? <Tag tone={flag.tone === "red" ? "red" : "yellow"}>{flag.status}</Tag> : null;
                                 })()}
                               </div>
                             );

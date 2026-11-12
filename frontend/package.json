@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "gen:api": "openapi-typescript http://localhost:8002/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
     "@carbon/icons-react": "^11.92.0",
@@ -17,6 +18,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "openapi-typescript": "^7.13.0",
     "typescript": "^5"
   }
 }
