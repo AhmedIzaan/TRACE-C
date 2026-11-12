@@ -23,6 +23,19 @@ def put(key, data, content_type="application/pdf"):
     client().put_object(Bucket=config.S3_BUCKET, Key=key, Body=data, ContentType=content_type)
 
 
+def file_key(sha256):
+    """Uploaded originals are stored once per content: files/<sha256>."""
+    return f"files/{sha256}"
+
+
+def exists(key):
+    try:
+        client().head_object(Bucket=config.S3_BUCKET, Key=key)
+        return True
+    except ClientError:
+        return False
+
+
 def get(key):
     return client().get_object(Bucket=config.S3_BUCKET, Key=key)["Body"].read()
 

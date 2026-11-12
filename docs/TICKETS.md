@@ -212,13 +212,17 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
     should not be counted as the "unit tests".
 
 ### T0.3 Files by content hash
-- Status: decided
+- Status: done
 - Goal: every file has a `sha256`; storage and reuse are keyed on it.
 - Starting decisions: ARCHITECTURE_REVIEW §2.5.
 - Explore first: What is the migration path for existing files and cache keys?
 - Done when: re-uploading the same file creates no new storage object.
 - Depends on: T0.2
 - Decision (2026-11-12, founders approved): store `sha256` on every file; storage key `files/<sha256>`; a migration backfills hashes for existing files. The Gemini cache already keys on content, so no change there.
+- Outcome (2026-11-12): `sha256` already existed on `files`, so only data moved. Originals are stored once per content
+  at `files/<sha256>`; re-uploading the same bytes reuses the object; deleting a file removes the object only when no
+  other file uses it. Migration `e8b3f1a4c6d2` moved all 13 files (copy verified by hash before the row changed).
+  Checked: duplicate upload made one object; previews and Oaks scores unchanged (refs 45/45, facts 76/76).
 
 ### T0.4 Versions and append-only extraction
 - Status: decided

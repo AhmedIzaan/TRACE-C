@@ -99,8 +99,9 @@ async def upload(project_id: str, slot: Slot = Form(...), note: str | None = For
     session.add(row)
     session.flush()
     if not blocked:
-        row.object_key = f"projects/{project.id}/files/{row.id}.pdf"
-        storage.put(row.object_key, data)
+        row.object_key = storage.file_key(digest)
+        if not storage.exists(row.object_key):
+            storage.put(row.object_key, data)
         job = Job(project_id=project.id, file_id=row.id, kind="intake")
         session.add(job)
     project.warnings_accepted = False
@@ -116,7 +117,10 @@ def delete_file(file_id: str, session=Depends(get_session)):
     if row is None:
         raise HTTPException(404, "File not found")
     if row.object_key:
-        storage.delete(row.object_key)
+        shared = session.scalar(select(SubmittedFile.id).where(SubmittedFile.object_key == row.object_key,
+                                                               SubmittedFile.id != row.id).limit(1))
+        if shared is None:   # the object is shared by every file with the same bytes
+            storage.delete(row.object_key)
         storage.delete_prefix(jobs.preview_prefix(row))
     session.delete(row)
     session.commit()
