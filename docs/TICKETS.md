@@ -50,7 +50,7 @@ they have a "Depends on" line.
 Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come from the API; the frontend shows them.
 
 ### T0.1 Remove dead pipeline code
-- Status: todo
+- Status: exploring
 - Goal: only code that is used remains in `pipeline/`.
 - Starting decisions: ARCHITECTURE_REVIEW §4.1; `archive/AUDIT_STEP0.md` already marks `checks.py`, `facts.py`, `footings.py` and `reports.py` as prototypes.
 - Explore first:
@@ -58,9 +58,64 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
     `seals.py`, `references.py`, `title_block.py`…)?
   - Do any scripts or validators still need them?
 - Done when: unused modules are deleted; the Oaks score run passes.
+- Exploration (2026-11-12):
+  - **Reachable from the backend** (import closure from `backend/app/jobs.py:12`, `jobs.py:143`, `main.py:10`): `doctype`,
+    `fact_read`, `grounding`, `ingest`, `intake`, `region_read`, `report_structure`, `sheet_read`, `sheet_structure`,
+    `gemini` directly; then through them `geometry`, `phrases` (`ingest.py:34`), `values` (`phrases.py:12`), `text`,
+    `sheets` (`intake.py:14`, `phrases.py:13`), `seals` (`intake.py:14`, used at `intake.py:143`), `title_block`
+    (`seals.py:16`). `title_block.py` and `seals.py` are live, not dead.
+  - **Not reachable from any backend code (7 modules, 923 lines):** `checks.py` (113), `facts.py` (288), `footings.py`
+    (157), `reports.py` (104), plus `references.py` (101), `tables.py` (120), `report_tables.py` (40). The last three are
+    rated "general" / "general with assumptions" in AUDIT_STEP0, but nothing live uses them: `grounding.py` replaced
+    `references.py`, and tables are read by Gemini (`region_read.py`, `jobs.py:194-211`), not `tables.py`.
+    Chain among the dead: `facts` -> `reports`, `report_tables` (`facts.py:16,191`); `footings` -> `geometry`, `phrases`,
+    `values` (all live); `checks` imports nothing. No dynamic imports (`importlib`) exist.
+  - **`scripts/` imports nothing from `pipeline/`** (the .py files there only build the decisions HTML and the packages).
+    `Dockerfile:10` copies the whole `pipeline/` folder; nothing names a dead module.
+  - **Oaks score run is safe:** `score_refs.py`, `score_tables.py`, `a1_pages.py`, `a2_score.py` import no pipeline code
+    (they call the API and read `fixtures/answer_keys/`); `score_facts.py:20` imports only `fact_read.text_key` (live);
+    `score_views.py` reads `cache/sheet_read/`. `a2_score`, `gemini_smoke`, `pageindex_trial`, `file_api_trial`,
+    `sheet_read_trial` use live modules only.
+  - **Validation tests that import dead modules:** test1 (`reports`), test4 (`report_tables`), test9 (`tables`), test10
+    (`references`), test14 (`checks`, `facts`, `reports`, `tables`), test16 (`checks`, `facts`, `reports`), test17
+    (`facts`, `footings`, `tables`). That is 7 tests, not the "9-17" of AUDIT_STEP0: tests 11 and 15 only use live
+    modules (`title_block`, `seals`) and test 2, 3, 5, 6, 7, 8 are live or import no pipeline code. Tests 12, 13 do not exist.
+  - **Data files used only by dead tests:** `validation/labels/` test9_bearing_table, test14_report_facts, test16_seismic,
+    test17_footings (`labels/report_values.json` is a CLI arg of test3 and test4; test3 imports no pipeline code, so keep it); `validation/results/` test10, test14, test16, test17 JSON. `pipeline/data/*.yaml` are all used by live
+    modules (`doctypes`, `fact_topics`, `reports`, `sheets`), so none can go. `fixtures/` are used by the score scripts.
+    `cache/`, `output/`, `TRACE-C/` are git-ignored (not part of the repo; `output/findings_oaks.html` is not read by
+    any code).
+  - **Frontend:** reads only the API (`frontend/lib`, `app`). `lib/topics.ts:7` takes topics from `fact_topics.yaml`
+    (live via `fact_read`). Nothing in the frontend depends on output made by the dead modules.
+  - **Docs that mention them and need a line fixed:** `validation/TEST_PLAN.md:24,34,40,41`, `ARCHITECTURE_REVIEW.md:168`,
+    `archive/AUDIT_STEP0.md` (archive, leave). Git history keeps deleted files, so an archive folder adds little.
+  - **Open point:** `checks.py` comparison logic and `footings.py` footing-depth logic are ideas the `drawings_vs_reports`
+    and `house_foundation` agents (AGENTS.md §5) may want. They run on prototype fact ids, so they will be rewritten, not reused.
+- Options:
+  - **(a) Delete the 7 dead modules and the 7 tests that need them** (+ their labels/results). Effort: small (about an
+    hour). Risk: low; nothing live imports them; verify with an import check, `python -m compileall`, and the Oaks score
+    run. Locks in: the method trials (reports split, ruled tables, footing sizes) are no longer runnable, only
+    readable in `TEST_PLAN.md` and in git history. Gemini calls: 0. Files: 7 in `pipeline/`, 7 in `validation/`, 4-5 labels,
+    4 results, `TEST_PLAN.md`, `ARCHITECTURE_REVIEW.md` lines.
+  - **(b) Move them to `archive/prototype/` and keep tests there.** Effort: small. Risk: low, but they rot (imports
+    break when live modules change) and CI (T0.2) must exclude the folder. Locks in: clutter. Same files touched plus moves.
+  - **(c) Delete the 4 prototype modules + their tests (test14, 16, 17, 1), keep the 3 unused "general" ones
+    (`references`, `tables`, `report_tables`) with tests 4, 9, 10.** Effort: small. Risk: low. Keeps tested helpers that a
+    later step might reuse, but they are still unused code and breaks the ticket goal ("only code that is used remains").
+  - (d, variant of a) Delete all 7 modules and rewrite none of the tests: the live behaviour they once checked is already
+    scored by `score_refs`/`score_facts`/`score_tables` against answer keys (refs -> references, facts -> facts/checks,
+    tables -> tables). Rewriting tests is not needed.
+- Recommendation: **(a)/(d)**. Delete the 7 modules, tests 1, 4, 9, 10, 14, 16, 17, and their labels/results; mark those
+  rows in `TEST_PLAN.md` as "removed (code in git history, commit `4929c9c`)" and fix `ARCHITECTURE_REVIEW.md:168`. This
+  matches the ticket goal and the stated guard in AUDIT_STEP0 (platform must not import the prototypes). It differs from
+  the starting decision only by also deleting `references.py`, `tables.py` and `report_tables.py` (rated general, but unused).
+  Check before building: `python -c "import pipeline..."` for every remaining module, then the Oaks score run (refs 45/45,
+  facts 76/76) against the running API (it needs Docker + cache, no new Gemini calls).
+- Questions for the founders: (1) Delete the three "general but unused" modules too (recommended), or keep them for later
+  steps? (2) Keep the method-trial rows in `TEST_PLAN.md` as history (recommended)?
 
 ### T0.2 Test harness and CI
-- Status: todo
+- Status: exploring
 - Goal: tests and the score run work without API keys, on every change.
 - Starting decisions: O4, O6, G5; ARCHITECTURE_REVIEW §3.10.
 - Explore first:
@@ -68,6 +123,87 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - Where does CI run (GitHub Actions)?
   - How long does the Oaks run take?
 - Done when: CI runs unit tests, the type check and the Oaks score run, and fails on a score drop.
+- Exploration (2026-11-12):
+  - **No real tests exist.** No pytest tests anywhere (`pytest` is only in `backend/requirements.txt:15`; no
+    `def test_`). `validation/` holds ~30 scripts: `test1..17_*.py` are old prototype checks that take a PDF path
+    (e.g. `validation/test10_references.py:3`), `a1_pages.py`/`a2_score.py`/`score_refs.py`/`score_facts.py`/
+    `score_tables.py` read the running API, `score_views.py` reads `cache/sheet_read/`. None runs without PDFs or
+    the docker stack. Several (`test1`..`test9`, `test11`, `test14`, `test15`) are tied to old pipeline code and
+    may die with T0.1.
+  - **No CI.** No `.github/` folder. Repo `AhmedIzaan/TRACE-C` is **private** (`gh api` -> `true`), so GitHub
+    Actions minutes and secrets are available; a self-hosted runner is also safe on a private repo (never on a public one).
+  - **Cache.** `pipeline/gemini.py:15` `CACHE = cache/gemini`, one JSON per call
+    `{model, label, answer}` named by a 24-char sha256 of model + prompt + every image's PNG bytes + the schema
+    (`gemini.py:61-63`). Local only: `.gitignore` has `cache/`. Size: `cache/gemini` 331 files, 1.6 MB.
+    (`cache/sheet_read` 19 MB, `cache/pageindex`, `cache/file_api` belong to trial scripts and `score_views.py`;
+    `pipeline/` does not read them.)
+  - **Every Gemini call goes through `Gemini.ask`** (all 7 call sites: `sheets.py:71`, `sheet_read.py:149`,
+    `region_read.py:93`, `seals.py:111`, `title_block.py:108`, `fact_read.py:116`, `facts.py:161`). A cache hit needs
+    no key: the file is checked before `_connect()` (`gemini.py:64-65`; the key is loaded only on a miss, `:35`).
+    `Gemini(offline=True)` returns `None` on a miss (`gemini.py:66-67`).
+  - **But a replay is not free of the PDFs.** The key hashes the rendered PNG bytes (`gemini.py:61`) and, for sheet
+    reads, the "TEXT ALREADY KNOWN" prompt text built from PDF text + Tesseract OCR (`sheet_read.py:125-131,147`).
+    So replay needs (1) the Oaks PDFs, (2) the same PyMuPDF (`pymupdf==2.0` is pinned) and the same Tesseract
+    version/platform as the run that filled the cache. If either differs, the hash changes and it is a miss.
+    This is **not yet verified** on a clean machine; a stale hit rate is the main risk of "cache = fixtures".
+    Also the worker uses `Gemini()` not `offline=True` (`jobs.py:139-144`), needs `GEMINI_VISION=1`, and on a miss
+    with no key raises `KeyError` (`gemini.py:35`, `os.environ["GEMINI_API_KEY"]`). There is no offline switch for
+    the job, so a CI replay would crash on any miss instead of failing cleanly. Needs a `GEMINI_OFFLINE=1` switch.
+  - **Score scripts do not call Gemini.** `score_refs.py:37-41` and `score_facts.py:37-39,71-72` read the finished
+    results over HTTP (`/links?kind=reference`, `/facts`, `/documents`, `/facts/compare`) from a running API; the
+    default port in the code is **8002** (docs say 8000). `score_tables.py:27` reads `/regions`. The answer keys are
+    in the repo (`fixtures/answer_keys/oaks.yaml`). To produce that data in CI you need: Postgres 17, Redis, S3
+    (SeaweedFS), API + RQ worker, Tesseract, the Oaks PDFs (`../fyp_local/packages/oaks/*.pdf`, never committed:
+    `.gitignore` has `*.pdf`), `scripts/upload_package.py`, then an extraction run. All except the PDFs and the
+    cache are in `docker-compose.yml`.
+  - **Type check.** `frontend/package.json` has no `typecheck` script. Command: `cd frontend && npm ci && npx tsc
+    --noEmit` (strict, `tsconfig.json`; ~6 s). In the main folder it currently fails only because the local
+    `node_modules` lacks `@carbon/icons-react` (stale install); `npm ci` fixes it. No eslint is installed.
+  - **Run time.** Not measured anywhere in the repo (only "extraction takes minutes", `DECISIONS.md:1526`).
+    From cache the Gemini part is instant (no 2 s pause, `gemini.py:80`, only on live calls); OCR and rendering
+    dominate. Needs one timed local run.
+  - **Python deps.** Backend image is `python:3.14-slim` + Tesseract (`backend/Dockerfile`); the host `python` has no
+    `pymupdf`; the project venv is `../fyp_local/venv`.
+- Options:
+  - **A. GitHub CI for what needs no PDFs, plus a one-command local check for the Oaks score run.** CI (GitHub
+    Actions, ubuntu, `.github/workflows/ci.yml`): `pytest` unit tests on pure functions and on small synthetic
+    fixtures (scorers' matching logic, `grounding`, `fact_read.compare`, fingerprints later), `tsc --noEmit`,
+    optionally `alembic upgrade head` against a Postgres service. Local: `scripts/check.sh` (or `python
+    scripts/check.py`) starts the stack, uploads Oaks from `fyp_local`, extracts with `GEMINI_OFFLINE=1` (cache
+    only, 0 calls), runs `score_refs`/`score_facts` with a pass/fail threshold (refs 45/45, facts 76/76), exits
+    non-zero on a drop. Effort: small-medium (about 2 days). Risk: the score gate depends on someone running it
+    (Lead runs it before each commit per AGENT_WORKFLOW "Build"); cache-hash drift must be checked once. Locks
+    in: little. Gemini cost: 0. Files: `.github/workflows/ci.yml`, `frontend/package.json` (script),
+    `pipeline/gemini.py` + `backend/app/jobs.py` (offline switch), `validation/score_*.py` (thresholds/exit
+    codes), `scripts/check.*`, `tests/`.
+  - **B. A committed fixture of Oaks extraction output (JSON, no PDFs), used by the scorers and agent tests.**
+    Dump the API results (links, facts, documents, regions, pages' blocks) for Oaks to e.g. `fixtures/extracted/
+    oaks/*.json`; scorers get a `--from-file` mode; agent tests (T0.5+) build a `Context` from it. GitHub CI can
+    then run the scorers and all later agent tests with no stack, no PDFs, no cache. Effort: medium (2-3 days;
+    needs a snapshot and refresh command). Risk: it scores a **frozen** extraction, so it catches agent and scorer
+    regressions but **not** an extraction regression (OCR, prompt, merge changes); stale if the snapshot is not
+    refreshed; the text on the drawings is copyrighted (O5), so keep the repo private and decide with the founders
+    whether extracted text may sit in git. Locks in: the snapshot format follows the DB shape (changes with T0.3/
+    T0.4). Cost: 0 Gemini. Size: probably a few MB (pages' blocks are the bulk; links/facts are small).
+  - **C. Self-hosted runner on a founder's machine with `fyp_local`.** Full stack + the real score run on every
+    push, as a GitHub Actions job. Effort: medium (runner setup, Docker on the machine, runner must be online).
+    Risk: single machine; the repo is private so the PDFs never leave the machine, but the runner executes any
+    code on a pushed branch (fine for 2-3 trusted founders); flaky if the PC sleeps. Locks in: dependence on one
+    machine; does not scale to a team or to the cloud. Cost: 0 Gemini (cache) if hashes match.
+- Recommendation: **A now, add B when T0.5 starts.** A gives the Done-when checks that matter today (unit tests,
+  type check, a score gate that fails on a drop) at no Gemini cost and with no PDFs in git. B is worth adding
+  when agents exist, because agent tests need a stored Oaks `Context` anyway; build it as the same snapshot the
+  scorers read. Pick C only if the founders will not run the local check themselves. This differs from the
+  starting text ("CI runs ... the Oaks score run"): on GitHub the Oaks extraction cannot run (no PDFs/cache), so
+  the score run gates locally (or via B on a frozen snapshot), not in hosted CI. Update `ARCHITECTURE_REVIEW`
+  §3.10 and O4/O6 to say so.
+- Open questions for founders:
+  - Is extracted Oaks text (not the PDFs) allowed in a private git repo (B)?
+  - Will you run the local check before every merge, or should a self-hosted runner (C) enforce it?
+  - OK to run one timed offline Oaks replay (0 Gemini calls) to find out whether the cache hashes still match
+    on this machine and the Docker image (hit rate, and run time)?
+  - Keep or delete the old `validation/test1..17` scripts (T0.1)? They are not tests, they need PDFs, and they
+    should not be counted as the "unit tests".
 
 ### T0.3 Files by content hash
 - Status: todo
@@ -175,11 +311,69 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: Oaks calls are logged with tokens and cache hits; a parallel run stays under the limits.
 
 ### T0.13 Nightly backups
-- Status: todo
+- Status: exploring
 - Goal: nightly database dump plus a storage copy; a restore tested once.
 - Starting decisions: L4 (recommended, not decided; decide in this ticket).
 - Explore first: Where do backups go locally? Retention?
 - Done when: a restore into a fresh database gives the same Oaks data.
+- Exploration (2026-11-12):
+  - **What holds state** (compose project `fyp`):
+    - Postgres: named volume `pgdata` (`docker-compose.yml:7`, declared `:33`), seen as `fyp_pgdata`, 188 MB for the 3
+      test projects. All extraction rows and `alembic_version`. Must be backed up.
+    - SeaweedFS: named volume `objects` (`docker-compose.yml:17`, `:34`), seen as `fyp_objects`, 900 MB. Holds the
+      uploaded originals (`storage.put(row.object_key)`, `backend/app/main.py:103`) and page preview JPEGs
+      (`backend/app/jobs.py:77`). Originals must be backed up; previews are rebuilt from them (`jobs.py:70-77`) but a
+      copy is cheaper than a re-run. Bucket `submissions` (`backend/app/config.py:8`), plain S3 via boto3
+      (`backend/app/storage.py:13`), so a backup can go through S3 instead of copying SeaweedFS files.
+    - Redis: no volume (`docker-compose.yml:9-11`). Only the RQ queues; job rows live in Postgres (`jobs.py:20`).
+      Not backed up.
+    - Gemini cache: bind mount `./cache` (`docker-compose.yml:30`), 22 MB (`sheet_read` 19 MB, `gemini` 1.6 MB,
+      `pageindex` 1.2 MB). Git-ignored (`.gitignore`: `cache/`). Losing it costs Gemini calls and breaks the no-API
+      score runs, so it is worth a copy.
+    - `fyp_local` (outside the repo, `../fyp_local`): `packages` 593 MB (built by `scripts/make_packages.py`,
+      `docs/RUNNING.md:26`) and `pdfs` 273 MB. Source PDFs, not generated state. Not part of the nightly job; back up
+      by hand once (copy to a second disk).
+    - `.env` (Gemini key): never copied by the job. Founders keep the key elsewhere.
+  - **Size per project (estimate):** about 60 MB in Postgres and 300 MB in storage, from 3 test projects totalling
+    188 MB and 900 MB. A 120 MB real set (T3.4) is the larger case. Compressed `pg_dump -Fc` is smaller than the
+    volume (the volume includes WAL and indexes). Postgres is not running right now, so exact per-table sizes were
+    not read.
+  - **Stale volumes:** `docker volume ls` shows many unnamed volumes and other projects' volumes (`airproof-local_pgdata`,
+    `gov-ad-monitoring_pgdata`). Back up `fyp_pgdata` and `fyp_objects` by name only.
+  - **Windows/Docker Desktop:** containers only run while Docker Desktop runs, and laptops sleep at night. A fixed
+    "02:00" job will often be missed, so the job must catch up (run when the newest backup is older than 24 h).
+    Volumes live inside the Docker VM, so a host copy must go through a container.
+  - **Where to:** bind mount `${BACKUP_DIR:-../fyp_local/backups}` (outside the repo, next to the other local data).
+    Same disk as Docker, so also copy that folder to an external disk or synced folder now and then (founders).
+  - **Restore test:** (1) `createdb fyp_restore`, `pg_restore` the newest dump into it; (2) create a bucket
+    `submissions_restore` and copy the backed-up objects into it; (3) compare with the live data: row count of every
+    table, a checksum of `files` (name, sha/size) and `facts` for Oaks, and the object key list with sizes; (4) point a
+    throwaway API/worker at the restored DB and bucket and run the Oaks score run from the cache (0 Gemini calls):
+    refs 45/45, facts 76/76. Record the date and steps in `docs/RUNNING.md`.
+  - **Option (a) `backup` compose service** (loop inside the stack):
+    - Image `postgres:17` for `pg_dump`; a small script `scripts/backup.sh`. An hourly check runs it when the newest
+      backup is over 24 h old. It writes `db-<date>.dump`, copies the cache folder, and syncs the bucket to
+      `objects/` (only new keys, which is cheap once files are keyed by hash, T0.3).
+    - Retention: keep 7 daily + 4 weekly dumps; objects are kept as one synced copy plus the last 7 days of deletes.
+    - Effort: about half a day plus the restore test. Risk: low; only runs while the stack is up. Locks in nothing;
+      the same container moves to the cloud later (T14.5). Gemini calls: 0. Files: `docker-compose.yml`,
+      `scripts/backup.sh`, `scripts/restore_check.py`, `docs/RUNNING.md`, `.gitignore`.
+  - **Option (b) Windows scheduled task** calling `docker exec fyp-db-1 pg_dump` and a bucket copy:
+    - Effort: similar, plus per-machine setup. Risk: each founder must set it up; fails if the container is down;
+      Windows-only paths and quoting; not reusable in the cloud.
+  - **Option (c) `pg_dump` only now, storage later:**
+    - Effort: about 2 hours. Risk: medium; originals are not covered, and storage is what a restored database points
+      at. Fine only while everything can be re-uploaded from `fyp_local`.
+  - **Recommendation:** (a), as a one-shot-capable script so it can also be run by hand
+    (`docker compose run --rm backup`). It matches `ARCHITECTURE.md` §12 (nightly `pg_dump` plus a storage copy and one
+    tested restore) and `ARCHITECTURE_REVIEW.md` §3 item 5; only L4 itself is split (below).
+  - **L4 decision proposed:** split it. Backups with a tested restore are decided now and done here (phase 1,
+    nightly, 7 + 4 retention). Error tracking (Sentry), the uptime check and structured logs stay in T14.4 (phase 2).
+    Reason: `DECISIONS_REVIEW.md` 1.3 — without backups, M4 (never delete applications) and J3 (activity log) cannot
+    be kept; the rest has nothing to monitor before deployment (L1).
+  - **Questions for the founders:** (1) one external or synced folder for a second copy of `fyp_local/backups`?
+    (2) Is 7 daily + 4 weekly right, or shorter given about 1.1 GB for a full copy today (dumps are small; the objects copy is synced once)? (3) Accept the L4 split above? (4) Because
+    the job only runs while Docker Desktop is up, is "catch up on start" enough?
 
 ### T0.14 Collect house sets and write answer keys (start now, long-running)
 - Status: todo
