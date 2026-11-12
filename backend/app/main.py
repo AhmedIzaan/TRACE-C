@@ -2,8 +2,9 @@
 and the extracted map (pages, text blocks, search). Extraction reads take `?version=n`; the default is the newest
 frozen (extracted) version.
 
-Every route except /health and /auth/* needs a login (cookie `session`), a county (`X-Jurisdiction` header) in which the
-user has a role, and `need("<action>")`, the call to `authz.can` (app/authz.py)."""
+Every route except /health, /auth/* and /platform/* needs a login (cookie `session`), a county (`X-Jurisdiction` header) in
+which the user has a role, and `need("<action>")`, the call to `authz.can` (app/authz.py). /platform/* is the platform root's
+(`need_root()`, app/platform_root.py)."""
 import re
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
@@ -16,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, config, corrections, jobs, members, storage
+from . import activity, auth, authz, config, corrections, jobs, members, platform_root, storage, support
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -48,6 +49,7 @@ async def csrf_origin_check(request: Request, call_next):
 app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth.router)
+app.include_router(platform_root.router)
 
 
 def _session_user(token):
@@ -67,10 +69,24 @@ def _role_in_county(user_id):
     return None
 
 
+def _support_access(user, request):
+    """For a platform root: the support grant that gives it access to the current county now (None: no access), after writing
+    the activity row `support.accessed` for this request (every request under a grant is logged, T1.4)."""
+    with Session() as session:
+        grant = support.active_grant(session, user.id)
+        if grant is None:
+            return None
+        who = authz.Access(user=user, jurisdiction_id=current_jurisdiction.get(), role="support")
+        support.record_access(session, request, who, grant, RESOURCES)
+        return grant
+
+
 async def access(request: Request):
     """Who is asking and in which county. Needs the session cookie (401) and the county slug in the `X-Jurisdiction` header
     (or, for an image tag that cannot send headers, `?jurisdiction=`): 400 without, 404 for an unknown county or one where
-    the user has no role (so a county's existence is not shown to its outsiders). Keeps the county in
+    the user has no role (so a county's existence is not shown to its outsiders). A platform root has no role by itself: it
+    is `support` (read only) in a county whose admin gave it a grant that is active now, and each request is logged there;
+    without one the answer is the same 404. Keeps the county in
     `db.current_jurisdiction` so the database session sees only its rows (row-level security). This is `async` so the value
     reaches the endpoint's thread."""
     user = await run_in_threadpool(_session_user, request.cookies.get(auth.COOKIE))
@@ -83,6 +99,11 @@ async def access(request: Request):
     if found is None:
         raise HTTPException(404, "Unknown jurisdiction")
     current_jurisdiction.set(found)
+    if user.is_platform_root:
+        if await run_in_threadpool(_support_access, user, request) is None:
+            current_jurisdiction.set(None)
+            raise HTTPException(404, "Unknown jurisdiction")
+        return authz.Access(user=user, jurisdiction_id=found, role="support")
     role = await run_in_threadpool(_role_in_county, user.id)
     if role is None:
         current_jurisdiction.set(None)
@@ -102,7 +123,7 @@ RESOURCES = {"project_id": Project, "file_id": SubmittedFile, "page_id": Page, "
 
 def need(action):
     """A dependency that allows the route only if `authz.can` allows `action` for this user, county and (when the path
-    names one) project. Every route but /health and /auth/* has one (test29 checks). Not allowed: 404 when the user may not
+    names one) project. Every route but /health, /auth/* and /platform/* has one (test29 checks). Not allowed: 404 when the user may not
     even read that project, else 403."""
     def check(request: Request, who=Depends(access), session=Depends(get_session)):
         project = None
@@ -703,3 +724,34 @@ def end_member(membership_id: str, who=Depends(need("member.manage")), session=D
     members.end(session, who, membership_id)
     session.commit()
     return {"ok": True}
+
+
+# ---------- support grants (T1.4; app/support.py) ----------
+
+@app.get("/support/grants")
+def list_support_grants(who=Depends(need("support.manage")), session=Depends(get_session)):
+    """The grants this county gave to platform staff (active, expired, revoked), with how often each was used."""
+    return support.listing(session)
+
+
+@app.post("/support/grants", status_code=201)
+def create_support_grant(body: support.GrantIn, who=Depends(need("support.manage")), session=Depends(get_session)):
+    """Give a platform root read-only access to this county for 1-72 hours. The reason is kept in the activity log."""
+    out = support.create(session, who, body)
+    session.commit()
+    return out
+
+
+@app.post("/support/grants/{grant_id}/revoke")
+def revoke_support_grant(grant_id: str, who=Depends(need("support.manage")), session=Depends(get_session)):
+    """End a grant now: the next request of that person is refused."""
+    out = support.revoke(session, who, grant_id)
+    session.commit()
+    return out
+
+
+@app.get("/support/log")
+def support_log(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                who=Depends(need("support.manage")), session=Depends(get_session)):
+    """Every support visit (one row per request) and grant, newest first: what platform staff opened in this county."""
+    return support.access_log(session, limit, offset)

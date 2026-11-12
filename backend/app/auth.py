@@ -11,6 +11,9 @@ Signup and forgot-password are limited per hour (5 per email, 20 per address; ov
 Staff join by invitation (T1.6, `/auth/invite/*`): the emailed token names a pending invitation of one county (`invitations`,
 created by `app/members.py`); accepting creates the account when the email has none, and the membership.
 
+Logins, logouts, signups, password resets and changes and accepted invitations are written to the platform audit log
+(`app/audit.py`, table `platform_events`, T1.4); a failed login with the sha256 of the email only.
+
 The CSRF check is in `app/main.py` (`csrf_origin_check`), because it covers every unsafe request, not only /auth.
 """
 import hashlib
@@ -27,7 +30,7 @@ from pydantic import BaseModel
 from redis import Redis
 from sqlalchemy import delete, select, text, update
 
-from . import activity, authz, config, outbox
+from . import activity, audit, authz, config, outbox
 from .db import Session, use_jurisdiction
 from .models import AuthSession, AuthToken, Invitation, Jurisdiction, Membership, User
 
@@ -286,7 +289,8 @@ class ChangeIn(BaseModel):
 
 
 def user_out(user):
-    return {"id": user.id, "email": user.email, "name": user.name, "email_verified": user.email_verified_at is not None}
+    return {"id": user.id, "email": user.email, "name": user.name, "email_verified": user.email_verified_at is not None,
+            "is_platform_root": bool(user.is_platform_root)}
 
 
 def clean_email(value):
@@ -321,6 +325,7 @@ def signup(body: SignupIn, request: Request, session=Depends(db)):
         session.flush()
         mail(session, user, "verify_email", link=f"{config.APP_URL}/verify-email?token={issue_token(session, user, 'verify', VERIFY_TTL)}",
              hours=int(VERIFY_TTL.total_seconds() // 3600))
+        audit.record(session, "signup", actor=user.id, ip=client_ip(request))
     session.commit()
     return {"ok": True}
 
@@ -334,6 +339,7 @@ def login(body: LoginIn, request: Request, response: Response, session=Depends(d
     ok = password_ok(user.password_hash if user else _DUMMY_HASH, body.password) and user is not None and user.disabled_at is None
     if not ok:
         record_login_failure(email, ip)
+        audit.log("login.failed", actor=user.id if user else None, ip=ip, payload={"email_hash": audit.email_hash(email)})
         raise HTTPException(401, "Wrong email or password")
     if _hasher.check_needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
@@ -341,6 +347,7 @@ def login(body: LoginIn, request: Request, response: Response, session=Depends(d
     if old:
         session.execute(delete(AuthSession).where(AuthSession.id == digest(old)))
     start_session(session, request, response, user)
+    audit.record(session, "login.ok", actor=user.id, ip=ip)
     session.commit()
     clear_login_failures(email)
     return user_out(user)
@@ -350,6 +357,9 @@ def login(body: LoginIn, request: Request, response: Response, session=Depends(d
 def logout(request: Request, response: Response, session=Depends(db)):
     token = request.cookies.get(COOKIE)
     if token:
+        row = session.get(AuthSession, digest(token))
+        if row is not None:
+            audit.record(session, "logout", actor=row.user_id, ip=client_ip(request))
         session.execute(delete(AuthSession).where(AuthSession.id == digest(token)))
         session.commit()
     response.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax", secure=config.COOKIE_SECURE)
@@ -377,7 +387,7 @@ def forgot_password(body: ForgotIn, request: Request, session=Depends(db)):
 
 
 @router.post("/password/reset")
-def reset_password(body: ResetIn, session=Depends(db)):
+def reset_password(body: ResetIn, request: Request, session=Depends(db)):
     """Set a new password with a reset token. Ends every session of that user. (Reaching the mailbox also proves the email.)"""
     problem = password_problem(body.password)
     if problem:
@@ -393,6 +403,7 @@ def reset_password(body: ResetIn, session=Depends(db)):
     user.password_hash = hash_password(body.password)
     user.email_verified_at = user.email_verified_at or now()
     end_other_sessions(session, user.id)
+    audit.record(session, "password.reset", actor=user.id, ip=client_ip(request))
     session.commit()
     return {"ok": True}
 
@@ -424,6 +435,7 @@ def change_password(body: ChangeIn, request: Request, user=Depends(current_user)
     row = session.get(User, user.id)
     row.password_hash = hash_password(body.new_password)
     end_other_sessions(session, user.id, keep=digest(request.cookies[COOKIE]))
+    audit.record(session, "password.changed", actor=user.id, ip=ip)
     session.commit()
     return {"ok": True}
 
@@ -485,6 +497,8 @@ def invite_accept(body: InviteAcceptIn, request: Request, session=Depends(db)):
         if existed:
             if user.disabled_at is not None:
                 raise HTTPException(400, BAD_INVITE)
+            if user.is_platform_root:
+                raise HTTPException(409, "A platform account cannot join a county.")
             if logged_in is None:
                 raise HTTPException(401, f"Log in as {row.email} to accept this invitation.")
             if logged_in.id != user.id:
@@ -513,5 +527,7 @@ def invite_accept(body: InviteAcceptIn, request: Request, session=Depends(db)):
                         target=("membership", member.id), payload={"email": activity.clip(row.email), "role": row.role,
                                                                    "invited_by": row.invited_by, "new_account": not existed})
         county = s.get(Jurisdiction, jurisdiction_id)
+        audit.record(s, "invite.accepted", actor=user.id, target=("jurisdiction", jurisdiction_id), ip=client_ip(request),
+                     payload={"role": row.role, "new_account": not existed})
         s.commit()
         return {"ok": True, "county": county.slug, "county_name": county.name, "role": row.role, "new_account": not existed}

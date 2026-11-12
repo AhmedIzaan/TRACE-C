@@ -30,6 +30,7 @@ from email import message_from_bytes, policy as email_policy  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
+import authkit  # noqa: E402
 from app import auth, config, mailer, outbox  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -112,7 +113,9 @@ def catalog():
               f"{t} is a platform table: no row-level security")
         check(scalar("select count(*) from information_schema.columns where table_name=:t and column_name='jurisdiction_id'", t=t) == 0,
               f"{t} has no jurisdiction_id")
-        check(all(scalar(f"select has_table_privilege('fyp_app', '{t}', '{p}')") for p in ("SELECT", "INSERT", "UPDATE", "DELETE")),
+        # users: INSERT and UPDATE are per column since T1.4 (everything but is_platform_root; test32 checks that column)
+        check(all(scalar(f"select has_table_privilege('fyp_app', '{t}', '{p}')") for p in ("SELECT", "DELETE"))
+              and all(scalar(f"select has_table_privilege('fyp_app', '{t}', '{p}') or has_any_column_privilege('fyp_app', '{t}', '{p}')") for p in ("INSERT", "UPDATE")),
               f"fyp_app can select, insert, update and delete {t}")
     check(scalar("select count(*) from pg_constraint where conname in ('ck_users_email_lower', 'ck_auth_tokens_purpose')") == 2,
           "constraints: lower-case email, token purpose reset/verify")
@@ -529,6 +532,7 @@ def cleanup():
     with owner.begin() as c:
         ids = [r[0] for r in c.execute(text("select id from outbox where payload->>'to' like :p"), {"p": "%" + DOMAIN})]
         c.execute(text("delete from outbox where payload->>'to' like :p"), {"p": "%" + DOMAIN})
+        authkit.purge_events_of_users(c, "%" + DOMAIN)                                       # the platform audit rows (T1.4)
         c.execute(text("delete from users where email like :p"), {"p": "%" + DOMAIN})      # sessions and tokens cascade
         c.execute(text("delete from sessions where id in (:p, :q)"), {"p": "p" * 64, "q": "q" * 64})
     for i in set(ids) | live_ids | {i for i, _ in captured}:

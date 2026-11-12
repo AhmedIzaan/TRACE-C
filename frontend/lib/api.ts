@@ -143,7 +143,7 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
 
 /** The /auth calls: a 401 here is an answer (wrong password), not a reason to leave the page. */
 const authCall = <T,>(path: string, init?: RequestInit) => call<T>(path, init, { auth: true });
-export type Me = { id: string; email: string; name: string; email_verified: boolean };
+export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean };
 
 export type StaffRole = "county_admin" | "review_lead" | "reviewer" | "outside_reviewer";
 export const ROLE_LABELS: Record<StaffRole, string> = {
@@ -166,6 +166,20 @@ export type Access = { county: { slug: string; name: string }; role: StaffRole |
 export type InvitePreview = { email: string; role: StaffRole; county: string; has_account: boolean };
 export type InviteAccepted = { ok: true; county: string; county_name: string; role: StaffRole; new_account: boolean };
 
+/** One county on the platform root's page: counts only (never content). `my_grant_until` is until when this root may open it. */
+export type CountyUsage = {
+  id: string; slug: string; name: string; state: string | null; created_at: string; last_activity: string | null; my_grant_until: string | null;
+  members: number; admins: number; projects: number; versions: number; files: number; pages: number; findings: number;
+  llm_calls: number; llm_tokens_in: number; llm_tokens_out: number; active_grants: number;
+};
+/** A support grant a county gave to platform staff (GET /support/grants). */
+export type SupportGrant = {
+  id: string; grantee_name: string; grantee_email: string; granted_by: string | null; reason: string; starts_at: string; ends_at: string;
+  revoked_at: string | null; created_at: string; status: "active" | "expired" | "revoked"; uses: number; last_used_at: string | null;
+};
+export type GrantInput = { grantee_email: string; hours: number; reason: string };
+export const MAX_GRANT_HOURS = 72;
+
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export const api = {
@@ -186,6 +200,12 @@ export const api = {
   revokeInvite: (id: string) => call<void>(`/members/invitations/${id}`, { method: "DELETE" }),
   changeMember: (id: string, input: MemberInput) => call<Member>(`/members/${id}`, { ...json(input), method: "PATCH" }),
   endMember: (id: string) => call<{ ok: true }>(`/members/${id}/end`, { method: "POST" }),
+  supportGrants: () => call<SupportGrant[]>("/support/grants"),
+  createGrant: (input: GrantInput) => call<SupportGrant>("/support/grants", json(input)),
+  revokeGrant: (id: string) => call<SupportGrant>(`/support/grants/${id}/revoke`, { method: "POST" }),
+  platformCounties: () => call<CountyUsage[]>("/platform/counties"),
+  createCounty: (slug: string, name: string, state: string) => call<{ id: string; slug: string; name: string }>("/platform/counties", json({ slug, name, state: state || null })),
+  inviteFirstAdmin: (countyId: string, email: string) => call<Invitation>(`/platform/counties/${countyId}/admins`, json({ email })),
   slots: () => call<Record<string, string>>("/slots"),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),

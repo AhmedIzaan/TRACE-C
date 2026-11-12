@@ -1,20 +1,50 @@
-"""Create the dev login: a county admin in the demo county (idempotent).
+"""Create the dev logins: a county admin in the demo county, and a platform root (idempotent).
 
     docker compose run --rm --no-deps -v "$PWD/scripts:/code/scripts" api python /code/scripts/seed_dev.py
 
 Email and password are DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD (backend/dev.env). Running it again resets the password to that
-value and makes sure the membership is active. Refuses to run when COOKIE_SECURE is on (a production-like setup).
+value and makes sure the membership is active. When DEV_ROOT_EMAIL / DEV_ROOT_PASSWORD are set it also makes a platform root
+(T1.4; the account has no county role; the flag is set as the database owner, like scripts/make_root.py). Refuses to run when
+COOKIE_SECURE is on (a production-like setup).
 """
 import os
 import sys
 
 sys.path.insert(0, "/code/backend")
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import create_engine, select, text  # noqa: E402
 
 from app import auth, config  # noqa: E402
 from app.db import Session, jurisdiction_id_for, use_jurisdiction  # noqa: E402
 from app.models import Membership, User, now  # noqa: E402
+
+
+def seed_root():
+    email, password = os.environ.get("DEV_ROOT_EMAIL", "").strip().lower(), os.environ.get("DEV_ROOT_PASSWORD", "")
+    if not email or not password:
+        print("DEV_ROOT_EMAIL / DEV_ROOT_PASSWORD not set: no platform root made")
+        return
+    problem = auth.password_problem(password, email)
+    if problem:
+        raise SystemExit(f"DEV_ROOT_PASSWORD refused: {problem}")
+    with Session() as session:
+        user = session.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(email=email, name="Platform Root (dev)", password_hash=auth.hash_password(password), email_verified_at=now())
+            session.add(user)
+            print("created user", email)
+        else:
+            user.password_hash, user.disabled_at = auth.hash_password(password), None
+            user.email_verified_at = user.email_verified_at or now()
+            print("updated user", email)
+        session.commit()
+        user_id = user.id
+    with create_engine(config.MIGRATION_DATABASE_URL).begin() as c:        # the owner: the app role cannot set the flag
+        done = c.execute(text("update users set is_platform_root = true where id = :i and not is_platform_root"), {"i": user_id}).rowcount
+        if done:
+            c.execute(text("insert into platform_events (id, event, target, payload) values (gen_random_uuid()::text, 'root.promoted', :t, '{}')"),
+                      {"t": f"user:{user_id}"})
+            print("made", email, "a platform root")
 
 
 def main():
@@ -48,6 +78,7 @@ def main():
             member.role, member.limits = "county_admin", {}
             print("membership set to county_admin")
         session.commit()
+    seed_root()
 
 
 if __name__ == "__main__":

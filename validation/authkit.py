@@ -4,8 +4,10 @@ with memberships (created and removed as the database owner, so they bypass row-
     admin_client()                     # the seeded dev admin (DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD from dev.env), county demo
     user = new_user(owner)             # a verified user with a password; `user.client(slug)` is a logged-in TestClient
     add_membership(owner, user, jurisdiction_id, "reviewer")
+    user = new_user(owner, "root", root=True)               # a platform root (T1.4): the flag is set as the owner
     purge_activity(conn, "jurisdiction_id = :j", j=...)   # delete activity rows (append-only table) in a clean-up
-    remove_users(owner, prefix)        # deletes the users made here (their memberships and sessions go with them)
+    purge_platform_events(conn, "...")                    # the same for the platform audit log (also done by remove_users)
+    remove_users(owner)                # deletes the users made here (their memberships and sessions go with them)
 """
 import os
 import uuid
@@ -41,11 +43,11 @@ class NewUser:
         return client_as(self.email, PASSWORD, slug)
 
 
-def new_user(owner, tag="u", name="Test User"):
+def new_user(owner, tag="u", name="Test User", root=False):
     user_id, email = str(uuid.uuid4()), f"{tag}-{uuid.uuid4().hex[:8]}@{DOMAIN}"
     with owner.begin() as c:
-        c.execute(text("insert into users (id, email, name, password_hash, email_verified_at) values (:i, :e, :n, :h, now())"),
-                  {"i": user_id, "e": email, "n": name, "h": auth.hash_password(PASSWORD)})
+        c.execute(text("insert into users (id, email, name, password_hash, email_verified_at, is_platform_root) values (:i, :e, :n, :h, now(), :r)"),
+                  {"i": user_id, "e": email, "n": name, "h": auth.hash_password(PASSWORD), "r": root})
     return NewUser(user_id, email)
 
 
@@ -63,7 +65,24 @@ def purge_activity(conn, where="true", **params):
     conn.execute(text(f"delete from activity where {where}"), params)
 
 
+def purge_platform_events(conn, where="true", **params):
+    """Delete platform audit rows as the owner, for clean-up (append-only: only a transaction that sets `app.purge_platform_events`).
+    `conn` is an open `owner.begin()` connection."""
+    conn.execute(text("select set_config('app.purge_platform_events', 'on', true)"))
+    conn.execute(text(f"delete from platform_events where {where}"), params)
+
+
+def purge_events_of_users(conn, pattern):
+    """Delete the platform audit rows of the users whose email matches the LIKE `pattern` (their own acts, and failed logins
+    that name them by the sha256 of the email, and everything an in-process TestClient did); call before the users are deleted."""
+    purge_platform_events(conn, "actor_user_id in (select id from users where email like :p) or payload->>'email_hash' in "
+                                "(select encode(sha256(convert_to(email, 'UTF8')), 'hex') from users where email like :p) "
+                                "or ip = 'testclient'", p=pattern)         # 'testclient': the peer address of FastAPI's TestClient, never real traffic
+
+
 def remove_users(owner):
-    """Delete every user made by `new_user` (memberships and sessions follow by cascade). Projects they own are set to no owner."""
+    """Delete every user made by `new_user` (memberships and sessions follow by cascade). Projects they own are set to no owner.
+    Their platform audit rows go first."""
     with owner.begin() as c:
+        purge_events_of_users(c, f"%@{DOMAIN}")
         c.execute(text(f"delete from users where email like '%@{DOMAIN}'"))

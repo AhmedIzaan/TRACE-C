@@ -1,13 +1,13 @@
 "use client";
 
-import { Add, Close, Edit, Renew, TrashCan } from "@carbon/icons-react";
+import { Add, Close, Edit, Renew, TrashCan, Unlocked } from "@carbon/icons-react";
 import { useState } from "react";
 import Modal from "@/components/Modal";
 import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
 import {
-  api, ROLE_LABELS, type Invitation, type Limits, type Member, type MemberInput, type Project, type StaffRole,
+  api, MAX_GRANT_HOURS, ROLE_LABELS, type Invitation, type Limits, type Member, type MemberInput, type Project, type StaffRole, type SupportGrant,
 } from "@/lib/api";
-import { fmtDate, plural } from "@/lib/format";
+import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 
 const ROLES = Object.keys(ROLE_LABELS) as StaffRole[];
@@ -29,7 +29,9 @@ type Dialog =
   | { kind: "invite" }
   | { kind: "edit"; member: Member }
   | { kind: "end"; member: Member }
-  | { kind: "revoke"; invite: Invitation };
+  | { kind: "revoke"; invite: Invitation }
+  | { kind: "grant" }
+  | { kind: "revoke-grant"; grant: SupportGrant };
 
 /** Invite someone, or change a member's role and limits (same fields; an existing member's email is fixed). */
 function MemberForm({ member, projects, onClose, onDone }: {
@@ -116,6 +118,58 @@ function MemberForm({ member, projects, onClose, onDone }: {
   );
 }
 
+/** Give platform staff read-only access for a while (C11). The reason is kept in the activity log. */
+function GrantForm({ onClose, onDone }: { onClose: () => void; onDone: (message: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [hours, setHours] = useState(4);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.createGrant({ grantee_email: email, hours, reason });
+      onDone(`${email.trim().toLowerCase()} can read this county for ${plural(hours, "hour")}. Every request they make is logged.`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title="Give support access" onClose={onClose}
+      footer={<>
+        <button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button>
+        <button type="submit" form="grant-form" className="btn btn--primary" disabled={busy}>Give access</button>
+      </>}>
+      <form id="grant-form" className="modal__form" onSubmit={submit}>
+        {error && <Notice tone="red" title={error} />}
+        <label className="field">
+          <span className="field__label">Platform staff email</span>
+          <input className="input" type="email" required autoFocus autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <span className="helper">They can read everything in this county, and change nothing. You can end it at any time.</span>
+        </label>
+        <label className="field">
+          <span className="field__label">Hours</span>
+          <input className="input" type="number" required min={1} max={MAX_GRANT_HOURS} value={hours} onChange={(e) => setHours(Number(e.target.value))} />
+          <span className="helper">Between 1 and {MAX_GRANT_HOURS}. Access ends by itself.</span>
+        </label>
+        <label className="field">
+          <span className="field__label">Why</span>
+          <textarea className="textarea" required rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <span className="helper">For example the support ticket. It is kept in the activity log.</span>
+        </label>
+      </form>
+    </Modal>
+  );
+}
+
+const GRANT_TONE = { active: "blue", expired: "gray", revoked: "red" } as const;
+const GRANT_LABEL = { active: "Active", expired: "Ended", revoked: "Revoked" } as const;
+
 function Confirm({ title, children, action, busy, error, onClose, onConfirm }: {
   title: string; children: React.ReactNode; action: string; busy: boolean; error: string; onClose: () => void; onConfirm: () => void;
 }) {
@@ -136,13 +190,14 @@ export default function Members() {
   const manage = !!access.data?.actions.includes("member.manage");
   const list = useApi(manage ? "members" : null, api.members);
   const projects = useApi(manage ? "projects" : null, api.projects);
+  const grants = useApi(manage ? "members/grants" : null, api.supportGrants);
   const me = useApi("me", api.me);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const done = (message: string) => { setDialog(null); setNotice(message); setError(""); invalidate("members"); };
+  const done = (message: string) => { setDialog(null); setNotice(message); setError(""); invalidate("members"); };   // also "members/grants"
   async function run(work: () => Promise<unknown>, message: string) {
     setBusy(true);
     setError("");
@@ -238,9 +293,49 @@ export default function Members() {
               </div>
             )}
           </section>
+
+          <section className="section">
+            <div className="section__head"><h2 className="section__title">Support access</h2><span className="section__aside count-line">{plural(grants.data?.filter((g) => g.status === "active").length ?? 0, "active grant")}</span></div>
+            <p className="helper" style={{ marginBottom: 16 }}>
+              Our platform staff cannot open your applications. If you want help with one, give them read-only access for a few hours. They cannot
+              change anything, every request they make is written to the activity log, and you can end it at any time.
+            </p>
+            <div className="tools">
+              <button className="btn btn--tertiary" onClick={() => { setNotice(""); setDialog({ kind: "grant" }); }}>Give support access <Unlocked size={16} aria-hidden /></button>
+            </div>
+            {grants.data && grants.data.length === 0 && <Empty title="No support access given">Nobody from the platform team can open this county.</Empty>}
+            {grants.data && grants.data.length > 0 && (
+              <div className="tablewrap">
+                <table className="dt">
+                  <thead><tr><th>Person</th><th>Why</th><th>Window</th><th>Status</th><th className="num">Requests</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    {grants.data.map((g, i) => (
+                      <tr key={g.id} style={{ "--i": i } as React.CSSProperties}>
+                        <td>{g.grantee_name}<div className="helper">{g.grantee_email}</div></td>
+                        <td>{g.reason}{g.granted_by && <div className="helper">Given by {g.granted_by}</div>}</td>
+                        <td>{fmtDateTime(g.starts_at)} to {fmtDateTime(g.ends_at)}</td>
+                        <td><Tag tone={GRANT_TONE[g.status]}>{GRANT_LABEL[g.status]}</Tag></td>
+                        <td className="num">{g.uses.toLocaleString()}{g.last_used_at && <div className="helper">last {fmtDateTime(g.last_used_at)}</div>}</td>
+                        <td className="shrink">
+                          {g.status === "active" && <button className="btn btn--ghost btn--sm" onClick={() => { setError(""); setDialog({ kind: "revoke-grant", grant: g }); }}>End now <Close size={16} aria-hidden /></button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       )}
 
+      {dialog?.kind === "grant" && <GrantForm onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === "revoke-grant" && (
+        <Confirm title="End support access" action="End access" busy={busy} error={error} onClose={() => setDialog(null)}
+          onConfirm={() => run(() => api.revokeGrant(dialog.grant.id), `Support access for ${dialog.grant.grantee_name} ended.`)}>
+          {dialog.grant.grantee_name} can no longer open this county from their next request.
+        </Confirm>
+      )}
       {dialog?.kind === "invite" && <MemberForm projects={projects.data ?? []} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === "edit" && <MemberForm member={dialog.member} projects={projects.data ?? []} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === "end" && (

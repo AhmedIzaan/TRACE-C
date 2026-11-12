@@ -138,13 +138,16 @@ def _send(session, who, inv, token):
         "outside": inv.role == "outside_reviewer", "ends": inv.expires_at.strftime("%Y-%m-%d") if inv.expires_at else None}})
 
 
-def invite(session, who, body):
-    """A new invitation (replacing a pending one for the same email). The caller commits."""
+def invite(session, who, body, actor_kind=None):
+    """A new invitation (replacing a pending one for the same email). The caller commits. `actor_kind="platform"`: the platform
+    root inviting a county's first admin (T1.4); the activity row then says so."""
     email = auth.clean_email(body.email)
     if email is None:
         raise HTTPException(422, "Enter a valid email address.")
     limits, ends = clean_limits(session, body.role, body.limits, body.expires_at)
     user = session.scalar(select(User).where(User.email == email))
+    if user is not None and user.is_platform_root:
+        raise HTTPException(409, "A platform account cannot join a county. Use a support grant instead.")
     if user is not None and session.scalar(select(Membership.id).where(Membership.user_id == user.id, ACTIVE)):
         raise HTTPException(409, f"{email} is already a member of this county.")
     invite_limited(who.jurisdiction_id)
@@ -158,7 +161,7 @@ def invite(session, who, body):
     session.add(inv)
     session.flush()
     _send(session, who, inv, token)
-    activity.record(session, who, "member.invited", target=("invitation", inv.id),
+    activity.record(session, who, "member.invited", target=("invitation", inv.id), actor_kind=actor_kind,
                     payload={"email": activity.clip(email), "role": inv.role, **_summary(limits), **({"replaced": True} if replaced else {})})
     return invitation_out(inv, who.user.name)
 

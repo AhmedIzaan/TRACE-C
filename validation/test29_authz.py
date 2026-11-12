@@ -5,7 +5,8 @@
 Runs inside the api container (the app through TestClient; the database owner `fyp` for set-up and clean-up). Creates two
 throwaway counties (A and B), users `*@authkit.invalid` and projects in them, and removes them all at the end (also when a
 check fails).
-1. The table: `authz.PERMISSIONS` equals the role x action table written out below; memberships constraints (roles, limits,
+1. The table: `authz.PERMISSIONS` equals the role x action table written out below (five roles from memberships and the `support`
+   role of a platform root under a support grant, T1.4); memberships constraints (roles, limits,
    one active membership per user and county).
 2. Role x action matrix through HTTP: for every role and every action with an endpoint, the endpoint is allowed exactly when the
    table says (403 otherwise). (The member endpoints themselves are checked in test31.)
@@ -14,7 +15,8 @@ check fails).
 4. Counties: a user of A has a valid session but gets 404 for B (the county, its projects and every id in it); a user with no
    membership or an ended one gets 404; an unknown county looks the same.
 5. No session (or logged out, or disabled): 401 on every route but /health and /auth/*; no X-Jurisdiction header: 400.
-6. Every route: the app's routes are listed and each one but /health and /auth/* has a `need(<known action>)` dependency.
+6. Every route: the app's routes are listed and each one but /health, /auth/* and /platform/* has a `need(<known action>)`
+   dependency; each /platform/* route has `need_root()` (401 without a session, 404 for a user who is not a root; test32 does the rest).
 """
 import json
 import sys
@@ -32,7 +34,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
-from app import auth, authz, config  # noqa: E402
+from app import auth, authz, config, platform_root  # noqa: E402
 from app.db import Session, use_jurisdiction  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Correction, Document, Finding, Job, Page, SubmittedFile, Version  # noqa: E402
@@ -57,13 +59,16 @@ STAFF = {"access.read", "slots.read", "project.create", "project.list", "project
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
          "correction.create", "correction.withdraw", "activity.read"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage"},
+    "county_admin": STAFF | {"member.manage", "support.manage"},
     "review_lead": STAFF,
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
                          "correction.read"},
     "applicant": {"access.read", "slots.read", "project.list", "project.read", "project.update", "version.read", "version.create", "file.upload",
                   "file.delete", "job.read"},
+    # A platform root under a county's support grant (T1.4): everything to read, nothing to write, no member.manage, no support.manage.
+    "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
+                "correction.read", "activity.read"},
 }
 ROLES = list(EXPECTED)
 DENIED_404 = ("Not found", "Unknown jurisdiction")
@@ -85,6 +90,10 @@ def table():
     check(exact, f"can(role, action) matches the table for all {len(ROLES) * len(authz.ACTIONS)} role x action pairs")
     check(not authz.can(probe("nobody"), "project.read") and not authz.can(probe(""), "slots.read"), "an unknown role may do nothing")
     check([r for r in ROLES if authz.can(probe(r), "member.manage")] == ["county_admin"], "member.manage: county admin only")
+    check([r for r in ROLES if authz.can(probe(r), "support.manage")] == ["county_admin"], "support.manage: county admin only (support cannot grant itself access)")
+    writes = {a for a in authz.ACTIONS if not a.endswith((".read", ".list"))}
+    check(not (writes & EXPECTED["support"]) and {a for a in EXPECTED["support"] if a.endswith((".read", ".list"))} == EXPECTED["support"],
+          "support: read and list actions only, no write action")
     check(not authz.can(probe("reviewer"), "nonsense.action"), "an unknown action is refused")
 
 
@@ -122,11 +131,14 @@ def build(suffix):
     mk = authkit.new_user
     w.u = {r: mk(owner, r.replace("_", "")) for r in ("county_admin", "review_lead", "reviewer", "outside_reviewer", "applicant")}
     w.u.update(b_admin=mk(owner, "badmin"), nobody=mk(owner, "nobody"), ended=mk(owner, "ended"), disabled=mk(owner, "disabled"),
-               constraints=mk(owner, "constr"))
+               constraints=mk(owner, "constr"), support=mk(owner, "support", root=True))
     for role in ("county_admin", "review_lead", "reviewer"):
         authkit.add_membership(owner, w.u[role], w.id["a"], role)
     authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
     authkit.add_membership(owner, w.u["ended"], w.id["a"], "reviewer")
+    with owner.begin() as c:       # the platform root's support grant in A (a day): the role "support" in the matrix
+        c.execute(text("insert into support_grants (id, jurisdiction_id, grantee_user_id, reason, ends_at) values (:i, :j, :u, 'test', now() + interval '1 day')"),
+                  {"i": str(uuid.uuid4()), "j": w.id["a"], "u": w.u["support"].id})
     authkit.add_membership(owner, w.u["disabled"], w.id["a"], "reviewer")
     with owner.begin() as c:
         c.execute(text("update memberships set ended_at = now() - interval '1 day' where user_id = :u"), {"u": w.u["ended"].id})
@@ -184,6 +196,7 @@ def cases(w):
         "activity.read": ("get", f"/projects/{p}/activity", {}),
         "access.read": ("get", "/me/access", {}),
         "member.manage": ("get", "/members", {}),
+        "support.manage": ("get", "/support/grants", {}),
     }
 
 
@@ -338,13 +351,23 @@ def authz_actions(route):
 def every_route(w):
     print("every route")
     own = [r for r in app.routes if isinstance(r, APIRoute)]
-    others = [r for r in app.routes if not isinstance(r, APIRoute) and getattr(r, "original_router", None) is not auth.router
+    others = [r for r in app.routes if not isinstance(r, APIRoute) and getattr(r, "original_router", None) not in (auth.router, platform_root.router)
               and type(r).__name__ == "_IncludedRouter"]
-    check(not others, "the only router included in the app is /auth (any other would have to be checked here)")
+    check(not others, "the only routers included in the app are /auth and /platform (any other would have to be checked here)")
+    platform_routes = [r for r in platform_root.router.routes if isinstance(r, APIRoute)]
     open_routes = [r for r in own if r.path == "/health"] + [r for r in auth.router.routes if isinstance(r, APIRoute)]
     guarded = [r for r in own if r not in open_routes]
-    routes = own + open_routes[1:]
-    check(len(routes) >= 30 and len(open_routes) >= 9, f"the app has {len(routes)} routes, {len(open_routes)} of them open (/health, /auth/*)")
+    routes = own + open_routes[1:] + platform_routes
+    check(len(routes) >= 40 and len(open_routes) >= 9, f"the app has {len(routes)} routes, {len(open_routes)} of them open (/health, /auth/*) and {len(platform_routes)} for the platform root")
+    root_guards = lambda r: [d.call for d in r.dependant.dependencies if getattr(d.call, "platform_root", False)]
+    check(platform_routes and all(len(root_guards(r)) == 1 and not authz_actions(r) for r in platform_routes),
+          f"all {len(platform_routes)} /platform/* routes have need_root() and no county action")
+    anon_platform = TestClient(app)
+    check(all(anon_platform.request(m, route_params(r), json={}).status_code == 401 for r in platform_routes for m in sorted(r.methods - {"HEAD", "OPTIONS"})),
+          "no session: 401 on every /platform/* route")
+    admin_a = w.u["county_admin"].client(w.slug["a"])
+    check(all(admin_a.request(m, route_params(r), json={}).status_code == 404 for r in platform_routes for m in sorted(r.methods - {"HEAD", "OPTIONS"})),
+          "a county admin (not a root): 404 on every /platform/* route")
     bad = [f"{sorted(r.methods)} {r.path}" for r in guarded if len(authz_actions(r)) != 1 or authz_actions(r)[0] not in authz.ACTIONS]
     check(not bad, f"all {len(guarded)} other routes have exactly one need(<known action>) dependency ({bad})")
     used = {authz_actions(r)[0] for r in guarded}
@@ -372,7 +395,7 @@ def cleanup(w_ids):
     with owner.begin() as c:
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-            for t in ("invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+            for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from jurisdictions where id = :j"), {"j": j})

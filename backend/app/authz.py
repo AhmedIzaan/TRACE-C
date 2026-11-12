@@ -4,7 +4,9 @@
 resource: an outside reviewer reaches only the applications named in its membership, an applicant only its own
 projects. Endpoints get the check from `main.need(action)`; no role is tested anywhere else.
 
-Roles come from the user's membership in the request's jurisdiction. `applicant` is not a membership: it is a user with no
+Roles come from the user's membership in the request's jurisdiction. `support` is not a membership either: a platform root
+(`users.is_platform_root`) with an active support grant of the county (`support_grants`, T1.4) is `support` there: read only,
+every request logged in the county's activity (`main.access`). `applicant` is not a membership: it is a user with no
 membership who owns a project there (`projects.owner_user_id`). The portal (step 3) will let applicants create projects.
 
 Actions are `<thing>.<verb>`.
@@ -28,12 +30,16 @@ _REVIEWER = {
 }
 
 PERMISSIONS: dict[str, set[str]] = {
-    "county_admin": _REVIEWER | {"member.manage"},
+    "county_admin": _REVIEWER | {"member.manage", "support.manage"},
     "review_lead": set(_REVIEWER),
     "reviewer": set(_REVIEWER),
     # Read-only, on the applications they were given; findings only in their disciplines.
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read",
                          "finding.read", "correction.read"},
+    # Platform staff under a county's support grant (C11): the county's data, read only. No writes, no member.manage, no
+    # support.manage (it cannot extend or create its own grant).
+    "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
+                "correction.read", "activity.read"},
     # Their own application: the form, files and new versions. Not the extracted map, findings or corrections (the county
     # decides later what an applicant sees of the review), and not extraction (it costs money and freezes the version).
     "applicant": {"access.read", "slots.read", "project.list", "project.read", "project.update", "version.read", "version.create",
@@ -70,7 +76,7 @@ def project_filter(who: Access):
         return Project.id.in_(who.limits.get("applications") or [])
     if who.role == "applicant":
         return Project.owner_user_id == who.user.id
-    if who.role in STAFF:
+    if who.role in STAFF or who.role == "support":
         return None
     return false()
 

@@ -34,7 +34,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
-from app import activity, auth, config, jobs, outbox  # noqa: E402
+from app import activity, auth, config, jobs, outbox, platform_root  # noqa: E402
 from app import main as app_main  # noqa: E402
 from app.db import Session, use_jurisdiction  # noqa: E402
 from app.main import app  # noqa: E402
@@ -76,9 +76,14 @@ def owner_sql(sql, purge=False, **params):
 
 # Routes with an unsafe method that write no activity, and why. Everything else must have a step below.
 NO_ACTIVITY = {
-    **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; a platform audit log "
-                                  "(logins, resets, support-grant use) comes with the platform root (T1.4)"
+    **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; the events go to the platform "
+                                  "audit log `platform_events` (T1.4; test32 checks each one)"
        for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},
+    **{("POST", "/platform/counties"): "the platform root's own writes go to the platform audit log (jurisdiction.created; test32); "
+                                       "the county has no activity yet",
+       ("PATCH", "/platform/counties/{county_id}"): "platform audit log: jurisdiction.updated (test32)",
+       ("POST", "/platform/counties/{county_id}/admins"): "writes member.invited in the county (actor_kind platform) and admin.invited in the "
+                                                          "platform audit log; checked in test32"},
     ("POST", "/auth/invite/preview"): "changes nothing: says what an invitation token is for",
 }
 
@@ -99,6 +104,7 @@ def build(suffix):
     mk = authkit.new_user
     w.u = {r: mk(owner, r.replace("_", ""), name=f"Name {r}") for r in ("county_admin", "review_lead", "reviewer", "outside_reviewer", "applicant")}
     w.u["b_admin"] = mk(owner, "badmin", name="Name b_admin")
+    w.u["root"] = mk(owner, "root", name="Name root", root=True)
     for role in ("county_admin", "review_lead", "reviewer"):
         authkit.add_membership(owner, w.u[role], w.id["a"], role)
     authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
@@ -194,6 +200,11 @@ def steps(w):
         reply = TestClient(app).post("/auth/invite/accept", json={"token": token_for(invitee), "name": "Joiner", "password": authkit.PASSWORD})
         assert reply.status_code == 200, reply.text
 
+    def grant(client):
+        reply = client.post("/support/grants", json={"grantee_email": w.u["root"].email, "hours": 3, "reason": "activity test"})
+        assert reply.status_code == 201, reply.text
+        state["grant"] = reply.json()["id"]
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -215,12 +226,14 @@ def steps(w):
         ("POST", "/auth/invite/accept"): (accept, "member.joined"),
         ("PATCH", "/members/{membership_id}"): (lambda client: call("PATCH", f"/members/{member_id()}", 200, json={"role": "review_lead"})(client), "member.role_changed"),
         ("POST", "/members/{membership_id}/end"): (lambda client: call("POST", f"/members/{member_id()}/end", 200)(client), "member.ended"),
+        ("POST", "/support/grants"): (grant, "support.granted"),
+        ("POST", "/support/grants/{grant_id}/revoke"): (lambda client: call("POST", f"/support/grants/{state['grant']}/revoke", 200)(client), "support.revoked"),
     }
 
 
 def unsafe_routes():
     own = [r for r in app.routes if isinstance(r, APIRoute)]
-    seen = {(m, r.path) for r in own + [r for r in auth.router.routes if isinstance(r, APIRoute)]
+    seen = {(m, r.path) for r in own + [r for r in auth.router.routes + platform_root.router.routes if isinstance(r, APIRoute)]
             for m in r.methods if m in ("POST", "PUT", "PATCH", "DELETE")}
     return sorted(seen)
 
@@ -234,7 +247,8 @@ def every_route(w):
     stale = [r for r in list(plan) + list(NO_ACTIVITY) if r not in routes]
     check(not stale, f"no entry here is for a route that does not exist ({stale})")
     check(not (set(plan) & set(NO_ACTIVITY)), "no route is both tested and allow-listed")
-    check(all(NO_ACTIVITY.values()) and all(k[1].startswith("/auth/") for k in NO_ACTIVITY), "the allow-list holds only /auth/* routes, each with a reason")
+    check(all(NO_ACTIVITY.values()) and all(k[1].startswith(("/auth/", "/platform/")) for k in NO_ACTIVITY),
+          "the allow-list holds only /auth/* and /platform/* routes (they write the platform audit log, test32), each with a reason")
     admin = w.u["county_admin"]
     for route, (go, event) in plan.items():
         before = rows_for(w.id["a"])
@@ -243,7 +257,7 @@ def every_route(w):
         mine = [r for r in new if r["event"] == event]
         check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
         row = mine[0]
-        if event.startswith("member."):     # about a person, not an application; a joiner is its own actor
+        if event.startswith(("member.", "support.")):     # about a person or a grant, not an application; a joiner is its own actor
             actor = scalar("select id from users where email = :e", e=w.invitee) if event == "member.joined" else admin.id
             check(row["actor_kind"] == "user" and row["actor_user_id"] == actor and row["project_id"] is None and row["target_type"] and row["target_id"],
                   f"  {event}: actor is {'the joiner' if event == 'member.joined' else 'the admin'}, names a {row['target_type']} ({row['payload']})")
@@ -459,7 +473,7 @@ def cleanup(w_ids):
     with owner.begin() as c:
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-            for t in ("invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+            for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from jurisdictions where id = :j"), {"j": j})

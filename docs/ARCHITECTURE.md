@@ -56,12 +56,12 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 **Tenancy and people**
 | Table | Purpose |
 |---|---|
-| `jurisdictions` *(global)* | A building authority (county or city): `id`, `name`, `slug` (unique; URLs and the `X-Jurisdiction` header), `state`, `settings` JSONB, `adopted_codes` JSONB, `created_at`. **Built (T1.1)**: the migration makes "Demo County" (slug `demo`) and puts all existing rows in it. The app role can read it, not write it (root admin comes in T1.4). `projects.jurisdiction` (free text) stays as the authority name shown on the form |
-| `users` *(global)* | Email, password hash, name, MFA later |
+| `jurisdictions` *(global)* | A building authority (county or city): `id`, `name`, `slug` (unique; URLs and the `X-Jurisdiction` header), `state`, `settings` JSONB, `adopted_codes` JSONB, `created_at`. **Built (T1.1)**: the migration makes "Demo County" (slug `demo`) and puts all existing rows in it. The app role can read it, not write it: the platform root creates and renames counties through two `SECURITY DEFINER` functions (T1.4, §7 "Platform root"). `projects.jurisdiction` (free text) stays as the authority name shown on the form |
+| `users` *(global)* | Email, password hash, name, MFA later; `is_platform_root` (T1.4: set only by `scripts/make_root.py` as the owner, the app role has no privilege on that column) |
 | `memberships` | User × jurisdiction × role (`county_admin`, `review_lead`, `reviewer`, `outside_reviewer`) plus the disciplines or applications they are limited to, and an optional end date (built, T1.3 and T1.6) |
 | `invitations` | A county admin's emailed, single-use invitation to a role (hashed token, 7 days; built, T1.6; §7 "Members and invitations") |
-| `platform_roles` *(global)* | `platform_root` users |
-| `support_grants` | County-granted, time-limited support access (C11) |
+| `support_grants` | County-granted, time-limited, read-only support access for a platform root (C11; built, T1.4; row-level secured; §7 "Platform root") |
+| `platform_events` *(global)* | The platform audit log: logins, password changes, accepted invitations, the root's own acts. Append-only (built, T1.4; §7) |
 | `sessions` *(global)* | Server sessions (httpOnly cookie) |
 
 **Configuration** (versioned JSON, seeded from YAML in `config/`)
@@ -173,7 +173,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 - **Authorization (built, T1.3; `backend/app/authz.py`):** one function, `can(who, action, project)`, backed by the table
   `PERMISSIONS` (role -> set of `<thing>.<verb>` actions). `who` is the logged-in user, the county and the role there.
   Endpoints get the check from a dependency `need("<action>")` (`main.py`); no role is tested anywhere else. A test
-  (`test29_authz.py`) lists the app's routes and fails when one but `/health` and `/auth/*` lacks `need(<known action>)`.
+  (`test29_authz.py`) lists the app's routes and fails when one but `/health`, `/auth/*` and `/platform/*` (those have `need_root()`) lacks `need(<known action>)`.
   - **Memberships.** Table `memberships` (user, jurisdiction, role, `limits` JSONB, `ended_at`, `expires_at`; row-level security by county
     like the other county tables; one active membership per user and county). Roles: `county_admin`, `review_lead`,
     `reviewer`, `outside_reviewer`. **Lookup:** `access` first sets the contextvar from the slug (the `jurisdictions` table
@@ -182,23 +182,25 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     project there (`projects.owner_user_id`) the role is `applicant`, else 404.
   - **Role x action** (a dot means allowed). Staff = county admin, review lead, reviewer: they have the same actions today
     (review lead and admin differ once workflow exists); only the county admin has `member.manage` (the member and invitation
-    endpoints, T1.6). An ended membership, or an outside reviewer's one past `expires_at`, gives no role (the lookup skips it).
+    endpoints, T1.6) and `support.manage` (support grants, T1.4). `support` is not a membership: it is a platform root under an
+    active support grant of that county ("Platform root" below): everything to read, nothing to write. An ended membership, or an outside reviewer's one past `expires_at`, gives no role (the lookup skips it).
 
-    | Action | admin | lead | reviewer | outside | applicant |
-    |---|---|---|---|---|---|
-    | `slots.read` | . | . | . | . | . |
-    | `project.create` | . | . | . | | |
-    | `project.list`, `project.read`, `version.read`, `job.read` | . | . | . | . | . |
-    | `project.update` | . | . | . | | . |
-    | `version.create`, `file.upload`, `file.delete` | . | . | . | | . |
-    | `extract.run` | . | . | . | | |
-    | `extraction.read` (pages, documents, sheets, links, notes, regions, facts, sections, search, previews) | . | . | . | . | |
-    | `finding.read` | . | . | . | . (own disciplines) | |
-    | `correction.read` | . | . | . | . | |
-    | `correction.create`, `correction.withdraw` | . | . | . | | |
-    | `activity.read` | . | . | . | | |
-    | `member.manage` (members and invitations, below) | . | | | | |
-    | `access.read` (`GET /me/access`: own role, limits and actions in the county) | . | . | . | . | . |
+    | Action | admin | lead | reviewer | outside | applicant | support |
+    |---|---|---|---|---|---|---|
+    | `slots.read` | . | . | . | . | . | . |
+    | `project.create` | . | . | . | | | |
+    | `project.list`, `project.read`, `version.read`, `job.read` | . | . | . | . | . | . |
+    | `project.update` | . | . | . | | . | |
+    | `version.create`, `file.upload`, `file.delete` | . | . | . | | . | |
+    | `extract.run` | . | . | . | | | |
+    | `extraction.read` (pages, documents, sheets, links, notes, regions, facts, sections, search, previews) | . | . | . | . | | . |
+    | `finding.read` | . | . | . | . (own disciplines) | | . |
+    | `correction.read` | . | . | . | . | | . |
+    | `correction.create`, `correction.withdraw` | . | . | . | | | |
+    | `activity.read` | . | . | . | | | . |
+    | `member.manage` (members and invitations, below) | . | | | | | |
+    | `support.manage` (support grants and the support log, below) | . | | | | | |
+    | `access.read` (`GET /me/access`: own role, limits and actions in the county) | . | . | . | . | . | . |
   - **Resource limits.** An outside reviewer reaches only the projects in `limits.applications` and sees only findings whose
     `discipline` is in `limits.disciplines` (empty or missing: nothing; no wildcard). An applicant reaches only projects with
     `owner_user_id` = them, and gets no extraction, findings or corrections (what an applicant sees of the review is decided
@@ -222,11 +224,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `extraction.finished`, `extraction.failed`, `intake.finished`, `intake.failed`, `agents.run` (by the system, from the
     worker), `correction.created`, `correction.withdrawn`. `member.invited` (also a resend, `resent: true`, or a replacing invitation, `replaced: true`),
     `member.invite_revoked`, `member.joined` (the joiner is the actor), `member.role_changed`, `member.ended` (T1.6; about a person, so
-    no project; the payload has the email and role, never a token or link), grant and support events with T1.4,
-    decisions and comments with their tickets: each new endpoint adds its events and a step in test30.
-  - **Auth events are not logged** (login, failed login, logout, password reset and change): users have no county, so a row
-    would have no jurisdiction. A platform audit log (a small table without row-level security) belongs with the platform
-    root and support grants (T1.4).
+    no project; the payload has the email and role, never a token or link), `support.granted`, `support.revoked` (T1.4; the
+    grantee, hours and reason), `support.accessed` (T1.4, written by `main.access` for every request under a grant, see "Platform root"),
+    decisions and comments with their tickets: each new endpoint adds its events and a step in test30. `actor_kind` is `user`,
+    `system`, `support` (a platform root under a grant) or `platform` (the root's own act in a county: `member.invited` for a first admin).
+  - **Auth events are not in `activity`** (login, failed login, logout, password reset and change): users have no county, so a
+    row would have no jurisdiction. They go to the platform audit log `platform_events` (T1.4, "Platform root" below).
   - **Reading.** `GET /projects/{id}/activity?limit=50&offset=0` (action `activity.read`: admin, review lead, reviewer; an
     outside reviewer or applicant who can read the project gets 403) returns `{items, total, limit, offset}`, newest first;
     each item has the actor's current name (`actor_name`, null for the system) and the version number.
@@ -260,7 +263,45 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     and an end date; change, end access, resend, revoke). The top bar shows a Members link only when `GET /me/access` lists
     `member.manage`. Checks: `validation/test31_invites.py` (plus test29 and test30).
 - **Outside reviewers:** limited to the applications and disciplines they are given (above).
-- **Platform root:** manages jurisdictions and sees usage, but not application data without a support grant.
+- **Platform root (built, T1.4; `backend/app/platform_root.py`, `support.py`, `audit.py`):** our own staff account (P6, B4, C11). It
+  creates counties and each county's first admin and sees usage; it opens a county's data only inside a grant the county gave.
+  - **The flag.** `users.is_platform_root` (default false). Set only by `scripts/make_root.py <email>` (or `seed_dev.py` for the dev
+    root) as the database owner: the migration took table-wide INSERT and UPDATE on `users` from `fyp_app` and gave them back per
+    column without this one, so no API can set it (test32 tries). A root is never a county member by being root: `access`
+    ignores a root's memberships, an invitation to a root's email is refused (409), and a root cannot accept one.
+  - **`/platform/*`** (`need_root()`: 401 without a session, 404 for a user who is not a root, as if the page did not exist):
+    `GET /counties` (usage per county: members, admins, applications, versions, files, pages, findings, Gemini calls and tokens,
+    active grants, last activity, this root's own grant window: counts only, no names or content), `POST /counties` {slug, name,
+    state} (409 when the slug exists), `PATCH /counties/{id}`, `POST /counties/{id}/admins` {email} (the T1.6 invitation with the
+    county set, role `county_admin`; **only while the county has no admin**, so the root cannot add itself or a colleague behind
+    the county's back; the county's activity records `member.invited` with `actor_kind` `platform`), `GET /counties/{id}/grants`
+    (grant metadata), `GET /events` (the audit log). The app role cannot write `jurisdictions` or read across counties, so three
+    `SECURITY DEFINER` functions do exactly that: `platform_usage(root id)`, `platform_create_jurisdiction`,
+    `platform_update_jurisdiction` (execute for `fyp_app` only; the API calls them only for a root).
+  - **Platform audit log** (`audit.py`, table `platform_events`: actor, event, target `type:id`, payload, ip, time; no county, no
+    RLS; no foreign keys). Append-only like `activity`: `fyp_app` has INSERT and SELECT, a trigger refuses UPDATE, DELETE and
+    TRUNCATE, the owner may DELETE only with `app.purge_platform_events = 'on'` (retention, tests). Events: `login.ok`,
+    `login.failed` (the sha256 of the email only, never a password; the actor when the account exists), `logout`, `signup`,
+    `password.reset`, `password.changed`, `invite.accepted`, `jurisdiction.created`, `jurisdiction.updated`, `admin.invited`,
+    `root.promoted`/`root.removed` (the owner script). `audit.record(session, ...)` joins the caller's transaction; `audit.log(...)`
+    writes in its own, for a failed login. Everything the root does that writes goes here.
+  - **Support grants** (`support_grants`, a county table, RLS forced; `fyp_app`: SELECT, INSERT, UPDATE of `revoked_at` only): the
+    county admin (`support.manage`) creates a grant for a platform root by email: 1-72 hours (a check constraint), a reason, from
+    the database clock; the grantee must be an active root (API and trigger); one active grant per root and county (409).
+    `GET /support/grants` (status, uses, last use), `POST /support/grants`, `POST /support/grants/{id}/revoke`,
+    `GET /support/log` (every visit and grant, county-wide); activity `support.granted`/`support.revoked`.
+  - **Access under a grant** (`main.access`): a root with no membership role goes through `support.active_grant` in the request's
+    county (RLS). No grant, an expired, revoked or not-yet-started one: the same 404 `Unknown jurisdiction` as for a stranger. An
+    active one gives the role `support` (the table above: read only). **Every request under a grant, GET included, writes the
+    activity row `support.accessed`** (actor_kind `support`, the grant id, method and path without the query string, and the
+    application's id when the path names one, so it shows in that application's activity), in its own transaction inside `access`,
+    so a request that is then refused or fails is logged too. Writes under a grant are 403 (still logged).
+  - **Frontend.** `/platform` (roots: counties with usage, New county, Invite first admin; login of a root lands here; the top bar
+    shows a Platform link when `/auth/me` says `is_platform_root`) and a Support access section on `/members` (grants with hours
+    and reason, list with status and use count, End now). The county the UI shows is still the fixed `NEXT_PUBLIC_JURISDICTION`
+    (county route groups come in step 3), so a root reads a county in the UI only when the app is built for it.
+  - Checks: `validation/test32_platform.py` (plus test29's role table with the `support` column, test30 and test26).
+  - Not done: MFA for roots (before production), a retention job for `platform_events`, an expiry mail before a grant ends.
 - **Accounts, passwords and sessions (built, T1.2; `backend/app/auth.py`):** three global tables, no row-level security
   and no `jurisdiction_id`: `users` (email unique lower-case, argon2id `password_hash`, `email_verified_at`,
   `disabled_at`), `sessions` (id = sha256 of the cookie token; `last_seen_at`, `expires_at`, ip, user agent) and
@@ -333,14 +374,14 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 | `extraction` | runs and read APIs for extraction data |
 | `workflows` | runs, steps, tasks |
 | `review` | findings, comments, decisions, rounds, approvals, PDFs |
-| `platform` | usage, support grants, root admin |
+| `platform` | usage, support grants, root admin (built, T1.4: `platform_root.py`, `support.py`, `audit.py`) |
 | `shared` | activity, outbox, storage, db |
 
 ## 11. Frontend
 - **Route groups:**
   - `(portal)/[county]/…`: permit types, wizard, my applications, application page;
   - `(staff)/[county]/staff/…`: queue, intake, review workspace, admin;
-  - `(platform)/…`: root admin.
+  - `(platform)/…`: root admin (today `app/platform/page.tsx`).
 - **Auth:** checked on the server (middleware plus server components).
 - **API types:** generated from OpenAPI (`openapi-typescript`).
 - **Reuse:** today's viewer, findings list, sheets, references and values pages move into the review workspace.

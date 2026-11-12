@@ -653,12 +653,22 @@ Done when: county isolation tests pass for every endpoint.
   outside reviewers not discipline-limited on extraction data, resend-verification, stale host-node parts of test20/21.
 
 ### T1.4 Platform root and support grants
-- Status: todo
+- Status: done
 - Goal: root admin creates jurisdictions and county admins and sees usage; county-granted support windows.
 - Starting decisions: P6, B4, C11.
 - Explore first: What does the root admin screen need on day one?
 - Done when: root can't open applications without an active grant; every grant use is logged.
 - Depends on: T1.3
+- Outcome (2026-11-13): migration `f6a3d1b8e259`. `users.is_platform_root` set only by `scripts/make_root.py` (fyp_app
+  has per-column grants on `users` without it). Global append-only `platform_events` (auth events, root actions;
+  failed logins keep only an email hash). `/platform/*` (`need_root`, non-root 404): counties with usage counts only,
+  create/update county, invite first admin (only while the county has none), list grants, read events; via 3 narrow
+  SECURITY DEFINER functions. `support_grants` (RLS, ≤72 h, grantee must be root); `/support/*` for county admins
+  (`support.manage`). Under an active grant a root gets read-only role `support`; every request (GET too, refused ones
+  too) writes `support.accessed` to the county's activity; no/expired/revoked grant → same 404. Frontend `/platform` and
+  Support access on `/members`. Checked: test32 140/140, test29 84, test30 103, test26 102, test27, test28, test31,
+  scores 45/45 + 76/76, tsc + build, headless root → county → admin → grant → read → logged. Left: MFA for roots,
+  retention jobs, grant-expiry mail, UI tied to one county (`NEXT_PUBLIC_JURISDICTION`).
 
 ### T1.5 Outbox and email
 - Status: done

@@ -53,6 +53,7 @@ PW = "orchard lantern seven quiet 83"
 checks = []
 captured = []        # (outbox id, payload) of every mail queued by the app: the links, which the worker scrubs once sent
 live_ids = set()
+started = []        # the database clock at the start: the live part logs in as the seeded admin, whose audit rows are purged at the end
 _n = [0]
 
 
@@ -569,12 +570,15 @@ def cleanup(w):
         ids = [r[0] for r in c.execute(text("select id from outbox where payload->>'to' like :p"), {"p": "%" + DOMAIN})]
         c.execute(text("delete from outbox where payload->>'to' like :p"), {"p": "%" + DOMAIN})
         c.execute(text("delete from outbox where jurisdiction_id in (select id from jurisdictions where slug like 'inv-%')"))
+        authkit.purge_events_of_users(c, "%" + DOMAIN)                                          # the platform audit rows (T1.4)
+        authkit.purge_platform_events(c, "created_at >= :t and actor_user_id in (select id from users where email = :e)",
+                                      t=started[0], e=os.environ.get("DEV_ADMIN_EMAIL", ""))     # the seeded admin's live logins
         c.execute(text("delete from users where email like :p"), {"p": "%" + DOMAIN})          # memberships and sessions cascade
         c.execute(text("delete from invitations where email like :p"), {"p": "%" + DOMAIN})      # (live part: the demo county)
         authkit.purge_activity(c, "payload->>'email' like :p", p="%" + DOMAIN)
         for j in (w.id.values() if w else []):
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-            for t in ("invitations", "memberships", "findings", "versions", "projects"):
+            for t in ("support_grants", "invitations", "memberships", "findings", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from jurisdictions where id = :j"), {"j": j})
     for i in set(ids) | live_ids | {i for i, _ in captured}:
@@ -599,6 +603,7 @@ def main():
     outbox.add = recording_add
     suffix = uuid.uuid4().hex[:6]
     w = None
+    started.append(scalar("select now()"))
     try:
         w = build(suffix)
         catalog(w)

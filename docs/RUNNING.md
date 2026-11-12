@@ -29,7 +29,7 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
   it: 404. No header: 400.
 - Scripts and tests that open a database session directly call `app.db.use_dev_default()` first (the county `SCRIPT_JURISDICTION`,
   default `demo`) or `use_jurisdiction(id)`.
-- A new jurisdiction is inserted as the owner for now (`INSERT INTO jurisdictions ...`); the root admin screen comes in T1.4.
+- A new jurisdiction is made by the platform root at `/platform` (T1.4, below); by hand as the owner it is still `INSERT INTO jurisdictions ...` (tests do that).
 - **Changing `dev.env` does not reach a running container**, because `docker restart` keeps the old environment. The
   API container is created with `docker compose run -d --no-deps --name fyp-api-8002 -p 8002:8000 api`; after an
   environment change remove it (`docker rm -f fyp-api-8002`) and run that again. Workers: `docker compose restart worker`
@@ -70,7 +70,7 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 
 - A county admin opens **Members** (top bar, only shown to admins; `/members`) and invites by email with a role. An outside reviewer is given applications, disciplines and optionally an end date. The person gets the mail `invite` (a file in `cache/mail/` with `MAILER=log`; the link is `APP_URL/accept-invite?token=...`, valid 7 days, one use), sets a name and password there (or logs in first when the email already has an account), and joins. Resend gives a new link (the old one stops), revoke kills it; re-inviting the same email replaces the pending invitation.
 - API (county admin, header `X-Jurisdiction`): `GET /members`, `POST /members/invitations`, `POST /members/invitations/<id>/resend`, `DELETE /members/invitations/<id>`, `PATCH /members/<id>`, `POST /members/<id>/end`; open to a token holder: `POST /auth/invite/preview`, `POST /auth/invite/accept`; any role: `GET /me/access` (own role and actions). The last county admin cannot be ended or demoted. 50 invitations per county per hour (Redis key `invite_rate:<county id>`; `docker compose exec redis redis-cli DEL invite_rate:<id>` to reset).
-- A county's first admin still comes from the seed or the owner SQL above (the root admin screen is T1.4). Pending invitations: `docker compose exec db psql -U fyp -c "select email, role, valid_until, accepted_at, revoked_at from invitations order by created_at desc"`.
+- A county's first admin is invited by the platform root (T1.4, below). Pending invitations: `docker compose exec db psql -U fyp -c "select email, role, valid_until, accepted_at, revoked_at from invitations order by created_at desc"`.
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test31_invites.py` (two throwaway counties; a live part against :8002 and the real worker invites into `demo` and cleans up; `--no-live` skips it; no Gemini). The migration `d9b4f2a61c37` adds the table and `memberships.expires_at`: take a backup before it, `restore-check` after.
 
 ## Activity log (T1.7)
@@ -79,6 +79,14 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 - Write one from code: `activity.record(session, who, "thing.did", project_id=..., target=("thing", id), payload={...})` before the commit (`who` = the `need(...)` result, or None in the worker). A new endpoint that changes data must do this and get a step in `validation/test30_activity.py`, or the test fails.
 - Deleting rows (test clean-up, a retention purge) is possible only as the owner inside a transaction that first runs `select set_config('app.purge_activity', 'on', true)` (`authkit.purge_activity(conn, "where ...")`). Tests that run against the demo county's real projects (test24) leave their activity rows; purge them with that setting.
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test30_activity.py` (two throwaway counties, removed at the end; no Gemini, no real worker needed).
+
+## Platform root and support grants (T1.4)
+
+- **A root account.** Make an existing account a platform root, as the DB owner (no API can): `docker compose run --rm --no-deps -v "$PWD/scripts:/code/scripts" api python /code/scripts/make_root.py <email>` (`--remove` takes it away). Dev: `seed_dev.py` also creates the root `DEV_ROOT_EMAIL` / `DEV_ROOT_PASSWORD` (`backend/dev.env`, dev values; `root@platform.invalid`). A root has no role in any county. Log in at the frontend `/login`: it lands on `/platform`.
+- **New county, first admin** (root, `/platform` or the API): `POST /platform/counties` {slug, name, state}, then `POST /platform/counties/<id>/admins` {email} (the invitation mail in `cache/mail/`; only while the county has no admin). `GET /platform/counties` gives usage per county (counts only).
+- **Support access.** A county admin gives a root read-only access at **Members, Support access** (or `POST /support/grants` {grantee_email, hours 1-72, reason}); it ends by itself or with **End now** (`POST /support/grants/<id>/revoke`). The root then sends `X-Jurisdiction: <slug>` like anyone else; without an active grant the answer is the stranger's 404. Every request under a grant (GET too) is a `support.accessed` row in the county's activity (`GET /support/log`, or `GET /projects/<id>/activity` for an application).
+- **Platform audit log** (`platform_events`, append-only): `docker compose exec db psql -U fyp -c "select created_at, event, actor_user_id, target, ip, payload from platform_events order by created_at desc limit 20"`, or `GET /platform/events` as a root. Deleting rows (retention, test clean-up) only as the owner in a transaction that first runs `select set_config('app.purge_platform_events', 'on', true)` (`authkit.purge_platform_events`). Tests that log in through a `TestClient` write rows with the address `testclient`; `authkit.remove_users` purges them, a test that does not (test24) leaves them: purge `where ip = 'testclient'`.
+- Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test32_platform.py` (two throwaway counties and counties made through the root API, removed at the end; no Gemini). The migration `f6a3d1b8e259` adds `users.is_platform_root`, `platform_events`, `support_grants` and three definer functions: take a backup before it, `restore-check` after.
 
 ## Frontend (Next.js 16)
 

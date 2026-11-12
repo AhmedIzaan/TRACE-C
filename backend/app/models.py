@@ -7,7 +7,7 @@ Boxes are in the display frame (the page as a person sees it, rotation applied),
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, false
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -408,6 +408,9 @@ class User(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Platform root (T1.4, P6). Set only by `scripts/make_root.py` as the database owner: the app role has no INSERT or UPDATE
+    # privilege on this column, so no API can set it. No Python-side default for the same reason (the INSERT must not name it).
+    is_platform_root: Mapped[bool] = mapped_column(Boolean, server_default=false())
     __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),)
 
 
@@ -495,14 +498,51 @@ class Activity(Tenant, Base):
     project_id: Mapped[str | None] = mapped_column(String(36))
     version_id: Mapped[str | None] = mapped_column(String(36))
     actor_user_id: Mapped[str | None] = mapped_column(String(36))       # null for the system (worker, scheduler)
-    actor_kind: Mapped[str] = mapped_column(String(10))                 # user | system | support
+    actor_kind: Mapped[str] = mapped_column(String(10))                 # user | system | support | platform
     event: Mapped[str] = mapped_column(String(60))                      # dotted name: project.created, file.uploaded...
     target_type: Mapped[str | None] = mapped_column(String(30))         # project | version | file | correction | job
     target_id: Mapped[str | None] = mapped_column(String(36))
     payload: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (
-        CheckConstraint("actor_kind in ('user', 'system', 'support')", name="ck_activity_actor_kind"),
+        CheckConstraint("actor_kind in ('user', 'system', 'support', 'platform')", name="ck_activity_actor_kind"),
         CheckConstraint("actor_kind = 'system' OR actor_user_id IS NOT NULL", name="ck_activity_actor"),
         Index("ix_activity_project_created", "jurisdiction_id", "project_id", "created_at"),
     )
+
+
+class SupportGrant(Tenant, Base):
+    """Time-limited read access the county gives to a platform root (T1.4, C11): `grantee_user_id` must be a platform root
+    (a trigger checks). A county table (row-level secured); `fyp_app` may insert and set `revoked_at`, nothing else. The grant is
+    active from `starts_at` to `ends_at` (at most 72 hours) unless `revoked_at` is set. Every request made under it writes
+    an activity row `support.accessed` in the county."""
+    __tablename__ = "support_grants"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    grantee_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    granted_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reason: Mapped[str] = mapped_column(String(500))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        CheckConstraint("ends_at > starts_at AND ends_at <= starts_at + interval '72 hours'", name="ck_support_grants_window"),
+        CheckConstraint("length(reason) > 0", name="ck_support_grants_reason"),
+    )
+
+
+class PlatformEvent(Base):
+    """The platform audit log (T1.4): logins, password changes, accepted invitations and everything the platform root does. A
+    platform table: no jurisdiction, no row-level security. Append-only like `activity`: `fyp_app` has INSERT and SELECT, and a
+    trigger refuses UPDATE, DELETE and TRUNCATE (the owner may DELETE only with `app.purge_platform_events = 'on'`). No foreign
+    keys: the log outlives users and counties. The payload holds no secret and no password; a failed login has only the sha256
+    of the email."""
+    __tablename__ = "platform_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    actor_user_id: Mapped[str | None] = mapped_column(String(36))
+    event: Mapped[str] = mapped_column(String(60))
+    target: Mapped[str | None] = mapped_column(String(100))          # "<type>:<id>", e.g. "jurisdiction:<id>"
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    ip: Mapped[str | None] = mapped_column(String(45))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("ix_platform_events_created", "created_at"), Index("ix_platform_events_actor", "actor_user_id"))

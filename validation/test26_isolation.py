@@ -31,8 +31,8 @@ from app.models import Job, Project, SubmittedFile, Tenant, Version  # noqa: E40
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
 # Platform tables: not tenant-secured (outbox has a nullable jurisdiction_id for reporting only, see test27; users, sessions and
-# auth_tokens are accounts, see test28).
-GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens"}      # memberships are per county (tenant)
+# auth_tokens are accounts, see test28; platform_events is the platform audit log, see test32).
+GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens", "platform_events"}      # memberships are per county (tenant)
 TENANT = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, Tenant))
 checks = []
 
@@ -66,7 +66,7 @@ def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
                                                     "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
-    check(with_column == TENANT and len(TENANT) == 20, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
+    check(with_column == TENANT and len(TENANT) == 21, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")
     for table in with_column:
@@ -210,7 +210,7 @@ def main():
         with owner.begin() as c:
             for j in ids.values():
                 authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
-                for t in ("invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+                for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                           "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                     c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
                 c.execute(text("delete from jurisdictions where id = :j"), {"j": j})
