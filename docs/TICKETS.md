@@ -372,13 +372,21 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   findings, 0 diffs vs the real TS (test22); SGRCG 0 vs 0; a synthetic set covers every case.
 
 ### T0.9 Completeness and sheet-index agents
-- Status: decided
+- Status: done
 - Goal: `completeness` and `sheet_index` agents (from `intake.py` and the sheets step).
 - Starting decisions: D3, D9, AGENTS.md §5.
 - Explore first: Which of today's intake warnings are real findings and which are noise?
 - Done when: findings are stored and shown for Oaks and SGRCG.
 - Depends on: T0.5
 - Decision (2026-11-12, founders approved): store findings for Oaks and SGRCG; keep only intake warnings that are real findings (explain each dropped one in the Outcome).
+- Outcome (2026-11-12): `completeness` (`complete.slot_empty`, `wrong_type`, `duplicate_file`,
+  `report_not_submitted`) and `sheet_index` (`sheet.not_in_index`, `index_lists_missing`, `duplicate_number`,
+  `number_missing`); `ctx.files()` added. Oaks and SGRCG: 1 finding each (structural calculations missing while the
+  form says structural work), checked true; `sheet_index` 0 on both (Oaks: 6 index rows marked OMIT are skipped;
+  SGRCG has no stored index table). Dropped intake warnings: scanned pages, mixed sizes, no bookmarks (quality notes,
+  not findings); text-layer sheet-number/index checks (replaced by checks on extracted sheets); expired seal (seals
+  agent); upload gates. Only `slot_empty` fires on real data; the other kinds are tested on a fake ctx. Missing-document
+  findings have form evidence with no page.
 
 ### T0.10 Frontend reads findings from the API
 - Status: decided
@@ -391,7 +399,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Decision (2026-11-12, founders approved): generate API types with `openapi-typescript`; reviewer ticks stay in localStorage until T6.2.
 
 ### T0.11 Reviewer corrections layer
-- Status: decided
+- Status: done
 - Goal: a `corrections` table; `Context` returns corrected data; re-runs keep corrections.
 - Starting decisions: E6; ARCHITECTURE_REVIEW §2.4.
 - Explore first:
@@ -400,6 +408,12 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: correcting a seal date changes the seal finding; a re-run keeps the correction.
 - Depends on: T0.5
 - Decision (2026-11-12, founders approved): a correction points at the row plus a stable match key (e.g. sheet number; fact topic + document); on a new version it is re-applied by match key.
+- Outcome (2026-11-12): `corrections` table (`c8f4a1d7e263`) and `backend/app/corrections.py` (allow-list: sheet
+  number/title, seal name/expiry/license on sheets, fact value/unit; match keys from extracted values only). `Context`
+  returns corrected rows with `corrected{}`; extraction rows are never written. Endpoints: create, list, withdraw.
+  Checked (test24): a seal-date correction on Oaks changes the seal finding; extraction dump byte-identical; withdraw
+  restores the 5 seal findings; across versions corrections re-apply by key (rolled-back v2). Left: findings are not
+  re-run after a correction yet (T5/T6).
 
 ### T0.12 AI call logging and rate limiting
 - Status: decided
