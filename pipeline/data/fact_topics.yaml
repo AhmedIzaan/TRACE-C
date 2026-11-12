@@ -3,43 +3,43 @@
 # what: given to the model, so it knows what the topic means.
 topics:
   # soil and foundations
-  allowable_bearing:          {unit: psf,    what: basic allowable soil bearing pressure}
-  bearing_increase_depth:     {unit: psf/ft, what: increase of allowable bearing for each additional depth}
-  bearing_increase_width:     {unit: psf/ft, what: increase of allowable bearing for each additional width}
-  bearing_max:                {unit: psf,    what: maximum allowable bearing pressure after increases}
-  short_term_increase:        {unit: ratio,  what: allowed increase of bearing for short-term loads such as wind or seismic (one-third = 0.333)}
-  min_footing_depth:          {unit: in,     what: minimum footing depth (or the depth the bearing value is based on, or depth below grade)}
-  min_footing_width:          {unit: in,     what: minimum footing width (or the width the bearing value is based on)}
-  passive_pressure:           {unit: psf/ft, what: passive earth pressure as equivalent fluid density}
-  passive_max:                {unit: psf,    what: maximum passive earth pressure}
-  active_pressure:            {unit: psf/ft, what: active earth pressure as equivalent fluid density}
-  at_rest_pressure:           {unit: psf/ft, what: at-rest earth pressure as equivalent fluid density}
-  friction_coefficient:       {unit: ratio,  what: coefficient of friction between soil and concrete}
-  passive_reduction_combined: {unit: ratio,  what: reduction of passive pressure when combined with friction}
-  expansion_index:            {unit: text,   what: expansion index or expansion potential of the soil}
-  defers_to:                  {unit: text,   compare: false, what: the text says design values must be taken from another document (value = that document as printed)}
+  allowable_bearing:          {unit: psf,    what: basic allowable soil bearing pressure, label: "Allowable bearing pressure"}
+  bearing_increase_depth:     {unit: psf/ft, what: increase of allowable bearing for each additional depth, label: "Bearing increase per foot of depth"}
+  bearing_increase_width:     {unit: psf/ft, what: increase of allowable bearing for each additional width, label: "Bearing increase per foot of width"}
+  bearing_max:                {unit: psf,    what: maximum allowable bearing pressure after increases, label: "Maximum bearing pressure"}
+  short_term_increase:        {unit: ratio,  what: allowed increase of bearing for short-term loads such as wind or seismic (one-third = 0.333), label: "Short-term increase in bearing"}
+  min_footing_depth:          {unit: in,     what: minimum footing depth (or the depth the bearing value is based on, or depth below grade), label: "Minimum footing depth"}
+  min_footing_width:          {unit: in,     what: minimum footing width (or the width the bearing value is based on), label: "Minimum footing width"}
+  passive_pressure:           {unit: psf/ft, what: passive earth pressure as equivalent fluid density, label: "Passive earth pressure"}
+  passive_max:                {unit: psf,    what: maximum passive earth pressure, label: "Maximum passive pressure"}
+  active_pressure:            {unit: psf/ft, what: active earth pressure as equivalent fluid density, label: "Active earth pressure"}
+  at_rest_pressure:           {unit: psf/ft, what: at-rest earth pressure as equivalent fluid density, label: "At-rest earth pressure"}
+  friction_coefficient:       {unit: ratio,  what: coefficient of friction between soil and concrete, label: "Friction coefficient"}
+  passive_reduction_combined: {unit: ratio,  what: reduction of passive pressure when combined with friction, label: "Passive reduction with friction"}
+  expansion_index:            {unit: text,   what: expansion index or expansion potential of the soil, label: "Expansion index"}
+  defers_to:                  {unit: text,   compare: false, what: the text says design values must be taken from another document (value = that document as printed), label: "Design values taken from"}
   # seismic
-  site_class:                 {unit: text,   what: seismic site class}
-  ss:                         {unit: g,      what: mapped 0.2 second spectral acceleration Ss}
-  s1:                         {unit: g,      what: mapped 1.0 second spectral acceleration S1}
-  fa:                         {unit: ratio,  what: site coefficient Fa}
-  fv:                         {unit: ratio,  what: site coefficient Fv}
-  sms:                        {unit: g,      what: MCE spectral response acceleration at 0.2 second SMS}
-  sm1:                        {unit: g,      what: MCE spectral response acceleration at 1.0 second SM1}
-  sds:                        {unit: g,      what: design spectral response acceleration at 0.2 second SDS}
-  sd1:                        {unit: g,      what: design spectral response acceleration at 1 second SD1}
-  pga_m:                      {unit: g,      what: site modified peak ground acceleration PGAM}
-  seismic_design_category:    {unit: text,   what: seismic design category}
-  risk_category:              {unit: text,   what: risk category (I to IV)}
+  site_class:                 {unit: text,   what: seismic site class, label: "Site class"}
+  ss:                         {unit: g,      what: mapped 0.2 second spectral acceleration Ss, label: "Spectral acceleration Ss (0.2 s)"}
+  s1:                         {unit: g,      what: mapped 1.0 second spectral acceleration S1, label: "Spectral acceleration S1 (1.0 s)"}
+  fa:                         {unit: ratio,  what: site coefficient Fa, label: "Site coefficient Fa"}
+  fv:                         {unit: ratio,  what: site coefficient Fv, label: "Site coefficient Fv"}
+  sms:                        {unit: g,      what: MCE spectral response acceleration at 0.2 second SMS, label: "SMS"}
+  sm1:                        {unit: g,      what: MCE spectral response acceleration at 1.0 second SM1, label: "SM1"}
+  sds:                        {unit: g,      what: design spectral response acceleration at 0.2 second SDS, label: "SDS"}
+  sd1:                        {unit: g,      what: design spectral response acceleration at 1 second SD1, label: "SD1"}
+  pga_m:                      {unit: g,      what: site modified peak ground acceleration PGAM, label: "Peak ground acceleration PGAM"}
+  seismic_design_category:    {unit: text,   what: seismic design category, label: "Seismic design category"}
+  risk_category:              {unit: text,   what: risk category (I to IV), label: "Risk category"}
   # loads
-  wind_speed:                 {unit: mph,    what: basic or ultimate design wind speed}
-  wind_exposure:              {unit: text,   what: wind exposure category (B, C or D)}
+  wind_speed:                 {unit: mph,    what: basic or ultimate design wind speed, label: "Design wind speed"}
+  wind_exposure:              {unit: text,   what: wind exposure category (B, C or D), label: "Wind exposure"}
   # materials
-  concrete_fc:                {unit: psi,    what: specified concrete compressive strength f'c (condition = which element, if stated)}
-  rebar_grade:                {unit: text,   what: reinforcing bar specification and grade, e.g. ASTM A615 GRADE 60}
-  steel_grade:                {unit: text,   what: structural steel specification, e.g. ASTM A36 (condition = which shapes)}
+  concrete_fc:                {unit: psi,    what: specified concrete compressive strength f'c (condition = which element, if stated), label: "Concrete strength f′c"}
+  rebar_grade:                {unit: text,   what: reinforcing bar specification and grade, e.g. ASTM A615 GRADE 60, label: "Reinforcing steel"}
+  steel_grade:                {unit: text,   what: structural steel specification, e.g. ASTM A36 (condition = which shapes), label: "Structural steel"}
   # codes
-  building_code:              {unit: text,   what: building code and edition the work must comply with, e.g. 2016 CBC}
+  building_code:              {unit: text,   what: building code and edition the work must comply with, e.g. 2016 CBC, label: "Building code"}
 
 # Report parts read for facts (pipeline/data/doctypes.yaml part kinds); appendices hold lab data, not design values.
 report_parts: [front, body]

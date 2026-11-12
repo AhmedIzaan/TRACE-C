@@ -53,7 +53,7 @@ def test_fingerprint():
     assert fingerprint("k", ["a"]) != fingerprint("other", ["a"]), "kind counts"
     assert fingerprint("k", [5]) == fingerprint("k", ["5"])
     assert fingerprint("k", ["a", "b"]) == hashlib.sha1(b"k|A|B").hexdigest(), "sha1 of kind|key|key"
-    assert agents.REGISTRY == {}, "no agents until T0.6"
+    assert not {"test_dummy", "test_fail"} & set(agents.REGISTRY), "the throwaway agents are never in the real registry"
     try:
         Finding("k", "bad", "s", [], [])
         raise SystemExit("a bad severity must be refused")
@@ -97,7 +97,7 @@ def test_stack(project_id):
                 second = jobs.step_agents(session, job, project, (0, 1))
                 rows2 = mine()
                 prints2 = sorted(r.fingerprint for r in rows2)
-            assert not agents.REGISTRY, "the throwaway agents are registered only inside the test"
+            assert not {"test_dummy", "test_fail"} & set(agents.REGISTRY), "the throwaway agents are registered only inside the test"
             numbers = {s.number for s in session.scalars(select(Sheet).where(Sheet.version_id == version.id)) if s.number}
             assert numbers, "this check needs a version with sheets"
             assert prints1 == prints2, "a second run gives identical fingerprints"
