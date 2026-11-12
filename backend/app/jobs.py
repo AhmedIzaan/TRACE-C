@@ -9,7 +9,8 @@ from redis import Redis
 from rq import Queue
 from sqlalchemy import delete, insert, select, update
 
-from pipeline import agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read, sheet_structure
+from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
+                      sheet_structure, signatures)
 
 from . import config, storage
 from .context import Context
@@ -67,11 +68,14 @@ def step_pages(session, job, project, share):
     session.commit()
     done, start = 0, time.time()
     summary = {"files": len(files), "pages": 0, "ocr_full": 0, "ocr_words": 0,
-               "ocr_dropped_lines": 0, "unread_areas": 0, "pages_with_unread": 0, "blocks": 0, "pages_with_notes": 0, "ocr_available": ingest.ocr_available()}
+               "ocr_dropped_lines": 0, "unread_areas": 0, "pages_with_unread": 0, "blocks": 0, "pages_with_notes": 0, "ocr_available": ingest.ocr_available(),
+               "signature_fields": 0, "signatures": 0}
     for file in files:
-        doc = pymupdf.open(stream=storage.get(file.object_key), filetype="pdf")
+        data = storage.get(file.object_key)
+        doc = pymupdf.open(stream=data, filetype="pdf")
         # Bookmarks (level, title, 1-based page) are kept for steps 2-4.
         file.info = {**(file.info or {}), "outline": [[lvl, " ".join(title.split()), pg] for lvl, title, pg in doc.get_toc()]}
+        page_ids = {}
         for result in ingest.read_document(doc):
             key = preview_key(file, result["number"])
             if storage.exists(key):   # same file content as before: reuse its preview
@@ -87,6 +91,7 @@ def step_pages(session, job, project, share):
                         notes=result["notes"], unread=result["unread"])
             session.add(page)
             session.flush()
+            page_ids[result["number"]] = page.id
             if result["blocks"]:
                 session.execute(insert(Block), [
                     {"project_id": project.id, "version_id": job.version_id, "page_id": page.id, "number": b["number"], "source": b["source"],
@@ -104,6 +109,14 @@ def step_pages(session, job, project, share):
             job.step = f"Pages, text and OCR: {file.name} page {result['number']} of {len(doc)}"
             job.progress = share[0] + (share[1] - share[0]) * done / total
             session.commit()
+        # PDF digital signatures (agents read these as regions, never the PDF): one region per signature field on a page.
+        for sig in signatures.read(doc, len(data)):
+            session.add(Region(project_id=project.id, version_id=job.version_id, page_id=page_ids[sig["page"]], kind="signature",
+                               box=sig["box"], label=sig["signer"] or sig["field_name"] or "signature",
+                               info={k: v for k, v in sig.items() if k not in ("page", "box")}, step="pages"))
+            summary["signatures"] += sig["signed"]
+            summary["signature_fields"] += 1
+        session.commit()
     summary["seconds"] = round(time.time() - start)
     return summary
 

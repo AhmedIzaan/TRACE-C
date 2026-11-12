@@ -91,7 +91,7 @@ agents, plus new ones.
 | `completeness` | Required slots filled (conditions met), right document type in each slot, sheet index vs sheets present, cited reports present | `intake.py` + documents step | completeness |
 | `sheet_index` | Index lists vs sheets in the set; numbering; duplicate numbers | sheets step | building |
 | `references` | Callouts to sheets/details not in the set, missing details, numbers written wrong, discipline not in set | `grounding.py`, `refs.ts` | structural |
-| `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9) | `seals.ts`, new | structural |
+| `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9; read during extraction as `signature` regions, read not verified) | `seals.ts`, `signatures.py` (**built, T0.7**) | structural |
 | `report_citations` | Reports cited by the drawings but not submitted; cited number/date differs | reports step | geotech |
 | `drawings_vs_reports` | Design values on drawings vs the latest geotech report (match, older report, differs, drawing only) | `fact_read.compare` | geotech |
 | `code_structural` | IBC 16–18 and ASCE 7 values and requirements (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |

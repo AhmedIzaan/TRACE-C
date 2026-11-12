@@ -4,5 +4,6 @@ from .base import Agent, Finding, fingerprint  # noqa: F401
 from .drawings_vs_reports import DrawingsVsReports
 from .references import ReferencesAgent
 from .report_citations import ReportCitations
+from .seals import SealsAgent
 
-REGISTRY = {a.id: a for a in (ReferencesAgent, DrawingsVsReports, ReportCitations)}
+REGISTRY = {a.id: a for a in (ReferencesAgent, SealsAgent, DrawingsVsReports, ReportCitations)}
