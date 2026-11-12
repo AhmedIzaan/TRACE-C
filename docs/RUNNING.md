@@ -1,4 +1,4 @@
-# Running the platform (A0)
+# Running the platform
 
 ## Services (Docker)
 
@@ -31,22 +31,10 @@ python scripts/upload_package.py "<fyp_local>/packages" oaks      # also: sgrcg,
 
 This creates the project, uploads each slot file and prints the intake report.
 
-## API (A0)
+## API
 
-| Method | Path | What it does |
-|---|---|---|
-| POST / GET | `/projects` | Create a project (application form) or list projects |
-| GET / PATCH | `/projects/{id}` | Project with files, jobs and the intake report; PATCH can set `warnings_accepted` |
-| POST | `/projects/{id}/files` | Multipart: `slot`, `file`, optional `note`. Quick checks first; blocked files are not stored |
-| DELETE | `/files/{id}` | Remove a file |
-| GET | `/projects/{id}/intake` | Intake report: status, can_extract, project checks, files |
-| POST | `/projects/{id}/extract` | Start extraction. Returns 409 unless intake is ok, or has warnings that were accepted |
-| GET | `/jobs/{id}` | Job status, step, progress and per-step summary |
-| GET | `/projects/{id}/pages` | Pages: size, PDF words, OCR mode and words, notes |
-| GET | `/pages/{id}` | One page with its text blocks and line boxes |
-| GET | `/pages/{id}/preview` | Page preview JPEG (1600 px) |
-| GET | `/projects/{id}/search?q=` | Full-text search over all pages (PDF text, comments, OCR) with boxes |
+The full, current list of endpoints is at http://localhost:8000/docs (FastAPI's OpenAPI page).
 
-Extraction runs the steps built so far (`STEPS` in `backend/app/jobs.py`); step 1 = pages, text, OCR.
+Extraction runs the steps built so far (`STEPS` in `backend/app/jobs.py`); pages, documents, sheets, reports, facts.
 
 Check a project after extraction: `python validation/a1_pages.py <project id>`.

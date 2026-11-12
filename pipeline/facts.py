@@ -1,4 +1,4 @@
-"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+"""PROTOTYPE (Oaks method trials, see docs/archive/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
 
 Facts: one value with its type, unit, conditions and source (Part 4, format B).
 

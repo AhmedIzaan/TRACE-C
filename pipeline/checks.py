@@ -1,4 +1,4 @@
-"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+"""PROTOTYPE (Oaks method trials, see docs/archive/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
 
 Checks compare facts and give findings. Code decides; nothing here calls a model.
 

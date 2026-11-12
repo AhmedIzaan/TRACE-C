@@ -1,5 +1,7 @@
 # Architecture and plan review (2026-11-12)
 
+> Status: done. Its outcomes were accepted on 2026-11-12 and are built into `ARCHITECTURE.md`, `AGENTS.md` and `TICKETS.md`.
+
 Scope: the plan (`DECISIONS.md` Part 5, phase 1) checked against the code as it is today:
 - `backend/app`: 9 tables plus jobs, 23 endpoints, RQ steps;
 - `pipeline/`: about 25 modules;

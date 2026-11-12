@@ -1,5 +1,7 @@
 # From MVP to a county platform: competitor analysis and plan
 
+> Status: background research. Decisions that came out of it are in `DECISIONS.md`; the current design is in `ARCHITECTURE.md`.
+
 Written 2026-11-08. Sources at the end. Vendor numbers are vendor claims, not verified.
 
 ## 1. GovWell, in detail

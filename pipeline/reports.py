@@ -1,4 +1,4 @@
-"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+"""PROTOTYPE (Oaks method trials, see docs/archive/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
 
 Split a combined geotechnical PDF into its reports, and read each report's own reference list.
 

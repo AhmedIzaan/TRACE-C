@@ -1,4 +1,4 @@
-"""PROTOTYPE (Oaks method trials, see docs/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
+"""PROTOTYPE (Oaks method trials, see docs/archive/AUDIT_STEP0.md): contains sample-fitted rules. Platform code must not import this.
 
 Footing sizes from foundation plans and footing details, by rules, then checked against the minimums.
 

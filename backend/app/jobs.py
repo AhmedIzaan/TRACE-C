@@ -284,7 +284,7 @@ def step_sheets(session, job, project, share):
     return summary
 
 
-# Steps of the extraction job, in order (PHASE_A_SPEC §4). Later steps are added here as they are built.
+# Steps of the extraction job, in order (docs/archive/PHASE_A_SPEC.md §4). Later steps are added here as they are built.
 def step_reports(session, job, project, share):
     """Step 4: each report's sections (numbered or styled headings) and the other reports it cites."""
     session.execute(delete(Section).where(Section.project_id == project.id))

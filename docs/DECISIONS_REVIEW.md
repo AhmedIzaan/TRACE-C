@@ -1,5 +1,7 @@
 # Review of the founders' decisions (export 2026-11-10)
 
+> Status: done. Its outcomes were accepted on 2026-11-12 and are recorded in `DECISIONS.md` Part 5.
+
 Source: `decisions-safee-2026-11-10.json`. Totals:
 
 | Status | Count |

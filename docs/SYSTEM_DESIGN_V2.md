@@ -1,7 +1,7 @@
 # System design v2: evidence, tree, facts
 
-Status: proposal (branch `pageindex-trial`, 2026-11-07). Replaces the drawing side of Phase A
-(steps 1 and 3). The report side (steps 2 and 4) stays as built.
+Status: **built** (branch `design-v2`); this is the extraction engine of record. Written 2026-11-07 as a proposal; it
+replaced the drawing side of Phase A (`archive/PHASE_A_SPEC.md`, steps 1 and 3). Platform plans: `ARCHITECTURE.md`.
 
 ## 1. Why change
 

@@ -50,7 +50,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 ### T0.1 Remove dead pipeline code
 - Status: todo
 - Goal: only code that is used remains in `pipeline/`.
-- Starting decisions: ARCHITECTURE_REVIEW §4.1.
+- Starting decisions: ARCHITECTURE_REVIEW §4.1; `archive/AUDIT_STEP0.md` already marks `checks.py`, `facts.py`, `footings.py` and `reports.py` as prototypes.
 - Explore first:
   - Which modules are reachable from `jobs.py` and the scripts (`facts.py`, `footings.py`, `phrases.py`, `checks.py`,
     `seals.py`, `references.py`, `title_block.py`…)?
