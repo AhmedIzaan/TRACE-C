@@ -1,9 +1,0 @@
-{
- "note": "Read by eye 2026-11-04 from crops of S-201 Shade Structure Foundation Plan, S-202 detail 2 and S-203 Kiosk Foundation Plan / detail 1, before running the check. Depth = inches of footing bottom below the reference finish floor.",
- "plans": {
-  "SHADE STRUCTURE FOUNDATION PLAN": {"width": 42, "thickness": 14, "top": -6, "depth": 20, "details": ["2/S-202"], "allowable_psf": 4500},
-  "KIOSK FOUNDATION PLAN": {"width": 48, "thickness": 14, "top": 0, "depth": 14, "details": ["1/S-203"], "allowable_psf": 5000}
- },
- "minimums": {"min_footing_width": 12, "min_footing_depth": 12, "min_depth_below_grade": 12},
- "expected_problems": 0
-}

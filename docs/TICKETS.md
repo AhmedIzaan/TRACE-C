@@ -50,7 +50,7 @@ they have a "Depends on" line.
 Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come from the API; the frontend shows them.
 
 ### T0.1 Remove dead pipeline code
-- Status: decided
+- Status: done (Oaks score run still to confirm, with T0.13)
 - Goal: only code that is used remains in `pipeline/`.
 - Starting decisions: ARCHITECTURE_REVIEW §4.1; `archive/AUDIT_STEP0.md` already marks `checks.py`, `facts.py`, `footings.py` and `reports.py` as prototypes.
 - Explore first:
@@ -114,6 +114,11 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Questions for the founders: (1) Delete the three "general but unused" modules too (recommended), or keep them for later
   steps? (2) Keep the method-trial rows in `TEST_PLAN.md` as history (recommended)?
 - Decision (2026-11-12, founders: take the recommendation): option (a/d). Delete the 7 unreachable modules (checks, facts, footings, reports, references, tables, report_tables) and the 7 tests that import them (test1, 4, 9, 10, 14, 16, 17) with their labels/results; keep their rows in `validation/TEST_PLAN.md` marked "removed (git history)"; fix ARCHITECTURE_REVIEW §4.1.
+- Outcome (2026-11-12): deleted 7 unreachable modules (checks, facts, footings, reports, references, tables, report_tables;
+  923 lines), the 7 tests that ran them (1, 4, 9, 10, 14, 16, 17) and their 4 label files; code stays in git history.
+  All 21 remaining `pipeline/` modules import; every `pipeline` import in backend, validation and scripts resolves.
+  `TEST_PLAN.md` rows marked removed; ARCHITECTURE_REVIEW §4.1 marked done. The ideas in checks.py/footings.py are left
+  for the `drawings_vs_reports` and `house_foundation` agents to rewrite.
 
 ### T0.2 Test harness and CI
 - Status: later (founders, 2026-11-12: no CI for now; add later). Until then the Oaks score run is run by hand before merging.

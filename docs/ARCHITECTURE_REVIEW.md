@@ -165,9 +165,9 @@ before phase 1 features are built on it. Several smaller ones should be set as r
 ---
 
 ## 4. Smaller issues
-1. **Possible dead pipeline code.** `jobs.py` imports 9 pipeline modules. `facts.py`, `footings.py`, `phrases.py`,
-   `checks.py`, `seals.py`, `references.py` and `title_block.py` may be from the old rule-based design. Check what is
-   still reached and delete the rest before agents are written, so no one builds on dead rules.
+1. **Dead pipeline code.** Done in T0.1 (2026-11-12): `checks`, `facts`, `footings`, `reports`, `references`, `tables`
+   and `report_tables` were not reached from the backend and were deleted, with the 7 validation tests that ran them
+   (git history keeps the code). `phrases`, `seals` and `title_block` are live and stay.
 2. **A project is a single version today.** `Project` holds `cycle` and `submission_type`. These move to `application`
    (states, P3) and `version`/`round` (P4).
 3. **The job model.** `Job` is per project and per kind. Keep it for extraction runs, but link it to `version_id`.
