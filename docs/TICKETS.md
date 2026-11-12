@@ -389,7 +389,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   findings have form evidence with no page.
 
 ### T0.10 Frontend reads findings from the API
-- Status: decided
+- Status: done
 - Goal: the Findings page shows stored findings; computed logic is removed from `lib/findings.ts`, `refs.ts` and
   `seals.ts`; API types are generated from OpenAPI.
 - Starting decisions: ARCHITECTURE §11; ARCHITECTURE_REVIEW §3.8.
@@ -397,6 +397,13 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: the type check passes; the pages look the same on Oaks; no status lists live in the frontend.
 - Depends on: T0.6, T0.7, T0.8, T0.9
 - Decision (2026-11-12, founders approved): generate API types with `openapi-typescript`; reviewer ticks stay in localStorage until T6.2.
+- Outcome (2026-11-12): the Findings page reads `GET /findings`; seal tags, reference and compare "needs check" flags
+  come from stored findings. About 250 lines of finding logic removed from `lib/findings.ts`, `seals.ts`, `refs.ts`,
+  `topics.ts`. API types generated with `openapi-typescript` (`npm run gen:api`, `lib/api-types.ts`). Ticks keyed by
+  fingerprint (old ticks not carried over). Checked: tsc and `next build` pass; Oaks shows 31 findings (30 as before +
+  1 completeness), texts equal to the old page; SGRCG 48. Differences: citation/completeness tags made from the kind
+  (agents could add `info.label`); seal expiry judged when agents last ran; form-only findings show "Application form"
+  with no page. Left: row labels for non-finding rows on References/Reports/Compare still live in the frontend.
 
 ### T0.11 Reviewer corrections layer
 - Status: done
