@@ -300,3 +300,12 @@ def compare(facts, docs):
             status = "differs"
         out.append({"topic": topic, "status": status, "drawing": dv, "reports": per_report})
     return out
+
+
+def topic_label(topic):
+    """A topic's name for a sentence: the `label` in fact_topics.yaml, else the key made readable."""
+    label = (TOPICS.get(topic) or {}).get("label")
+    if label:
+        return label
+    words = str(topic).replace("_", " ")
+    return words[:1].upper() + words[1:]

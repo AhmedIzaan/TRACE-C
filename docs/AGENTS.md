@@ -31,24 +31,41 @@ class Agent:
     def run(self, ctx: Context, config: dict) -> list[Finding]: ...
 ```
 **`Context`** is read-only and scoped to one jurisdiction, application and version. It returns extraction data with
-reviewer corrections applied:
-- `ctx.application`: form answers, permit type, address, adopted code editions;
-- `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
-  `ctx.statements()`, `ctx.sections(document)`, `ctx.tables()`;
-- `ctx.code(code, edition, section)`: code library lookups;
+reviewer corrections applied (sheets and facts):
+- `ctx.application`: form answers, permit type, address, adopted code editions (today: the project's form fields as a dict);
+- `ctx.pages()`, `ctx.files()` (the version's uploaded files: slot, name, sha256, status), `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
+  `ctx.statements(kind=…)`, `ctx.sections(document_id)`. All return plain dicts (every column, plus `page` as the page
+  number, `file_name`), never database rows, in a fixed order (upload order, page, id). `ctx.tables()` is not built yet;
+- `ctx.version`: `{id, number, status}`;
+- `ctx.code(code, edition, section)`: code library lookups (raises until T2.6);
 - `ctx.previous()`: the previous version's context, for agents that compare versions;
-- `ctx.llm`: the Gemini adapter (logged, rate-limited, cached). Only LLM agents use it.
+- `ctx.llm`: the Gemini adapter (logged, rate-limited, cached). Only LLM agents use it. `None` until the first LLM agent.
+- Reviewer corrections (T0.11) are applied to `sheets` and `facts` rows: the dict holds the corrected values and
+  `corrected` (`{field: {old, new, by, at, id, reason}}`; `{}` when nothing changed). Seal fields are keyed
+  `seals[<NAME>].expiry` and sit corrected inside `sources.read.seals`, where the seals agent reads them. Other methods
+  return extraction as read. `Context(session, version_id, apply_corrections=False)` gives the uncorrected extraction.
+  Rules and match keys: ARCHITECTURE §4, `backend/app/corrections.py`.
 
 In phase 2, custom AI agent blocks get a subset of these methods as tools.
 
-**The registry:** agents register in `pipeline/agents/__init__.py`. Templates refer to agents by `id@version`.
+**The registry:** agents register in `pipeline/agents/__init__.py` (`REGISTRY = {id: Agent class}`; `references` is the first).
+Templates refer to agents by `id@version`. `Context` is `backend/app/context.py`; `Agent`, `Finding` and `fingerprint`
+are in `pipeline/agents/base.py`. An agent returns `Finding(kind, severity, sentence, evidence, keys, discipline=None,
+code_ref=None, group_key=None, info={})`; `keys` feed the fingerprint and `discipline` defaults to the agent's.
+
+**Running agents (until the runner, T5.1):** `agents` is the last step of the extraction job. For each registered
+agent it runs `run(ctx, {})` and replaces that agent's findings for the version. An agent that raises is named under
+`errors` in the step summary, keeps its old findings, and the others still run. A finding with no evidence is dropped
+and counted; findings with one fingerprint in a run become one row (evidence appended). The step alone can be run on an
+extracted version: `POST /projects/{id}/extract?steps=agents` (does not touch other rows). Read them with
+`GET /projects/{id}/findings?version=&agent=&kind=`.
 
 ## 3. Finding format
 | Field | Meaning |
 |---|---|
 | `id` | Row id |
-| `jurisdiction_id`, `application_id`, `version_id`, `round_id`, `step_run_id` | Where it belongs |
-| `agent`, `agent_version`, `prompt_version` | What produced it |
+| `jurisdiction_id`, `application_id`, `version_id`, `round_id`, `step_run_id` | Where it belongs (today: `project_id` and `version_id`; the rest come with T5/T6) |
+| `agent`, `agent_version`, `prompt_version` | What produced it (`prompt_version` comes with the first LLM agent) |
 | `kind` | e.g. `ref.sheet_missing`, `seal.expired_when_signed`, `compare.differs`, `code.value_below_minimum` |
 | `severity` | `issue`, `possible` or `info` |
 | `discipline` | Routes it to a queue |
@@ -64,6 +81,7 @@ In phase 2, custom AI agent blocks get a subset of these methods as tools.
 - `fingerprint = sha1(kind + "|" + "|".join(keys))`. The keys are meaningful values:
   - sheet numbers, detail labels, fact topics, report numbers;
   - never row ids, page indexes or boxes.
+- Keys are stripped, upper-cased and have spaces collapsed before hashing. One finding per (version, agent, fingerprint).
 - Each agent documents its keys and has a test: re-running the same version gives the same fingerprints, and a
   version with an unrelated change keeps them.
 - Used for carry-over, merging duplicate findings (F14) and "is the issue gone in the new version?" (I7).
@@ -74,15 +92,18 @@ agents, plus new ones.
 
 | Agent | Checks | From | Discipline |
 |---|---|---|---|
-| `completeness` | Required slots filled (conditions met), right document type in each slot, sheet index vs sheets present, cited reports present | `intake.py` + documents step | completeness |
-| `sheet_index` | Index lists vs sheets in the set; numbering; duplicate numbers | sheets step | building |
+| `completeness` | Required slots filled (conditions met), right kind of document in each slot (drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9**) | completeness |
+| `sheet_index` | Sheets not on the index, index rows with no sheet (unless the row says omitted), one number on several pages, pages with no number. Not checked: gaps in numbering (sets leave numbers out), index titles that differ. Needs the stored index table | sheets step (**built, T0.9**) | building |
 | `references` | Callouts to sheets/details not in the set, missing details, numbers written wrong, discipline not in set | `grounding.py`, `refs.ts` | structural |
-| `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9) | `seals.ts`, new | structural |
+| `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9; read during extraction as `signature` regions, read not verified) | `seals.ts`, `signatures.py` (**built, T0.7**) | structural |
 | `report_citations` | Reports cited by the drawings but not submitted; cited number/date differs | reports step | geotech |
 | `drawings_vs_reports` | Design values on drawings vs the latest geotech report (match, older report, differs, drawing only) | `fact_read.compare` | geotech |
 | `code_structural` | IBC 16–18 and ASCE 7 values and requirements (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
 | `code_residential` | IRC chapters 3–5: foundation and design-criteria checks for houses | new | structural |
 | `house_foundation` | House foundation design values (PVR, edge/centre lift, bearing, beam/pier sizes) vs the soils report | new fact topics + compare | geotech |
+
+Evidence of a finding about a missing document (`complete.slot_empty`) is the application answer that requires it
+(`source: "form"`, no document or page): there is no page to point at.
 
 Each new agent's ticket decides its exact checks after exploring the data (see `TICKETS.md`).
 

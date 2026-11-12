@@ -16,7 +16,7 @@ const values = (facts: Fact[]) => [...new Set(facts.map(factValue))].join(" or "
 const cell = (facts: Fact[]) => [...new Set(facts.map((f) => factValueShort(f)))].join(" or ");
 
 export default function ComparePage() {
-  const { compare, documents, sheetByPage, checked, toggleChecked } = useProjectData();
+  const { compare, documents, sheetByPage, checked, toggleChecked, isCompareTodo } = useProjectData();
   const viewer = useViewer();
   const [openRow, setOpenRow] = useState<string | null>(null);
 
@@ -33,7 +33,7 @@ export default function ComparePage() {
     return [...seen.values()].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
   }, [compare.data, docs]);
 
-  const { mode, setMode, shown, counts } = useTriage(compare.data, (r: CompareRow) => `cmp:${r.topic}`, (r) => COMPARE[r.status].todo, checked);
+  const { mode, setMode, shown, counts } = useTriage(compare.data, (r: CompareRow) => `cmp:${r.topic}`, (r) => isCompareTodo(r.topic), checked);
   const rows = useMemo(() => [...shown].sort((a, b) => COMPARE[a.status].rank - COMPARE[b.status].rank), [shown]);
 
   const focusOf = (f: Fact) => (f.box ? `fact:${f.id}` : null);

@@ -32,3 +32,7 @@ unnamed_report: '\b(?:THE\s+)?(?:GEOTECHNICAL|SOILS?)\s+REPORT\b'
 # sheets whose number starts with this letter.
 discipline_letters: {CIVIL: C, LANDSCAPE: L, ARCHITECTURAL: A, STRUCTURAL: S, MECHANICAL: M, ELECTRICAL: E,
                      PLUMBING: P, FIRE: F, GEOTECHNICAL: B, SURVEY: V, DEMOLITION: D}
+
+# Words in a sheet index row's title that say the sheet is deliberately not in the set (so the index listing it is
+# not an error). Whole words or phrases, matched case-insensitively.
+index_omitted: [OMIT, OMITTED, DELETED, VOID, NOT USED, NOT INCLUDED, NOT IN CONTRACT]

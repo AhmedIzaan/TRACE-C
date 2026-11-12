@@ -75,11 +75,12 @@ export function factProblem(f: Fact): string | null {
 }
 
 type Icon = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
-export const COMPARE: Record<CompareStatus, { label: string; tone: TagTone; icon: Icon; todo: boolean; rank: number; hint: string }> = {
-  differs: { label: "Differs", tone: "red", icon: ErrorFilled, todo: true, rank: 0, hint: "The drawings and the reports give different values." },
-  matches_older: { label: "Older report only", tone: "yellow", icon: WarningAltFilled, todo: true, rank: 1, hint: "The drawings match an older report, not the newest one." },
-  matches_latest: { label: "Latest report", tone: "green", icon: CheckmarkFilled, todo: false, rank: 2, hint: "The drawings match the newest report. Older reports differ." },
-  match: { label: "Matches", tone: "green", icon: CheckmarkFilled, todo: false, rank: 3, hint: "The drawings and every report agree." },
-  drawing_only: { label: "Not in reports", tone: "gray", icon: CircleDash, todo: false, rank: 4, hint: "Shown on the drawings; no report states it." },
-  report_only: { label: "Not on drawings", tone: "gray", icon: CircleDash, todo: false, rank: 5, hint: "A report states it; the drawings do not." },
+/** Labels for a compare row (every topic, agreeing or not). Which rows are findings comes from the stored findings. */
+export const COMPARE: Record<CompareStatus, { label: string; tone: TagTone; icon: Icon; rank: number; hint: string }> = {
+  differs: { label: "Differs", tone: "red", icon: ErrorFilled, rank: 0, hint: "The drawings and the reports give different values." },
+  matches_older: { label: "Older report only", tone: "yellow", icon: WarningAltFilled, rank: 1, hint: "The drawings match an older report, not the newest one." },
+  matches_latest: { label: "Latest report", tone: "green", icon: CheckmarkFilled, rank: 2, hint: "The drawings match the newest report. Older reports differ." },
+  match: { label: "Matches", tone: "green", icon: CheckmarkFilled, rank: 3, hint: "The drawings and every report agree." },
+  drawing_only: { label: "Not in reports", tone: "gray", icon: CircleDash, rank: 4, hint: "Shown on the drawings; no report states it." },
+  report_only: { label: "Not on drawings", tone: "gray", icon: CircleDash, rank: 5, hint: "A report states it; the drawings do not." },
 };

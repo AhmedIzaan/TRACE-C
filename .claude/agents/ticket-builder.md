@@ -26,4 +26,4 @@ Rules:
 - No hardcoding: sample projects (Oaks, SGRCG, Tide) are test data only; Tide is held out.
 - Never run anything that makes Gemini/PageIndex calls (if a step needs it, stop and report the call count).
 - Never open or print `.env`. No PDFs in the repo. Temp files in `C:\Users\User\.claude\jobs\847c1781\tmp`.
-- Don't kill the process on port 3000. Don't commit or push.
+- Don't kill the process on port 3000. Don't commit or push (the lead commits after review; see `docs/AGENT_WORKFLOW.md`).

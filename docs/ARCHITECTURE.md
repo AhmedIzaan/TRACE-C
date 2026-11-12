@@ -24,7 +24,7 @@ County and city building departments receive building-permit submissions (commer
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ 1. Input        applicant portal · forms · document slots · contacts · submit │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ 2. Extraction   pages → documents → sheets → reports → facts   (per version,  │
+│ 2. Extraction   pages → … → facts → agents                     (per version,  │
 │                 shared by every county, never configured per county)          │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 3. Assistant    workflow run (county template) → check agents → findings      │
@@ -75,16 +75,30 @@ Every table has `jurisdiction_id` unless marked *global*.
 |---|---|
 | `applications` | Record number, permit type, form answers, address (+ lat/long when geocoded), state (§5), pinned config versions, owner user |
 | `contacts` | Name, email, role (owner, engineer of record, contractor…) |
-| `versions` | A file set: v1, v2… with `submitted_at` |
-| `files` | `sha256`, name, slot, size, storage key; belongs to a version (unchanged files are reused by hash) |
+| `versions` | A file set of a project: `number` (1, 2…), `status` (`open`: files can change; `frozen`: extraction started, files fixed), `created_at`, `frozen_at` |
+| `files` | `sha256`, name, slot, size, storage key `files/<sha256>`; belongs to a version. A new version copies the previous version's rows (same stored object); previews are stored by content too (`previews/<sha256>/<n>.jpg`) |
 | `rounds` | A review cycle on one version: opened, released, outcome |
 
 **Extraction output** (per version, append-only)
 - Tables: `pages`, `blocks`, `documents`, `sheets`, `regions`, `sections`, `tables`, `statements`, `links`, `facts`.
-  These are today's tables, plus `version_id`.
-- Runs: `extraction_runs` (today's `jobs`) records each run, its steps and its progress.
-- `corrections`: reviewer fixes (target table, row, field, old value, new value, who, when). Agents read extraction
-  plus corrections.
+  These are today's tables, plus `version_id` (indexed FK). Each version has its own full set of rows; a run only replaces
+  the rows of its own version, so other versions are never changed.
+- Runs: `extraction_runs` (today's `jobs`, which also carry `version_id`) records each run, its steps and its progress.
+  Steps that use Gemini report `gemini_cache_misses`.
+- `corrections` (built, T0.11): a reviewer's fix to one extracted value: `project_id`, `version_id` (where it was made),
+  `target` table, `row_id`, `match_key` (JSON), `field`, `old_value`, `new_value` (JSON), `who` (free text until accounts
+  exist), `reason`, `created_at`, `withdrawn_at`. Never edited: withdraw it and add a new one. Extraction rows are never
+  changed; `Context` applies corrections and adds `corrected: {field: {old, new, by, at, id, reason}}` to the row.
+  - Allowed (one list, `backend/app/corrections.py`): `sheets` (`number`, `title`, and the seal fields the seals agent
+    reads, `seals.name`, `seals.expiry`, `seals.license_number`: they live in `sheets.sources.read.seals`, not in
+    `regions`) and `facts` (`value_text`, `value_num`, `unit`).
+  - Match key (from extraction values, never ids, pages or boxes): sheet = number as read + document kind (no number:
+    title; neither: file and page); seal = the sheet's key + the seal's name as read; fact = topic + document (kind,
+    number, firm) + condition + quote. Text is upper-cased with spaces collapsed.
+  - Applied for a version: corrections made on it apply to their row (by match key if that row was extracted again),
+    corrections from earlier versions by match key; withdrawn ones are ignored; the newest wins per row and field.
+  - API: `POST /projects/{id}/corrections`, `GET /projects/{id}/corrections?version=` (those that count for the version,
+    withdrawn ones included), `POST /corrections/{id}/withdraw`.
 
 **Assistant and review**
 | Table | Purpose |
@@ -92,7 +106,7 @@ Every table has `jurisdiction_id` unless marked *global*.
 | `workflow_runs` | Application × version × template version; state |
 | `step_runs` | One per step: agent or human, state, attempts, timings |
 | `tasks` | Human work: queue (discipline), assignee, due date, state |
-| `findings` | The format in `AGENTS.md` §3; belongs to a run and a round; carries a `fingerprint` |
+| `findings` | The format in `AGENTS.md` §3; belongs to a run and a round; carries a `fingerprint`. Built (T0.5) with `project_id` and `version_id`; round and step run come with T5/T6 |
 | `comments` | From a finding or written by hand; text, code ref, evidence, round, status (open/resolved/withdrawn), visibility (internal note or applicant) |
 | `comment_responses` | Applicant's answer per comment (optional box, I6) |
 | `decisions` | Every confirm/edit/dismiss on a finding: who, when, reason |
@@ -103,7 +117,7 @@ Every table has `jurisdiction_id` unless marked *global*.
 |---|---|
 | `activity` | Append-only log: who, what, when, on which record |
 | `outbox` | Emails, server-sent events and later webhooks; written in the same transaction, sent by the worker |
-| `llm_calls` | Jurisdiction, application, version, step/agent, model, tokens, cost, cache hit |
+| `llm_calls` | One row per Gemini ask: project, version, job, step (agent ids later), label, model, cache hit, tokens in/out, seconds, error (key hidden). No cost column: compute it from tokens and model. Jurisdiction comes with tenancy |
 
 ## 5. Application states
 ```
@@ -116,8 +130,10 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 - `processing` = extraction for the new version. A workflow run starts only when extraction is finished.
 
 ## 6. Versions, rounds and carry-over
-- Each submit or resubmit creates a **version**. Files whose hash matches the previous version are reused, and so is
-  their extraction.
+- Each submit or resubmit creates a **version**. Files whose hash matches the previous version are reused (same stored
+  object and previews). Extraction re-runs on all files of the new version, but costs nothing for unchanged pages:
+  Gemini answers and OCR output are cached by content (`cache/gemini`, `cache/ocr`). Starting extraction freezes the
+  version. Reads default to the newest frozen version (`?version=n` for another).
 - Each version under review has one **round**. Findings and comments belong to the round.
 - **Carry-over:** when a round opens on version n+1, every open comment from round n is copied forward.
   - If the agent finding behind a comment no longer appears (same fingerprint missing), it is marked "may be resolved"
@@ -148,7 +164,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   `SYSTEM_DESIGN_V2.md`.
 - **Agents:** `pipeline/agents/`, interface in `AGENTS.md`. They read through a read-only `ctx` (extraction +
   corrections + application + code sections).
-- **The Gemini adapter** logs to `llm_calls` and applies a Redis rate limiter shared by all workers.
+- **The Gemini adapter** (`pipeline/gemini.py`) has no database or Redis code. The backend passes in an `on_call(record)`
+  callback (`jobs._gemini` writes an `llm_calls` row in its own short session, so a failing step keeps its rows) and a
+  `limiter` (`pipeline/ratelimit.py`, Redis INCR per clock minute, shared by all workers, `GEMINI_RPM` in
+  `backend/dev.env`, default 60, 0 = off). A cache hit or offline miss is logged but never waits on the limiter; each real
+  request (every retry) waits and is logged. Scripts without Redis pass no limiter.
+- **Workers:** `docker-compose.yml` runs the `worker` service with 2 replicas (no `container_name`); RQ names each one itself.
 
 ## 10. Backend modules (`backend/app`)
 | Module | Holds |

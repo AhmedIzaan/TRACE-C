@@ -22,6 +22,8 @@ The decisions and designs so far are **starting points, not rules**. A ticket is
 6. **Record.** Add a short "Outcome" under the ticket: what was decided and why, and anything left for later. Then
    update `DECISIONS.md` (log), `ARCHITECTURE.md` or `AGENTS.md` if they changed, and set the status.
 
+Who does each stage (founders, the Opus lead, the Sonnet explorer and builder): `AGENT_WORKFLOW.md`.
+
 Small tickets can go through stages 1–4 in a few lines. Large ones get a short design note in the ticket.
 
 **Status values:** `todo` → `exploring` → `decided` → `building` → `done` (or `blocked` / `dropped`, with a reason).
@@ -48,7 +50,7 @@ they have a "Depends on" line.
 Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come from the API; the frontend shows them.
 
 ### T0.1 Remove dead pipeline code
-- Status: todo
+- Status: done (Oaks score run 2026-11-12: refs 45/45, facts 76/76)
 - Goal: only code that is used remains in `pipeline/`.
 - Starting decisions: ARCHITECTURE_REVIEW §4.1; `archive/AUDIT_STEP0.md` already marks `checks.py`, `facts.py`, `footings.py` and `reports.py` as prototypes.
 - Explore first:
@@ -56,9 +58,70 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
     `seals.py`, `references.py`, `title_block.py`…)?
   - Do any scripts or validators still need them?
 - Done when: unused modules are deleted; the Oaks score run passes.
+- Exploration (2026-11-12):
+  - **Reachable from the backend** (import closure from `backend/app/jobs.py:12`, `jobs.py:143`, `main.py:10`): `doctype`,
+    `fact_read`, `grounding`, `ingest`, `intake`, `region_read`, `report_structure`, `sheet_read`, `sheet_structure`,
+    `gemini` directly; then through them `geometry`, `phrases` (`ingest.py:34`), `values` (`phrases.py:12`), `text`,
+    `sheets` (`intake.py:14`, `phrases.py:13`), `seals` (`intake.py:14`, used at `intake.py:143`), `title_block`
+    (`seals.py:16`). `title_block.py` and `seals.py` are live, not dead.
+  - **Not reachable from any backend code (7 modules, 923 lines):** `checks.py` (113), `facts.py` (288), `footings.py`
+    (157), `reports.py` (104), plus `references.py` (101), `tables.py` (120), `report_tables.py` (40). The last three are
+    rated "general" / "general with assumptions" in AUDIT_STEP0, but nothing live uses them: `grounding.py` replaced
+    `references.py`, and tables are read by Gemini (`region_read.py`, `jobs.py:194-211`), not `tables.py`.
+    Chain among the dead: `facts` -> `reports`, `report_tables` (`facts.py:16,191`); `footings` -> `geometry`, `phrases`,
+    `values` (all live); `checks` imports nothing. No dynamic imports (`importlib`) exist.
+  - **`scripts/` imports nothing from `pipeline/`** (the .py files there only build the decisions HTML and the packages).
+    `Dockerfile:10` copies the whole `pipeline/` folder; nothing names a dead module.
+  - **Oaks score run is safe:** `score_refs.py`, `score_tables.py`, `a1_pages.py`, `a2_score.py` import no pipeline code
+    (they call the API and read `fixtures/answer_keys/`); `score_facts.py:20` imports only `fact_read.text_key` (live);
+    `score_views.py` reads `cache/sheet_read/`. `a2_score`, `gemini_smoke`, `pageindex_trial`, `file_api_trial`,
+    `sheet_read_trial` use live modules only.
+  - **Validation tests that import dead modules:** test1 (`reports`), test4 (`report_tables`), test9 (`tables`), test10
+    (`references`), test14 (`checks`, `facts`, `reports`, `tables`), test16 (`checks`, `facts`, `reports`), test17
+    (`facts`, `footings`, `tables`). That is 7 tests, not the "9-17" of AUDIT_STEP0: tests 11 and 15 only use live
+    modules (`title_block`, `seals`) and test 2, 3, 5, 6, 7, 8 are live or import no pipeline code. Tests 12, 13 do not exist.
+  - **Data files used only by dead tests:** `validation/labels/` test9_bearing_table, test14_report_facts, test16_seismic,
+    test17_footings (`labels/report_values.json` is a CLI arg of test3 and test4; test3 imports no pipeline code, so keep it); `validation/results/` test10, test14, test16, test17 JSON. `pipeline/data/*.yaml` are all used by live
+    modules (`doctypes`, `fact_topics`, `reports`, `sheets`), so none can go. `fixtures/` are used by the score scripts.
+    `cache/`, `output/`, `TRACE-C/` are git-ignored (not part of the repo; `output/findings_oaks.html` is not read by
+    any code).
+  - **Frontend:** reads only the API (`frontend/lib`, `app`). `lib/topics.ts:7` takes topics from `fact_topics.yaml`
+    (live via `fact_read`). Nothing in the frontend depends on output made by the dead modules.
+  - **Docs that mention them and need a line fixed:** `validation/TEST_PLAN.md:24,34,40,41`, `ARCHITECTURE_REVIEW.md:168`,
+    `archive/AUDIT_STEP0.md` (archive, leave). Git history keeps deleted files, so an archive folder adds little.
+  - **Open point:** `checks.py` comparison logic and `footings.py` footing-depth logic are ideas the `drawings_vs_reports`
+    and `house_foundation` agents (AGENTS.md §5) may want. They run on prototype fact ids, so they will be rewritten, not reused.
+- Options:
+  - **(a) Delete the 7 dead modules and the 7 tests that need them** (+ their labels/results). Effort: small (about an
+    hour). Risk: low; nothing live imports them; verify with an import check, `python -m compileall`, and the Oaks score
+    run. Locks in: the method trials (reports split, ruled tables, footing sizes) are no longer runnable, only
+    readable in `TEST_PLAN.md` and in git history. Gemini calls: 0. Files: 7 in `pipeline/`, 7 in `validation/`, 4-5 labels,
+    4 results, `TEST_PLAN.md`, `ARCHITECTURE_REVIEW.md` lines.
+  - **(b) Move them to `archive/prototype/` and keep tests there.** Effort: small. Risk: low, but they rot (imports
+    break when live modules change) and CI (T0.2) must exclude the folder. Locks in: clutter. Same files touched plus moves.
+  - **(c) Delete the 4 prototype modules + their tests (test14, 16, 17, 1), keep the 3 unused "general" ones
+    (`references`, `tables`, `report_tables`) with tests 4, 9, 10.** Effort: small. Risk: low. Keeps tested helpers that a
+    later step might reuse, but they are still unused code and breaks the ticket goal ("only code that is used remains").
+  - (d, variant of a) Delete all 7 modules and rewrite none of the tests: the live behaviour they once checked is already
+    scored by `score_refs`/`score_facts`/`score_tables` against answer keys (refs -> references, facts -> facts/checks,
+    tables -> tables). Rewriting tests is not needed.
+- Recommendation: **(a)/(d)**. Delete the 7 modules, tests 1, 4, 9, 10, 14, 16, 17, and their labels/results; mark those
+  rows in `TEST_PLAN.md` as "removed (code in git history, commit `4929c9c`)" and fix `ARCHITECTURE_REVIEW.md:168`. This
+  matches the ticket goal and the stated guard in AUDIT_STEP0 (platform must not import the prototypes). It differs from
+  the starting decision only by also deleting `references.py`, `tables.py` and `report_tables.py` (rated general, but unused).
+  Check before building: `python -c "import pipeline..."` for every remaining module, then the Oaks score run (refs 45/45,
+  facts 76/76) against the running API (it needs Docker + cache, no new Gemini calls).
+- Questions for the founders: (1) Delete the three "general but unused" modules too (recommended), or keep them for later
+  steps? (2) Keep the method-trial rows in `TEST_PLAN.md` as history (recommended)?
+- Decision (2026-11-12, founders: take the recommendation): option (a/d). Delete the 7 unreachable modules (checks, facts, footings, reports, references, tables, report_tables) and the 7 tests that import them (test1, 4, 9, 10, 14, 16, 17) with their labels/results; keep their rows in `validation/TEST_PLAN.md` marked "removed (git history)"; fix ARCHITECTURE_REVIEW §4.1.
+- Outcome (2026-11-12): deleted 7 unreachable modules (checks, facts, footings, reports, references, tables, report_tables;
+  923 lines), the 7 tests that ran them (1, 4, 9, 10, 14, 16, 17) and their 4 label files; code stays in git history.
+  All 21 remaining `pipeline/` modules import; every `pipeline` import in backend, validation and scripts resolves.
+  `TEST_PLAN.md` rows marked removed; ARCHITECTURE_REVIEW §4.1 marked done. The ideas in checks.py/footings.py are left
+  for the `drawings_vs_reports` and `house_foundation` agents to rewrite.
 
 ### T0.2 Test harness and CI
-- Status: todo
+- Status: later (founders, 2026-11-12: no CI for now; add later). Until then the Oaks score run is run by hand before merging.
 - Goal: tests and the score run work without API keys, on every change.
 - Starting decisions: O4, O6, G5; ARCHITECTURE_REVIEW §3.10.
 - Explore first:
@@ -66,17 +129,103 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - Where does CI run (GitHub Actions)?
   - How long does the Oaks run take?
 - Done when: CI runs unit tests, the type check and the Oaks score run, and fails on a score drop.
+- Exploration (2026-11-12):
+  - **No real tests exist.** No pytest tests anywhere (`pytest` is only in `backend/requirements.txt:15`; no
+    `def test_`). `validation/` holds ~30 scripts: `test1..17_*.py` are old prototype checks that take a PDF path
+    (e.g. `validation/test10_references.py:3`), `a1_pages.py`/`a2_score.py`/`score_refs.py`/`score_facts.py`/
+    `score_tables.py` read the running API, `score_views.py` reads `cache/sheet_read/`. None runs without PDFs or
+    the docker stack. Several (`test1`..`test9`, `test11`, `test14`, `test15`) are tied to old pipeline code and
+    may die with T0.1.
+  - **No CI.** No `.github/` folder. Repo `AhmedIzaan/TRACE-C` is **private** (`gh api` -> `true`), so GitHub
+    Actions minutes and secrets are available; a self-hosted runner is also safe on a private repo (never on a public one).
+  - **Cache.** `pipeline/gemini.py:15` `CACHE = cache/gemini`, one JSON per call
+    `{model, label, answer}` named by a 24-char sha256 of model + prompt + every image's PNG bytes + the schema
+    (`gemini.py:61-63`). Local only: `.gitignore` has `cache/`. Size: `cache/gemini` 331 files, 1.6 MB.
+    (`cache/sheet_read` 19 MB, `cache/pageindex`, `cache/file_api` belong to trial scripts and `score_views.py`;
+    `pipeline/` does not read them.)
+  - **Every Gemini call goes through `Gemini.ask`** (all 7 call sites: `sheets.py:71`, `sheet_read.py:149`,
+    `region_read.py:93`, `seals.py:111`, `title_block.py:108`, `fact_read.py:116`, `facts.py:161`). A cache hit needs
+    no key: the file is checked before `_connect()` (`gemini.py:64-65`; the key is loaded only on a miss, `:35`).
+    `Gemini(offline=True)` returns `None` on a miss (`gemini.py:66-67`).
+  - **But a replay is not free of the PDFs.** The key hashes the rendered PNG bytes (`gemini.py:61`) and, for sheet
+    reads, the "TEXT ALREADY KNOWN" prompt text built from PDF text + Tesseract OCR (`sheet_read.py:125-131,147`).
+    So replay needs (1) the Oaks PDFs, (2) the same PyMuPDF (`pymupdf==2.0` is pinned) and the same Tesseract
+    version/platform as the run that filled the cache. If either differs, the hash changes and it is a miss.
+    This is **not yet verified** on a clean machine; a stale hit rate is the main risk of "cache = fixtures".
+    Also the worker uses `Gemini()` not `offline=True` (`jobs.py:139-144`), needs `GEMINI_VISION=1`, and on a miss
+    with no key raises `KeyError` (`gemini.py:35`, `os.environ["GEMINI_API_KEY"]`). There is no offline switch for
+    the job, so a CI replay would crash on any miss instead of failing cleanly. Needs a `GEMINI_OFFLINE=1` switch.
+  - **Score scripts do not call Gemini.** `score_refs.py:37-41` and `score_facts.py:37-39,71-72` read the finished
+    results over HTTP (`/links?kind=reference`, `/facts`, `/documents`, `/facts/compare`) from a running API; the
+    default port in the code is **8002** (docs say 8000). `score_tables.py:27` reads `/regions`. The answer keys are
+    in the repo (`fixtures/answer_keys/oaks.yaml`). To produce that data in CI you need: Postgres 17, Redis, S3
+    (SeaweedFS), API + RQ worker, Tesseract, the Oaks PDFs (`../fyp_local/packages/oaks/*.pdf`, never committed:
+    `.gitignore` has `*.pdf`), `scripts/upload_package.py`, then an extraction run. All except the PDFs and the
+    cache are in `docker-compose.yml`.
+  - **Type check.** `frontend/package.json` has no `typecheck` script. Command: `cd frontend && npm ci && npx tsc
+    --noEmit` (strict, `tsconfig.json`; ~6 s). In the main folder it currently fails only because the local
+    `node_modules` lacks `@carbon/icons-react` (stale install); `npm ci` fixes it. No eslint is installed.
+  - **Run time.** Not measured anywhere in the repo (only "extraction takes minutes", `DECISIONS.md:1526`).
+    From cache the Gemini part is instant (no 2 s pause, `gemini.py:80`, only on live calls); OCR and rendering
+    dominate. Needs one timed local run.
+  - **Python deps.** Backend image is `python:3.14-slim` + Tesseract (`backend/Dockerfile`); the host `python` has no
+    `pymupdf`; the project venv is `../fyp_local/venv`.
+- Options:
+  - **A. GitHub CI for what needs no PDFs, plus a one-command local check for the Oaks score run.** CI (GitHub
+    Actions, ubuntu, `.github/workflows/ci.yml`): `pytest` unit tests on pure functions and on small synthetic
+    fixtures (scorers' matching logic, `grounding`, `fact_read.compare`, fingerprints later), `tsc --noEmit`,
+    optionally `alembic upgrade head` against a Postgres service. Local: `scripts/check.sh` (or `python
+    scripts/check.py`) starts the stack, uploads Oaks from `fyp_local`, extracts with `GEMINI_OFFLINE=1` (cache
+    only, 0 calls), runs `score_refs`/`score_facts` with a pass/fail threshold (refs 45/45, facts 76/76), exits
+    non-zero on a drop. Effort: small-medium (about 2 days). Risk: the score gate depends on someone running it
+    (Lead runs it before each commit per AGENT_WORKFLOW "Build"); cache-hash drift must be checked once. Locks
+    in: little. Gemini cost: 0. Files: `.github/workflows/ci.yml`, `frontend/package.json` (script),
+    `pipeline/gemini.py` + `backend/app/jobs.py` (offline switch), `validation/score_*.py` (thresholds/exit
+    codes), `scripts/check.*`, `tests/`.
+  - **B. A committed fixture of Oaks extraction output (JSON, no PDFs), used by the scorers and agent tests.**
+    Dump the API results (links, facts, documents, regions, pages' blocks) for Oaks to e.g. `fixtures/extracted/
+    oaks/*.json`; scorers get a `--from-file` mode; agent tests (T0.5+) build a `Context` from it. GitHub CI can
+    then run the scorers and all later agent tests with no stack, no PDFs, no cache. Effort: medium (2-3 days;
+    needs a snapshot and refresh command). Risk: it scores a **frozen** extraction, so it catches agent and scorer
+    regressions but **not** an extraction regression (OCR, prompt, merge changes); stale if the snapshot is not
+    refreshed; the text on the drawings is copyrighted (O5), so keep the repo private and decide with the founders
+    whether extracted text may sit in git. Locks in: the snapshot format follows the DB shape (changes with T0.3/
+    T0.4). Cost: 0 Gemini. Size: probably a few MB (pages' blocks are the bulk; links/facts are small).
+  - **C. Self-hosted runner on a founder's machine with `fyp_local`.** Full stack + the real score run on every
+    push, as a GitHub Actions job. Effort: medium (runner setup, Docker on the machine, runner must be online).
+    Risk: single machine; the repo is private so the PDFs never leave the machine, but the runner executes any
+    code on a pushed branch (fine for 2-3 trusted founders); flaky if the PC sleeps. Locks in: dependence on one
+    machine; does not scale to a team or to the cloud. Cost: 0 Gemini (cache) if hashes match.
+- Recommendation: **A now, add B when T0.5 starts.** A gives the Done-when checks that matter today (unit tests,
+  type check, a score gate that fails on a drop) at no Gemini cost and with no PDFs in git. B is worth adding
+  when agents exist, because agent tests need a stored Oaks `Context` anyway; build it as the same snapshot the
+  scorers read. Pick C only if the founders will not run the local check themselves. This differs from the
+  starting text ("CI runs ... the Oaks score run"): on GitHub the Oaks extraction cannot run (no PDFs/cache), so
+  the score run gates locally (or via B on a frozen snapshot), not in hosted CI. Update `ARCHITECTURE_REVIEW`
+  §3.10 and O4/O6 to say so.
+- Open questions for founders:
+  - Is extracted Oaks text (not the PDFs) allowed in a private git repo (B)?
+  - Will you run the local check before every merge, or should a self-hosted runner (C) enforce it?
+  - OK to run one timed offline Oaks replay (0 Gemini calls) to find out whether the cache hashes still match
+    on this machine and the Docker image (hit rate, and run time)?
+  - Keep or delete the old `validation/test1..17` scripts (T0.1)? They are not tests, they need PDFs, and they
+    should not be counted as the "unit tests".
 
 ### T0.3 Files by content hash
-- Status: todo
+- Status: done
 - Goal: every file has a `sha256`; storage and reuse are keyed on it.
 - Starting decisions: ARCHITECTURE_REVIEW §2.5.
 - Explore first: What is the migration path for existing files and cache keys?
 - Done when: re-uploading the same file creates no new storage object.
 - Depends on: T0.2
+- Decision (2026-11-12, founders approved): store `sha256` on every file; storage key `files/<sha256>`; a migration backfills hashes for existing files. The Gemini cache already keys on content, so no change there.
+- Outcome (2026-11-12): `sha256` already existed on `files`, so only data moved. Originals are stored once per content
+  at `files/<sha256>`; re-uploading the same bytes reuses the object; deleting a file removes the object only when no
+  other file uses it. Migration `e8b3f1a4c6d2` moved all 13 files (copy verified by hash before the row changed).
+  Checked: duplicate upload made one object; previews and Oaks scores unchanged (refs 45/45, facts 76/76).
 
 ### T0.4 Versions and append-only extraction
-- Status: todo
+- Status: done
 - Goal: extraction output belongs to a version; old versions are never changed; unchanged files reuse their
   extraction.
 - Starting decisions: P4; ARCHITECTURE §4, §6; ARCHITECTURE_REVIEW §2.1.
@@ -90,9 +239,42 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - v1 rows are unchanged;
   - scores are unchanged.
 - Depends on: T0.3
+- Decision (2026-11-12, founders approved): each version gets its own full set of extraction rows; extraction re-runs on all files of the version (unchanged pages cost 0 Gemini calls through the cache). Add an OCR cache keyed by page hash so Tesseract is not re-run. Add an offline switch (`GEMINI_OFFLINE=1`): a cache miss without a key stops cleanly with a count instead of crashing. Verify by replaying Oaks from cache (0 calls); if the cache misses, stop and report the call count. Lead plans this ticket.
+- Plan (lead, 2026-11-12):
+  1. **Data.** New `versions` table: id, project_id, number (1, 2…), status `open` (files can change) | `frozen`
+     (extracted; files fixed), created_at, frozen_at. `files.version_id` (a file row belongs to one version; the same
+     bytes share one object via T0.3). `version_id` (indexed FK) on jobs and on every extraction table: pages, blocks,
+     documents, sheets, regions, sections, tables, statements, links, facts. Migration: one v1 per project (status
+     `frozen` if it has an extraction job, else `open`), all existing rows set to it; then NOT NULL.
+  2. **Steps.** Every `delete(...)` in `jobs.py` filters by `version_id` instead of `project_id`; `stored_files` and
+     all reads take the job's version. Re-running a version replaces only that version's rows; other versions are
+     never touched. Starting extraction freezes the version.
+  3. **Previews by content.** Preview key `previews/<file sha256>/<n>.jpg`; step 1 skips the render+put when the
+     object exists; deleting a file removes previews only when no other file has that sha (same rule as T0.3).
+     Migrate old preview keys (copy or regenerate).
+  4. **OCR cache.** In `pipeline/ingest.py` `_tesseract`: cache the TSV output in `cache/ocr/<sha256(png + psm + lang)>.tsv`.
+  5. **Offline switch.** `GEMINI_OFFLINE=1` → `Gemini(offline=True)` in `jobs._gemini()` (no key needed); count cache
+     misses on the Gemini object and put `gemini_cache_misses` in each step summary. Misses = 0 means a full replay.
+  6. **API.** `POST /projects/{id}/versions` creates v(n+1) as `open` with copies of the previous version's file rows
+     (same object keys); uploads and deletes act on the newest `open` version and are refused on `frozen` ones.
+     `POST /projects/{id}/extract` extracts the newest version. Every read endpoint takes optional `?version=n`,
+     default = newest frozen version. `GET /projects/{id}/versions` lists them. Frontend: no change needed now.
+  7. **Check.** Backup first. Create Oaks v2 (same files), extract with `GEMINI_VISION=1 GEMINI_OFFLINE=1`:
+     `gemini_cache_misses` must be 0 (if not: stop, report the count, run nothing online). v2 scores = refs 45/45,
+     facts 76/76; v1 row counts unchanged; a second extraction of v2 takes much less time (OCR and previews cached);
+     v2 shares v1's file objects and previews. Then drop one file from a v3 and confirm v1/v2 untouched.
+- Outcome (2026-11-12): built as planned. `versions` table (open | frozen); `version_id` on files, jobs and all 10
+  extraction tables (migration `f1c92a7b3d54`, one v1 per project). Steps replace only their version's rows; extraction
+  freezes the version. Previews keyed by content (`a7d2e5c8b901`); Tesseract output cached in `cache/ocr/`;
+  `GEMINI_OFFLINE=1` answers from cache only and counts misses. API: `GET/POST /projects/{id}/versions`, reads take
+  `?version=n` (default newest frozen); files can't change on a frozen version (409).
+  Checked on Oaks: v2 from the same files extracted offline with **0 cache misses** and identical scores (refs 45/45,
+  facts 76/76) and row counts; v1 unchanged (checksums); second run 130 s vs 321 s (OCR and previews cached); v2/v3
+  shared v1's objects. Test versions v2/v3 were removed afterwards. `validation/test18_versions_cache.py` passes.
+  Left: the frontend has no version picker yet (T7.3); after extraction, new uploads need `POST /versions` first.
 
 ### T0.5 Agent interface, context, findings table, fingerprints
-- Status: todo
+- Status: done
 - Goal: agents run in the worker and store findings in the P2 format.
 - Starting decisions: P2, P7, F11, F14; AGENTS.md §2–4.
 - Explore first:
@@ -104,9 +286,43 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - a test agent writes findings;
   - the fingerprint stability test passes.
 - Depends on: T0.4
+- Decision (2026-11-12, founders approved): until the runner (T5.1) exists, agents run as a final `agents` step of the extraction job. `findings` table in the AGENTS.md §3 format; `Context` reads through SQLAlchemy; fingerprint = sha1(kind + meaningful keys). Lead plans this ticket.
+- Plan (lead, 2026-11-12):
+  1. **Engine side (`pipeline/agents/`, no web code).** `base.py`: `Agent` (id, version, discipline, config_schema,
+     `run(ctx, config) -> list[Finding]`), a `Finding` dataclass with the AGENTS.md §3 fields an agent sets (kind,
+     severity, discipline, sentence, evidence[], code_ref, group_key, info, plus `keys` for the fingerprint), and
+     `fingerprint(kind, keys)` = sha1 of `kind|key1|key2…` (keys normalised: strip, upper-case, collapse spaces).
+     `__init__.py`: `REGISTRY = {id: AgentClass}` (empty until T0.6–T0.9 add agents). Agents get plain dicts from
+     `ctx`, never ORM rows.
+  2. **Context (`backend/app/context.py`).** Read-only, bound to one version: `application`, `pages()`, `documents()`,
+     `sheets()`, `regions(kind=None)`, `links(kind=None)`, `statements(kind=None)`, `sections(document_id)`,
+     `facts(topic=None)`, `previous()` (context of the previous frozen version or None), `code(...)` (raises until
+     T2.6), `llm` (None for now). Returns plain dicts with ids, page numbers, boxes. Corrections hook comes in T0.11.
+  3. **Table `findings`** (migration): id, project_id, version_id (FK cascade, indexed), agent, agent_version, kind,
+     severity, discipline, sentence, evidence JSONB, code_ref JSONB, fingerprint (indexed), group_key, status (default
+     `suggested`), info JSONB, created_at. Unique (version_id, agent, fingerprint): a duplicate inside one run is
+     merged (evidence appended), not inserted twice. round_id / step_run_id come with T5/T6.
+  4. **Step `agents`** appended to `STEPS` in `jobs.py`: for each registered agent, delete that agent's findings for
+     the version, run it, insert. An agent that raises is recorded in the step summary (`errors`) and the others still
+     run. Rule: evidence must be non-empty, else the finding is dropped and counted. Running only this step on an
+     extracted version works through the existing `steps` field (`POST /extract` with steps=["agents"]) — check
+     that extracting only `agents` does not re-freeze or touch other rows.
+  5. **API.** `GET /projects/{id}/findings?version=&agent=&kind=` (default newest frozen version) with a `FindingOut`
+     schema.
+  6. **Tests** (`validation/test19_agents.py`, no stack needed for the engine part): fingerprint normalisation and
+     stability; a dummy agent through a fake ctx. Against the stack: register a throwaway test agent only inside the
+     test, run the `agents` step twice on Oaks v1 → identical fingerprints and no duplicate rows; then remove its rows.
+     Oaks scores unchanged (no Gemini involved).
+- Outcome (2026-11-12): built as planned. `pipeline/agents/` (`Agent`, `Finding`, `fingerprint`, empty `REGISTRY`);
+  read-only `Context` in `backend/app/context.py` (plain dicts, fixed order, `previous()`; `code()` raises until T2.6);
+  `findings` table (migration `b3d6e9f20a17`, unique per version+agent+fingerprint); last extraction step `agents`
+  (no-evidence findings dropped, same fingerprint merged, a failing agent keeps its old findings and is named under
+  `errors`); `GET /projects/{id}/findings`. Small changes from the plan: the agent runs before its old rows are deleted;
+  `ctx.tables()` skipped (table unused). Checked: test19 passes (engine + stack); `steps=agents` on Oaks v1 twice gives
+  identical fingerprints, no duplicates, other rows and freeze untouched; scores 45/45 and 76/76.
 
 ### T0.6 Move the references checks into an agent
-- Status: todo
+- Status: done
 - Goal: `references` agent; the logic from `refs.ts` and `findings.ts` moves to Python.
 - Starting decisions: AGENTS.md §5.
 - Explore first:
@@ -114,9 +330,16 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - Should the cause-grouping stay?
 - Done when: the same findings as today's Findings page on Oaks, now from the API.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): agent output must match today's Findings page on Oaks exactly (improvements come later); keep cause-grouping via `group_key`.
+- Outcome (2026-11-12): `pipeline/agents/references.py` ports `refs.ts` + the references part of `findings.ts`
+  (statuses stay in `grounding.py`; the agent picks the todo ones, groups by `group_key`, writes sentences). Kinds:
+  `ref.sheet_missing`, `ref.detail_missing` (issue); `ref.number_typo`, `ref.discipline_missing` (possible). Oaks v1:
+  20 findings from 42 callouts, same as the page (test20 runs the real TS; 0 diffs in page order). Known: which callout
+  is shown first in a group can differ, because the API order of callouts on one page is undefined; fix later by
+  sorting by position.
 
 ### T0.7 Move the seal checks into an agent, and add digital signatures
-- Status: todo
+- Status: done
 - Goal: `seals` agent covering missing, expired-when-signed, lapsed and differing readings, plus PDF signature info.
 - Starting decisions: P9, D12.
 - Explore first:
@@ -125,35 +348,65 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How do we show signer and validity?
 - Done when: Oaks seal findings match today's; signatures are read where present.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): match today's Oaks seal findings exactly; read PDF digital signatures with PyMuPDF first, add a library only if it falls short.
+- Outcome (2026-11-12): `pipeline/agents/seals.py` ports `seals.ts` + the seal part of `findings.ts` (expired when
+  signed = issue; lapsed, missing, read differs = possible); "today" is `config["today"]`. `pipeline/signatures.py`
+  reads PDF signature fields with PyMuPDF in step pages as `signature` regions (signer `/Name`, time, reason, whether
+  bytes follow the signed range); kinds `seal.digital_signature` (info), `seal.signature_changed_after` (possible).
+  Oaks: 5 findings, 0 diffs vs the real TS in 6 date scenarios (test21). No Oaks/SGRCG PDF is signed. Left: PyMuPDF
+  can't validate a signature or read the certificate (pyHanko if P9 needs "valid/broken"); existing versions get
+  signature regions only when step pages is re-run.
 
 ### T0.8 Move report citations and drawings-vs-reports into agents
-- Status: todo
+- Status: done
 - Goal: `report_citations` and `drawings_vs_reports` agents.
 - Starting decisions: AGENTS.md §5.
 - Explore first:
   - What stays in the reports/facts steps (data), and what becomes agent logic (judgement)?
 - Done when: Oaks compare and citation findings match today's.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): match today's Oaks compare and citation findings exactly.
+- Outcome (2026-11-12): `report_citations` (`cite.not_submitted`, `cite.number_differs`, possible) and
+  `drawings_vs_reports` (`compare.differs` issue, `compare.older_report` possible; reuses `fact_read.compare`, so
+  `/facts/compare` is unchanged). Topic labels moved from `lib/topics.ts` into `fact_topics.yaml`. Oaks: 2 + 3
+  findings, 0 diffs vs the real TS (test22); SGRCG 0 vs 0; a synthetic set covers every case.
 
 ### T0.9 Completeness and sheet-index agents
-- Status: todo
+- Status: done
 - Goal: `completeness` and `sheet_index` agents (from `intake.py` and the sheets step).
 - Starting decisions: D3, D9, AGENTS.md §5.
 - Explore first: Which of today's intake warnings are real findings and which are noise?
 - Done when: findings are stored and shown for Oaks and SGRCG.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): store findings for Oaks and SGRCG; keep only intake warnings that are real findings (explain each dropped one in the Outcome).
+- Outcome (2026-11-12): `completeness` (`complete.slot_empty`, `wrong_type`, `duplicate_file`,
+  `report_not_submitted`) and `sheet_index` (`sheet.not_in_index`, `index_lists_missing`, `duplicate_number`,
+  `number_missing`); `ctx.files()` added. Oaks and SGRCG: 1 finding each (structural calculations missing while the
+  form says structural work), checked true; `sheet_index` 0 on both (Oaks: 6 index rows marked OMIT are skipped;
+  SGRCG has no stored index table). Dropped intake warnings: scanned pages, mixed sizes, no bookmarks (quality notes,
+  not findings); text-layer sheet-number/index checks (replaced by checks on extracted sheets); expired seal (seals
+  agent); upload gates. Only `slot_empty` fires on real data; the other kinds are tested on a fake ctx. Missing-document
+  findings have form evidence with no page.
 
 ### T0.10 Frontend reads findings from the API
-- Status: todo
+- Status: done
 - Goal: the Findings page shows stored findings; computed logic is removed from `lib/findings.ts`, `refs.ts` and
   `seals.ts`; API types are generated from OpenAPI.
 - Starting decisions: ARCHITECTURE §11; ARCHITECTURE_REVIEW §3.8.
 - Explore first: Which pages still need computed values?
 - Done when: the type check passes; the pages look the same on Oaks; no status lists live in the frontend.
 - Depends on: T0.6, T0.7, T0.8, T0.9
+- Decision (2026-11-12, founders approved): generate API types with `openapi-typescript`; reviewer ticks stay in localStorage until T6.2.
+- Outcome (2026-11-12): the Findings page reads `GET /findings`; seal tags, reference and compare "needs check" flags
+  come from stored findings. About 250 lines of finding logic removed from `lib/findings.ts`, `seals.ts`, `refs.ts`,
+  `topics.ts`. API types generated with `openapi-typescript` (`npm run gen:api`, `lib/api-types.ts`). Ticks keyed by
+  fingerprint (old ticks not carried over). Checked: tsc and `next build` pass; Oaks shows 31 findings (30 as before +
+  1 completeness), texts equal to the old page; SGRCG 48. Differences: citation/completeness tags made from the kind
+  (agents could add `info.label`); seal expiry judged when agents last ran; form-only findings show "Application form"
+  with no page. Left: row labels for non-finding rows on References/Reports/Compare still live in the frontend.
 
 ### T0.11 Reviewer corrections layer
-- Status: todo
+- Status: done
 - Goal: a `corrections` table; `Context` returns corrected data; re-runs keep corrections.
 - Starting decisions: E6; ARCHITECTURE_REVIEW §2.4.
 - Explore first:
@@ -161,9 +414,16 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How does a correction point at a row across versions (by fingerprint-like keys)?
 - Done when: correcting a seal date changes the seal finding; a re-run keeps the correction.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): a correction points at the row plus a stable match key (e.g. sheet number; fact topic + document); on a new version it is re-applied by match key.
+- Outcome (2026-11-12): `corrections` table (`c8f4a1d7e263`) and `backend/app/corrections.py` (allow-list: sheet
+  number/title, seal name/expiry/license on sheets, fact value/unit; match keys from extracted values only). `Context`
+  returns corrected rows with `corrected{}`; extraction rows are never written. Endpoints: create, list, withdraw.
+  Checked (test24): a seal-date correction on Oaks changes the seal finding; extraction dump byte-identical; withdraw
+  restores the 5 seal findings; across versions corrections re-apply by key (rolled-back v2). Left: findings are not
+  re-run after a correction yet (T5/T6).
 
 ### T0.12 AI call logging and rate limiting
-- Status: todo
+- Status: done
 - Goal: an `llm_calls` row per call; a shared Redis rate limiter; workers can run in parallel.
 - Starting decisions: G3, E8; ARCHITECTURE_REVIEW §3.7.
 - Explore first:
@@ -171,16 +431,88 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How long does Oaks take today?
   - How many workers would meet 1 hour per 100 sheets?
 - Done when: Oaks calls are logged with tokens and cache hits; a parallel run stays under the limits.
+- Decision (2026-11-12, founders approved): `llm_calls` table; a simple shared Redis rate limiter with the rate set in config (our Gemini tier limits are not known yet); start with 2 workers.
+- Outcome (2026-11-12): `llm_calls` table (`a9c3e5f17b42`), one row per Gemini ask (cache hit, offline miss, or each
+  real request with tokens; key never stored). `pipeline/gemini.py` takes optional `on_call` and `limiter` (no DB code
+  in the engine); `pipeline/ratelimit.py` is a Redis per-minute limiter shared by workers, `GEMINI_RPM` in dev.env
+  (60 is a placeholder until our tier limit is known), used only before real calls. Worker runs as 2 replicas; checked:
+  two jobs ran at the same time on worker-1 and worker-2. Oaks offline replay into a temporary v2: 125 asks, 125 rows,
+  all cache hits, 0 misses; v2 deleted afterwards. Left: cost per call (from tokens) and the usage tab (step 10).
 
 ### T0.13 Nightly backups
-- Status: todo
+- Status: done
 - Goal: nightly database dump plus a storage copy; a restore tested once.
 - Starting decisions: L4 (recommended, not decided; decide in this ticket).
 - Explore first: Where do backups go locally? Retention?
 - Done when: a restore into a fresh database gives the same Oaks data.
+- Exploration (2026-11-12):
+  - **What holds state** (compose project `fyp`):
+    - Postgres: named volume `pgdata` (`docker-compose.yml:7`, declared `:33`), seen as `fyp_pgdata`, 188 MB for the 3
+      test projects. All extraction rows and `alembic_version`. Must be backed up.
+    - SeaweedFS: named volume `objects` (`docker-compose.yml:17`, `:34`), seen as `fyp_objects`, 900 MB. Holds the
+      uploaded originals (`storage.put(row.object_key)`, `backend/app/main.py:103`) and page preview JPEGs
+      (`backend/app/jobs.py:77`). Originals must be backed up; previews are rebuilt from them (`jobs.py:70-77`) but a
+      copy is cheaper than a re-run. Bucket `submissions` (`backend/app/config.py:8`), plain S3 via boto3
+      (`backend/app/storage.py:13`), so a backup can go through S3 instead of copying SeaweedFS files.
+    - Redis: no volume (`docker-compose.yml:9-11`). Only the RQ queues; job rows live in Postgres (`jobs.py:20`).
+      Not backed up.
+    - Gemini cache: bind mount `./cache` (`docker-compose.yml:30`), 22 MB (`sheet_read` 19 MB, `gemini` 1.6 MB,
+      `pageindex` 1.2 MB). Git-ignored (`.gitignore`: `cache/`). Losing it costs Gemini calls and breaks the no-API
+      score runs, so it is worth a copy.
+    - `fyp_local` (outside the repo, `../fyp_local`): `packages` 593 MB (built by `scripts/make_packages.py`,
+      `docs/RUNNING.md:26`) and `pdfs` 273 MB. Source PDFs, not generated state. Not part of the nightly job; back up
+      by hand once (copy to a second disk).
+    - `.env` (Gemini key): never copied by the job. Founders keep the key elsewhere.
+  - **Size per project (estimate):** about 60 MB in Postgres and 300 MB in storage, from 3 test projects totalling
+    188 MB and 900 MB. A 120 MB real set (T3.4) is the larger case. Compressed `pg_dump -Fc` is smaller than the
+    volume (the volume includes WAL and indexes). Postgres is not running right now, so exact per-table sizes were
+    not read.
+  - **Stale volumes:** `docker volume ls` shows many unnamed volumes and other projects' volumes (`airproof-local_pgdata`,
+    `gov-ad-monitoring_pgdata`). Back up `fyp_pgdata` and `fyp_objects` by name only.
+  - **Windows/Docker Desktop:** containers only run while Docker Desktop runs, and laptops sleep at night. A fixed
+    "02:00" job will often be missed, so the job must catch up (run when the newest backup is older than 24 h).
+    Volumes live inside the Docker VM, so a host copy must go through a container.
+  - **Where to:** bind mount `${BACKUP_DIR:-../fyp_local/backups}` (outside the repo, next to the other local data).
+    Same disk as Docker, so also copy that folder to an external disk or synced folder now and then (founders).
+  - **Restore test:** (1) `createdb fyp_restore`, `pg_restore` the newest dump into it; (2) create a bucket
+    `submissions_restore` and copy the backed-up objects into it; (3) compare with the live data: row count of every
+    table, a checksum of `files` (name, sha/size) and `facts` for Oaks, and the object key list with sizes; (4) point a
+    throwaway API/worker at the restored DB and bucket and run the Oaks score run from the cache (0 Gemini calls):
+    refs 45/45, facts 76/76. Record the date and steps in `docs/RUNNING.md`.
+  - **Option (a) `backup` compose service** (loop inside the stack):
+    - Image `postgres:17` for `pg_dump`; a small script `scripts/backup.sh`. An hourly check runs it when the newest
+      backup is over 24 h old. It writes `db-<date>.dump`, copies the cache folder, and syncs the bucket to
+      `objects/` (only new keys, which is cheap once files are keyed by hash, T0.3).
+    - Retention: keep 7 daily + 4 weekly dumps; objects are kept as one synced copy plus the last 7 days of deletes.
+    - Effort: about half a day plus the restore test. Risk: low; only runs while the stack is up. Locks in nothing;
+      the same container moves to the cloud later (T14.5). Gemini calls: 0. Files: `docker-compose.yml`,
+      `scripts/backup.sh`, `scripts/restore_check.py`, `docs/RUNNING.md`, `.gitignore`.
+  - **Option (b) Windows scheduled task** calling `docker exec fyp-db-1 pg_dump` and a bucket copy:
+    - Effort: similar, plus per-machine setup. Risk: each founder must set it up; fails if the container is down;
+      Windows-only paths and quoting; not reusable in the cloud.
+  - **Option (c) `pg_dump` only now, storage later:**
+    - Effort: about 2 hours. Risk: medium; originals are not covered, and storage is what a restored database points
+      at. Fine only while everything can be re-uploaded from `fyp_local`.
+  - **Recommendation:** (a), as a one-shot-capable script so it can also be run by hand
+    (`docker compose run --rm backup`). It matches `ARCHITECTURE.md` §12 (nightly `pg_dump` plus a storage copy and one
+    tested restore) and `ARCHITECTURE_REVIEW.md` §3 item 5; only L4 itself is split (below).
+  - **L4 decision proposed:** split it. Backups with a tested restore are decided now and done here (phase 1,
+    nightly, 7 + 4 retention). Error tracking (Sentry), the uptime check and structured logs stay in T14.4 (phase 2).
+    Reason: `DECISIONS_REVIEW.md` 1.3 — without backups, M4 (never delete applications) and J3 (activity log) cannot
+    be kept; the rest has nothing to monitor before deployment (L1).
+  - **Questions for the founders:** (1) one external or synced folder for a second copy of `fyp_local/backups`?
+    (2) Is 7 daily + 4 weekly right, or shorter given about 1.1 GB for a full copy today (dumps are small; the objects copy is synced once)? (3) Accept the L4 split above? (4) Because
+    the job only runs while Docker Desktop is up, is "catch up on start" enough?
+- Decision (2026-11-12, founders: take the recommendation): option (a), a `backup` compose service: hourly check, back up when the newest is >24 h old (pg_dump -Fc, bucket sync via S3, `./cache` copy) to `${BACKUP_DIR:-../fyp_local/backups}`, keep 7 daily + 4 weekly; restore test as in the exploration. L4 split: backups now, Sentry/monitoring in T14.4. Second copy location: not chosen yet (default same disk).
+- Outcome (2026-11-12): `backup` compose service (`scripts/backup.sh`, `backup_s3.py`, `backup.Dockerfile`): hourly
+  check, backs up when the newest snapshot is >24 h old. Snapshot = `db.dump` (pg_dump -Fc) + `cache/` + object list;
+  the bucket is synced incrementally into `objects/` (removed keys kept 7 days). Keeps 7 newest + 4 weekly. Runs by hand
+  with `docker compose run --rm backup once`. `restore-check` restores into `fyp_restore` and compares row counts and
+  objects: OK (checked by the builder and again by the lead). First backup 38 s, 29 MB snapshot + 687 MB objects.
+  Documented in `RUNNING.md`. Left: a second copy on another disk (founders to choose); a full real-recovery drill.
 
 ### T0.14 Collect house sets and write answer keys (start now, long-running)
-- Status: todo
+- Status: decided
 - Goal: 5+ house submission sets (foundation plans + soils reports) with answer keys; some held out.
 - Starting decisions: P1, O5.
 - Explore first:
@@ -189,6 +521,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - Are we allowed to use them?
   - What goes in a house answer key?
 - Done when: 5 sets in `fixtures/` (no PDFs in the repo; PDFs stay in `fyp_local/pdfs`), with answer keys.
+- Decision (2026-11-12, founders approved): founders collect 5+ house permit sets (foundation plan + soils report), Texas preferred.
 
 ## Step 1. Tenancy and accounts
 Done when: county isolation tests pass for every endpoint.

@@ -21,12 +21,15 @@ Text drawn as vector outlines on a page that also has real text is not detected 
 (step 7) reports it.
 """
 import csv
+import hashlib
 import io
 import os
 import re
 import shutil
 import subprocess
+import threading
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pymupdf
 
@@ -44,6 +47,8 @@ UNREAD_WORD = re.compile(r"[A-Za-z]{3,}")
 OVERLAP = 0.5              # an OCR word sharing this much of the smaller box with a PDF word repeats it
 PREVIEW_LONG_SIDE = 1600   # pixels; detail views are rendered on demand from the PDF
 REAL_TOKEN = re.compile(r"[A-Za-z0-9]{2,}")
+TESSERACT_ARGS = ["--psm", "3", "-l", "eng", "tsv"]
+OCR_CACHE = Path(__file__).resolve().parents[1] / "cache" / "ocr"   # Tesseract output by image, so a page is never read twice
 
 
 def _box(rect):
@@ -81,8 +86,16 @@ def image_regions(page, words):
 
 def _tesseract(png):
     """Lines from one image as [(words [(text, conf, left, top, right, bottom)])], pixel boxes."""
-    out = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "3", "-l", "eng", "tsv"], input=png,
-                         capture_output=True, check=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
+    path = OCR_CACHE / (hashlib.sha256(png + " ".join(TESSERACT_ARGS).encode()).hexdigest() + ".tsv")
+    if path.exists():
+        out = path.read_bytes()
+    else:
+        out = subprocess.run(["tesseract", "stdin", "stdout", *TESSERACT_ARGS], input=png,
+                             capture_output=True, check=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout
+        OCR_CACHE.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(f"{path.name}.{threading.get_ident()}.part")
+        part.write_bytes(out)
+        os.replace(part, path)   # whole file or nothing, even with pages read in parallel
     lines = {}
     for row in csv.DictReader(io.StringIO(out.decode("utf-8", "replace")), delimiter="\t", quoting=csv.QUOTE_NONE):
         if row["level"] == "5" and row["text"].strip():

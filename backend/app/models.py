@@ -1,5 +1,6 @@
-"""Platform tables: projects (the application form), submitted files (one per slot upload), jobs,
-and the extraction map, starting with pages and text blocks (step 1).
+"""Platform tables: projects (the application form), versions (a file set), submitted files (one per slot upload
+in a version), jobs, and the extraction map, starting with pages and text blocks (step 1). Every file, job and
+extraction row belongs to a version; extraction rows of other versions are never touched.
 
 Boxes are in the display frame (the page as a person sees it, rotation applied), in PDF points.
 """
@@ -46,10 +47,23 @@ class Project(Base):
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
 
 
+class Version(Base):
+    """A file set of a project: v1, v2... `open` while its files can change; `frozen` once extraction has started."""
+    __tablename__ = "versions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="open")   # open | frozen
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    frozen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (Index("ix_versions_project_number", "project_id", "number", unique=True),)
+
+
 class SubmittedFile(Base):
     __tablename__ = "files"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     slot: Mapped[str] = mapped_column(String(40))
     note: Mapped[str | None] = mapped_column(String(300))
     name: Mapped[str] = mapped_column(String(300))
@@ -68,6 +82,7 @@ class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str | None] = mapped_column(String(36))
     kind: Mapped[str] = mapped_column(String(20))            # intake | extraction
     status: Mapped[str] = mapped_column(String(20), default="queued")   # queued | running | done | failed
@@ -83,11 +98,31 @@ class Job(Base):
     project: Mapped[Project] = relationship(back_populates="jobs")
 
 
+class LlmCall(Base):
+    """One Gemini ask: answered from the cache (cache_hit) or one API request (ok, or failed with `error`).
+    Cost is not stored; compute it later from the tokens and the model."""
+    __tablename__ = "llm_calls"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    step: Mapped[str] = mapped_column(String(30))            # extraction step key (sheets, facts), later also agent ids
+    label: Mapped[str] = mapped_column(String(200), default="")
+    model: Mapped[str] = mapped_column(String(100))
+    cache_hit: Mapped[bool] = mapped_column(Boolean)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    error: Mapped[str | None] = mapped_column(Text)          # the key is replaced by [key] before it gets here
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Page(Base):
     """One page of one submitted file, as ingested (step 1)."""
     __tablename__ = "pages"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     number: Mapped[int] = mapped_column(Integer)                 # 1-based within the file
@@ -114,6 +149,7 @@ class Block(Base):
     __tablename__ = "blocks"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     number: Mapped[int] = mapped_column(Integer)                 # order on the page
     source: Mapped[str] = mapped_column(String(12))              # pdf | annotation | ocr
@@ -138,6 +174,7 @@ class Document(Base):
     __tablename__ = "documents"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     file_id: Mapped[str] = mapped_column(ForeignKey("files.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(30))          # kinds in pipeline/data/doctypes.yaml
     first_page: Mapped[int] = mapped_column(Integer)
@@ -155,6 +192,7 @@ class Sheet(Base):
     __tablename__ = "sheets"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), unique=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     number: Mapped[str | None] = mapped_column(String(40), index=True)
@@ -174,6 +212,7 @@ class Region(Base):
     __tablename__ = "regions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
     box: Mapped[list | None] = _box()
@@ -187,6 +226,7 @@ class Section(Base):
     __tablename__ = "sections"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
     parent_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"))
     order: Mapped[int] = mapped_column(Integer)
@@ -205,6 +245,7 @@ class DocTable(Base):
     __tablename__ = "tables"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     section_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"))
     box: Mapped[list | None] = _box()
@@ -219,6 +260,7 @@ class Statement(Base):
     __tablename__ = "statements"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), index=True)
     section_id: Mapped[str | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"))
@@ -239,6 +281,7 @@ class Link(Base):
     __tablename__ = "links"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(20))        # reference | cites
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     box: Mapped[list | None] = _box()
@@ -256,6 +299,7 @@ class Fact(Base):
     __tablename__ = "facts"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
     page_id: Mapped[str] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"), index=True)
     topic: Mapped[str] = mapped_column(String(40), index=True)    # pipeline/data/fact_topics.yaml
@@ -269,3 +313,46 @@ class Fact(Base):
     ok: Mapped[bool] = mapped_column(Boolean, default=False)      # passed every check
     info: Mapped[dict] = mapped_column(JSONB, default=dict)       # printed value/unit/per, checks, statement or region id
     step: Mapped[str] = mapped_column(String(20))
+
+
+class Finding(Base):
+    """What an agent found in one version, in the docs/AGENTS.md §3 format. The fingerprint is stable across runs
+    and versions; one (version, agent, fingerprint) is one row. People change `status`, never agents."""
+    __tablename__ = "findings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    agent: Mapped[str] = mapped_column(String(60))
+    agent_version: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(60))            # e.g. ref.sheet_missing
+    severity: Mapped[str] = mapped_column(String(10))        # issue | possible | info
+    discipline: Mapped[str] = mapped_column(String(30))
+    sentence: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[list] = mapped_column(JSONB, default=list)   # [{document_id, page_id, box, quote, source, role}]
+    code_ref: Mapped[dict | None] = mapped_column(JSONB)
+    fingerprint: Mapped[str] = mapped_column(String(40), index=True)
+    group_key: Mapped[str | None] = mapped_column(Text)      # same cause = shown as one group
+    status: Mapped[str] = mapped_column(String(12), default="suggested")   # suggested | confirmed | edited | dismissed
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("ix_findings_version_agent_fingerprint", "version_id", "agent", "fingerprint", unique=True),)
+
+
+class Correction(Base):
+    """A reviewer's fix to one extracted value. The extraction row is never changed; `Context` applies the correction
+    when it hands the row to an agent. `row_id` is the row it was made on (in `version_id`); `match_key` finds the same
+    thing in later versions (backend/app/corrections.py). Never edited: withdraw it (`withdrawn_at`) and add a new one."""
+    __tablename__ = "corrections"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    target: Mapped[str] = mapped_column(String(30))           # table: sheets | facts
+    row_id: Mapped[str] = mapped_column(String(36))
+    match_key: Mapped[dict] = mapped_column(JSONB)
+    field: Mapped[str] = mapped_column(String(60))            # a column, or seals.name / seals.expiry / seals.license_number
+    old_value = mapped_column(JSONB)                          # the extracted value when the correction was made
+    new_value = mapped_column(JSONB)
+    who: Mapped[str] = mapped_column(String(200))             # free text until accounts exist
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 Slot = Literal["drawings", "geotech_report", "structural_calcs", "correction_response", "other"]
 
@@ -38,6 +38,15 @@ class FileOut(BaseModel):
     checks: list
     info: dict
     uploaded_at: datetime
+
+
+class VersionOut(BaseModel):
+    id: str
+    number: int
+    status: Literal["open", "frozen"]
+    created_at: datetime
+    frozen_at: datetime | None
+    files: int
 
 
 class JobOut(BaseModel):
@@ -237,3 +246,52 @@ class SectionOut(BaseModel):
     last_page: int
     box: list | None
     source: str
+
+
+class FindingOut(BaseModel):
+    """What an agent found (docs/AGENTS.md §3). Evidence items: {document_id, page_id, box, quote, source, role}."""
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    agent: str
+    agent_version: str
+    kind: str
+    severity: Literal["issue", "possible", "info"]
+    discipline: str
+    sentence: str
+    evidence: list
+    code_ref: dict | None
+    fingerprint: str
+    group_key: str | None
+    status: str
+    info: dict
+    created_at: datetime
+
+
+class CorrectionIn(BaseModel):
+    """A reviewer's fix. `version`: the version number it is made on (default: the newest frozen one). `seal`: for a
+    `seals.*` field of a sheet, the seal's name as read ("" for a seal with no name)."""
+    version: int | None = None
+    target: str
+    row_id: str
+    field: str
+    new_value: Any
+    seal: str | None = None
+    who: str = Field(min_length=1, max_length=200)
+    reason: str | None = None
+
+
+class CorrectionOut(BaseModel):
+    id: str
+    project_id: str
+    version_id: str
+    version: int
+    target: str
+    row_id: str
+    match_key: dict
+    field: str
+    old_value: Any
+    new_value: Any
+    who: str
+    reason: str | None
+    created_at: datetime
+    withdrawn_at: datetime | None

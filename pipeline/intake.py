@@ -157,6 +157,16 @@ def file_checks(doc, slot, info, today=None):
 
 # ---------- per project ----------
 
+# Why a slot is required: (application field that makes it so, its label on the form, how to say it).
+# Field None: every submission.
+REQUIRED_BECAUSE = {
+    "drawings": (None, None, "every submission needs a drawing set"),
+    "geotech_report": ("new_foundations", "New foundations", "the application says there are new foundations"),
+    "structural_calcs": ("structural_work", "Structural work", "the application says there is structural work"),
+    "correction_response": ("submission_type", "Submission type", "this is a resubmittal"),
+}
+
+
 def required_slots(project):
     """{slot: level when missing}. Calcs are a warning for now; a county can make it blocking."""
     need = {"drawings": "blocked"}
