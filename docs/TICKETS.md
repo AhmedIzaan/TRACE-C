@@ -287,6 +287,32 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - the fingerprint stability test passes.
 - Depends on: T0.4
 - Decision (2026-11-12, founders approved): until the runner (T5.1) exists, agents run as a final `agents` step of the extraction job. `findings` table in the AGENTS.md §3 format; `Context` reads through SQLAlchemy; fingerprint = sha1(kind + meaningful keys). Lead plans this ticket.
+- Plan (lead, 2026-11-12):
+  1. **Engine side (`pipeline/agents/`, no web code).** `base.py`: `Agent` (id, version, discipline, config_schema,
+     `run(ctx, config) -> list[Finding]`), a `Finding` dataclass with the AGENTS.md §3 fields an agent sets (kind,
+     severity, discipline, sentence, evidence[], code_ref, group_key, info, plus `keys` for the fingerprint), and
+     `fingerprint(kind, keys)` = sha1 of `kind|key1|key2…` (keys normalised: strip, upper-case, collapse spaces).
+     `__init__.py`: `REGISTRY = {id: AgentClass}` (empty until T0.6–T0.9 add agents). Agents get plain dicts from
+     `ctx`, never ORM rows.
+  2. **Context (`backend/app/context.py`).** Read-only, bound to one version: `application`, `pages()`, `documents()`,
+     `sheets()`, `regions(kind=None)`, `links(kind=None)`, `statements(kind=None)`, `sections(document_id)`,
+     `facts(topic=None)`, `previous()` (context of the previous frozen version or None), `code(...)` (raises until
+     T2.6), `llm` (None for now). Returns plain dicts with ids, page numbers, boxes. Corrections hook comes in T0.11.
+  3. **Table `findings`** (migration): id, project_id, version_id (FK cascade, indexed), agent, agent_version, kind,
+     severity, discipline, sentence, evidence JSONB, code_ref JSONB, fingerprint (indexed), group_key, status (default
+     `suggested`), info JSONB, created_at. Unique (version_id, agent, fingerprint): a duplicate inside one run is
+     merged (evidence appended), not inserted twice. round_id / step_run_id come with T5/T6.
+  4. **Step `agents`** appended to `STEPS` in `jobs.py`: for each registered agent, delete that agent's findings for
+     the version, run it, insert. An agent that raises is recorded in the step summary (`errors`) and the others still
+     run. Rule: evidence must be non-empty, else the finding is dropped and counted. Running only this step on an
+     extracted version works through the existing `steps` field (`POST /extract` with steps=["agents"]) — check
+     that extracting only `agents` does not re-freeze or touch other rows.
+  5. **API.** `GET /projects/{id}/findings?version=&agent=&kind=` (default newest frozen version) with a `FindingOut`
+     schema.
+  6. **Tests** (`validation/test19_agents.py`, no stack needed for the engine part): fingerprint normalisation and
+     stability; a dummy agent through a fake ctx. Against the stack: register a throwaway test agent only inside the
+     test, run the `agents` step twice on Oaks v1 → identical fingerprints and no duplicate rows; then remove its rows.
+     Oaks scores unchanged (no Gemini involved).
 
 ### T0.6 Move the references checks into an agent
 - Status: decided
