@@ -2,11 +2,10 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import {
-  api, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
+  api, Box, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
 } from "./api";
-import { buildFindings, Finding } from "./findings";
+import { buildFindings, comparedTopics, Finding, findingAt, sealExpiryAt } from "./findings";
 import { sheetFlags } from "./flags";
-import { sealsOf, sealState } from "./seals";
 import { useChecked } from "./checked";
 import { invalidate, Resource, useApi } from "./useApi";
 
@@ -24,8 +23,6 @@ export type StepState = {
 
 export type SectionRow = Section & { document_id: string };
 
-export const sealExpired = (s: Sheet) => sealsOf(s).some((seal) => sealState(seal) === "expired");
-export const needsCheck = (s: Sheet) => s.confidence !== "high" || sheetFlags(s.flags).length > 0 || sealExpired(s);
 /** A note the page text does not contain: it came from the image alone, so check it against the sheet. */
 export const noteNeedsCheck = (n: Statement) => n.info.grounded === false;
 export const factNeedsCheck = (f: Fact) => !f.ok;
@@ -65,7 +62,9 @@ type ProjectData = {
   regions: Resource<Region[]>;
   facts: Resource<Fact[]>;
   compare: Resource<CompareRow[]>;
+  /** Stored findings (the agents' output), shaped for the list. `findingsApi` is the request: loading, error, reload. */
   findings: Finding[];
+  findingsApi: Resource<unknown>;
   pages: Resource<PageRow[]>;
   sections: Resource<SectionRow[]>;
   steps: StepState[];
@@ -80,6 +79,14 @@ type ProjectData = {
   sheetByPage: Map<string, Sheet>;
   documentById: Map<string, DocumentRow>;
   neighbours: (pageId: string) => { prev?: string; next?: string; index: number; total: number };
+  /** The sheet needs a look: low confidence, flagged, or a seal finding on its page. */
+  needsCheck: (sheet: Sheet) => boolean;
+  /** The worst seal-expiry finding on a page (or on the seal with this box), if any. */
+  sealFlag: (pageId: string, box?: Box | null) => Finding | undefined;
+  /** The finding a callout (reference) or report citation is part of, if it is one. */
+  linkFinding: (link: LinkRow) => Finding | undefined;
+  /** True when a drawings-vs-reports finding lists this topic. */
+  isCompareTodo: (topic: string) => boolean;
   /** Where a link leads: the page, and the labelled view on it when the callout names a detail. */
   linkTarget: (link: LinkRow) => { pageId: string; focus: string | null } | undefined;
 };
@@ -102,6 +109,7 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   const facts = useApi(`p:${id}:facts`, () => api.facts(id));
   const compare = useApi(`p:${id}:compare`, () => api.compare(id));
   const pages = useApi(`p:${id}:pages`, () => api.pages(id));
+  const findingRows = useApi(`p:${id}:findings`, () => api.findings(id));
 
   const reportIds = (documents.data ?? []).filter((d) => d.kind !== "drawing_set").map((d) => d.id);
   const sections = useApi<SectionRow[]>(
@@ -173,15 +181,29 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   }, [pages.data, project.data?.files, sheets.data, documents.data, regions.data]);
 
   const findings = useMemo(
-    () => buildFindings({ links: links.data, sheets: sheets.data, compare: compare.data, documents: documents.data, sheetByPage: index.sheetByPage }),
-    [links.data, sheets.data, compare.data, documents.data, index.sheetByPage],
+    () => buildFindings(findingRows.data ?? [], {
+      links: links.data, facts: facts.data, sheets: sheets.data, regions: regions.data, documents: documents.data,
+      pageById: index.pageById, fileNameOf: index.fileNameOf, sheetByPage: index.sheetByPage,
+    }),
+    [findingRows.data, links.data, facts.data, sheets.data, regions.data, documents.data, index],
   );
+  const lookups = useMemo(() => {
+    const sealFlag = (pageId: string, box?: Box | null) => sealExpiryAt(findings, pageId, box);
+    const topics = comparedTopics(findings);
+    return {
+      sealFlag,
+      needsCheck: (s: Sheet) => s.confidence !== "high" || sheetFlags(s.flags).length > 0 || !!sealFlag(s.page_id),
+      linkFinding: (l: LinkRow) => findingAt(findings, l.kind === "reference" ? "references" : "report_citations", l.page_id, l.box, l.text,
+        (f) => l.kind !== "reference" || f.info.status === l.info.status),   // a reference finding names the status it is about
+      isCompareTodo: (topic: string) => topics.has(topic),
+    };
+  }, [findings]);
 
   const value: ProjectData = {
-    id, project, documents, sheets, links, notes, regions, facts, compare, findings, pages, sections,
+    id, project, documents, sheets, links, notes, regions, facts, compare, findings, findingsApi: findingRows, pages, sections,
     steps: stepStates(jobs), busy, checked, toggleChecked: toggle,
     refresh: () => invalidate(`p:${id}:`),
-    ...index,
+    ...index, ...lookups,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

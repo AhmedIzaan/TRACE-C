@@ -11,7 +11,7 @@ import { describeFlag, sheetFlags } from "@/lib/flags";
 import { sourceLabel } from "@/lib/format";
 import { useQueue } from "@/lib/queue";
 import { REF_STATUS, refSentence, refStatus } from "@/lib/refs";
-import { fmtSealDate, sealsOf, sealState, sealWho } from "@/lib/seals";
+import { fmtSealDate, sealsOf, sealWho } from "@/lib/seals";
 import { factProblem, factValue, topicInfo } from "@/lib/topics";
 import { Layer, Overlay, useViewer } from "@/lib/viewer";
 import { Checkbox, ConfidenceTag, Mono, Skeleton, Tag } from "./ui";
@@ -50,7 +50,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   const viewer = useViewer();
   const queue = useQueue();
   const pathname = usePathname();
-  const { pageById, sheetByPage, links, notes, sections, regions, facts, neighbours, checked, toggleChecked, linkTarget } = data;
+  const { pageById, sheetByPage, links, notes, sections, regions, facts, neighbours, checked, toggleChecked, linkTarget, sealFlag, linkFinding } = data;
 
   const page = pageById.get(pageId);
   const fileName = page ? data.fileNameOf(page) : "";
@@ -96,8 +96,8 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
       const seals = sealsOf(sheet);
       if (seals.some((s) => s.box)) {
         seals.forEach((s, i) => s.box && list.push({
-          key: `seal:${pageId}:${i}`, layer: "seal", box: s.box, tone: sealState(s) === "expired" ? "red" : "green",
-          label: sealState(s) === "expired" ? "Expired seal" : "Seal",
+          key: `seal:${pageId}:${i}`, layer: "seal", box: s.box, tone: sealFlag(pageId, s.box) ? "red" : "green",
+          label: sealFlag(pageId, s.box) ? "Expired seal" : "Seal",
           sub: `${sealWho(s)}${s.expiry ? `, expires ${fmtSealDate(s.expiry)}` : ""}`,
         }));
       } else if (sheet.seal_box) list.push({ key: `seal:${pageId}`, layer: "seal", box: sheet.seal_box, label: "Seal", tone: "green" });
@@ -109,9 +109,10 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
       if (!l.box) continue;
       if (l.kind === "reference") {
         const meta = REF_STATUS[refStatus(l)];
+        const todo = !!linkFinding(l);
         list.push({
-          key: `link:${l.id}`, layer: meta.todo ? "unresolved" : "reference", box: l.box,
-          tone: !meta.todo ? "blue" : meta.tone === "red" ? "red" : "amber",
+          key: `link:${l.id}`, layer: todo ? "unresolved" : "reference", box: l.box,
+          tone: !todo ? "blue" : meta.tone === "red" ? "red" : "amber",
           label: l.text, sub: refSentence(l, (n) => `p. ${n}`).text,
         });
       } else {
@@ -150,7 +151,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
     const inc = (links.data ?? []).filter((l) => l.kind === "reference" && l.to_page === page?.number
       && (l.to_file ?? l.file_name) === fileName && l.page_id !== pageId);
     return { overlays: list, outgoing: out, incoming: inc };
-  }, [sheet, links.data, notes.data, regions.data, facts.data, sections.data, page, pageId, fileName, viewer.extra]);
+  }, [sheet, links.data, notes.data, regions.data, facts.data, sections.data, page, pageId, fileName, viewer.extra, sealFlag, linkFinding]);
 
   const selected = overlays.find((o) => o.key === viewer.focus) ?? null;
   const visible = overlays.filter((o) => layersOn[o.layer] || o.key === viewer.focus);
@@ -440,11 +441,11 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
                   {seals.length === 0
                     ? <span className="helper">{sheet.seal ? "A seal was found on this sheet." : "No seal found on this sheet."}</span>
                     : seals.map((s, i) => {
-                      const state = sealState(s);
+                      const flagged = sealFlag(pageId, s.box);
                       return (
                         <span key={i} className="sealrow__one">
                           <span>{sealWho(s)}{s.expiry ? `, expires ${fmtSealDate(s.expiry)}` : ""}</span>
-                          {state === "expired" && <Tag tone="red">Expired</Tag>}
+                          {flagged && <Tag tone="red">Expired</Tag>}
                         </span>
                       );
                     })}

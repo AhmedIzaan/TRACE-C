@@ -6,9 +6,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
-import { factNeedsCheck, needsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } from "@/lib/data";
-import { REF_STATUS, refStatus } from "@/lib/refs";
-import { COMPARE } from "@/lib/topics";
+import { factNeedsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } from "@/lib/data";
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
 import { Skeleton } from "./ui";
@@ -17,7 +15,7 @@ import ViewerPanel from "./ViewerPanel";
 type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number };
 
 function SideNav() {
-  const { id, project, sheets, links, notes, facts, compare, findings, documents, checked } = useProjectData();
+  const { id, project, sheets, links, notes, facts, compare, findings, findingsApi, documents, checked, needsCheck, linkFinding, isCompareTodo } = useProjectData();
   const path = usePathname();
   const base = `/projects/${id}`;
 
@@ -26,13 +24,13 @@ function SideNav() {
   const drawingDoc = new Set((documents.data ?? []).filter((d) => d.kind === "drawing_set").map((d) => d.id));
 
   const items: NavItem[] = [
-    { href: base, label: "Findings", icon: Flag, todo: findings.length ? findings.filter((f) => !checked.has(f.id)).length : (links.data && sheets.data ? 0 : undefined) },
+    { href: base, label: "Findings", icon: Flag, todo: findingsApi.data ? findings.filter((f) => !checked.has(f.id)).length : undefined },
     { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
-    { href: `${base}/references`, label: "References", icon: LinkIcon, todo: count(links.data, (l) => l.kind === "reference" && REF_STATUS[refStatus(l)].todo, (l) => `link:${l.id}`) },
+    { href: `${base}/references`, label: "References", icon: LinkIcon, todo: count(links.data, (l) => l.kind === "reference" && !!linkFinding(l), (l) => `link:${l.id}`) },
     { href: `${base}/notes`, label: "Notes", icon: Notebook, todo: count(notes.data, noteNeedsCheck, (n) => `note:${n.id}`) },
     { href: `${base}/reports`, label: "Reports", icon: Catalog },
     { href: `${base}/values`, label: "Design values", icon: Table, todo: count(facts.data?.filter((f) => drawingDoc.has(f.document_id)), factNeedsCheck, (f) => f.id) },
-    { href: `${base}/compare`, label: "Compare", icon: Compare, todo: count(compare.data, (r) => COMPARE[r.status].todo, (r) => `cmp:${r.topic}`) },
+    { href: `${base}/compare`, label: "Compare", icon: Compare, todo: count(compare.data, (r) => isCompareTodo(r.topic), (r) => `cmp:${r.topic}`) },
   ];
 
   return (

@@ -6,21 +6,20 @@ import type { TagTone } from "@/components/ui";
 
 type Icon = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
 
-export type RefMeta = { label: string; tone: TagTone; icon: Icon; todo: boolean; rank: number };
+export type RefMeta = { label: string; tone: TagTone; icon: Icon; rank: number };
 
-/** The states the backend gives a drawn reference, in the order a reviewer should meet them. */
+/** Labels for the states the backend gives a drawn reference (each row on the References page, found or not), in the order a reviewer should meet them. Which ones are findings comes from the stored findings. */
 export const REF_STATUS: Record<RefStatus, RefMeta> = {
-  not_in_set: { label: "Sheet missing", tone: "red", icon: ErrorFilled, todo: true, rank: 0 },
-  detail_missing: { label: "Detail not found", tone: "red", icon: ErrorFilled, todo: true, rank: 1 },
-  number_typo: { label: "Number written wrong", tone: "yellow", icon: WarningAltFilled, todo: true, rank: 2 },
-  discipline_missing: { label: "Discipline not in set", tone: "yellow", icon: WarningAltFilled, todo: true, rank: 3 },
-  unclear: { label: "Unclear callout", tone: "gray", icon: InformationFilled, todo: false, rank: 4 },
-  discipline: { label: "Other discipline", tone: "gray", icon: InformationFilled, todo: false, rank: 5 },
-  sheet: { label: "Goes to sheet", tone: "green", icon: CheckmarkFilled, todo: false, rank: 6 },
-  view: { label: "Goes to view", tone: "green", icon: CheckmarkFilled, todo: false, rank: 7 },
+  not_in_set: { label: "Sheet missing", tone: "red", icon: ErrorFilled, rank: 0 },
+  detail_missing: { label: "Detail not found", tone: "red", icon: ErrorFilled, rank: 1 },
+  number_typo: { label: "Number written wrong", tone: "yellow", icon: WarningAltFilled, rank: 2 },
+  discipline_missing: { label: "Discipline not in set", tone: "yellow", icon: WarningAltFilled, rank: 3 },
+  unclear: { label: "Unclear callout", tone: "gray", icon: InformationFilled, rank: 4 },
+  discipline: { label: "Other discipline", tone: "gray", icon: InformationFilled, rank: 5 },
+  sheet: { label: "Goes to sheet", tone: "green", icon: CheckmarkFilled, rank: 6 },
+  view: { label: "Goes to view", tone: "green", icon: CheckmarkFilled, rank: 7 },
 };
 export const ORDERED_REF_STATUS = (Object.keys(REF_STATUS) as RefStatus[]).sort((a, b) => REF_STATUS[a].rank - REF_STATUS[b].rank);
-export const INFO_ICON = InformationFilled;
 
 /** Older results carry only `resolved`; fall back to that so the page still works. */
 export const refStatus = (l: LinkRow): RefStatus => l.info.status ?? (l.resolved ? "sheet" : "not_in_set");
@@ -79,27 +78,27 @@ export function refSentence(l: LinkRow, name: (page: number) => string): { text:
   }
 }
 
-export type CiteMeta = { key: "ok" | "number" | "missing" | "vague"; label: string; tone: TagTone; icon: Icon; todo: boolean; text: string };
+export type CiteMeta = { key: "ok" | "number" | "missing" | "vague"; label: string; tone: TagTone; icon: Icon; text: string };
 const norm = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** A report citation: does the cited report exist here, and does its number agree with what the note prints? */
+/** One line for a citation row on the Reports and References pages. Whether it is a finding is the report_citations agent's call. */
 export function citeStatus(l: LinkRow, doc: DocumentRow | undefined): CiteMeta {
   const parsed = l.parsed as { date?: string | null; numbers?: string[] };
   const numbers = parsed.numbers ?? [];
   if (doc) {
     if (numbers.length && doc.number && !numbers.some((n) => norm(n) === norm(doc.number!))) {
       return {
-        key: "number", label: "Number differs", tone: "yellow", icon: WarningAltFilled, todo: true,
+        key: "number", label: "Number differs", tone: "yellow", icon: WarningAltFilled,
         text: `Cites the ${doc.date ? `${fmtMonth(doc.date)} ` : ""}report as project ${numbers.join(" / ")}; that report is numbered ${doc.number}.`,
       };
     }
-    return { key: "ok", label: "Report found", tone: "green", icon: CheckmarkFilled, todo: false, text: `Matches ${doc.firm ?? doc.title ?? doc.file_name}${doc.date ? `, ${fmtMonth(doc.date)}` : ""}.` };
+    return { key: "ok", label: "Report found", tone: "green", icon: CheckmarkFilled, text: `Matches ${doc.firm ?? doc.title ?? doc.file_name}${doc.date ? `, ${fmtMonth(doc.date)}` : ""}.` };
   }
   if (parsed.date || numbers.length) {
     return {
-      key: "missing", label: "Not in submission", tone: "yellow", icon: WarningAltFilled, todo: true,
+      key: "missing", label: "Not in submission", tone: "yellow", icon: WarningAltFilled,
       text: `Cites a report${parsed.date ? ` dated ${parsed.date}` : ""}${numbers.length ? ` (project ${numbers.join(" / ")})` : ""} that is not in this submission.`,
     };
   }
-  return { key: "vague", label: "No report named", tone: "gray", icon: InformationFilled, todo: false, text: "Mentions a report without naming one, so there is nothing to match." };
+  return { key: "vague", label: "No report named", tone: "gray", icon: InformationFilled, text: "Mentions a report without naming one, so there is nothing to match." };
 }

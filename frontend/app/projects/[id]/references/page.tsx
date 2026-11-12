@@ -16,7 +16,7 @@ import { useViewer } from "@/lib/viewer";
 type Kind = "reference" | "cites";
 
 export default function ReferencesPage() {
-  const { links, checked, toggleChecked, sheetByPage, documentById, linkTarget, steps } = useProjectData();
+  const { links, checked, toggleChecked, sheetByPage, documentById, linkTarget, linkFinding, steps } = useProjectData();
   const viewer = useViewer();
   const [kind, setKind] = useState<Kind>("reference");
   const [status, setStatus] = useState<RefStatus | "all">("all");
@@ -25,14 +25,14 @@ export default function ReferencesPage() {
   const refCount = (links.data ?? []).filter((l) => l.kind === "reference").length;
   const citeCount = (links.data ?? []).filter((l) => l.kind === "cites").length;
   const cite = (l: LinkRow) => citeStatus(l, l.to_document_id ? documentById.get(l.to_document_id) : undefined);
-  const todo = (l: LinkRow) => (l.kind === "cites" ? cite(l).todo : REF_STATUS[refStatus(l)].todo);
+  const todo = (l: LinkRow) => !!linkFinding(l);
   const { mode, setMode, shown, counts } = useTriage(ofKind, (l) => `link:${l.id}`, todo, checked);
   const rows = useMemo(
     () => shown.filter((l) => kind === "cites" || status === "all" || refStatus(l) === status)
       .sort((a, b) => (kind === "reference" ? REF_STATUS[refStatus(a)].rank - REF_STATUS[refStatus(b)].rank : Number(todo(a) === false) - Number(todo(b) === false))),
-    // todo and cite read the documents map, which changes with the data.
+    // todo reads the stored findings, which change with the data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, status, kind, documentById],
+    [shown, status, kind, linkFinding],
   );
   const byStatus = useMemo(() => {
     const m = new Map<RefStatus, number>();
