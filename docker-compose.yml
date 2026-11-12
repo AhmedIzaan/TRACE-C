@@ -29,6 +29,16 @@ services:
     # The Gemini key file is mounted read-only (never baked into the image); answers are cached in ./cache.
     volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./cache:/code/cache", "./.env:/code/.env:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
+  backup:
+    # Hourly check; backs up when the newest backup is over 24 h old. By hand: docker compose run --rm backup once
+    build: {context: ., dockerfile: scripts/backup.Dockerfile}
+    entrypoint: ["bash", "/scripts/backup.sh"]
+    command: ["loop"]
+    env_file: [backend/dev.env]
+    environment: {PGHOST: db, PGUSER: fyp, PGPASSWORD: fyp}
+    # No .env is mounted. The cache is read-only.
+    volumes: ["${BACKUP_DIR:-../fyp_local/backups}:/backups", "./cache:/cache:ro", "./scripts:/scripts:ro"]
+    depends_on: {db: {condition: service_healthy}, storage: {condition: service_started}}
 volumes:
   pgdata:
   objects:

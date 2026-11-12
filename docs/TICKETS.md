@@ -50,7 +50,7 @@ they have a "Depends on" line.
 Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come from the API; the frontend shows them.
 
 ### T0.1 Remove dead pipeline code
-- Status: done (Oaks score run still to confirm, with T0.13)
+- Status: done (Oaks score run 2026-11-12: refs 45/45, facts 76/76)
 - Goal: only code that is used remains in `pipeline/`.
 - Starting decisions: ARCHITECTURE_REVIEW §4.1; `archive/AUDIT_STEP0.md` already marks `checks.py`, `facts.py`, `footings.py` and `reports.py` as prototypes.
 - Explore first:
@@ -327,7 +327,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Decision (2026-11-12, founders approved): `llm_calls` table; a simple shared Redis rate limiter with the rate set in config (our Gemini tier limits are not known yet); start with 2 workers.
 
 ### T0.13 Nightly backups
-- Status: decided
+- Status: done
 - Goal: nightly database dump plus a storage copy; a restore tested once.
 - Starting decisions: L4 (recommended, not decided; decide in this ticket).
 - Explore first: Where do backups go locally? Retention?
@@ -391,6 +391,12 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
     (2) Is 7 daily + 4 weekly right, or shorter given about 1.1 GB for a full copy today (dumps are small; the objects copy is synced once)? (3) Accept the L4 split above? (4) Because
     the job only runs while Docker Desktop is up, is "catch up on start" enough?
 - Decision (2026-11-12, founders: take the recommendation): option (a), a `backup` compose service: hourly check, back up when the newest is >24 h old (pg_dump -Fc, bucket sync via S3, `./cache` copy) to `${BACKUP_DIR:-../fyp_local/backups}`, keep 7 daily + 4 weekly; restore test as in the exploration. L4 split: backups now, Sentry/monitoring in T14.4. Second copy location: not chosen yet (default same disk).
+- Outcome (2026-11-12): `backup` compose service (`scripts/backup.sh`, `backup_s3.py`, `backup.Dockerfile`): hourly
+  check, backs up when the newest snapshot is >24 h old. Snapshot = `db.dump` (pg_dump -Fc) + `cache/` + object list;
+  the bucket is synced incrementally into `objects/` (removed keys kept 7 days). Keeps 7 newest + 4 weekly. Runs by hand
+  with `docker compose run --rm backup once`. `restore-check` restores into `fyp_restore` and compares row counts and
+  objects: OK (checked by the builder and again by the lead). First backup 38 s, 29 MB snapshot + 687 MB objects.
+  Documented in `RUNNING.md`. Left: a second copy on another disk (founders to choose); a full real-recovery drill.
 
 ### T0.14 Collect house sets and write answer keys (start now, long-running)
 - Status: decided

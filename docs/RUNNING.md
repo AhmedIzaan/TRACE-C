@@ -38,3 +38,18 @@ The full, current list of endpoints is at http://localhost:8000/docs (FastAPI's 
 Extraction runs the steps built so far (`STEPS` in `backend/app/jobs.py`); pages, documents, sheets, reports, facts.
 
 Check a project after extraction: `python validation/a1_pages.py <project id>`.
+
+## Backups
+
+The `backup` service (in `docker-compose.yml`, runs `scripts/backup.sh`) checks every hour and backs up when the newest backup is over 24 h old, so a laptop that slept through the night catches up when Docker Desktop is back. It starts with `docker compose up -d`.
+
+- **Where:** `${BACKUP_DIR:-../fyp_local/backups}` (outside the repo, same disk as Docker). Copy this folder to an external or synced disk now and then; that second copy is not automatic.
+- **What:** `snapshots/<YYYYmmdd-HHMMSS>/` holds `db.dump` (`pg_dump -Fc` of `fyp`), `cache/` (the Gemini cache) and `objects.tsv` (key and size of every object). `objects/` is one synced copy of the `submissions` bucket (only new or changed keys are copied); keys removed from the bucket move to `objects_deleted/<date>/` and are erased after 7 days. `.env` is never mounted or copied. Redis is not backed up (queues only).
+- **Retention:** the newest 7 snapshots, plus the newest snapshot of each of the 4 earlier weeks.
+- **By hand:** `docker compose run --rm backup once` (backs up now). Check it: `docker compose run --rm backup restore-check`. It restores the newest dump into a separate database `fyp_restore`, prints live vs restored row counts for every table, and checks the backed-up object keys and sizes against the live bucket and the `objects/` copy. Ends with `RESTORE CHECK: OK`. Rows added after the backup show as differences.
+- **Size now:** dump 7 MB, cache 22 MB per snapshot, objects 687 MB once. First run about 40 s.
+- **Restore (real recovery):** start `db` and `storage` on empty volumes, then
+  1. Database: `docker compose exec -T db createdb -U fyp fyp_new`, then `docker compose run --rm --entrypoint pg_restore backup --no-owner -h db -U fyp -d fyp_new /backups/snapshots/<ts>/db.dump` (or restore into `fyp` after dropping it).
+  2. Objects: re-upload `fyp_local/backups/objects/` into the bucket `submissions` with the same keys (any S3 client; `boto3` `upload_file(path, "submissions", key)`).
+  3. Cache: copy `snapshots/<ts>/cache/` over `./cache`.
+- **Tested:** 2026-11-12, restore check against the 3 test projects: all 14 tables equal, 534 objects (719 MB) matching.
