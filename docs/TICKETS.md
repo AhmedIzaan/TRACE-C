@@ -212,15 +212,16 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
     should not be counted as the "unit tests".
 
 ### T0.3 Files by content hash
-- Status: todo
+- Status: decided
 - Goal: every file has a `sha256`; storage and reuse are keyed on it.
 - Starting decisions: ARCHITECTURE_REVIEW §2.5.
 - Explore first: What is the migration path for existing files and cache keys?
 - Done when: re-uploading the same file creates no new storage object.
 - Depends on: T0.2
+- Decision (2026-11-12, founders approved): store `sha256` on every file; storage key `files/<sha256>`; a migration backfills hashes for existing files. The Gemini cache already keys on content, so no change there.
 
 ### T0.4 Versions and append-only extraction
-- Status: todo
+- Status: decided
 - Goal: extraction output belongs to a version; old versions are never changed; unchanged files reuse their
   extraction.
 - Starting decisions: P4; ARCHITECTURE §4, §6; ARCHITECTURE_REVIEW §2.1.
@@ -234,9 +235,10 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - v1 rows are unchanged;
   - scores are unchanged.
 - Depends on: T0.3
+- Decision (2026-11-12, founders approved): each version gets its own full set of extraction rows; extraction re-runs on all files of the version (unchanged pages cost 0 Gemini calls through the cache). Add an OCR cache keyed by page hash so Tesseract is not re-run. Add an offline switch (`GEMINI_OFFLINE=1`): a cache miss without a key stops cleanly with a count instead of crashing. Verify by replaying Oaks from cache (0 calls); if the cache misses, stop and report the call count. Lead plans this ticket.
 
 ### T0.5 Agent interface, context, findings table, fingerprints
-- Status: todo
+- Status: decided
 - Goal: agents run in the worker and store findings in the P2 format.
 - Starting decisions: P2, P7, F11, F14; AGENTS.md §2–4.
 - Explore first:
@@ -248,9 +250,10 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - a test agent writes findings;
   - the fingerprint stability test passes.
 - Depends on: T0.4
+- Decision (2026-11-12, founders approved): until the runner (T5.1) exists, agents run as a final `agents` step of the extraction job. `findings` table in the AGENTS.md §3 format; `Context` reads through SQLAlchemy; fingerprint = sha1(kind + meaningful keys). Lead plans this ticket.
 
 ### T0.6 Move the references checks into an agent
-- Status: todo
+- Status: decided
 - Goal: `references` agent; the logic from `refs.ts` and `findings.ts` moves to Python.
 - Starting decisions: AGENTS.md §5.
 - Explore first:
@@ -258,9 +261,10 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - Should the cause-grouping stay?
 - Done when: the same findings as today's Findings page on Oaks, now from the API.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): agent output must match today's Findings page on Oaks exactly (improvements come later); keep cause-grouping via `group_key`.
 
 ### T0.7 Move the seal checks into an agent, and add digital signatures
-- Status: todo
+- Status: decided
 - Goal: `seals` agent covering missing, expired-when-signed, lapsed and differing readings, plus PDF signature info.
 - Starting decisions: P9, D12.
 - Explore first:
@@ -269,35 +273,39 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How do we show signer and validity?
 - Done when: Oaks seal findings match today's; signatures are read where present.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): match today's Oaks seal findings exactly; read PDF digital signatures with PyMuPDF first, add a library only if it falls short.
 
 ### T0.8 Move report citations and drawings-vs-reports into agents
-- Status: todo
+- Status: decided
 - Goal: `report_citations` and `drawings_vs_reports` agents.
 - Starting decisions: AGENTS.md §5.
 - Explore first:
   - What stays in the reports/facts steps (data), and what becomes agent logic (judgement)?
 - Done when: Oaks compare and citation findings match today's.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): match today's Oaks compare and citation findings exactly.
 
 ### T0.9 Completeness and sheet-index agents
-- Status: todo
+- Status: decided
 - Goal: `completeness` and `sheet_index` agents (from `intake.py` and the sheets step).
 - Starting decisions: D3, D9, AGENTS.md §5.
 - Explore first: Which of today's intake warnings are real findings and which are noise?
 - Done when: findings are stored and shown for Oaks and SGRCG.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): store findings for Oaks and SGRCG; keep only intake warnings that are real findings (explain each dropped one in the Outcome).
 
 ### T0.10 Frontend reads findings from the API
-- Status: todo
+- Status: decided
 - Goal: the Findings page shows stored findings; computed logic is removed from `lib/findings.ts`, `refs.ts` and
   `seals.ts`; API types are generated from OpenAPI.
 - Starting decisions: ARCHITECTURE §11; ARCHITECTURE_REVIEW §3.8.
 - Explore first: Which pages still need computed values?
 - Done when: the type check passes; the pages look the same on Oaks; no status lists live in the frontend.
 - Depends on: T0.6, T0.7, T0.8, T0.9
+- Decision (2026-11-12, founders approved): generate API types with `openapi-typescript`; reviewer ticks stay in localStorage until T6.2.
 
 ### T0.11 Reviewer corrections layer
-- Status: todo
+- Status: decided
 - Goal: a `corrections` table; `Context` returns corrected data; re-runs keep corrections.
 - Starting decisions: E6; ARCHITECTURE_REVIEW §2.4.
 - Explore first:
@@ -305,9 +313,10 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How does a correction point at a row across versions (by fingerprint-like keys)?
 - Done when: correcting a seal date changes the seal finding; a re-run keeps the correction.
 - Depends on: T0.5
+- Decision (2026-11-12, founders approved): a correction points at the row plus a stable match key (e.g. sheet number; fact topic + document); on a new version it is re-applied by match key.
 
 ### T0.12 AI call logging and rate limiting
-- Status: todo
+- Status: decided
 - Goal: an `llm_calls` row per call; a shared Redis rate limiter; workers can run in parallel.
 - Starting decisions: G3, E8; ARCHITECTURE_REVIEW §3.7.
 - Explore first:
@@ -315,6 +324,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - How long does Oaks take today?
   - How many workers would meet 1 hour per 100 sheets?
 - Done when: Oaks calls are logged with tokens and cache hits; a parallel run stays under the limits.
+- Decision (2026-11-12, founders approved): `llm_calls` table; a simple shared Redis rate limiter with the rate set in config (our Gemini tier limits are not known yet); start with 2 workers.
 
 ### T0.13 Nightly backups
 - Status: decided
@@ -383,7 +393,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Decision (2026-11-12, founders: take the recommendation): option (a), a `backup` compose service: hourly check, back up when the newest is >24 h old (pg_dump -Fc, bucket sync via S3, `./cache` copy) to `${BACKUP_DIR:-../fyp_local/backups}`, keep 7 daily + 4 weekly; restore test as in the exploration. L4 split: backups now, Sentry/monitoring in T14.4. Second copy location: not chosen yet (default same disk).
 
 ### T0.14 Collect house sets and write answer keys (start now, long-running)
-- Status: todo
+- Status: decided
 - Goal: 5+ house submission sets (foundation plans + soils reports) with answer keys; some held out.
 - Starting decisions: P1, O5.
 - Explore first:
@@ -392,6 +402,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - Are we allowed to use them?
   - What goes in a house answer key?
 - Done when: 5 sets in `fixtures/` (no PDFs in the repo; PDFs stay in `fyp_local/pdfs`), with answer keys.
+- Decision (2026-11-12, founders approved): founders collect 5+ house permit sets (foundation plan + soils report), Texas preferred.
 
 ## Step 1. Tenancy and accounts
 Done when: county isolation tests pass for every endpoint.
