@@ -453,3 +453,26 @@ class Membership(Tenant, Base):
         CheckConstraint("role = 'outside_reviewer' OR limits = '{}'::jsonb", name="ck_memberships_limits"),
         Index("ix_memberships_active", "user_id", "jurisdiction_id", unique=True, postgresql_where="ended_at IS NULL"),
     )
+
+
+class Activity(Tenant, Base):
+    """The activity log (T1.7, J3): one append-only table, one row per state change, written in the same transaction as the
+    change (`app/activity.py: record`). The database refuses UPDATE and DELETE (the app role has only INSERT and SELECT,
+    and a trigger refuses the rest), so history cannot be edited. `project_id`, `version_id` and `actor_user_id` are plain
+    ids without foreign keys: the log outlives the rows it names. `payload` is small and never holds secrets or file contents."""
+    __tablename__ = "activity"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str | None] = mapped_column(String(36))
+    version_id: Mapped[str | None] = mapped_column(String(36))
+    actor_user_id: Mapped[str | None] = mapped_column(String(36))       # null for the system (worker, scheduler)
+    actor_kind: Mapped[str] = mapped_column(String(10))                 # user | system | support
+    event: Mapped[str] = mapped_column(String(60))                      # dotted name: project.created, file.uploaded...
+    target_type: Mapped[str | None] = mapped_column(String(30))         # project | version | file | correction | job
+    target_id: Mapped[str | None] = mapped_column(String(36))
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        CheckConstraint("actor_kind in ('user', 'system', 'support')", name="ck_activity_actor_kind"),
+        CheckConstraint("actor_kind = 'system' OR actor_user_id IS NOT NULL", name="ck_activity_actor"),
+        Index("ix_activity_project_created", "jurisdiction_id", "project_id", "created_at"),
+    )

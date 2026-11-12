@@ -66,7 +66,7 @@ def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
                                                     "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
-    check(with_column == TENANT and len(TENANT) == 18, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
+    check(with_column == TENANT and len(TENANT) == 19, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")
     for table in with_column:
@@ -156,7 +156,7 @@ def api(client, a_slug, b_slug, pa, pb, jb):
     check({p["id"] for p in client.get("/projects", headers=hb).json()} == {pb}, "header B: GET /projects lists only B's project")
     check(client.get(f"/projects/{pa}", headers=ha).status_code == 200, "header A: A's project opens")
     for path in ("", "/versions", "/findings", "/pages", "/documents", "/sheets", "/links", "/statements", "/regions", "/facts",
-                 "/facts/compare", "/corrections", "/intake", "/search?q=test"):
+                 "/facts/compare", "/corrections", "/activity", "/intake", "/search?q=test"):
         check(client.get(f"/projects/{pb}{path}", headers=ha).status_code == 404, f"header A: GET /projects/<B>{path} is 404")
     check(client.patch(f"/projects/{pb}", json={"name": "hacked"}, headers=ha).status_code == 404, "header A: PATCH B's project is 404")
     check(client.post(f"/projects/{pb}/extract", headers=ha).status_code == 404, "header A: POST B's extract is 404")
@@ -209,6 +209,7 @@ def main():
         authkit.remove_users(owner)
         with owner.begin() as c:
             for j in ids.values():
+                authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
                 for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                           "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                     c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})

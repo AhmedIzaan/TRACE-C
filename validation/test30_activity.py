@@ -1,0 +1,438 @@
+"""T1.7 checks: the activity log (backend/app/activity.py, table `activity`). No Gemini calls.
+
+    docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test30_activity.py
+
+Runs inside the api container (the app through TestClient; the database owner `fyp` for set-up and clean-up). Creates two
+throwaway counties (A and B) with users `*@authkit.invalid` and a few projects, and removes everything at the end (also
+when a check fails; the owner deletes activity rows inside a transaction that sets `app.purge_activity`, the only way).
+1. Every route: the app's routes with an unsafe method (POST, PUT, PATCH, DELETE) are listed. Each one is called as a county
+   admin and must write the activity row named for it (a new request in `STEPS`) unless it is in `NO_ACTIVITY` with a reason.
+   A route in neither, or an entry for a route that no longer exists, fails the test: a new endpoint cannot be forgotten.
+   A request that fails (409) writes nothing.
+2. Append-only: as `fyp_app`, UPDATE, DELETE and TRUNCATE are refused (no privilege); as the owner, UPDATE, DELETE and
+   TRUNCATE are refused by the trigger (DELETE only inside a purge transaction); constraints on `actor_kind`.
+3. Isolation: row-level security on `activity` (no variable: nothing; A sees A only; inserting a row for B while set to A is
+   refused); the API gives B's admin a 404 for A's activity.
+4. Read API: `activity.read` for admin, lead and reviewer; 403 for an outside reviewer and an applicant (who can read the
+   project); newest first, paging with `limit`/`offset`/`total`; actor name, version number; no secrets in payloads.
+5. `Correction.who` is the logged-in user (a `who` in the body is ignored).
+6. Worker events: `jobs._run` and `step_agents` write system events (extraction started/finished/failed, intake finished,
+   agents run) in the job's county; a payload over the limit is refused.
+"""
+import sys
+import uuid
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "backend"))
+sys.path.insert(0, str(Path(__file__).parent))
+
+from fastapi.routing import APIRoute  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy.exc import DBAPIError  # noqa: E402
+
+import authkit  # noqa: E402
+from app import activity, auth, config, jobs  # noqa: E402
+from app import main as app_main  # noqa: E402
+from app.db import Session, use_jurisdiction  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Correction, Document, Fact, Job, Page, Project, SubmittedFile, Version  # noqa: E402
+from app.schemas import IntakeReport  # noqa: E402
+
+owner = create_engine(config.MIGRATION_DATABASE_URL)
+checks = []
+
+
+def check(condition, what):
+    assert condition, what
+    checks.append(what)
+    print("  ok:", what)
+
+
+def scalar(sql, **params):
+    with owner.connect() as c:
+        return c.execute(text(sql), params).scalar()
+
+
+def refused(run, words):
+    """True when `run()` fails with a database error whose text has one of `words`."""
+    try:
+        run()
+    except DBAPIError as e:
+        return any(w in str(e) for w in words)
+    return False
+
+
+def owner_sql(sql, purge=False, **params):
+    """Run one statement as the owner in its own transaction (`purge`: with the purge setting on)."""
+    with owner.begin() as c:
+        if purge:
+            c.execute(text("select set_config('app.purge_activity', 'on', true)"))
+        c.execute(text(sql), params)
+
+
+# Routes with an unsafe method that write no activity, and why. Everything else must have a step below.
+NO_ACTIVITY = {
+    **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; a platform audit log "
+                                  "(logins, resets, support-grant use) comes with the platform root (T1.4)"
+       for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},
+}
+
+
+class World:
+    """Counties A and B, one user per role, and projects to point requests at."""
+
+
+def build(suffix):
+    w = World()
+    w.slug = {"a": f"act-a-{suffix}", "b": f"act-b-{suffix}"}
+    w.id = {}
+    with owner.begin() as c:
+        for k, slug in w.slug.items():
+            w.id[k] = str(uuid.uuid4())
+            c.execute(text("insert into jurisdictions (id, name, slug, settings, adopted_codes) values (:i, :n, :s, '{}', '{}')"),
+                      {"i": w.id[k], "n": f"Activity {slug}", "s": slug})
+    mk = authkit.new_user
+    w.u = {r: mk(owner, r.replace("_", ""), name=f"Name {r}") for r in ("county_admin", "review_lead", "reviewer", "outside_reviewer", "applicant")}
+    w.u["b_admin"] = mk(owner, "badmin", name="Name b_admin")
+    for role in ("county_admin", "review_lead", "reviewer"):
+        authkit.add_membership(owner, w.u[role], w.id["a"], role)
+    authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
+    w.admin = w.u["county_admin"].client(w.slug["a"])
+    make = lambda client, name: client.post("/projects", json={"name": name, "jurisdiction": "x"}).json()["id"]
+    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read")}
+    w.pb = make(w.u["b_admin"].client(w.slug["b"]), "act-B")
+    authkit.add_membership(owner, w.u["outside_reviewer"], w.id["a"], "outside_reviewer",
+                           {"applications": [w.p["read"]], "disciplines": ["structural"]})
+    with owner.begin() as c:
+        c.execute(text("update projects set owner_user_id = :u where id = :p"), {"u": w.u["applicant"].id, "p": w.p["read"]})
+        c.execute(text("update versions set status = 'frozen', frozen_at = now() where project_id in (:a, :b)"), {"a": w.p["versions"], "b": w.p["corr"]})
+    with use_jurisdiction(w.id["a"]), Session() as s:
+        # A frozen version with one file, page, document and fact: something to correct.
+        v = s.query(Version).filter_by(project_id=w.p["corr"]).one()
+        f = SubmittedFile(project_id=w.p["corr"], version_id=v.id, slot="reports", name="r.pdf", sha256="e" * 64, size=1, status="blocked")
+        s.add(f)
+        s.flush()
+        d = Document(project_id=w.p["corr"], version_id=v.id, file_id=f.id, kind="report", first_page=1, last_page=1)
+        s.add(d)
+        s.flush()
+        pg = Page(project_id=w.p["corr"], version_id=v.id, file_id=f.id, document_id=d.id, number=1, width=100.0, height=100.0)
+        s.add(pg)
+        s.flush()
+        fact = Fact(project_id=w.p["corr"], version_id=v.id, document_id=d.id, page_id=pg.id, topic="t", value_text="a", quote="a is 1",
+                    source="page", step="facts")
+        s.add(fact)
+        # A file in the open version of the files project, for the delete request.
+        v2 = s.query(Version).filter_by(project_id=w.p["files"]).one()
+        g = SubmittedFile(project_id=w.p["files"], version_id=v2.id, slot="drawings", name="gone.pdf", sha256="f" * 64, size=1, status="blocked")
+        s.add(g)
+        s.commit()
+        w.fact, w.file_to_delete, w.corr_file, w.corr_version = fact.id, g.id, f.id, v.id
+    return w
+
+
+def rows_for(county, **where):
+    clause = " and ".join(f"{k} = :{k}" for k in where)
+    with owner.connect() as c:
+        return c.execute(text(f"select event, actor_kind, actor_user_id, project_id, version_id, target_type, target_id, payload "
+                              f"from activity where jurisdiction_id = :j {'and ' + clause if clause else ''} order by created_at, id"),
+                         {"j": county, **where}).mappings().all()
+
+
+class Fake:     # for the extract request: intake is 'ok' and nothing is queued (the real worker must not pick the job up)
+    def __enter__(self):
+        self.saved = app_main.report, jobs.enqueue
+        app_main.report = lambda project, files: IntakeReport(status="ok", can_extract=True, project_checks=[], files=[])
+        jobs.enqueue = lambda job: None
+        return self
+
+    def __exit__(self, *exc):
+        app_main.report, jobs.enqueue = self.saved
+
+
+def steps(w):
+    """(method, route path) -> (the request, the event it must write). Run in this order: later ones use earlier results."""
+    state = {}
+    p = w.p
+
+    def call(method, path, expect_status, **kw):
+        def go(client):
+            reply = client.request(method, path.format(**state), **kw)
+            assert reply.status_code == expect_status, f"{method} {path}: {reply.status_code} {reply.text[:200]}"
+            if method == "POST" and path.endswith("/corrections"):
+                state["correction"] = reply.json()["id"]
+            return reply
+        return go
+
+    def extract(client):
+        with Fake():
+            return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
+
+    return {
+        ("POST", "/projects"): (call("POST", "/projects", 201, json={"name": "act-new", "jurisdiction": "x"}), "project.created"),
+        ("PATCH", "/projects/{project_id}"): (call("PATCH", f"/projects/{p['files']}", 200, json={"scope": "same", "warnings_accepted": True}), "project.updated"),
+        ("POST", "/projects/{project_id}/versions"): (call("POST", f"/projects/{p['versions']}/versions", 201), "version.created"),
+        ("POST", "/projects/{project_id}/files"): (call("POST", f"/projects/{p['files']}/files", 201, data={"slot": "drawings"},
+                                                        files={"file": ("x.txt", b"not a pdf", "text/plain")}), "file.uploaded"),
+        ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
+        ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/projects/{project_id}/corrections"): (call("POST", f"/projects/{p['corr']}/corrections", 201, json={
+            "target": "facts", "row_id": w.fact, "field": "value_text", "new_value": "b", "reason": "misread", "who": "someone else"}), "correction.created"),
+        ("POST", "/corrections/{correction_id}/withdraw"): (lambda client: call("POST", f"/corrections/{state['correction']}/withdraw", 200)(client), "correction.withdrawn"),
+    }
+
+
+def unsafe_routes():
+    own = [r for r in app.routes if isinstance(r, APIRoute)]
+    seen = {(m, r.path) for r in own + [r for r in auth.router.routes if isinstance(r, APIRoute)]
+            for m in r.methods if m in ("POST", "PUT", "PATCH", "DELETE")}
+    return sorted(seen)
+
+
+def every_route(w):
+    print("every route that changes data writes activity")
+    routes, plan = unsafe_routes(), steps(w)
+    check(len(routes) >= 15, f"the app has {len(routes)} routes with an unsafe method")
+    missing = [r for r in routes if r not in plan and r not in NO_ACTIVITY]
+    check(not missing, f"every unsafe route has a request here or a reason in NO_ACTIVITY ({missing})")
+    stale = [r for r in list(plan) + list(NO_ACTIVITY) if r not in routes]
+    check(not stale, f"no entry here is for a route that does not exist ({stale})")
+    check(not (set(plan) & set(NO_ACTIVITY)), "no route is both tested and allow-listed")
+    check(all(NO_ACTIVITY.values()) and all(k[1].startswith("/auth/") for k in NO_ACTIVITY), "the allow-list holds only /auth/* routes, each with a reason")
+    admin = w.u["county_admin"]
+    for route, (go, event) in plan.items():
+        before = rows_for(w.id["a"])
+        go(w.admin)
+        new = rows_for(w.id["a"])[len(before):]
+        mine = [r for r in new if r["event"] == event]
+        check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
+        row = mine[0]
+        check(row["actor_kind"] == "user" and row["actor_user_id"] == admin.id and row["project_id"] is not None and row["target_type"] and row["target_id"],
+              f"  {event}: actor is the admin, names the project and a target ({row['target_type']})")
+    # a refused request leaves no row
+    before = len(rows_for(w.id["a"]))
+    check(w.admin.post(f"/projects/{w.p['files']}/versions").status_code == 409, "creating a version while the last is open: 409")
+    check(w.admin.patch(f"/projects/{w.p['files']}", json={"nonsense": 1}).status_code == 422, "an unknown field: 422")
+    check(w.admin.delete(f"/files/{w.file_to_delete}").status_code == 404, "deleting a file twice: 404")
+    check(len(rows_for(w.id["a"])) == before, "requests that fail write no activity")
+    # what the events say
+    up = next(r for r in rows_for(w.id["a"], event="file.uploaded") if r["project_id"] == w.p["files"])
+    check(up["payload"]["slot"] == "drawings" and up["payload"]["name"] == "x.txt" and up["payload"]["blocked"] is True and up["payload"]["version"] == 1,
+          f"file.uploaded says slot, name, version, whether it was blocked ({up['payload']})")
+    pu = next(r for r in rows_for(w.id["a"], event="project.updated") if r["project_id"] == w.p["files"])
+    check(pu["payload"] == {"fields": ["scope", "warnings_accepted"], "warnings_accepted": True}, f"project.updated names the fields ({pu['payload']})")
+    check(scalar("select count(*) from activity where jurisdiction_id = :j and event like 'correction.%'", j=w.id["a"]) == 2, "one correction.created and one correction.withdrawn")
+
+
+def append_only(w):
+    print("append-only")
+    a = w.id["a"]
+    one = lambda: scalar("select id from activity where jurisdiction_id = :j limit 1", j=a)
+    target = one()
+    check(scalar("select has_table_privilege('fyp_app','activity','INSERT') and has_table_privilege('fyp_app','activity','SELECT')"), "fyp_app may INSERT and SELECT")
+    none = scalar("select has_table_privilege('fyp_app','activity','UPDATE') or has_table_privilege('fyp_app','activity','DELETE') "
+                  "or has_table_privilege('fyp_app','activity','TRUNCATE')")
+    check(not none, "fyp_app has no UPDATE, DELETE or TRUNCATE privilege")
+    for what, sql in (("UPDATE", "update activity set event = 'x' where id = :i"), ("DELETE", "delete from activity where id = :i"),
+                      ("TRUNCATE", "truncate activity")):
+        def run(sql=sql):
+            with use_jurisdiction(a), Session() as s:
+                s.execute(text(sql), {"i": target} if ":i" in sql else {})
+                s.commit()
+        check(refused(run, ["permission denied"]), f"as fyp_app: {what} is refused (permission denied)")
+    for what, sql in (("UPDATE", "update activity set event = 'x' where id = :i"), ("DELETE", "delete from activity where id = :i"),
+                      ("TRUNCATE", "truncate activity")):
+        def run(sql=sql):
+            owner_sql(sql, **({"i": target} if ":i" in sql else {}))
+        check(refused(run, ["append-only"]), f"as the owner: {what} is refused by the trigger")
+    before = scalar("select count(*) from activity")
+    check(scalar("select event from activity where id = :i", i=target) != "x" and scalar("select count(*) from activity") == before, "nothing was changed")
+    # the purge path (retention, clean-up) works only inside a transaction that asks for it
+    with owner.begin() as c:
+        c.execute(text("insert into activity (id, jurisdiction_id, actor_kind, event) values ('act-purge-test', :j, 'system', 'test.purge')"), {"j": a})
+    check(refused(lambda: owner_sql("delete from activity where id = 'act-purge-test'"), ["append-only"]),
+          "the owner cannot delete without the purge setting")
+    with owner.begin() as c:
+        authkit.purge_activity(c, "id = 'act-purge-test'")
+    check(scalar("select count(*) from activity where id = 'act-purge-test'") == 0, "with the purge setting the owner can delete (clean-up, retention)")
+    owner_sql("insert into activity (id, jurisdiction_id, actor_kind, event) values ('act-purge-test', :j, 'system', 'test.purge')", j=a)
+    check(refused(lambda: owner_sql("update activity set event = 'x' where id = 'act-purge-test'", purge=True), ["append-only"]),
+          "the purge setting does not allow UPDATE")
+    with owner.begin() as c:
+        authkit.purge_activity(c, "id = 'act-purge-test'")
+    bad = lambda kind, user: refused(lambda: owner_sql(
+        "insert into activity (id, jurisdiction_id, actor_kind, actor_user_id, event) values (:i, :j, :k, :u, 'x.y')",
+        i=str(uuid.uuid4()), j=a, k=kind, u=user), ["violates check"])
+    check(bad("robot", None) and bad("user", None), "actor_kind must be user, system or support; a user needs an id")
+
+
+def isolation(w):
+    print("isolation")
+    a, b = w.id["a"], w.id["b"]
+    n_a, n_b = scalar("select count(*) from activity where jurisdiction_id = :j", j=a), scalar("select count(*) from activity where jurisdiction_id = :j", j=b)
+    check(n_a > 10 and n_b >= 1, f"set-up: A has {n_a} rows, B has {n_b}")
+    with Session() as s:
+        check(s.execute(text("select count(*) from activity")).scalar() == 0, "no jurisdiction set: activity returns no rows")
+    with use_jurisdiction(a), Session() as s:
+        check(s.execute(text("select count(*) from activity")).scalar() == n_a, "set to A: exactly A's rows")
+        check(s.execute(text("select count(*) from activity where jurisdiction_id = :b"), {"b": b}).scalar() == 0, "set to A: B's rows are invisible")
+    with use_jurisdiction(b), Session() as s:
+        check(s.execute(text("select count(*) from activity")).scalar() == n_b, "set to B: exactly B's rows")
+    def foreign():
+        with use_jurisdiction(a), Session() as s:
+            s.execute(text("insert into activity (id, jurisdiction_id, actor_kind, event) values (:i, :b, 'system', 'x.y')"), {"i": str(uuid.uuid4()), "b": b})
+            s.commit()
+    check(refused(foreign, ["row-level security"]), "set to A: inserting a row for B is refused (row-level security)")
+    bclient = w.u["b_admin"].client(w.slug["b"])
+    check(bclient.get(f"/projects/{w.p['read']}/activity").status_code == 404, "B's admin: A's project activity is 404")
+    check(bclient.get(f"/projects/{w.pb}/activity").json()["total"] == n_b, "B's admin: sees B's own activity only")
+    check(w.u["county_admin"].client(w.slug["b"]).get(f"/projects/{w.pb}/activity").status_code == 404, "A's admin, header B: 404 (no role there)")
+
+
+def read_api(w):
+    print("read API")
+    p = w.p["read"]
+    for role, status in (("county_admin", 200), ("review_lead", 200), ("reviewer", 200), ("outside_reviewer", 403), ("applicant", 403)):
+        r = w.u[role].client(w.slug["a"]).get(f"/projects/{p}/activity")
+        check(r.status_code == status, f"{role}: GET activity of a project it can read -> {r.status_code} (expected {status})")
+    other = w.p["files"]
+    check(w.u["outside_reviewer"].client(w.slug["a"]).get(f"/projects/{other}/activity").status_code == 404, "outside reviewer: another application: 404")
+    check(w.u["applicant"].client(w.slug["a"]).get(f"/projects/{other}/activity").status_code == 404, "applicant: someone else's project: 404")
+    check(TestClientless(w.slug["a"]).get(f"/projects/{p}/activity").status_code == 401, "no session: 401")
+    lead = w.u["review_lead"].client(w.slug["a"])
+    # make some history on the read project: a version and an update
+    for i in range(3):
+        check(w.u["reviewer"].client(w.slug["a"]).patch(f"/projects/{p}", json={"scope": f"s{i}"}).status_code == 200, f"update {i}")
+    page = lead.get(f"/projects/{p}/activity").json()
+    items = page["items"]
+    events = [i["event"] for i in items]
+    check(events == ["project.updated"] * 3 + ["project.created"] and page["total"] == 4 and page["limit"] == 50 and page["offset"] == 0,
+          f"newest first: {events}, total {page['total']}")
+    check([i["created_at"] for i in items] == sorted((i["created_at"] for i in items), reverse=True), "created_at descends")
+    check(items[0]["actor_name"] == "Name reviewer" and items[0]["actor_kind"] == "user" and items[0]["actor_user_id"] == w.u["reviewer"].id
+          and items[-1]["actor_name"] == "Name county_admin", "actor name and id are those of the user who acted")
+    check(items[0]["target_type"] == "project" and items[0]["target_id"] == p and items[0]["payload"] == {"fields": ["scope"]}, "target and payload")
+    first = lead.get(f"/projects/{p}/activity", params={"limit": 2}).json()
+    second = lead.get(f"/projects/{p}/activity", params={"limit": 2, "offset": 2}).json()
+    check(len(first["items"]) == 2 and len(second["items"]) == 2 and first["total"] == 4 and
+          [i["id"] for i in first["items"] + second["items"]] == [i["id"] for i in items], "paging: limit and offset cut the same list")
+    check(lead.get(f"/projects/{p}/activity", params={"limit": 0}).status_code == 422 and lead.get(f"/projects/{p}/activity", params={"limit": 500}).status_code == 422,
+          "limit must be 1..200")
+    v = w.u["county_admin"].client(w.slug["a"]).get(f"/projects/{w.p['versions']}/activity").json()["items"]
+    made = next(i for i in v if i["event"] == "version.created")
+    check(made["version"] == 2 and made["payload"]["number"] == 2, "an event that names a version carries its number")
+    blob = repr([r["payload"] for r in rows_for(w.id["a"])]).lower()
+    check(not any(word in blob for word in ("password", "token", "secret", "cookie", "%pdf")), "no payload mentions a password, token, secret, cookie or file contents")
+    try:
+        activity.record(None, None, "x.y", payload={"text": "x" * (activity.MAX_PAYLOAD + 1)})
+        big = False
+    except ValueError:
+        big = True
+    check(big, f"a payload over {activity.MAX_PAYLOAD} characters is refused")
+
+
+def TestClientless(slug):
+    from fastapi.testclient import TestClient
+    return TestClient(app, headers={"X-Jurisdiction": slug})
+
+
+def correction_who(w):
+    print("Correction.who")
+    p = w.p["corr"]
+    reviewer = w.u["reviewer"].client(w.slug["a"])
+    r = reviewer.post(f"/projects/{p}/corrections", json={"target": "facts", "row_id": w.fact, "field": "unit", "new_value": "psf", "who": "Somebody Else"})
+    check(r.status_code == 201 and r.json()["who"] == "Name reviewer", f"who is the logged-in user, not the body's ({r.json().get('who')})")
+    with owner.connect() as c:
+        stored = c.execute(text("select who from corrections where id = :i"), {"i": r.json()["id"]}).scalar()
+    check(stored == "Name reviewer", "...and so is the stored column")
+    r2 = reviewer.post(f"/projects/{p}/corrections", json={"target": "facts", "row_id": w.fact, "field": "unit", "new_value": "ksf"})
+    check(r2.status_code == 201 and r2.json()["who"] == "Name reviewer", "a request with no `who` at all is accepted")
+    row = next(r for r in rows_for(w.id["a"], event="correction.created") if r["target_id"] == r2.json()["id"])
+    check(row["actor_user_id"] == w.u["reviewer"].id and row["payload"]["field"] == "unit" and row["payload"]["new"] == "ksf", "the activity row names the same user")
+    lead = w.u["review_lead"].client(w.slug["a"])
+    r3 = lead.post(f"/corrections/{r2.json()['id']}/withdraw")
+    check(r3.status_code == 200 and rows_for(w.id["a"], event="correction.withdrawn")[-1]["actor_user_id"] == w.u["review_lead"].id,
+          "withdrawing is logged with the user who withdrew")
+
+
+def worker(w):
+    print("worker events")
+    a, p = w.id["a"], w.p["corr"]
+    def make(kind, **kw):
+        with use_jurisdiction(a), Session() as s:
+            job = Job(project_id=p, version_id=w.corr_version, kind=kind, **kw)
+            s.add(job)
+            s.commit()
+            return job.id
+    def last(event, job_id):
+        found = [r for r in rows_for(a, event=event) if r["target_id"] == job_id]
+        return found[-1] if found else None
+    ok = make("extraction", steps=["agents"])
+    jobs._run(ok, a, lambda session, job: None)
+    started, finished = last("extraction.started", ok), last("extraction.finished", ok)
+    check(started and finished and started["actor_kind"] == "system" and started["actor_user_id"] is None and finished["actor_kind"] == "system",
+          "an extraction writes started and finished as the system")
+    check(finished["project_id"] == p and finished["version_id"] == w.corr_version and finished["payload"]["steps"] == ["agents"] and finished["payload"]["version"] == 1,
+          f"...naming project, version, steps ({finished['payload']})")
+    bad = make("extraction")
+    def boom(session, job):
+        raise RuntimeError("boom " + "x" * 600)
+    try:
+        jobs._run(bad, a, boom)
+        raised = False
+    except RuntimeError:
+        raised = True
+    failed = last("extraction.failed", bad)
+    check(raised and failed and failed["actor_kind"] == "system" and 0 < len(failed["payload"]["error"]) <= 300 and last("extraction.finished", bad) is None,
+          "a failing extraction writes extraction.failed (error cut to 300 characters) and no finished")
+    with use_jurisdiction(a), Session() as s:
+        check(s.get(Job, bad).status == "failed" and s.get(Job, ok).status == "done", "the job rows say failed and done")
+    intake = make("intake", file_id=w.corr_file)
+    jobs._run(intake, a, lambda session, job: None)
+    done = last("intake.finished", intake)
+    check(done and done["payload"]["status"] == "blocked" and done["payload"]["file"] == "r.pdf" and last("extraction.started", intake) is None,
+          "an intake job writes intake.finished with the file's status (and no 'started')")
+    agents_job = make("extraction")
+    with use_jurisdiction(a), Session() as s:
+        job, project = s.get(Job, agents_job), s.get(Project, p)
+        summary = jobs.step_agents(s, job, project, (0, 1))
+    row = last("agents.run", agents_job)
+    check(row and row["actor_kind"] == "system" and row["payload"]["findings"] == summary["findings"] and set(row["payload"]["agents"]) | set(row["payload"]["failed_agents"]) >= set(summary["agents"]),
+          f"the agents step writes agents.run ({row['payload'] if row else None})")
+    check(scalar("select count(*) from activity where jurisdiction_id = :j and event like 'extraction.%' and target_id = :t", j=w.id["b"], t=ok) == 0,
+          "the worker's rows are in the job's county only")
+
+
+def cleanup(w_ids):
+    authkit.remove_users(owner)
+    with owner.begin() as c:
+        for j in w_ids:
+            authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
+            for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+                      "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
+                c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("delete from jurisdictions where id = :j"), {"j": j})
+
+
+def main():
+    suffix = uuid.uuid4().hex[:6]
+    world = None
+    try:
+        world = build(suffix)
+        every_route(world)
+        append_only(world)
+        isolation(world)
+        read_api(world)
+        correction_who(world)
+        worker(world)
+    finally:
+        cleanup(world.id.values() if world else [])
+    gone = scalar("select count(*) from jurisdictions where slug like 'act-%'") == 0
+    left = scalar("select count(*) from users where email like '%@authkit.invalid'") + scalar("select count(*) from activity where jurisdiction_id not in (select id from jurisdictions)")
+    check(gone and left == 0, "cleanup: the test counties, users, projects and activity rows are gone")
+    print(f"\nALL OK ({len(checks)} checks)")
+
+
+if __name__ == "__main__":
+    main()

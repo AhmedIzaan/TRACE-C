@@ -16,12 +16,12 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import auth, authz, config, corrections, jobs, storage
+from . import activity, auth, authz, config, corrections, jobs, storage
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (Block, Correction, Document, Fact, Finding, Job, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
-                     SubmittedFile, Version, now)
-from .schemas import (BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
+from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+                     SubmittedFile, User, Version, now)
+from .schemas import (ActivityPage, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
@@ -196,6 +196,8 @@ def create_project(body: ProjectIn, who=Depends(need("project.create")), session
     session.add(project)
     session.flush()
     session.add(Version(project_id=project.id, number=1))
+    activity.record(session, who, "project.created", project_id=project.id, target=("project", project.id),
+                    payload={"name": activity.clip(project.name)})
     session.commit()
     session.refresh(project)
     return detail(session, project)
@@ -223,6 +225,8 @@ def update_project(project_id: str, body: dict, who=Depends(need("project.update
         if key not in allowed:
             raise HTTPException(422, f"Unknown field: {key}")
         setattr(project, key, value)
+    activity.record(session, who, "project.updated", project_id=project_id, target=("project", project_id),
+                    payload={"fields": sorted(body), **({"warnings_accepted": body["warnings_accepted"]} if "warnings_accepted" in body else {})})
     session.commit()
     return detail(session, project)
 
@@ -251,6 +255,8 @@ def create_version(project_id: str, who=Depends(need("version.create")), session
         session.add(SubmittedFile(project_id=project_id, version_id=version.id, slot=f.slot, note=f.note, name=f.name,
                                   object_key=f.object_key, sha256=f.sha256, size=f.size, pages=f.pages, status=f.status,
                                   checks=f.checks, info=f.info, uploaded_at=f.uploaded_at))
+    activity.record(session, who, "version.created", project_id=project_id, version_id=version.id, target=("version", version.id),
+                    payload={"number": version.number, "files_copied": len(files)})
     session.commit()
     return VersionOut(id=version.id, number=version.number, status=version.status, created_at=version.created_at,
                       frozen_at=None, files=len(files))
@@ -276,6 +282,8 @@ async def upload(project_id: str, slot: Slot = Form(...), note: str | None = For
         job = Job(project_id=project.id, version_id=version.id, file_id=row.id, kind="intake")
         session.add(job)
     project.warnings_accepted = False
+    activity.record(session, who, "file.uploaded", project_id=project.id, version_id=version.id, target=("file", row.id),
+                    payload={"slot": slot, "name": activity.clip(row.name), "size": row.size, "version": version.number, "blocked": blocked})
     session.commit()
     if not blocked:
         jobs.enqueue(job)
@@ -287,7 +295,8 @@ def delete_file(file_id: str, who=Depends(need("file.delete")), session=Depends(
     row = session.get(SubmittedFile, file_id)
     if row is None:
         raise HTTPException(404, "File not found")
-    if session.get(Version, row.version_id).status == "frozen":
+    version = session.get(Version, row.version_id)
+    if version.status == "frozen":
         raise HTTPException(409, "This file belongs to a frozen version and cannot be deleted.")
     if row.object_key:
         # The object and its previews are shared by every file with the same bytes, in any jurisdiction (this one
@@ -296,6 +305,8 @@ def delete_file(file_id: str, who=Depends(need("file.delete")), session=Depends(
         if not shared:
             storage.delete(row.object_key)
             storage.delete_prefix(f"previews/{row.sha256}/")
+    activity.record(session, who, "file.deleted", project_id=row.project_id, version_id=row.version_id, target=("file", row.id),
+                    payload={"slot": row.slot, "name": activity.clip(row.name), "version": version.number})
     session.delete(row)
     session.commit()
 
@@ -324,6 +335,9 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(n
     if version.status == "open":
         version.status, version.frozen_at = "frozen", now()
     session.add(job)
+    session.flush()
+    activity.record(session, who, "extraction.requested", project_id=project.id, version_id=version.id, target=("job", job.id),
+                    payload={"version": version.number, "steps": steps})
     session.commit()
     jobs.enqueue(job)
     return job
@@ -493,8 +507,11 @@ def add_correction(project_id: str, body: CorrectionIn, who=Depends(need("correc
     doc = next((d for d in ctx.documents() if d["id"] == row.get("document_id")), None)
     correction = Correction(project_id=project_id, version_id=version.id, target=body.target, row_id=row["id"],
                             match_key=corrections.match_key(body.target, row, doc, seal), field=body.field,
-                            old_value=old, new_value=new, who=body.who.strip(), reason=body.reason)
+                            old_value=old, new_value=new, who=who.user.name or who.user.email, reason=body.reason)
     session.add(correction)
+    session.flush()
+    activity.record(session, who, "correction.created", project_id=project_id, version_id=version.id, target=("correction", correction.id),
+                    payload={"table": body.target, "field": body.field, "old": activity.clip(old), "new": activity.clip(new), "version": version.number})
     session.commit()
     return _correction_out(correction, version.number)
 
@@ -519,8 +536,11 @@ def withdraw_correction(correction_id: str, who=Depends(need("correction.withdra
     if correction.withdrawn_at:
         raise HTTPException(409, "Already withdrawn")
     correction.withdrawn_at = now()
+    number = session.get(Version, correction.version_id).number
+    activity.record(session, who, "correction.withdrawn", project_id=correction.project_id, version_id=correction.version_id,
+                    target=("correction", correction.id), payload={"table": correction.target, "field": correction.field, "version": number})
     session.commit()
-    return _correction_out(correction, session.get(Version, correction.version_id).number)
+    return _correction_out(correction, number)
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])
@@ -612,3 +632,18 @@ def read_job(job_id: str, who=Depends(need("job.read")), session=Depends(get_ses
     if job is None:
         raise HTTPException(404, "Job not found")
     return job
+
+
+@app.get("/projects/{project_id}/activity", response_model=ActivityPage)
+def list_activity(project_id: str, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                  who=Depends(need("activity.read")), session=Depends(get_session)):
+    """The application's activity log (T1.7), newest first: `limit` rows from `offset`, and the `total`. `actor_name` is the
+    user's name today (null for the system); `version` is the number of the version the event is about, when it names one."""
+    get_project(session, project_id)
+    where = Activity.project_id == project_id
+    rows = session.execute(select(Activity, User.name, Version.number).outerjoin(User, User.id == Activity.actor_user_id)
+                           .outerjoin(Version, Version.id == Activity.version_id).where(where)
+                           .order_by(Activity.created_at.desc(), Activity.id.desc()).limit(limit).offset(offset)).all()
+    items = [{**{c.name: getattr(a, c.name) for c in Activity.__table__.columns}, "actor_name": name, "version": number}
+             for a, name, number in rows]
+    return {"items": items, "total": session.scalar(select(func.count(Activity.id)).where(where)), "limit": limit, "offset": offset}

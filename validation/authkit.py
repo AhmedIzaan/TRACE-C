@@ -4,6 +4,7 @@ with memberships (created and removed as the database owner, so they bypass row-
     admin_client()                     # the seeded dev admin (DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD from dev.env), county demo
     user = new_user(owner)             # a verified user with a password; `user.client(slug)` is a logged-in TestClient
     add_membership(owner, user, jurisdiction_id, "reviewer")
+    purge_activity(conn, "jurisdiction_id = :j", j=...)   # delete activity rows (append-only table) in a clean-up
     remove_users(owner, prefix)        # deletes the users made here (their memberships and sessions go with them)
 """
 import os
@@ -53,6 +54,13 @@ def add_membership(owner, user, jurisdiction_id, role, limits=None):
     with owner.begin() as c:
         c.execute(text("insert into memberships (id, jurisdiction_id, user_id, role, limits) values (:i, :j, :u, :r, cast(:l as jsonb))"),
                   {"i": str(uuid.uuid4()), "j": jurisdiction_id, "u": user.id, "r": role, "l": json.dumps(limits or {})})
+
+
+def purge_activity(conn, where="true", **params):
+    """Delete activity rows as the owner, for clean-up (the log is append-only: only a transaction that sets
+    `app.purge_activity` may delete, and only the owner has the privilege). `conn` is an open `owner.begin()` connection."""
+    conn.execute(text("select set_config('app.purge_activity', 'on', true)"))
+    conn.execute(text(f"delete from activity where {where}"), params)
 
 
 def remove_users(owner):

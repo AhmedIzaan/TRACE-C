@@ -23,7 +23,7 @@ _REVIEWER = {
     "slots.read", "project.create", "project.list", "project.read", "project.update",
     "version.read", "version.create", "file.upload", "file.delete", "extract.run",
     "extraction.read", "job.read", "finding.read",
-    "correction.read", "correction.create", "correction.withdraw",
+    "correction.read", "correction.create", "correction.withdraw", "activity.read",
 }
 
 PERMISSIONS: dict[str, set[str]] = {

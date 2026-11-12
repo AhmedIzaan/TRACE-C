@@ -66,6 +66,13 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
   `insert into memberships (id, jurisdiction_id, user_id, role, limits) select gen_random_uuid()::text, j.id, u.id, 'reviewer', '{}' from jurisdictions j, users u where j.slug='demo' and u.email='...'` (outside reviewer limits: `'{"applications": ["<project id>"], "disciplines": ["structural"]}'`). End one with `update memberships set ended_at = now() where ...`. The role x action table is `docs/ARCHITECTURE.md` section 7; a staff invitation screen comes in T1.6.
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test29_authz.py` (throwaway counties and users, removed at the end; no Gemini). `test24` (stack) and `test26` log in through `validation/authkit.py`.
 
+## Activity log (T1.7)
+
+- Table `activity`: one row per change, append-only (the app role cannot UPDATE or DELETE; a trigger refuses it for the owner too). Read it per application: `GET /projects/<id>/activity?limit=50&offset=0` (admin, review lead, reviewer), or `docker compose exec db psql -U fyp -c "select created_at, actor_kind, event, payload from activity order by created_at desc limit 20"`.
+- Write one from code: `activity.record(session, who, "thing.did", project_id=..., target=("thing", id), payload={...})` before the commit (`who` = the `need(...)` result, or None in the worker). A new endpoint that changes data must do this and get a step in `validation/test30_activity.py`, or the test fails.
+- Deleting rows (test clean-up, a retention purge) is possible only as the owner inside a transaction that first runs `select set_config('app.purge_activity', 'on', true)` (`authkit.purge_activity(conn, "where ...")`). Tests that run against the demo county's real projects (test24) leave their activity rows; purge them with that setting.
+- Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test30_activity.py` (two throwaway counties, removed at the end; no Gemini, no real worker needed).
+
 ## Frontend (Next.js 16)
 
 ```

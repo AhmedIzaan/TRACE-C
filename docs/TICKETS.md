@@ -702,7 +702,7 @@ Done when: county isolation tests pass for every endpoint.
 - Depends on: T1.3, T1.5
 
 ### T1.7 Activity log
-- Status: todo
+- Status: done
 - Goal: an append-only `activity` table, written by every state change; read API per application.
 - Starting decisions: J3, I10, M4.
 - Explore first: Event names and payloads; who reads what.
@@ -711,6 +711,14 @@ Done when: county isolation tests pass for every endpoint.
 
 ## Step 2. Configuration
 Done when: a demo county is set up by config files only.
+- Outcome (2026-11-13): append-only `activity` table (RLS forced; `fyp_app` INSERT/SELECT only; trigger refuses
+  UPDATE/DELETE/TRUNCATE, owner may DELETE only with `app.purge_activity='on'` for retention/tests; no FKs so the log
+  outlives rows; migration `c3e7a9b15d28`). `backend/app/activity.py` `record()` in the same transaction as each change;
+  worker writes `system` events (extraction/intake started/finished/failed, agents.run). `GET /projects/{id}/activity`
+  (`activity.read`: admin, lead, reviewer). `Correction.who` comes from the session. Auth events not logged (no county;
+  platform audit with T1.4). Checked: test30 83/83 (every unsafe route writes its event or is allow-listed), test29 79/79,
+  test26 98/98, test27, test28, test24, scores 45/45 + 76/76, agents 31, restore-check OK. Left: retention job (M4),
+  activity tab in the UI (T3.7).
 
 ### T2.1 Config versions and YAML seeding
 - Status: todo

@@ -55,7 +55,7 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw"}
+         "correction.create", "correction.withdraw", "activity.read"}
 EXPECTED = {
     "county_admin": STAFF | {"member.manage"},
     "review_lead": STAFF,
@@ -181,6 +181,7 @@ def cases(w):
         "correction.read": ("get", f"/projects/{p}/corrections", {}),
         "correction.create": ("post", f"/projects/{p}/corrections", {"json": body}),
         "correction.withdraw": ("post", f"/corrections/{w.corr}/withdraw", {}),
+        "activity.read": ("get", f"/projects/{p}/activity", {}),
     }
 
 
@@ -368,6 +369,7 @@ def cleanup(w_ids):
     authkit.remove_users(owner)
     with owner.begin() as c:
         for j in w_ids:
+            authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
             for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})

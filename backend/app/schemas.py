@@ -276,8 +276,8 @@ class CorrectionIn(BaseModel):
     field: str
     new_value: Any
     seal: str | None = None
-    who: str = Field(min_length=1, max_length=200)
     reason: str | None = None
+    # The author is the logged-in user (T1.7). A `who` in the body is accepted and ignored (older scripts send one).
 
 
 class CorrectionOut(BaseModel):
@@ -295,3 +295,25 @@ class CorrectionOut(BaseModel):
     reason: str | None
     created_at: datetime
     withdrawn_at: datetime | None
+
+
+class ActivityOut(BaseModel):
+    id: str
+    project_id: str | None
+    version_id: str | None
+    version: int | None
+    actor_user_id: str | None
+    actor_name: str | None
+    actor_kind: str
+    event: str
+    target_type: str | None
+    target_id: str | None
+    payload: dict
+    created_at: datetime
+
+
+class ActivityPage(BaseModel):
+    items: list[ActivityOut]
+    total: int
+    limit: int
+    offset: int

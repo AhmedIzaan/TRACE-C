@@ -541,7 +541,7 @@ export interface components {
             /** Seal */
             seal?: string | null;
             /** Who */
-            who: string;
+            who?: string;
             /** Reason */
             reason?: string | null;
         };

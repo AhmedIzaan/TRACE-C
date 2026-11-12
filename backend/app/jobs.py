@@ -12,10 +12,10 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import config, storage
+from . import activity, config, storage
 from .context import Context
 from .db import Session, use_jurisdiction
-from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
+from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
 
 
 def enqueue(job):
@@ -35,13 +35,28 @@ def _run(job_id, jurisdiction_id, body):
     is not in that jurisdiction is not found (row-level security)."""
     with use_jurisdiction(jurisdiction_id), Session() as session:
         job = session.scalars(select(Job).where(Job.id == job_id)).one()
+
+        def log(event, **payload):    # the system's entry for this job, saved with the job's own state change
+            version = session.get(Version, job.version_id)
+            file = session.get(SubmittedFile, job.file_id) if job.file_id else None
+            activity.record(session, None, event, project_id=job.project_id, version_id=job.version_id, target=("job", job.id),
+                            payload={"kind": job.kind, "version": version.number, **({"file": activity.clip(file.name)} if file else {}), **payload})
+
+        if job.kind == "extraction":      # an intake job per file would only add noise
+            log("extraction.started", steps=job.steps)
         _update(session, job, status="running", started_at=now(), progress=0.0)
         try:
             body(session, job)
+            if job.kind == "intake":
+                log("intake.finished", status=session.get(SubmittedFile, job.file_id).status)
+            else:
+                log("extraction.finished", steps=job.steps, gemini_calls=job.gemini_calls)
             _update(session, job, status="done", progress=1.0, step=None, finished_at=now())
         except Exception as error:
             session.rollback()
-            _update(session, job, status="failed", error="".join(traceback.format_exception_only(error)).strip(), finished_at=now())
+            message = "".join(traceback.format_exception_only(error)).strip()
+            log(f"{job.kind}.failed", error=activity.clip(message, 300))
+            _update(session, job, status="failed", error=message, finished_at=now())
             raise
 
 
@@ -464,6 +479,10 @@ def step_agents(session, job, project, share):
         summary["agents"][agent_id] = {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
         summary["findings"] += len(rows)
         summary["dropped_no_evidence"] += dropped
+    activity.record(session, None, "agents.run", project_id=project.id, version_id=job.version_id, target=("job", job.id),
+                    payload={"agents": {a: v["findings"] for a, v in summary["agents"].items()}, "findings": summary["findings"],
+                             "failed_agents": sorted(summary["errors"])})
+    session.commit()
     return summary
 
 

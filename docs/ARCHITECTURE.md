@@ -115,7 +115,7 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 **Cross-cutting**
 | Table | Purpose |
 |---|---|
-| `activity` | Append-only log: who, what, when, on which record |
+| `activity` | Append-only log: who, what, when, on which record (built, T1.7; §7 "Activity log") |
 | `outbox` | Emails, server-sent events and later webhooks; written in the same transaction, sent by the worker. Built (T1.5) as a platform table: no row-level security, nullable `jurisdiction_id` for reporting. Columns: id (also the idempotency key), kind, payload, status (`pending`, `sending`, `sent`, `failed`), attempts, next_attempt_at, claimed_at, last_error, created_at, sent_at. `app/outbox.py` |
 | `llm_calls` | One row per Gemini ask: project, version, job, step (agent ids later), label, model, cache hit, tokens in/out, seconds, error (key hidden). No cost column: compute it from tokens and model |
 
@@ -195,6 +195,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     | `finding.read` | . | . | . | . (own disciplines) | |
     | `correction.read` | . | . | . | . | |
     | `correction.create`, `correction.withdraw` | . | . | . | | |
+    | `activity.read` | . | . | . | | |
     | `member.manage` | . | | | | |
   - **Resource limits.** An outside reviewer reaches only the projects in `limits.applications` and sees only findings whose
     `discipline` is in `limits.disciplines` (empty or missing: nothing; no wildcard). An applicant reaches only projects with
@@ -202,6 +203,31 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     with the portal, step 3; applicants cannot create projects yet). Lists (`GET /projects`) are filtered the same way.
   - **Refusals.** A project the user may not read is 404 (as if it did not exist); an action the role lacks on a project it can
     read is 403. Extracted data discipline-filtering beyond findings (sheets by discipline) is not done yet.
+- **Activity log (built, T1.7; `backend/app/activity.py`, table `activity`):** one county table (`jurisdiction_id`, row-level
+  security like the others) that is append-only in the database: `fyp_app` has INSERT and SELECT only, and a trigger refuses
+  UPDATE, DELETE and TRUNCATE for everyone (the owner may DELETE only inside a transaction that sets
+  `app.purge_activity = 'on'`: retention purges (M4) and test clean-up; never UPDATE). Columns: `project_id`, `version_id`,
+  `actor_user_id` (plain ids, no foreign keys: the log outlives the rows it names), `actor_kind` (`user`, `system`,
+  `support`; a user or support row must have an id), `event`, `target_type` + `target_id`, `payload` JSONB (small, at most
+  2000 characters when written, no secrets, tokens or file contents), `created_at`.
+  - **Writing.** One helper, `activity.record(session, who, event, project_id=, version_id=, target=(type, id), payload=)`.
+    It only adds the row to the caller's session, so it commits or rolls back with the change it describes. `who` is the
+    request's `Access`, or None for the system. Every endpoint that changes data calls it; `validation/test30_activity.py` lists
+    the app's routes with an unsafe method, calls each as a county admin and fails if one writes no activity (or has no
+    entry in its test), unless the route is in a short allow-list with a reason (today only `/auth/*`).
+  - **Events** (`<thing>.<past tense>`): `project.created`, `project.updated` (field names; `warnings_accepted` value),
+    `version.created`, `file.uploaded`, `file.deleted`, `extraction.requested` (by a user), `extraction.started`,
+    `extraction.finished`, `extraction.failed`, `intake.finished`, `intake.failed`, `agents.run` (by the system, from the
+    worker), `correction.created`, `correction.withdrawn`. `member.*` arrive with T1.6, grant and support events with T1.4,
+    decisions and comments with their tickets: each new endpoint adds its events and a step in test30.
+  - **Auth events are not logged** (login, failed login, logout, password reset and change): users have no county, so a row
+    would have no jurisdiction. A platform audit log (a small table without row-level security) belongs with the platform
+    root and support grants (T1.4).
+  - **Reading.** `GET /projects/{id}/activity?limit=50&offset=0` (action `activity.read`: admin, review lead, reviewer; an
+    outside reviewer or applicant who can read the project gets 403) returns `{items, total, limit, offset}`, newest first;
+    each item has the actor's current name (`actor_name`, null for the system) and the version number.
+  - `Correction.who` is now the logged-in user's name (a `who` in the request body is ignored); the activity row carries the
+    user's id.
 - **Outside reviewers:** limited to the applications and disciplines they are given (above).
 - **Platform root:** manages jurisdictions and sees usage, but not application data without a support grant.
 - **Accounts, passwords and sessions (built, T1.2; `backend/app/auth.py`):** three global tables, no row-level security
