@@ -22,6 +22,8 @@ The decisions and designs so far are **starting points, not rules**. A ticket is
 6. **Record.** Add a short "Outcome" under the ticket: what was decided and why, and anything left for later. Then
    update `DECISIONS.md` (log), `ARCHITECTURE.md` or `AGENTS.md` if they changed, and set the status.
 
+Who does each stage (founders, the Opus lead, the Sonnet explorer and builder): `AGENT_WORKFLOW.md`.
+
 Small tickets can go through stages 1–4 in a few lines. Large ones get a short design note in the ticket.
 
 **Status values:** `todo` → `exploring` → `decided` → `building` → `done` (or `blocked` / `dropped`, with a reason).
