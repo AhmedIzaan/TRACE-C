@@ -240,6 +240,29 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - scores are unchanged.
 - Depends on: T0.3
 - Decision (2026-11-12, founders approved): each version gets its own full set of extraction rows; extraction re-runs on all files of the version (unchanged pages cost 0 Gemini calls through the cache). Add an OCR cache keyed by page hash so Tesseract is not re-run. Add an offline switch (`GEMINI_OFFLINE=1`): a cache miss without a key stops cleanly with a count instead of crashing. Verify by replaying Oaks from cache (0 calls); if the cache misses, stop and report the call count. Lead plans this ticket.
+- Plan (lead, 2026-11-12):
+  1. **Data.** New `versions` table: id, project_id, number (1, 2…), status `open` (files can change) | `frozen`
+     (extracted; files fixed), created_at, frozen_at. `files.version_id` (a file row belongs to one version; the same
+     bytes share one object via T0.3). `version_id` (indexed FK) on jobs and on every extraction table: pages, blocks,
+     documents, sheets, regions, sections, tables, statements, links, facts. Migration: one v1 per project (status
+     `frozen` if it has an extraction job, else `open`), all existing rows set to it; then NOT NULL.
+  2. **Steps.** Every `delete(...)` in `jobs.py` filters by `version_id` instead of `project_id`; `stored_files` and
+     all reads take the job's version. Re-running a version replaces only that version's rows; other versions are
+     never touched. Starting extraction freezes the version.
+  3. **Previews by content.** Preview key `previews/<file sha256>/<n>.jpg`; step 1 skips the render+put when the
+     object exists; deleting a file removes previews only when no other file has that sha (same rule as T0.3).
+     Migrate old preview keys (copy or regenerate).
+  4. **OCR cache.** In `pipeline/ingest.py` `_tesseract`: cache the TSV output in `cache/ocr/<sha256(png + psm + lang)>.tsv`.
+  5. **Offline switch.** `GEMINI_OFFLINE=1` → `Gemini(offline=True)` in `jobs._gemini()` (no key needed); count cache
+     misses on the Gemini object and put `gemini_cache_misses` in each step summary. Misses = 0 means a full replay.
+  6. **API.** `POST /projects/{id}/versions` creates v(n+1) as `open` with copies of the previous version's file rows
+     (same object keys); uploads and deletes act on the newest `open` version and are refused on `frozen` ones.
+     `POST /projects/{id}/extract` extracts the newest version. Every read endpoint takes optional `?version=n`,
+     default = newest frozen version. `GET /projects/{id}/versions` lists them. Frontend: no change needed now.
+  7. **Check.** Backup first. Create Oaks v2 (same files), extract with `GEMINI_VISION=1 GEMINI_OFFLINE=1`:
+     `gemini_cache_misses` must be 0 (if not: stop, report the count, run nothing online). v2 scores = refs 45/45,
+     facts 76/76; v1 row counts unchanged; a second extraction of v2 takes much less time (OCR and previews cached);
+     v2 shares v1's file objects and previews. Then drop one file from a v3 and confirm v1/v2 untouched.
 
 ### T0.5 Agent interface, context, findings table, fingerprints
 - Status: decided
