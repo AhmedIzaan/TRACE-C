@@ -564,7 +564,7 @@ Done when: county isolation tests pass for every endpoint.
      agents step runs on Oaks; frontend still loads (dev default). Backup first; `restore-check` still passes.
 
 ### T1.2 Users, passwords, sessions, password reset
-- Status: todo
+- Status: decided
 - Goal: sign up, log in, log out, reset password; server sessions in an httpOnly cookie.
 - Starting decisions: C1, C7, C6 (MFA later).
 - Explore first:
@@ -574,6 +574,24 @@ Done when: county isolation tests pass for every endpoint.
   - CSRF protection with cookies.
 - Done when: the auth flows pass tests; passwords use argon2; reset tokens are hashed and expire.
 - Depends on: T1.5
+- Decision (2026-11-12, lead default): own small code with `argon2-cffi`; server sessions in Postgres; cookie
+  `HttpOnly; SameSite=Lax; Secure` (Secure off only in dev); CSRF = Origin check on every unsafe request.
+- Plan (lead, 2026-11-12):
+  1. **Tables** (global, no RLS): `users` (id, email unique lower-case, name, password_hash, email_verified_at,
+     disabled_at, created_at), `sessions` (id = sha256 of the cookie token, user_id, created_at, last_seen_at,
+     expires_at, ip, user_agent), `auth_tokens` (sha256 of token, user_id, purpose `reset`/`verify`, expires_at,
+     used_at).
+  2. **Endpoints** `/auth/signup` (applicants; staff join by invite in T1.6), `/auth/login`, `/auth/logout`,
+     `/auth/me`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/verify`, `/auth/password/change`.
+     Passwords: argon2id, min 12 chars, checked against a small common-password list. Errors never say whether an
+     email exists; forgot-password always answers 202.
+  3. **Sessions:** 32-byte random token in cookie `session`; idle timeout 12 h, absolute 7 days; logout and password
+     change/reset end all other sessions. `current_user` dependency (not yet required by the project endpoints;
+     T1.3 wires it in).
+  4. **Limits:** Redis login limiter, 5 failures per email and 20 per IP per 15 min (429). Reset tokens: random,
+     stored hashed, 1 h, single use; verify tokens 48 h. Emails go through the outbox (T1.5).
+  5. **Check** (`validation/test28_auth.py`, FastAPI TestClient): every flow incl. wrong password, expired/used
+     token, rate limit, cross-origin POST refused, session expiry, hash is argon2id, no token stored in plain.
 
 ### T1.3 Memberships, roles and the authorization function
 - Status: todo
@@ -595,7 +613,7 @@ Done when: county isolation tests pass for every endpoint.
 - Depends on: T1.3
 
 ### T1.5 Outbox and email
-- Status: todo
+- Status: decided
 - Goal: an `outbox` table written in the same transaction; the worker sends; email adapter (a log mailer in dev, a
   provider later).
 - Starting decisions: J1, J2.
@@ -603,6 +621,23 @@ Done when: county isolation tests pass for every endpoint.
   - Which provider (SES, Resend, Postmark) later?
   - Templates and translations (A7).
 - Done when: a password reset email is sent once, even if the worker restarts mid-way.
+- Decision (2026-11-12, lead default): own outbox + a mailer interface; a log mailer in dev; the provider (Resend,
+  Postmark or SES) is chosen by the founders before the first real county. English templates only for now (A7 later).
+- Plan (lead, 2026-11-12):
+  1. **Table `outbox`** (platform table, no RLS; `jurisdiction_id` nullable for reporting): id, kind (`email`, later
+     `sse`/`webhook`), payload JSONB, status (`pending`, `sending`, `sent`, `failed`), attempts, next_attempt_at,
+     last_error, created_at, sent_at. `outbox.add(session, kind, payload)` only adds the row to the caller's
+     transaction (never commits), so nothing is sent for a rolled-back change.
+  2. **Sending.** `send_outbox` RQ job: claims due rows with `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED)`
+     → `sending`, sends, marks `sent`; on error backoff (1, 5, 30 min…, max 8 attempts → `failed`). A row stuck in
+     `sending` for over 10 min goes back to `pending`. The mailer gets the outbox id as the idempotency key, so a
+     resend after a crash is not a second email (log mailer: one file per id; providers: their idempotency header).
+  3. **Trigger.** After a commit that added rows, enqueue `send_outbox`; plus a small `scheduler` compose service (a
+     loop, every 30 s) that enqueues it, so rows are never stuck. Later tickets add timeouts/due dates to that loop.
+  4. **Mailer.** `send(to, subject, text, html, key)`; `MAILER=log` writes `cache/mail/<id>.eml` and logs one line.
+     Templates: Jinja2 in `config/email/<name>.txt` + `.html`, with a subject line.
+  5. **Check** (`validation/test27_outbox.py`): a rolled-back transaction sends nothing; one row → one email; kill
+     the worker between claim and mark (simulate) → after recovery exactly one email file; failed sends back off.
 
 ### T1.6 Staff invitations
 - Status: todo
