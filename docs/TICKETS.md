@@ -322,7 +322,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   identical fingerprints, no duplicates, other rows and freeze untouched; scores 45/45 and 76/76.
 
 ### T0.6 Move the references checks into an agent
-- Status: decided
+- Status: done
 - Goal: `references` agent; the logic from `refs.ts` and `findings.ts` moves to Python.
 - Starting decisions: AGENTS.md §5.
 - Explore first:
@@ -331,9 +331,15 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: the same findings as today's Findings page on Oaks, now from the API.
 - Depends on: T0.5
 - Decision (2026-11-12, founders approved): agent output must match today's Findings page on Oaks exactly (improvements come later); keep cause-grouping via `group_key`.
+- Outcome (2026-11-12): `pipeline/agents/references.py` ports `refs.ts` + the references part of `findings.ts`
+  (statuses stay in `grounding.py`; the agent picks the todo ones, groups by `group_key`, writes sentences). Kinds:
+  `ref.sheet_missing`, `ref.detail_missing` (issue); `ref.number_typo`, `ref.discipline_missing` (possible). Oaks v1:
+  20 findings from 42 callouts, same as the page (test20 runs the real TS; 0 diffs in page order). Known: which callout
+  is shown first in a group can differ, because the API order of callouts on one page is undefined; fix later by
+  sorting by position.
 
 ### T0.7 Move the seal checks into an agent, and add digital signatures
-- Status: decided
+- Status: done
 - Goal: `seals` agent covering missing, expired-when-signed, lapsed and differing readings, plus PDF signature info.
 - Starting decisions: P9, D12.
 - Explore first:
@@ -343,9 +349,16 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: Oaks seal findings match today's; signatures are read where present.
 - Depends on: T0.5
 - Decision (2026-11-12, founders approved): match today's Oaks seal findings exactly; read PDF digital signatures with PyMuPDF first, add a library only if it falls short.
+- Outcome (2026-11-12): `pipeline/agents/seals.py` ports `seals.ts` + the seal part of `findings.ts` (expired when
+  signed = issue; lapsed, missing, read differs = possible); "today" is `config["today"]`. `pipeline/signatures.py`
+  reads PDF signature fields with PyMuPDF in step pages as `signature` regions (signer `/Name`, time, reason, whether
+  bytes follow the signed range); kinds `seal.digital_signature` (info), `seal.signature_changed_after` (possible).
+  Oaks: 5 findings, 0 diffs vs the real TS in 6 date scenarios (test21). No Oaks/SGRCG PDF is signed. Left: PyMuPDF
+  can't validate a signature or read the certificate (pyHanko if P9 needs "valid/broken"); existing versions get
+  signature regions only when step pages is re-run.
 
 ### T0.8 Move report citations and drawings-vs-reports into agents
-- Status: decided
+- Status: done
 - Goal: `report_citations` and `drawings_vs_reports` agents.
 - Starting decisions: AGENTS.md §5.
 - Explore first:
@@ -353,6 +366,10 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: Oaks compare and citation findings match today's.
 - Depends on: T0.5
 - Decision (2026-11-12, founders approved): match today's Oaks compare and citation findings exactly.
+- Outcome (2026-11-12): `report_citations` (`cite.not_submitted`, `cite.number_differs`, possible) and
+  `drawings_vs_reports` (`compare.differs` issue, `compare.older_report` possible; reuses `fact_read.compare`, so
+  `/facts/compare` is unchanged). Topic labels moved from `lib/topics.ts` into `fact_topics.yaml`. Oaks: 2 + 3
+  findings, 0 diffs vs the real TS (test22); SGRCG 0 vs 0; a synthetic set covers every case.
 
 ### T0.9 Completeness and sheet-index agents
 - Status: decided
