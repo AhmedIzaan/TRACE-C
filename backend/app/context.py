@@ -82,6 +82,13 @@ class Context:
     def pages(self):
         return self._rows(Page)
 
+    def files(self):
+        """The version's submitted files (slot, name, sha256, pages, status, intake checks, info), in upload order."""
+        rows = [_plain(f) for f in self.session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == self.version_id))]
+        for d in rows:
+            d["file_name"] = d["name"]
+        return sorted(rows, key=lambda d: (d["uploaded_at"].isoformat(), d["id"]))
+
     def documents(self):
         return self._rows(Document)
 

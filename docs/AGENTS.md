@@ -33,7 +33,7 @@ class Agent:
 **`Context`** is read-only and scoped to one jurisdiction, application and version. It returns extraction data with
 reviewer corrections applied (sheets and facts):
 - `ctx.application`: form answers, permit type, address, adopted code editions (today: the project's form fields as a dict);
-- `ctx.pages()`, `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
+- `ctx.pages()`, `ctx.files()` (the version's uploaded files: slot, name, sha256, status), `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
   `ctx.statements(kind=…)`, `ctx.sections(document_id)`. All return plain dicts (every column, plus `page` as the page
   number, `file_name`), never database rows, in a fixed order (upload order, page, id). `ctx.tables()` is not built yet;
 - `ctx.version`: `{id, number, status}`;
@@ -92,8 +92,8 @@ agents, plus new ones.
 
 | Agent | Checks | From | Discipline |
 |---|---|---|---|
-| `completeness` | Required slots filled (conditions met), right document type in each slot, sheet index vs sheets present, cited reports present | `intake.py` + documents step | completeness |
-| `sheet_index` | Index lists vs sheets in the set; numbering; duplicate numbers | sheets step | building |
+| `completeness` | Required slots filled (conditions met), right kind of document in each slot (drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9**) | completeness |
+| `sheet_index` | Sheets not on the index, index rows with no sheet (unless the row says omitted), one number on several pages, pages with no number. Not checked: gaps in numbering (sets leave numbers out), index titles that differ. Needs the stored index table | sheets step (**built, T0.9**) | building |
 | `references` | Callouts to sheets/details not in the set, missing details, numbers written wrong, discipline not in set | `grounding.py`, `refs.ts` | structural |
 | `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9; read during extraction as `signature` regions, read not verified) | `seals.ts`, `signatures.py` (**built, T0.7**) | structural |
 | `report_citations` | Reports cited by the drawings but not submitted; cited number/date differs | reports step | geotech |
@@ -101,6 +101,9 @@ agents, plus new ones.
 | `code_structural` | IBC 16–18 and ASCE 7 values and requirements (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
 | `code_residential` | IRC chapters 3–5: foundation and design-criteria checks for houses | new | structural |
 | `house_foundation` | House foundation design values (PVR, edge/centre lift, bearing, beam/pier sizes) vs the soils report | new fact topics + compare | geotech |
+
+Evidence of a finding about a missing document (`complete.slot_empty`) is the application answer that requires it
+(`source: "form"`, no document or page): there is no page to point at.
 
 Each new agent's ticket decides its exact checks after exploring the data (see `TICKETS.md`).
 
