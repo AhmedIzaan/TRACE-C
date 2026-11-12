@@ -24,12 +24,18 @@ Lead picks ticket ──► explorer: Exploration + options in the ticket
                           ▼
              Lead reviews (diff, "Done when", scores) ──► commit on phase-1
 ```
-- **Small tickets** (a few lines of change, low risk): the Lead may do all stages itself, still writing Exploration,
-  Decision and Outcome lines in the ticket.
+- **Small tickets** (a few lines of change, low risk): no separate explorer; one builder does all stages (see "Saving
+  tokens"). Exploration, Decision and Outcome lines are still written in the ticket.
 - **Hard tickets** stay with the Lead for the plan and a close review: T0.4 (versions), T0.5 (agent interface),
   T1.1 (row-level security), T1.3 (authorization), T5.1 (runner). The builder may still write the code.
 - **Founders can pre-approve:** "take the recommendation unless it changes a Part 5 decision" lets the Lead decide
   small tickets without asking.
+
+## Saving tokens
+- Subagents always run on **Sonnet** (`model: sonnet`); only the Lead runs on Opus.
+- **Small tickets skip the explorer:** the builder explores briefly, writes a short plan, then builds. Founders still
+  decide if the plan changes a decision.
+- **The Lead reviews the builder's diff** and the check results, not every file it read.
 
 ## Parallel work
 - Run tickets in parallel only when no "Depends on" links them and they don't change the same files (models,
