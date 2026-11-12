@@ -644,7 +644,7 @@ Done when: county isolation tests pass for every endpoint.
 - Depends on: T1.3
 
 ### T1.5 Outbox and email
-- Status: decided
+- Status: done
 - Goal: an `outbox` table written in the same transaction; the worker sends; email adapter (a log mailer in dev, a
   provider later).
 - Starting decisions: J1, J2.
@@ -669,6 +669,13 @@ Done when: county isolation tests pass for every endpoint.
      Templates: Jinja2 in `config/email/<name>.txt` + `.html`, with a subject line.
   5. **Check** (`validation/test27_outbox.py`): a rolled-back transaction sends nothing; one row → one email; kill
      the worker between claim and mark (simulate) → after recovery exactly one email file; failed sends back off.
+- Outcome (2026-11-12): `outbox` platform table (`e5a2c8d41f69`); `outbox.add` joins the caller's transaction and
+  a commit enqueues `send_outbox` (queue `outbox`); claims with SKIP LOCKED, backoff 1 min → 24 h, `failed` after 8,
+  stale `sending` (>10 min) recovered; row id = idempotency key. `MAILER=log` writes `cache/mail/<id>.eml`; Jinja2
+  templates in `config/email/`. New `scheduler` service (30 s loop, `TASKS` list). Checked: test27 51/51 (rollback
+  sends nothing; crash before send and before mark → exactly one mail each; backoff; live: sent in 1 s, scheduler
+  pickup 6.5 s); test26 OK; scores unchanged; restore-check OK. Left: real provider (founders pick before the first
+  county); a `failed` row needs a manual reset.
 
 ### T1.6 Staff invitations
 - Status: todo

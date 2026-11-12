@@ -1,0 +1,7 @@
+Subject: Test message for {{ name }}
+Hello {{ name }},
+
+This is a test message from the plan review platform. It was sent through the outbox.
+{% if note %}
+Note: {{ note }}
+{% endif %}

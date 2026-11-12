@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://fyp:fyp@localhost:5432/fyp")
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
@@ -14,3 +15,11 @@ GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "60"))
 MIGRATION_DATABASE_URL = os.environ.get("MIGRATION_DATABASE_URL", DATABASE_URL)
 # Dev only: the jurisdiction slug used when a request has no X-Jurisdiction header. Removed in T1.3 (leave unset in production).
 DEV_DEFAULT_JURISDICTION = os.environ.get("DEV_DEFAULT_JURISDICTION") or None
+# Email (T1.5). MAILER=log writes each mail to MAIL_DIR/<outbox id>.eml; a real provider is chosen before the first county.
+MAILER = os.environ.get("MAILER", "log")
+MAIL_FROM = os.environ.get("MAIL_FROM", "noreply@example.invalid")
+_ROOT = Path(__file__).resolve().parents[2]          # the repo root (/code in the containers)
+MAIL_DIR = Path(os.environ.get("MAIL_DIR", _ROOT / "cache" / "mail"))
+CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", _ROOT / "config"))
+# Seconds between scheduler ticks (the loop that enqueues send_outbox).
+SCHEDULER_INTERVAL = int(os.environ.get("SCHEDULER_INTERVAL", "30"))

@@ -10,7 +10,7 @@ docker compose logs -f api worker
 - The API runs `alembic upgrade head` on start. New tables: add a model in `backend/app/models.py`, then
   `docker compose run --rm api alembic revision --autogenerate -m "<what>"`.
 - Object storage: SeaweedFS, because MinIO no longer publishes Docker images. The code uses plain S3 (boto3), so any S3 store works (set `S3_*` in `backend/dev.env`).
-- The worker (RQ) runs the queues `intake` and `extraction`. Restart it after editing `pipeline/` or `backend/app/jobs.py`: `docker compose restart worker`.
+- The worker (RQ) runs the queues `outbox`, `intake` and `extraction`. Restart it after editing `pipeline/` or `backend/app/jobs.py`: `docker compose restart worker`.
 
 ## Database roles and jurisdictions (T1.1)
 
@@ -35,6 +35,15 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
   re-reads the env file only when the containers are recreated (`docker compose up -d --force-recreate worker`).
 - Isolation check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test26_isolation.py`
   (creates and removes two throwaway jurisdictions; no Gemini).
+
+## Outbox, email and scheduler (T1.5)
+
+- `outbox` holds emails (later events) written in the caller's transaction: `from app import outbox; outbox.add(session, "email", {"to": ..., "template": "name", "context": {...}})`, then the caller commits. A worker sends it (queue `outbox`); no commit, no mail.
+- The `scheduler` service (`python -m app.scheduler`, every 30 s, `SCHEDULER_INTERVAL`) enqueues `send_outbox` so no row is stuck. After editing `backend/app/*.py` restart it: `docker compose restart scheduler`. New service or changed compose/env: `docker compose up -d --no-deps --force-recreate worker scheduler`, and recreate the API container as above.
+- `MAILER=log` (the only mailer; `backend/dev.env`): each mail is the file `cache/mail/<outbox id>.eml` (cache/ is git-ignored). Look at them there. No real email is sent.
+- Templates: `config/email/<name>.txt` (first line `Subject: ...`) and `<name>.html`, Jinja2; `config/` is mounted read-only into the api and worker. Example: `test_message`.
+- Rows: `docker compose exec db psql -U fyp -c "select id, status, attempts, next_attempt_at, last_error from outbox order by created_at desc limit 10"`. A `failed` row gave up after 8 attempts; set `status='pending', attempts=0` by hand to retry.
+- Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test27_outbox.py` (an isolated part in a throwaway schema, then a stack part with the real worker and scheduler; `--no-stack` skips the second; its rows and files are removed; no Gemini). Backups include the table, so take a new one after a migration before `restore-check`.
 
 ## Frontend (Next.js 16)
 

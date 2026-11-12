@@ -30,7 +30,8 @@ from app.main import app  # noqa: E402
 from app.models import Job, Project, SubmittedFile, Tenant, Version  # noqa: E402
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
-GLOBAL = {"jurisdictions", "alembic_version"}
+# Platform tables: not tenant-secured (outbox has a nullable jurisdiction_id for reporting only; see test27).
+GLOBAL = {"jurisdictions", "alembic_version", "outbox"}
 TENANT = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, Tenant))
 checks = []
 
@@ -63,7 +64,7 @@ def refused_by_rls(run):
 def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
-                                                    "where table_schema='public' and column_name='jurisdiction_id'"))
+                                                    "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
     check(with_column == TENANT and len(TENANT) == 17, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")

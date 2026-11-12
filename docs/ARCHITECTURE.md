@@ -43,7 +43,7 @@ Rules:
 |---|---|---|
 | API | FastAPI (`backend/app`) | REST + OpenAPI; modules per layer (see §10) |
 | Worker | RQ on Redis | Short machine steps: extraction steps, agent runs, PDF jobs, outbox sending |
-| Scheduler | rq-scheduler or cron | Timeouts, due dates, retries, nightly backup |
+| Scheduler | Own loop, compose service `scheduler` (`backend/app/scheduler.py`) | Every 30 s runs its task list. Built (T1.5): enqueues `send_outbox`. Later: timeouts, due dates, stuck steps. Backups have their own service |
 | Database | Postgres 17 | All state, including workflow state; row-level security per county |
 | Files | S3-compatible (SeaweedFS in dev) | Keyed by content hash; signed upload URLs |
 | AI | Gemini through `pipeline/gemini.py` adapter | Cache keyed on prompt + data; every call logged |
@@ -116,7 +116,7 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 | Table | Purpose |
 |---|---|
 | `activity` | Append-only log: who, what, when, on which record |
-| `outbox` | Emails, server-sent events and later webhooks; written in the same transaction, sent by the worker |
+| `outbox` | Emails, server-sent events and later webhooks; written in the same transaction, sent by the worker. Built (T1.5) as a platform table: no row-level security, nullable `jurisdiction_id` for reporting. Columns: id (also the idempotency key), kind, payload, status (`pending`, `sending`, `sent`, `failed`), attempts, next_attempt_at, claimed_at, last_error, created_at, sent_at. `app/outbox.py` |
 | `llm_calls` | One row per Gemini ask: project, version, job, step (agent ids later), label, model, cache hit, tokens in/out, seconds, error (key hidden). No cost column: compute it from tokens and model |
 
 ## 5. Application states
@@ -181,8 +181,20 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 - **Starting a run:** a `workflow_run` is created when extraction for a version finishes.
 - **Machine steps** are enqueued to RQ and are safe to retry. They write findings and a `step_run` result.
 - **Human steps** create `tasks` in a discipline queue. Completing the task advances the run.
-- **The scheduler** handles timeouts, due dates and stuck steps.
-- **Side effects** (emails, SSE events) go through the `outbox`.
+- **The scheduler** handles timeouts, due dates and stuck steps. Built (T1.5): the `scheduler` service runs a loop every
+  30 s over a task list (`TASKS` in `backend/app/scheduler.py`); today the only task enqueues `send_outbox`. New periodic
+  work is one more function in that list.
+- **Side effects** (emails, SSE events) go through the `outbox` (built, T1.5). `outbox.add(session, kind, payload)` only
+  adds a row to the caller's transaction, so a rolled-back change sends nothing. After a commit that added rows the
+  session enqueues `send_outbox` (queue `outbox`, first in the worker's list; skipped if one is already waiting); the
+  scheduler enqueues it too, so rows are never stuck. The job claims due rows with `FOR UPDATE SKIP LOCKED`
+  (`pending` -> `sending`), sends, and marks `sent`. A failed send goes back to `pending` with backoff of 1, 5, 30 min,
+  2, 6, 12, 24 h and is `failed` after 8 attempts. A row in `sending` for over 10 min (worker died) is recovered to
+  `pending`. The row id is the idempotency key: the log mailer writes `cache/mail/<id>.eml` (one file per id, so a resend
+  after a crash is not a second mail); a provider's mailer passes it as its idempotency header. `MAILER=log` is the only
+  mailer until the founders pick a provider. Templates: `config/email/<name>.txt` (first line `Subject: ...`) and
+  `<name>.html`, Jinja2, a missing variable is an error. Payload of an email row:
+  `{"to": ..., "template": ..., "context": {...}}`.
 
 ## 9. Engine (`pipeline/`)
 - **Extraction steps:** today's steps, changed to write per version and to reuse by file hash. Design:
