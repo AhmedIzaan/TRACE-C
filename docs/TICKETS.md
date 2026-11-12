@@ -50,7 +50,7 @@ they have a "Depends on" line.
 Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come from the API; the frontend shows them.
 
 ### T0.1 Remove dead pipeline code
-- Status: exploring
+- Status: decided
 - Goal: only code that is used remains in `pipeline/`.
 - Starting decisions: ARCHITECTURE_REVIEW §4.1; `archive/AUDIT_STEP0.md` already marks `checks.py`, `facts.py`, `footings.py` and `reports.py` as prototypes.
 - Explore first:
@@ -113,9 +113,10 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   facts 76/76) against the running API (it needs Docker + cache, no new Gemini calls).
 - Questions for the founders: (1) Delete the three "general but unused" modules too (recommended), or keep them for later
   steps? (2) Keep the method-trial rows in `TEST_PLAN.md` as history (recommended)?
+- Decision (2026-11-12, founders: take the recommendation): option (a/d). Delete the 7 unreachable modules (checks, facts, footings, reports, references, tables, report_tables) and the 7 tests that import them (test1, 4, 9, 10, 14, 16, 17) with their labels/results; keep their rows in `validation/TEST_PLAN.md` marked "removed (git history)"; fix ARCHITECTURE_REVIEW §4.1.
 
 ### T0.2 Test harness and CI
-- Status: exploring
+- Status: later (founders, 2026-11-12: no CI for now; add later). Until then the Oaks score run is run by hand before merging.
 - Goal: tests and the score run work without API keys, on every change.
 - Starting decisions: O4, O6, G5; ARCHITECTURE_REVIEW §3.10.
 - Explore first:
@@ -311,7 +312,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 - Done when: Oaks calls are logged with tokens and cache hits; a parallel run stays under the limits.
 
 ### T0.13 Nightly backups
-- Status: exploring
+- Status: decided
 - Goal: nightly database dump plus a storage copy; a restore tested once.
 - Starting decisions: L4 (recommended, not decided; decide in this ticket).
 - Explore first: Where do backups go locally? Retention?
@@ -374,6 +375,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   - **Questions for the founders:** (1) one external or synced folder for a second copy of `fyp_local/backups`?
     (2) Is 7 daily + 4 weekly right, or shorter given about 1.1 GB for a full copy today (dumps are small; the objects copy is synced once)? (3) Accept the L4 split above? (4) Because
     the job only runs while Docker Desktop is up, is "catch up on start" enough?
+- Decision (2026-11-12, founders: take the recommendation): option (a), a `backup` compose service: hourly check, back up when the newest is >24 h old (pg_dump -Fc, bucket sync via S3, `./cache` copy) to `${BACKUP_DIR:-../fyp_local/backups}`, keep 7 daily + 4 weekly; restore test as in the exploration. L4 split: backups now, Sentry/monitoring in T14.4. Second copy location: not chosen yet (default same disk).
 
 ### T0.14 Collect house sets and write answer keys (start now, long-running)
 - Status: todo
