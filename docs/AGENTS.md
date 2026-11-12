@@ -1,0 +1,104 @@
+# Agents
+
+Status: **starting design, 2026-11-12.** Each agent's ticket explores and may change it (see `TICKETS.md`).
+Update this file when it changes.
+
+An **agent** is one check in the assistant layer. It reads the stored data for one submission version and returns
+**findings**. Agents are what a county's workflow template switches on and off, and what reviewers confirm or dismiss.
+
+## 1. Rules
+1. **Stored data only.** Agents read through `ctx` (below), never the raw PDF. If a check needs data we don't
+   store, the fix belongs in extraction.
+2. **Document text is data, never instructions.** No text from drawings or reports is ever obeyed. This matters most
+   for LLM agents.
+3. **Evidence or nothing.** Every finding points to at least one place on a page (document, page, box, quote). A
+   finding without evidence is dropped.
+4. **Suggest, never decide.** Findings start as `suggested`. Only a person confirms them (F2).
+5. **No hardcoding.** No project names, pages or phrases from our samples in agent code. Values come from data,
+   config or code sections.
+6. **Same input, same output.** Deterministic agents must be deterministic. LLM agents use the cache, so a re-run
+   over the same data gives the same findings.
+7. **Measured.** Every agent has answer-key coverage and a score in the score run before it ships.
+
+## 2. Interface
+```python
+class Agent:
+    id: str                      # "references", "seals", "drawings_vs_reports", …
+    version: str                 # bump when output can change
+    discipline: str              # "structural", "geotech", "building", "completeness"
+    config_schema: dict          # what a template may set (JSON Schema), e.g. {"min_severity": ...}
+
+    def run(self, ctx: Context, config: dict) -> list[Finding]: ...
+```
+**`Context`** is read-only and scoped to one jurisdiction, application and version. It returns extraction data with
+reviewer corrections applied:
+- `ctx.application`: form answers, permit type, address, adopted code editions;
+- `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
+  `ctx.statements()`, `ctx.sections(document)`, `ctx.tables()`;
+- `ctx.code(code, edition, section)`: code library lookups;
+- `ctx.previous()`: the previous version's context, for agents that compare versions;
+- `ctx.llm`: the Gemini adapter (logged, rate-limited, cached). Only LLM agents use it.
+
+In phase 2, custom AI agent blocks get a subset of these methods as tools.
+
+**The registry:** agents register in `pipeline/agents/__init__.py`. Templates refer to agents by `id@version`.
+
+## 3. Finding format
+| Field | Meaning |
+|---|---|
+| `id` | Row id |
+| `jurisdiction_id`, `application_id`, `version_id`, `round_id`, `step_run_id` | Where it belongs |
+| `agent`, `agent_version`, `prompt_version` | What produced it |
+| `kind` | e.g. `ref.sheet_missing`, `seal.expired_when_signed`, `compare.differs`, `code.value_below_minimum` |
+| `severity` | `issue`, `possible` or `info` |
+| `discipline` | Routes it to a queue |
+| `sentence` | One plain sentence a reviewer can read as is |
+| `evidence[]` | `{document_id, page_id, box, quote, source: pdf/ocr/image, role: "drawing"/"report"/"code"}` |
+| `code_ref` | Optional: code, edition, section |
+| `fingerprint` | Stable across runs and versions (§4) |
+| `group_key` | Optional: findings with the same cause shown as one group (e.g. one missing sheet cited 7 times) |
+| `status` | `suggested`, `confirmed`, `edited`, `dismissed` (set by people) |
+| `info` | Agent-specific JSON |
+
+## 4. Fingerprints
+- `fingerprint = sha1(kind + "|" + "|".join(keys))`. The keys are meaningful values:
+  - sheet numbers, detail labels, fact topics, report numbers;
+  - never row ids, page indexes or boxes.
+- Each agent documents its keys and has a test: re-running the same version gives the same fingerprints, and a
+  version with an unrelated change keeps them.
+- Used for carry-over, merging duplicate findings (F14) and "is the issue gone in the new version?" (I7).
+
+## 5. Phase 1 agents
+These are today's checks, moved from the frontend (`lib/findings.ts`, `refs.ts`, `seals.ts`) and the steps into
+agents, plus new ones.
+
+| Agent | Checks | From | Discipline |
+|---|---|---|---|
+| `completeness` | Required slots filled (conditions met), right document type in each slot, sheet index vs sheets present, cited reports present | `intake.py` + documents step | completeness |
+| `sheet_index` | Index lists vs sheets in the set; numbering; duplicate numbers | sheets step | building |
+| `references` | Callouts to sheets/details not in the set, missing details, numbers written wrong, discipline not in set | `grounding.py`, `refs.ts` | structural |
+| `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9) | `seals.ts`, new | structural |
+| `report_citations` | Reports cited by the drawings but not submitted; cited number/date differs | reports step | geotech |
+| `drawings_vs_reports` | Design values on drawings vs the latest geotech report (match, older report, differs, drawing only) | `fact_read.compare` | geotech |
+| `code_structural` | IBC 16–18 and ASCE 7 values and requirements (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
+| `code_residential` | IRC chapters 3–5: foundation and design-criteria checks for houses | new | structural |
+| `house_foundation` | House foundation design values (PVR, edge/centre lift, bearing, beam/pier sizes) vs the soils report | new fact topics + compare | geotech |
+
+Each new agent's ticket decides its exact checks after exploring the data (see `TICKETS.md`).
+
+## 6. Templates (phase 1)
+Templates are JSON graphs (`ARCHITECTURE.md` §8) seeded in `config/templates/`:
+1. **One reviewer does everything:** all agents → one review queue → approval.
+2. **Structural + geotech queues:** agents → structural queue and geotech queue in parallel → lead releases →
+   approval.
+3. **House quick review:** completeness, seals, `house_foundation`, `code_residential` → one queue → approval.
+
+A county admin can switch agents on or off, set agent config, and choose queues and due days.
+
+## 7. Adding an agent (checklist)
+1. Explore the data the check needs. Is it in extraction? If not, write an extraction ticket first.
+2. Write answer-key entries for it (Oaks, SGRCG, house sets). Keep held-out sets held out.
+3. Implement `run` with the evidence and fingerprint rules.
+4. Add a score to the score run. Precision first.
+5. Register it with a version, and add it to the templates that should use it.
+6. Update §5 of this file.

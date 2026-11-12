@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "plex sans\",\"segoe ui\",system-ui,sans-serif",
+        "createdAt": "2026-11-08T10:48:54.609Z",
+        "reason": "Claude: IBM Plex Sans is the DESIGN.md font; Segoe UI/system-ui are offline fallbacks in a standalone file"
+      }
+    ]
+  }
+}
