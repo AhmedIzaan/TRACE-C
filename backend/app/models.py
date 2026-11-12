@@ -294,3 +294,26 @@ class Fact(Base):
     ok: Mapped[bool] = mapped_column(Boolean, default=False)      # passed every check
     info: Mapped[dict] = mapped_column(JSONB, default=dict)       # printed value/unit/per, checks, statement or region id
     step: Mapped[str] = mapped_column(String(20))
+
+
+class Finding(Base):
+    """What an agent found in one version, in the docs/AGENTS.md §3 format. The fingerprint is stable across runs
+    and versions; one (version, agent, fingerprint) is one row. People change `status`, never agents."""
+    __tablename__ = "findings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    agent: Mapped[str] = mapped_column(String(60))
+    agent_version: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(60))            # e.g. ref.sheet_missing
+    severity: Mapped[str] = mapped_column(String(10))        # issue | possible | info
+    discipline: Mapped[str] = mapped_column(String(30))
+    sentence: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[list] = mapped_column(JSONB, default=list)   # [{document_id, page_id, box, quote, source, role}]
+    code_ref: Mapped[dict | None] = mapped_column(JSONB)
+    fingerprint: Mapped[str] = mapped_column(String(40), index=True)
+    group_key: Mapped[str | None] = mapped_column(Text)      # same cause = shown as one group
+    status: Mapped[str] = mapped_column(String(12), default="suggested")   # suggested | confirmed | edited | dismissed
+    info: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("ix_findings_version_agent_fingerprint", "version_id", "agent", "fingerprint", unique=True),)

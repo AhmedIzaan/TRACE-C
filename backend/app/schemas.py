@@ -246,3 +246,22 @@ class SectionOut(BaseModel):
     last_page: int
     box: list | None
     source: str
+
+
+class FindingOut(BaseModel):
+    """What an agent found (docs/AGENTS.md §3). Evidence items: {document_id, page_id, box, quote, source, role}."""
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    agent: str
+    agent_version: str
+    kind: str
+    severity: Literal["issue", "possible", "info"]
+    discipline: str
+    sentence: str
+    evidence: list
+    code_ref: dict | None
+    fingerprint: str
+    group_key: str | None
+    status: str
+    info: dict
+    created_at: datetime

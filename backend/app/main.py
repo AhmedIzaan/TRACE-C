@@ -12,8 +12,8 @@ from pipeline import fact_read, intake
 
 from . import config, jobs, storage
 from .db import get_session
-from .models import Block, Document, Fact, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
-from .schemas import (BlockOut, DocumentOut, FactOut, FileOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
+from .models import Block, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
+from .schemas import (BlockOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
@@ -336,6 +336,18 @@ def compare_facts(project_id: str, version: int | None = None, session=Depends(g
             for d in session.scalars(select(Document).where(Document.version_id == v))}
     facts = [{**f.model_dump(), "doc": f.document_id} for f in _facts(session, v) if f.document_id in docs]
     return fact_read.compare(facts, docs)
+
+
+@app.get("/projects/{project_id}/findings", response_model=list[FindingOut])
+def list_findings(project_id: str, agent: str | None = None, kind: str | None = None, version: int | None = None,
+                  session=Depends(get_session)):
+    """What the agents found in the version (the `agents` step), grouped by agent and kind."""
+    query = select(Finding).where(Finding.version_id == read_version(session, project_id, version).id)
+    if agent:
+        query = query.where(Finding.agent == agent)
+    if kind:
+        query = query.where(Finding.kind == kind)
+    return session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])

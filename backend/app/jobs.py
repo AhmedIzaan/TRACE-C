@@ -9,11 +9,12 @@ from redis import Redis
 from rq import Queue
 from sqlalchemy import delete, insert, select, update
 
-from pipeline import doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read, sheet_structure
+from pipeline import agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read, sheet_structure
 
 from . import config, storage
+from .context import Context
 from .db import Session
-from .models import Block, Document, Fact, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
+from .models import Block, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
 
 
 def enqueue(job):
@@ -402,11 +403,46 @@ def step_facts(session, job, project, share):
     return summary
 
 
+def step_agents(session, job, project, share):
+    """Step 6: run every registered agent on the version and store its findings. An agent's earlier findings for
+    the version are replaced; an agent that fails keeps its old findings and is named under `errors`.
+    A finding without evidence is dropped (docs/AGENTS.md rule 3); two with one fingerprint become one."""
+    ctx = Context(session, job.version_id)
+    summary = {"agents": {}, "findings": 0, "dropped_no_evidence": 0, "errors": {}}
+    for agent_id, cls in sorted(agents.REGISTRY.items()):
+        agent = cls()
+        try:
+            found = agent.run(ctx, {})
+        except Exception as error:
+            session.rollback()
+            summary["errors"][agent_id] = "".join(traceback.format_exception_only(error)).strip()
+            continue
+        rows, dropped = {}, 0
+        for f in found:
+            if not f.evidence:
+                dropped += 1
+            elif f.fingerprint in rows:
+                rows[f.fingerprint].evidence += [e for e in f.evidence if e not in rows[f.fingerprint].evidence]
+            else:
+                rows[f.fingerprint] = f
+        session.execute(delete(Finding).where(Finding.version_id == job.version_id, Finding.agent == agent_id))
+        for fingerprint, f in rows.items():
+            session.add(Finding(project_id=project.id, version_id=job.version_id, agent=agent_id, agent_version=agent.version,
+                                kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
+                                evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info))
+        session.commit()
+        summary["agents"][agent_id] = {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
+        summary["findings"] += len(rows)
+        summary["dropped_no_evidence"] += dropped
+    return summary
+
+
 STEPS = [("pages", "Pages, text and OCR", step_pages),
          ("documents", "Documents and parts", step_documents),
          ("sheets", "Sheets, references and notes", step_sheets),
          ("reports", "Report sections and citations", step_reports),
-         ("facts", "Design values (facts)", step_facts)]
+         ("facts", "Design values (facts)", step_facts),
+         ("agents", "Checks (agents)", step_agents)]
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]

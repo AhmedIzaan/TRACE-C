@@ -1,0 +1,84 @@
+"""`Context`: what an agent sees (docs/AGENTS.md §2). Read-only and bound to one version. Every method returns
+plain dicts (all columns, plus the page number as `page` and the file name), never database rows, in a fixed order
+(upload order, page, id), so an agent gives the same answer on every run."""
+from sqlalchemy import select
+
+from .models import Document, Fact, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version
+
+PAGE_NUMBERS = {"page_id": "page", "to_page_id": "to_page", "last_page_id": "last_page"}
+
+
+def _plain(row):
+    return {c.name: getattr(row, c.name) for c in row.__table__.columns if c.name != "tsv"}
+
+
+class Context:
+    llm = None   # the Gemini adapter, for LLM agents; comes with the first of them
+
+    def __init__(self, session, version_id):
+        self.session = session
+        self.version_id = version_id
+        version = session.get(Version, version_id)
+        self.version = {"id": version.id, "number": version.number, "status": version.status}
+        self._project_id = version.project_id
+        project = _plain(session.get(Project, version.project_id))
+        project.pop("created_at")
+        self.application = project
+        files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version_id)).all()
+        self._files = {f.id: (f.uploaded_at.isoformat(), f.id, f.name) for f in files}
+        self._pages = {p.id: (p.number, p.file_id) for p in session.scalars(select(Page).where(Page.version_id == version_id))}
+
+    def _place(self, d):
+        """(file id, page number) of a row: pages and documents carry their file; the rest, a page."""
+        if "page_id" in d:
+            number, file_id = self._pages[d["page_id"]]
+            return file_id, number
+        return d["file_id"], d.get("first_page") or d["number"]
+
+    def _rows(self, model, *conditions):
+        rows = []
+        for row in self.session.scalars(select(model).where(model.version_id == self.version_id, *conditions)):
+            d = _plain(row)
+            d["file_name"] = self._files[self._place(d)[0]][2]
+            for column, name in PAGE_NUMBERS.items():
+                if d.get(column):
+                    d[name] = self._pages[d[column]][0]
+            rows.append(d)
+        def order(d):
+            file_id, page = self._place(d)
+            return (self._files[file_id][:2], page, d["id"])
+        return sorted(rows, key=order)
+
+    def pages(self):
+        return self._rows(Page)
+
+    def documents(self):
+        return self._rows(Document)
+
+    def sheets(self):
+        return self._rows(Sheet)
+
+    def regions(self, kind=None):
+        return self._rows(Region, *([Region.kind == kind] if kind else []))
+
+    def links(self, kind=None):
+        return self._rows(Link, *([Link.kind == kind] if kind else []))
+
+    def statements(self, kind=None):
+        return self._rows(Statement, *([Statement.kind == kind] if kind else []))
+
+    def sections(self, document_id):
+        return sorted(self._rows(Section, Section.document_id == document_id), key=lambda s: s["order"])
+
+    def facts(self, topic=None):
+        return self._rows(Fact, *([Fact.topic == topic] if topic else []))
+
+    def previous(self):
+        """The context of the previous frozen version of this project, or None."""
+        found = self.session.scalars(select(Version).where(
+            Version.project_id == self._project_id, Version.status == "frozen", Version.number < self.version["number"])
+            .order_by(Version.number.desc())).first()
+        return Context(self.session, found.id) if found else None
+
+    def code(self, code, edition, section):
+        raise NotImplementedError("The code library arrives with T2.6.")

@@ -24,7 +24,7 @@ County and city building departments receive building-permit submissions (commer
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ 1. Input        applicant portal · forms · document slots · contacts · submit │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│ 2. Extraction   pages → documents → sheets → reports → facts   (per version,  │
+│ 2. Extraction   pages → … → facts → agents                     (per version,  │
 │                 shared by every county, never configured per county)          │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 3. Assistant    workflow run (county template) → check agents → findings      │
@@ -94,7 +94,7 @@ Every table has `jurisdiction_id` unless marked *global*.
 | `workflow_runs` | Application × version × template version; state |
 | `step_runs` | One per step: agent or human, state, attempts, timings |
 | `tasks` | Human work: queue (discipline), assignee, due date, state |
-| `findings` | The format in `AGENTS.md` §3; belongs to a run and a round; carries a `fingerprint` |
+| `findings` | The format in `AGENTS.md` §3; belongs to a run and a round; carries a `fingerprint`. Built (T0.5) with `project_id` and `version_id`; round and step run come with T5/T6 |
 | `comments` | From a finding or written by hand; text, code ref, evidence, round, status (open/resolved/withdrawn), visibility (internal note or applicant) |
 | `comment_responses` | Applicant's answer per comment (optional box, I6) |
 | `decisions` | Every confirm/edit/dismiss on a finding: who, when, reason |

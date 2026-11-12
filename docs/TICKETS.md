@@ -274,7 +274,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
   Left: the frontend has no version picker yet (T7.3); after extraction, new uploads need `POST /versions` first.
 
 ### T0.5 Agent interface, context, findings table, fingerprints
-- Status: decided
+- Status: done
 - Goal: agents run in the worker and store findings in the P2 format.
 - Starting decisions: P2, P7, F11, F14; AGENTS.md §2–4.
 - Explore first:
@@ -313,6 +313,13 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
      stability; a dummy agent through a fake ctx. Against the stack: register a throwaway test agent only inside the
      test, run the `agents` step twice on Oaks v1 → identical fingerprints and no duplicate rows; then remove its rows.
      Oaks scores unchanged (no Gemini involved).
+- Outcome (2026-11-12): built as planned. `pipeline/agents/` (`Agent`, `Finding`, `fingerprint`, empty `REGISTRY`);
+  read-only `Context` in `backend/app/context.py` (plain dicts, fixed order, `previous()`; `code()` raises until T2.6);
+  `findings` table (migration `b3d6e9f20a17`, unique per version+agent+fingerprint); last extraction step `agents`
+  (no-evidence findings dropped, same fingerprint merged, a failing agent keeps its old findings and is named under
+  `errors`); `GET /projects/{id}/findings`. Small changes from the plan: the agent runs before its old rows are deleted;
+  `ctx.tables()` skipped (table unused). Checked: test19 passes (engine + stack); `steps=agents` on Oaks v1 twice gives
+  identical fingerprints, no duplicates, other rows and freeze untouched; scores 45/45 and 76/76.
 
 ### T0.6 Move the references checks into an agent
 - Status: decided
