@@ -1,6 +1,10 @@
 import type { components } from "./api-types";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+/** The county every request names, until the county route groups arrive (step 3). The user needs a role there. */
+export const JURISDICTION = process.env.NEXT_PUBLIC_JURISDICTION ?? "demo";
+/** Pages that work without a login. */
+export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email"];
 
 export type Level = "blocked" | "warning" | "info";
 export type Check = { level: Level; code: string; message: string; pages?: number[] };
@@ -122,18 +126,34 @@ export type Section = {
   page: number; page_id: string; last_page: number; box: Box | null; source: string;
 };
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const reply = await fetch(`${API}${path}`, init);
+/** Every request carries the session cookie and names the county. A 401 (not logged in, or the session ended) goes to /login. */
+async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean } = {}): Promise<T> {
+  const reply = await fetch(`${API}${path}`, {
+    ...init, credentials: "include", headers: { "X-Jurisdiction": JURISDICTION, ...init?.headers },
+  });
   if (!reply.ok) {
+    if (reply.status === 401 && !opts.auth && typeof window !== "undefined" && !AUTH_PATHS.includes(window.location.pathname)) {
+      window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    }
     const body = await reply.json().catch(() => ({}));
     throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${reply.status})`);
   }
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
 
+/** The /auth calls: a 401 here is an answer (wrong password), not a reason to leave the page. */
+const authCall = <T,>(path: string, init?: RequestInit) => call<T>(path, init, { auth: true });
+export type Me = { id: string; email: string; name: string; email_verified: boolean };
+
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export const api = {
+  me: () => call<Me>("/auth/me"),
+  login: (email: string, password: string) => authCall<Me>("/auth/login", json({ email, password })),
+  logout: () => authCall<void>("/auth/logout", { method: "POST" }),
+  forgotPassword: (email: string) => authCall<{ ok: true }>("/auth/password/forgot", json({ email })),
+  resetPassword: (token: string, password: string) => authCall<{ ok: true }>("/auth/password/reset", json({ token, password })),
+  verifyEmail: (token: string) => authCall<{ ok: true }>("/auth/verify", json({ token })),
   slots: () => call<Record<string, string>>("/slots"),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),
@@ -162,5 +182,6 @@ export const api = {
   findings: (id: string) => call<FindingRow[]>(`/projects/${id}/findings`),
   sections: (documentId: string) => call<Section[]>(`/documents/${documentId}/sections`),
   search: (id: string, q: string) => call<SearchHit[]>(`/projects/${id}/search?q=${encodeURIComponent(q)}&limit=40`),
-  previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview`,
+  /** An <img> cannot send headers, so the county goes in the query string (the cookie still identifies the user). */
+  previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview?jurisdiction=${JURISDICTION}`,
 };

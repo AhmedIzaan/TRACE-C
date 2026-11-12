@@ -609,7 +609,7 @@ Done when: county isolation tests pass for every endpoint.
   restore-check OK. Left: rate limit on signup/forgot (added to T1.3), resend-verification, frontend auth pages (T1.3).
 
 ### T1.3 Memberships, roles and the authorization function
-- Status: decided
+- Status: done
 - Goal: memberships (user × jurisdiction × role, limits for outside reviewers); `can(user, action, resource)`;
   isolation tests.
 - Starting decisions: P5, C3, C4, A11.
@@ -641,6 +641,16 @@ Done when: county isolation tests pass for every endpoint.
      reviewer sees only its applications/disciplines; a user of county A gets 404 on B with a valid session; no
      session → 401 on every route but health/auth; the every-route test; scores 45/45 and 76/76 through login; the
      frontend loads Oaks after logging in.
+- Outcome (2026-11-13): `memberships` (RLS) + `projects.owner_user_id` (migration `b8c4d2e6f913`); `backend/app/authz.py`
+  role table and `can()`; every route but `/health` and `/auth/*` has `Depends(need(action))`: no session 401, no county
+  400, no role 404, role lacks action 403. Membership lookup sets the county from the slug, then reads under RLS (no
+  definer function). Applicant = owns a project in that county (no `project.create` until the portal). Outside reviewers
+  limited to `limits.applications` and, for findings, `limits.disciplines`. `DEV_DEFAULT_JURISDICTION` removed;
+  `scripts/seed_dev.py` demo admin, `scripts/devlogin.py` for scripts. Signup/forgot limited 5/email, 20/IP per hour
+  (same 202). Frontend: `/login`, `/reset-password`, `/verify-email`, logout, 401 → login. Checked: test29 79/79 (incl.
+  every-route test), test26 95/95, test27 51/51, test28 157/157, test24 42/42, scores 45/45 and 76/76 via login, agents
+  31, tsc + build, headless login → Oaks findings, restore-check OK. Left: `Correction.who` from session (T1.7),
+  outside reviewers not discipline-limited on extraction data, resend-verification, stale host-node parts of test20/21.
 
 ### T1.4 Platform root and support grants
 - Status: todo

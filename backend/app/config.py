@@ -13,8 +13,9 @@ MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "250"))
 GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "60"))
 # Owner connection, used by alembic only (the app connects as the non-owner role in DATABASE_URL, so row-level security applies).
 MIGRATION_DATABASE_URL = os.environ.get("MIGRATION_DATABASE_URL", DATABASE_URL)
-# Dev only: the jurisdiction slug used when a request has no X-Jurisdiction header. Removed in T1.3 (leave unset in production).
-DEV_DEFAULT_JURISDICTION = os.environ.get("DEV_DEFAULT_JURISDICTION") or None
+# Scripts and tests only (db.use_dev_default): the jurisdiction they work in. The API ignores it: every request names its county
+# in X-Jurisdiction and the user needs a membership there.
+SCRIPT_JURISDICTION = os.environ.get("SCRIPT_JURISDICTION", "demo")
 # Email (T1.5). MAILER=log writes each mail to MAIL_DIR/<outbox id>.eml; a real provider is chosen before the first county.
 MAILER = os.environ.get("MAILER", "log")
 MAIL_FROM = os.environ.get("MAIL_FROM", "noreply@example.invalid")

@@ -206,7 +206,6 @@ def summary(findings):
 
 
 def stack_part(project_id):
-    from fastapi.testclient import TestClient
     from sqlalchemy import delete, func, select, text
     from app.db import Session, use_dev_default
     use_dev_default()
@@ -215,7 +214,8 @@ def stack_part(project_id):
     from app.models import Correction, Sheet, Version
     from pipeline.agents.seals import SealsAgent, seals_of
 
-    client = TestClient(app)
+    from authkit import admin_client
+    client = admin_client()       # the seeded dev admin (scripts/seed_dev.py)
     agent = SealsAgent()
     checks = []
 

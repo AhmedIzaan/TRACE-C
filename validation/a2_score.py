@@ -21,6 +21,9 @@ import sys
 from collections import defaultdict
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from devlogin import headers  # noqa: E402  logs in as the dev admin (scripts/seed_dev.py)
 import yaml
 
 PAGE_TOLERANCE = 1  # sections: a heading found one page off still counts (TOC page vs. body page)
@@ -60,7 +63,7 @@ class Score:
 
 
 def get(api, path):
-    r = requests.get(f"{api}{path}", timeout=60)
+    r = requests.get(f"{api}{path}", headers=headers(api), timeout=60)
     return None if r.status_code == 404 else r.raise_for_status() or r.json()
 
 
@@ -162,7 +165,7 @@ def score_statements(key, statements, score):
 
 def main():
     key_path, project = sys.argv[1], sys.argv[2]
-    api = sys.argv[3] if len(sys.argv) > 3 else "http://localhost:8000"
+    api = sys.argv[3] if len(sys.argv) > 3 else "http://localhost:8002"
     key = yaml.safe_load(open(key_path, encoding="utf-8"))
     files = key["files"]
     print(f"{key['project']} (key status: {key.get('status')})")

@@ -10,8 +10,8 @@ Runs inside the api container (needs the database; DATABASE_URL = fyp_app, MIGRA
 2. Database: with no variable the app role sees no row of any table; with the variable set to A it sees only A's rows;
    it cannot insert, move or delete a row of B; the variable does not outlive the transaction on a reused connection;
    the ORM sets the jurisdiction on new rows from the context.
-3. API (the real app through TestClient): header A lists only A's projects and gets 404 for B's project, versions, findings,
-   pages, jobs...; unknown jurisdiction is 404, no jurisdiction and no dev default is 400, no header uses the dev default.
+3. API (the real app through TestClient, logged in as a county admin of both A and B): header A lists only A's projects and gets
+   404 for B's project, versions, findings, pages, jobs...; unknown jurisdiction is 404, no header is 400 (there is no dev default).
 """
 import sys
 import uuid
@@ -19,20 +19,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+sys.path.insert(0, str(Path(__file__).parent))
 
-from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 from app import config  # noqa: E402
 from app.db import Base, Session, engine as app_engine, use_jurisdiction  # noqa: E402
-from app.main import app  # noqa: E402
+import authkit  # noqa: E402
 from app.models import Job, Project, SubmittedFile, Tenant, Version  # noqa: E402
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
 # Platform tables: not tenant-secured (outbox has a nullable jurisdiction_id for reporting only, see test27; users, sessions and
 # auth_tokens are accounts, see test28).
-GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens"}
+GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens"}      # memberships are per county (tenant)
 TENANT = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, Tenant))
 checks = []
 
@@ -66,7 +66,7 @@ def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
                                                     "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
-    check(with_column == TENANT and len(TENANT) == 17, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
+    check(with_column == TENANT and len(TENANT) == 18, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")
     for table in with_column:
@@ -148,9 +148,8 @@ def database(a, b, pa, pb):
         check(s.execute(text("select file_hash_in_use(:h, :i)"), {"h": "ab" * 32, "i": fid}).scalar() is False, "file_hash_in_use ignores the file itself")
 
 
-def api(a_slug, b_slug, pa, pb, jb):
+def api(client, a_slug, b_slug, pa, pb, jb):
     print("api")
-    client = TestClient(app)
     ha, hb = {"X-Jurisdiction": a_slug}, {"X-Jurisdiction": b_slug}
     got = client.get("/projects", headers=ha)
     check(got.status_code == 200 and {p["id"] for p in got.json()} >= {pa} and pb not in {p["id"] for p in got.json()}, "header A: GET /projects lists A's projects, not B's")
@@ -177,17 +176,8 @@ def api(a_slug, b_slug, pa, pb, jb):
     in_a = "select jurisdiction_id = (select id from jurisdictions where slug=:s) from {} where {}=:p"
     check(scalar(owner, in_a.format("projects", "id"), s=a_slug, p=new) and scalar(owner, in_a.format("versions", "project_id"), s=a_slug, p=new),
           "the new project and its version are stored in A")
-    check(client.get("/health").status_code == 200 and client.get("/slots").status_code == 200, "/health and /slots need no jurisdiction")
-    if config.DEV_DEFAULT_JURISDICTION:
-        default = client.get("/projects")
-        ids = {p["id"] for p in default.json()}
-        check(default.status_code == 200 and pa not in ids and pb not in ids and len(ids) >= 3,
-              f"no header: the dev default ({config.DEV_DEFAULT_JURISDICTION}) lists its own projects only")
-    saved, config.DEV_DEFAULT_JURISDICTION = config.DEV_DEFAULT_JURISDICTION, None
-    try:
-        check(client.get("/projects").status_code == 400, "no header and no dev default: 400")
-    finally:
-        config.DEV_DEFAULT_JURISDICTION = saved
+    check(client.get("/health").status_code == 200, "/health needs no jurisdiction")
+    check(client.get("/projects", headers={"X-Jurisdiction": ""}).status_code == 400, "no jurisdiction header: 400 (there is no dev default)")
 
 
 def main():
@@ -202,7 +192,10 @@ def main():
                           {"i": ids[slug], "n": f"Test {slug}", "s": slug})
         a, b = ids[a_slug], ids[b_slug]
         catalog()
-        client = TestClient(app)
+        user = authkit.new_user(owner, "t26")
+        for j in (a, b):
+            authkit.add_membership(owner, user, j, "county_admin")
+        client = user.client(a_slug)
         pa = client.post("/projects", json={"name": "iso-A", "jurisdiction": "A"}, headers={"X-Jurisdiction": a_slug}).json()["id"]
         pb = client.post("/projects", json={"name": "iso-B", "jurisdiction": "B"}, headers={"X-Jurisdiction": b_slug}).json()["id"]
         with use_jurisdiction(b), Session() as s:
@@ -211,11 +204,12 @@ def main():
             s.commit()
             jb = job.id
         database(a, b, pa, pb)
-        api(a_slug, b_slug, pa, pb, jb)
+        api(client, a_slug, b_slug, pa, pb, jb)
     finally:
+        authkit.remove_users(owner)
         with owner.begin() as c:
             for j in ids.values():
-                for t in ("corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
+                for t in ("memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                           "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                     c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
                 c.execute(text("delete from jurisdictions where id = :j"), {"j": j})

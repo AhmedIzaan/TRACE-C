@@ -1,0 +1,61 @@
+"""Helpers for tests that call the API in the container through FastAPI's TestClient: a logged-in client, and throwaway users
+with memberships (created and removed as the database owner, so they bypass row-level security). Imported by test24, test26, test29.
+
+    admin_client()                     # the seeded dev admin (DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD from dev.env), county demo
+    user = new_user(owner)             # a verified user with a password; `user.client(slug)` is a logged-in TestClient
+    add_membership(owner, user, jurisdiction_id, "reviewer")
+    remove_users(owner, prefix)        # deletes the users made here (their memberships and sessions go with them)
+"""
+import os
+import uuid
+
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from app import auth
+from app.main import app
+
+ORIGIN = "http://localhost:3001"             # in CORS_ORIGINS: the API wants an Origin when a request carries the session cookie
+PASSWORD = "a long throwaway passphrase 42"
+DOMAIN = "authkit.invalid"
+
+
+def client_as(email, password, slug="demo"):
+    """A TestClient logged in as this account; every request names the county `slug` (change it with `c.headers[...]`)."""
+    client = TestClient(app, headers={"Origin": ORIGIN, "X-Jurisdiction": slug})
+    reply = client.post("/auth/login", json={"email": email, "password": password})
+    assert reply.status_code == 200, f"login of {email} failed: {reply.status_code} {reply.text}"
+    return client
+
+
+def admin_client(slug="demo"):
+    return client_as(os.environ["DEV_ADMIN_EMAIL"], os.environ["DEV_ADMIN_PASSWORD"], slug)
+
+
+class NewUser:
+    def __init__(self, id, email):
+        self.id, self.email = id, email
+
+    def client(self, slug="demo"):
+        return client_as(self.email, PASSWORD, slug)
+
+
+def new_user(owner, tag="u", name="Test User"):
+    user_id, email = str(uuid.uuid4()), f"{tag}-{uuid.uuid4().hex[:8]}@{DOMAIN}"
+    with owner.begin() as c:
+        c.execute(text("insert into users (id, email, name, password_hash, email_verified_at) values (:i, :e, :n, :h, now())"),
+                  {"i": user_id, "e": email, "n": name, "h": auth.hash_password(PASSWORD)})
+    return NewUser(user_id, email)
+
+
+def add_membership(owner, user, jurisdiction_id, role, limits=None):
+    import json
+    with owner.begin() as c:
+        c.execute(text("insert into memberships (id, jurisdiction_id, user_id, role, limits) values (:i, :j, :u, :r, cast(:l as jsonb))"),
+                  {"i": str(uuid.uuid4()), "j": jurisdiction_id, "u": user.id, "r": role, "l": json.dumps(limits or {})})
+
+
+def remove_users(owner):
+    """Delete every user made by `new_user` (memberships and sessions follow by cascade). Projects they own are set to no owner."""
+    with owner.begin() as c:
+        c.execute(text(f"delete from users where email like '%@{DOMAIN}'"))

@@ -61,6 +61,8 @@ class Project(Tenant, Base):
     new_foundations: Mapped[bool] = mapped_column(Boolean, default=True)
     structural_work: Mapped[bool] = mapped_column(Boolean, default=True)
     warnings_accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The applicant who owns the application (the portal comes in step 3); null for projects staff created.
+    owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     files: Mapped[list["SubmittedFile"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="SubmittedFile.uploaded_at")
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
@@ -432,3 +434,22 @@ class AuthToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (CheckConstraint("purpose in ('reset', 'verify')", name="ck_auth_tokens_purpose"),)
+
+
+class Membership(Tenant, Base):
+    """What a user is in one jurisdiction (T1.3): `county_admin`, `review_lead`, `reviewer` or `outside_reviewer`. Row-level
+    secured like the other county tables. An outside reviewer's `limits` name the applications (project ids) and the
+    disciplines of findings they may see: `{"applications": [...], "disciplines": [...]}`; for every other role it is `{}`.
+    One active (not ended) membership per user and jurisdiction. What each role may do is `app/authz.py`."""
+    __tablename__ = "memberships"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(20))
+    limits: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint("role in ('county_admin', 'review_lead', 'reviewer', 'outside_reviewer')", name="ck_memberships_role"),
+        CheckConstraint("role = 'outside_reviewer' OR limits = '{}'::jsonb", name="ck_memberships_limits"),
+        Index("ix_memberships_active", "user_id", "jurisdiction_id", unique=True, postgresql_where="ended_at IS NULL"),
+    )

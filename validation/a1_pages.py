@@ -10,8 +10,12 @@ Then runs general search queries a reviewer would use and prints the top hits, s
 checked by eye against the page previews.
 """
 import sys
+from pathlib import Path
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from devlogin import headers  # noqa: E402  logs in as the dev admin (scripts/seed_dev.py)
 
 QUERIES = ["allowable bearing pressure", "site class", "general notes", "special inspection",
            "concrete compressive strength", "groundwater", "seismic design category", "\"see detail\""]
@@ -19,9 +23,10 @@ QUERIES = ["allowable bearing pressure", "site class", "general notes", "special
 
 def main():
     project = sys.argv[1]
-    api = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8000"
-    detail = requests.get(f"{api}/projects/{project}", timeout=30).json()
-    pages = requests.get(f"{api}/projects/{project}/pages", timeout=60).json()
+    api = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8002"
+    h = headers(api)
+    detail = requests.get(f"{api}/projects/{project}", headers=h, timeout=30).json()
+    pages = requests.get(f"{api}/projects/{project}/pages", headers=h, timeout=60).json()
     print(f"{detail['name']}")
     problems = 0
     for f in detail["files"]:
@@ -37,7 +42,7 @@ def main():
               + (f"; NO NOTE on {silent}" if silent else ""))
     print(f"  structural checks: {'all passed' if not problems else f'{problems} failed'}")
     for q in QUERIES:
-        hits = requests.get(f"{api}/projects/{project}/search", params={"q": q, "limit": 5}, timeout=60).json()
+        hits = requests.get(f"{api}/projects/{project}/search", params={"q": q, "limit": 5}, headers=h, timeout=60).json()
         print(f"\n  search {q!r}: top {len(hits)}")
         for h in hits:
             snippet = " ".join(h["snippet"].split())[:150]

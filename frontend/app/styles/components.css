@@ -279,3 +279,14 @@ a.queue__item:hover { background: var(--row-hover); }
 .cite__where { color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cite__text { overflow-wrap: anywhere; }
 .dt td.val { font-variant-numeric: tabular-nums; max-width: 28ch; }
+
+/* ---------- Login, reset password, verify email ---------- */
+.auth { max-width: 400px; margin: 96px auto 0; padding: 0 16px; display: grid; gap: 24px; }
+.auth h1 { font-size: 28px; font-weight: 400; }
+.auth__form { display: grid; gap: 24px; }
+.auth__actions { border-top: 0; padding-top: 0; align-items: center; flex-wrap: wrap; }
+
+/* ---------- Who is logged in (top bar) ---------- */
+.topbar__user { display: flex; align-items: center; gap: 8px; padding-left: 16px; color: var(--ink-muted); font-size: 14px; }
+.topbar__user span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) { .topbar__user span { display: none; } }

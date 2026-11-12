@@ -356,7 +356,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
         {page ? (
           <div className="stage__inner" ref={inner} style={{ width: fitW ? `${fitW * zoom}px` : "100%", aspectRatio: `${aspect}` }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${api.previewUrl(pageId)}${retry ? `?retry=${retry}` : ""}`} alt={`${fileName} page ${page.number}`} draggable={false}
+            <img src={`${api.previewUrl(pageId)}${retry ? `&retry=${retry}` : ""}`} alt={`${fileName} page ${page.number}`} draggable={false}
               className="stage__img" data-loaded={loaded} onLoad={() => setLoaded(true)} onError={() => setFailed(retry + 1)} />
             {!loaded && !failed && <div className="skeleton stage__skel" aria-hidden />}
             {failed > 0 && !loaded && (

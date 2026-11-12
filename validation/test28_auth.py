@@ -8,7 +8,8 @@ removed at the end (also when a check fails).
 1. Catalog + units: the three tables are platform tables (no row security, app role can use them); password rules, argon2id.
 2. The real app through TestClient: signup, verify, login/logout/me, wrong password and unknown email look the same, session
    idle/absolute expiry and a disabled user, forgot/reset/change (tokens hashed, expire, single use, other sessions end),
-   rate limit (5 per email, 20 per IP), CSRF origin check, CORS with credentials, project endpoints not yet needing login.
+   login rate limit (5 per email, 20 per IP), signup / forgot-password hourly limit (5 per email, 20 per IP; same 202,
+   nothing sent), CSRF origin check, CORS with credentials, project endpoints need a login.
 3. Live (skip with --no-live): the running API on :8002 (http://host.docker.internal:8002 from the container, `T28_API` to
    change) and the real worker: signup and forgot-password write real mail files in cache/mail; the links work; a sent
    mail's token is removed from the outbox row.
@@ -78,8 +79,9 @@ def last_mail(to, template):
 
 def reset_limits():
     r = auth.redis()
-    for key in r.scan_iter("login_fail:*"):
-        r.delete(key)
+    for pattern in ("login_fail:*", "mail_rate:*"):
+        for key in r.scan_iter(pattern):
+            r.delete(key)
 
 
 def signup(client, address, password=GOOD, name="Test User"):
@@ -95,6 +97,7 @@ def new_user(verify=False):
     """A user created through the API (so the hash and mail are real). Returns (address, id)."""
     address = email()
     c = TestClient(app)
+    reset_limits()       # many accounts come from the one test address; the hourly signup limit has its own check
     assert signup(c, address).status_code == 202
     if verify:
         assert c.post("/auth/verify", json={"token": link_token(last_mail(address, "verify_email"))}).status_code == 200
@@ -307,6 +310,66 @@ def rate_limit():
     reset_limits()
 
 
+def mails(to, template):
+    return len([1 for _, p in captured if p["to"] == to and p["template"] == template])
+
+
+def mail_rate_limit():
+    print("signup / forgot-password rate limit")
+    reset_limits()
+    c = TestClient(app)
+    a, _ = new_user()
+    reset_limits()
+    forgot = lambda who: c.post("/auth/password/forgot", json={"email": who})
+    first = forgot(a)
+    codes = [forgot(a).status_code for _ in range(4)]
+    check(first.status_code == 202 and codes == [202] * 4 and mails(a, "password_reset") == 5, "forgot-password: 5 requests for one email send 5 mails")
+    sixth = forgot(a)
+    check(sixth.status_code == 202 and sixth.json() == first.json() and mails(a, "password_reset") == 5,
+          "the 6th within the hour: the same 202 and body, and no mail")
+    ttl = auth.redis().ttl(f"mail_rate:forgot:email:{sha(a)}")
+    check(3000 < ttl <= 3600, f"the counter lives an hour ({ttl} s left)")
+    b, _ = new_user()
+    check(forgot(b).status_code == 202 and mails(b, "password_reset") == 1, "another email is not limited by it")
+    ghost = f"ghost{os.getpid()}{DOMAIN}"
+    check([forgot(ghost).status_code for _ in range(7)] == [202] * 7, "an unknown email gets the same 202 every time (limited or not)")
+    # per address: 20 an hour from one address, whatever the emails
+    reset_limits()
+    for i in range(20):
+        forgot(f"nobody{i}{DOMAIN}")
+    check(int(auth.redis().get("mail_rate:forgot:ip:testclient")) == 20, "requests from one address are counted against the address")
+    over = forgot(b)
+    check(over.status_code == 202 and mails(b, "password_reset") == 1, "the 21st from that address (a real email): 202, no mail")
+    reset_limits()
+    check(forgot(b).status_code == 202 and mails(b, "password_reset") == 2, "after the window (counters cleared) mail is sent again")
+    # signup: the same two limits, and nothing is created when limited
+    reset_limits()
+    s = email()
+    codes = [signup(c, s).status_code for _ in range(5)]
+    check(codes == [202] * 5 and mails(s, "verify_email") == 1 and mails(s, "account_exists") == 4, "signup: 5 requests for one email: the first signs up, the rest mail the owner")
+    before = len(captured)
+    again = signup(c, s)
+    check(again.status_code == 202 and again.json() == {"ok": True} and len(captured) == before, "the 6th signup for it: the same 202, no mail")
+    reset_limits()
+    for i in range(20):
+        signup(c, email())
+    fresh = email()
+    over = signup(c, fresh)
+    check(over.status_code == 202 and over.json() == {"ok": True} and scalar("select count(*) from users where email = :e", e=fresh) == 0 and mails(fresh, "verify_email") == 0,
+          "the 21st signup from the address: 202, no account is created, no mail")
+    check(signup(c, "not an email").status_code == 422, "validation errors are unchanged by the limiter")
+    reset_limits()
+    # no Redis: refuse (503), the same whatever the email
+    real = auth.redis
+    auth.redis = lambda: (_ for _ in ()).throw(ConnectionError("down"))
+    try:
+        check(forgot(a).status_code == 503 and forgot(ghost).status_code == 503 and signup(c, email()).status_code == 503,
+              "Redis down: 503 for known and unknown emails alike (nothing sent)")
+    finally:
+        auth.redis = real
+    reset_limits()
+
+
 def reset_flow():
     print("forgot, reset, change password")
     reset_limits()
@@ -402,8 +465,8 @@ def csrf_and_cors():
     got = login(TestClient(app), a, headers={"Origin": ALLOWED})
     check(got.headers.get("access-control-allow-origin") == ALLOWED and got.headers.get("access-control-allow-credentials") == "true",
           "CORS on a real response: the origin is echoed (not *) and credentials are allowed")
-    # project endpoints do not need a login yet (T1.3)
-    check(TestClient(app).get("/projects").status_code == 200, "project endpoints still work without a login (T1.3 requires it)")
+    # project endpoints need a login (T1.3; the full matrix is test29)
+    check(TestClient(app).get("/projects", headers={"X-Jurisdiction": "demo"}).status_code == 401, "project endpoints need a login (401)")
     check(auth.current_user is not None and auth.optional_user is not None, "the current_user dependency exists")
 
 
@@ -455,7 +518,7 @@ def live():
     check(r.status_code == 200 and "httponly" in flags and "samesite=lax" in flags, "live: login works with the new password; cookie is HttpOnly, SameSite=Lax")
     check(("secure" in flags) == (os.environ.get("COOKIE_SECURE") != "0"), "live: Secure flag is off only because COOKIE_SECURE=0 (dev.env)")
     check(c.get("/auth/me").json()["email"] == a, "live: /auth/me with the cookie")
-    check(c.get("/projects").status_code == 200, "live: the project endpoints still work (dev default jurisdiction)")
+    check(c.get("/projects", headers={"X-Jurisdiction": "demo"}).status_code == 404, "live: the project endpoints check the session: a new account has no role in demo (404; test29)")
     check(c.post("/auth/logout").status_code == 204 and c.get("/auth/me").status_code == 401, "live: logout")
     check(httpx.post(f"{base}/auth/login", json={"email": a, "password": GOOD2}, headers={"Origin": EVIL}).status_code == 403, "live: cross-origin login is 403")
     pre = httpx.options(f"{base}/auth/login", headers={"Origin": ALLOWED, "Access-Control-Request-Method": "POST"})
@@ -491,6 +554,7 @@ if __name__ == "__main__":
         signup_and_verify()
         login_flow()
         rate_limit()
+        mail_rate_limit()
         reset_flow()
         csrf_and_cors()
         if "--no-live" not in sys.argv:

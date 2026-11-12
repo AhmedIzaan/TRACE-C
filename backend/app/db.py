@@ -41,9 +41,10 @@ def use_jurisdiction(jurisdiction_id):
 
 
 def use_dev_default():
-    """For scripts and tests in dev: work as the jurisdiction named in DEV_DEFAULT_JURISDICTION (until the process ends)."""
-    from .config import DEV_DEFAULT_JURISDICTION
-    current_jurisdiction.set(jurisdiction_id_for(DEV_DEFAULT_JURISDICTION))
+    """For scripts and tests in dev: work as the jurisdiction named in SCRIPT_JURISDICTION, `demo` (until the process ends).
+    Not used by the API, which takes the county from each request."""
+    from .config import SCRIPT_JURISDICTION
+    current_jurisdiction.set(jurisdiction_id_for(SCRIPT_JURISDICTION))
 
 
 def jurisdiction_id_for(slug):

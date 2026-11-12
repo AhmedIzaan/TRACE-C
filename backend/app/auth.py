@@ -6,6 +6,8 @@ Only hashes are stored: `sessions.id` and `auth_tokens.token_hash` are the sha25
 cannot log anyone in. Errors never tell whether an email has an account: wrong email and wrong password give the same
 401; forgot-password and signup always give 202.
 
+Signup and forgot-password are limited per hour (5 per email, 20 per address; over it they answer 202 and do nothing).
+
 The CSRF check is in `app/main.py` (`csrf_origin_check`), because it covers every unsafe request, not only /auth.
 """
 import hashlib
@@ -37,6 +39,9 @@ TOUCH_EVERY = timedelta(minutes=1)        # last_seen_at is written at most this
 LOGIN_WINDOW = 15 * 60                    # seconds
 EMAIL_FAILURES = 5                        # failed logins per email per window, then 429
 IP_FAILURES = 20                          # failed logins per client address per window, then 429
+MAIL_WINDOW = 60 * 60                     # seconds
+MAIL_EMAIL_LIMIT = 5                      # signup / forgot-password requests per email per window; more are ignored
+MAIL_IP_LIMIT = 20                        # ... and per client address
 MIN_PASSWORD = 12
 MAX_PASSWORD = 128                        # argon2 cost grows with length: refuse huge inputs
 
@@ -132,6 +137,23 @@ def clear_login_failures(email):
         log.exception("login limiter unavailable")
 
 
+def mail_limited(kind, email, ip):
+    """Count a signup or forgot-password request (`kind`) and say whether it is over the limit: more than 5 for this email or
+    20 from this address in an hour. The caller then answers 202 as usual but does nothing, so the answer never shows the limit
+    (and never whether an account exists). Every request counts, limited or not. Without Redis: 503, whatever the email."""
+    keys = [f"mail_rate:{kind}:ip:{ip}"] + ([f"mail_rate:{kind}:email:{hashlib.sha256(email.encode()).hexdigest()}"] if email else [])
+    try:
+        pipe = redis().pipeline()
+        for key in keys:
+            pipe.incr(key)
+            pipe.expire(key, MAIL_WINDOW, nx=True)
+        counts = pipe.execute()[0::2]
+    except Exception:
+        log.exception("mail limiter unavailable")
+        raise HTTPException(503, "This is temporarily unavailable.")
+    return counts[0] > MAIL_IP_LIMIT or (len(counts) > 1 and counts[1] > MAIL_EMAIL_LIMIT)
+
+
 # ---------- sessions ----------
 
 def client_ip(request):
@@ -185,7 +207,7 @@ def optional_user(request: Request, session=Depends(db)):
 
 
 def current_user(request: Request, session=Depends(db)):
-    """The logged-in user, or 401. T1.3 puts this on the project endpoints."""
+    """The logged-in user, or 401."""
     user = session_user(session, request.cookies.get(COOKIE))[0]
     if user is None:
         raise HTTPException(401, "Not logged in")
@@ -270,9 +292,10 @@ def clean_email(value):
 
 
 @router.post("/signup", status_code=202)
-def signup(body: SignupIn, session=Depends(db)):
+def signup(body: SignupIn, request: Request, session=Depends(db)):
     """Create an applicant account and email a verification link. The answer is the same whether or not the email already
-    has an account (that person is told by email instead); the new user then logs in."""
+    has an account (that person is told by email instead); the new user then logs in. Over the hourly limit (5 per email,
+    20 per address) it answers the same 202 and does nothing."""
     email = clean_email(body.email)
     name = body.name.strip()
     if email is None:
@@ -282,6 +305,8 @@ def signup(body: SignupIn, session=Depends(db)):
     problem = password_problem(body.password, email)
     if problem:
         raise HTTPException(422, problem)
+    if mail_limited("signup", email, client_ip(request)):
+        return {"ok": True}
     password_hash = hash_password(body.password)       # hashed before the lookup, so the time does not tell if the email exists
     existing = session.scalar(select(User).where(User.email == email))
     if existing is not None:
@@ -334,9 +359,12 @@ def me(user=Depends(current_user)):
 
 
 @router.post("/password/forgot", status_code=202)
-def forgot_password(body: ForgotIn, session=Depends(db)):
-    """Always 202. If the email has an active account, a reset link (valid 1 hour, one use) is emailed."""
+def forgot_password(body: ForgotIn, request: Request, session=Depends(db)):
+    """Always 202. If the email has an active account, a reset link (valid 1 hour, one use) is emailed, unless the hourly
+    limit (5 per email, 20 per address) is passed: then nothing is sent and the answer is the same."""
     email = clean_email(body.email)
+    if mail_limited("forgot", email, client_ip(request)):
+        return {"ok": True}
     user = session.scalar(select(User).where(User.email == email)) if email else None
     if user is not None and user.disabled_at is None:
         mail(session, user, "password_reset", link=f"{config.APP_URL}/reset-password?token={issue_token(session, user, 'reset', RESET_TTL)}",

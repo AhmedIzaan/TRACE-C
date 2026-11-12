@@ -1,0 +1,81 @@
+"""Authorization (T1.3): who may do what. One table, one function.
+
+`PERMISSIONS` maps a role to the actions it may do; `can(who, action, project)` adds the two limits that depend on the
+resource: an outside reviewer reaches only the applications named in its membership, an applicant only its own
+projects. Endpoints get the check from `main.need(action)`; no role is tested anywhere else.
+
+Roles come from the user's membership in the request's jurisdiction. `applicant` is not a membership: it is a user with no
+membership who owns a project there (`projects.owner_user_id`). The portal (step 3) will let applicants create projects.
+
+Actions are `<thing>.<verb>`.
+"""
+from dataclasses import dataclass, field
+
+from sqlalchemy import false
+
+from .models import Project, User
+
+STAFF = ("county_admin", "review_lead", "reviewer")
+
+# What a reviewer does: the whole review. Review lead and county admin do the same today; they differ (assigning, sign-off,
+# members) when the workflow and invitations arrive (T1.6 and the workflow tickets).
+_REVIEWER = {
+    "slots.read", "project.create", "project.list", "project.read", "project.update",
+    "version.read", "version.create", "file.upload", "file.delete", "extract.run",
+    "extraction.read", "job.read", "finding.read",
+    "correction.read", "correction.create", "correction.withdraw",
+}
+
+PERMISSIONS: dict[str, set[str]] = {
+    "county_admin": _REVIEWER | {"member.manage"},
+    "review_lead": set(_REVIEWER),
+    "reviewer": set(_REVIEWER),
+    # Read-only, on the applications they were given; findings only in their disciplines.
+    "outside_reviewer": {"slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read",
+                         "finding.read", "correction.read"},
+    # Their own application: the form, files and new versions. Not the extracted map, findings or corrections (the county
+    # decides later what an applicant sees of the review), and not extraction (it costs money and freezes the version).
+    "applicant": {"slots.read", "project.list", "project.read", "project.update", "version.read", "version.create",
+                  "file.upload", "file.delete", "job.read"},
+}
+ACTIONS = sorted(set().union(*PERMISSIONS.values()))
+
+
+@dataclass(frozen=True)
+class Access:
+    """The logged-in user in the request's jurisdiction."""
+    user: User
+    jurisdiction_id: str
+    role: str
+    limits: dict = field(default_factory=dict)
+
+
+def can(who: Access, action: str, project: Project | None = None) -> bool:
+    """May `who` do `action`? Pass the project the action is about, when there is one."""
+    if action not in PERMISSIONS.get(who.role, ()):
+        return False
+    if project is None:
+        return True
+    if who.role == "outside_reviewer":
+        return project.id in (who.limits.get("applications") or [])
+    if who.role == "applicant":
+        return project.owner_user_id == who.user.id
+    return True
+
+
+def project_filter(who: Access):
+    """A criterion on `Project` for the projects `who` may see, or None for all of the jurisdiction's."""
+    if who.role == "outside_reviewer":
+        return Project.id.in_(who.limits.get("applications") or [])
+    if who.role == "applicant":
+        return Project.owner_user_id == who.user.id
+    if who.role in STAFF:
+        return None
+    return false()
+
+
+def finding_disciplines(who: Access):
+    """The disciplines of findings `who` may see, or None for all. An outside reviewer sees only the ones it was given."""
+    if who.role == "outside_reviewer":
+        return set(who.limits.get("disciplines") or [])
+    return None

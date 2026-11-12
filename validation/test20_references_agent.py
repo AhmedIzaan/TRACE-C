@@ -13,6 +13,7 @@ Engine part: a fake ctx with one callout of every status and some repeats: group
 that do not depend on ids, pages or boxes.
 """
 import json
+import os
 import subprocess
 import sys
 from collections import Counter
@@ -81,7 +82,10 @@ def test_engine():
 
 
 def run_frontend(project_id, out, api="http://localhost:8002"):
-    subprocess.run(["node", str(ROOT / "validation" / "frontend_findings.cjs"), api, project_id, out, "reference"], check=True)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from devlogin import headers   # logs in as the dev admin (scripts/seed_dev.py); the node script sends the same headers
+    env = {**os.environ, "API_HEADERS": json.dumps(headers(api))}
+    subprocess.run(["node", str(ROOT / "validation" / "frontend_findings.cjs"), api, project_id, out, "reference"], check=True, env=env)
 
 
 class InOrder:

@@ -23,11 +23,12 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 
 - `backend/dev.env`: `DATABASE_URL=postgresql+psycopg://fyp_app:fyp_app@db:5432/fyp`, `MIGRATION_DATABASE_URL=...fyp:fyp@...`,
   `APP_DB_PASSWORD=fyp_app` (the password the migration gives `fyp_app`; in production set a real one and use it in
-  `DATABASE_URL`), `DEV_DEFAULT_JURISDICTION=demo`.
-- Every request needs a jurisdiction: the header `X-Jurisdiction: <slug>`, or, in dev, `DEV_DEFAULT_JURISDICTION` when the
-  header is missing (the frontend and `validation/score_*.py` rely on it; T1.3 removes it). Existing data is in the
-  jurisdiction `demo` ("Demo County"). Unknown slug: 404. None and no default: 400.
-- Scripts and tests that open a database session call `app.db.use_dev_default()` first (or `use_jurisdiction(id)`).
+  `DATABASE_URL`).
+- Every request needs a login and a county: the cookie `session` and the header `X-Jurisdiction: <slug>` (no dev default any
+  more, T1.3; see "Dev login" below). Existing data is in the jurisdiction `demo` ("Demo County"). Unknown slug or no role in
+  it: 404. No header: 400.
+- Scripts and tests that open a database session directly call `app.db.use_dev_default()` first (the county `SCRIPT_JURISDICTION`,
+  default `demo`) or `use_jurisdiction(id)`.
 - A new jurisdiction is inserted as the owner for now (`INSERT INTO jurisdictions ...`); the root admin screen comes in T1.4.
 - **Changing `dev.env` does not reach a running container**, because `docker restart` keeps the old environment. The
   API container is created with `docker compose run -d --no-deps --name fyp-api-8002 -p 8002:8000 api`; after an
@@ -47,23 +48,34 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 
 ## Accounts and login (T1.2)
 
-- Routes under `/auth` (see http://localhost:8002/docs): signup, login, logout, me, password forgot/reset/change, verify. The session is the cookie `session` (HttpOnly, SameSite=Lax, 12 h idle / 7 days). The project endpoints do not need a login yet (T1.3).
-- `backend/dev.env`: `APP_URL=http://localhost:3001` (the base of the links in reset and verify mails; the frontend pages for them come with the login page in T1.3) and `COOKIE_SECURE=0` (dev is plain http; leave it unset in production so the cookie is `Secure`). Changing them needs the containers recreated (see above).
+- Routes under `/auth` (see http://localhost:8002/docs): signup, login, logout, me, password forgot/reset/change, verify. The session is the cookie `session` (HttpOnly, SameSite=Lax, 12 h idle / 7 days). Every other route but `/health` needs it (T1.3).
+- `backend/dev.env`: `APP_URL=http://localhost:3001` (the base of the links in reset and verify mails: the frontend pages `/reset-password` and `/verify-email`) and `COOKIE_SECURE=0` (dev is plain http; leave it unset in production so the cookie is `Secure`). Changing them needs the containers recreated (see above).
 - Mails are the files in `cache/mail/` (`MAILER=log`): open the newest to get a reset or verify link. A curl try-out: `curl -c jar -X POST localhost:8002/auth/signup -H 'content-type: application/json' -d '{"email":"me@example.com","name":"Me","password":"a long passphrase 42"}'`, then read the mail, `POST /auth/verify {"token": ...}`, `POST /auth/login`, `curl -b jar localhost:8002/auth/me`.
 - A script that sends a POST while carrying the session cookie must also send `Origin: <one of CORS_ORIGINS>` (the CSRF check, `docs/ARCHITECTURE.md` §7); without a cookie no Origin is needed. A browser page on another origin gets 403.
-- Login limit: 5 failed logins per email and 20 per address in 15 minutes give 429. To clear it by hand: `docker compose exec redis redis-cli --scan --pattern 'login_fail:*'` then `DEL` the keys.
+- Login limit: 5 failed logins per email and 20 per address in 15 minutes give 429. Signup and forgot-password: 5 per email and 20 per address per hour; over it they answer the usual 202 and send nothing. To clear them by hand: `docker compose exec redis redis-cli --scan --pattern 'login_fail:*'` (and `'mail_rate:*'`) then `DEL` the keys.
 - Users: `docker compose exec db psql -U fyp -c "select email, email_verified_at, disabled_at from users"`. Disable one with `update users set disabled_at = now() where email = '...'` (their sessions stop working at once).
 - `argon2-cffi` is in `backend/requirements.txt`: after adding a dependency rebuild (`docker compose build api worker scheduler`) and recreate the containers.
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test28_auth.py` (TestClient part, then a live part against the API on :8002 and the real worker via `host.docker.internal`; `--no-live` skips the live part; test users `*@t28.invalid` are removed; no Gemini).
+
+## Dev login and roles (T1.3)
+
+- `backend/dev.env` has `DEV_ADMIN_EMAIL=admin@demo.invalid` and `DEV_ADMIN_PASSWORD` (dev values). Create or reset that account (a county admin in `demo`, email verified; idempotent; refuses when `COOKIE_SECURE` is on):
+  `docker compose run --rm --no-deps -v "$PWD/scripts:/code/scripts" api python /code/scripts/seed_dev.py`. Log in at the frontend `/login` with it.
+- Scripts that call the API (`validation/score_*.py`, `a1_pages.py`, `a2_score.py`, `scripts/upload_package.py`) log in through `scripts/devlogin.py` (env `DEV_ADMIN_*`, else `backend/dev.env`); anything of yours that sends a POST with the cookie must also send `Origin: http://localhost:3001`. The API default in these scripts is now :8002.
+- A membership by hand (as the owner; roles `county_admin`, `review_lead`, `reviewer`, `outside_reviewer`; limits only for outside reviewers):
+  `insert into memberships (id, jurisdiction_id, user_id, role, limits) select gen_random_uuid()::text, j.id, u.id, 'reviewer', '{}' from jurisdictions j, users u where j.slug='demo' and u.email='...'` (outside reviewer limits: `'{"applications": ["<project id>"], "disciplines": ["structural"]}'`). End one with `update memberships set ended_at = now() where ...`. The role x action table is `docs/ARCHITECTURE.md` section 7; a staff invitation screen comes in T1.6.
+- Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test29_authz.py` (throwaway counties and users, removed at the end; no Gemini). `test24` (stack) and `test26` log in through `validation/authkit.py`.
 
 ## Frontend (Next.js 16)
 
 ```
 cd frontend
+npm ci                        # once (node_modules needs @carbon/icons-react)
 npm run dev                   # http://localhost:3000 (or 3001 if 3000 is taken)
+NEXT_PUBLIC_API_URL=http://localhost:8002 NEXT_DIST_DIR=.next-3002 npx next dev -p 3002   # a second server on another API
 ```
 
-The API URL comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). Allowed origins are set in `CORS_ORIGINS` in `backend/dev.env`.
+The API URL comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). Allowed origins (3000, 3001, 3002) are set in `CORS_ORIGINS` in `backend/dev.env`; another port needs adding there (and the API container recreated). Every request carries the session cookie and `X-Jurisdiction: demo` (`NEXT_PUBLIC_JURISDICTION`); without a session the page goes to `/login`. Type check: `npx tsc --noEmit`; build: `npm run build`.
 
 ## Load the test projects
 

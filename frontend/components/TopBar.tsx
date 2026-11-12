@@ -1,9 +1,11 @@
 "use client";
 
-import { Search } from "@carbon/icons-react";
+import { Logout, Search } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { api, AUTH_PATHS } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
 
 function Mark() {
   return (
@@ -44,8 +46,25 @@ function ProjectSearch({ id }: { id: string }) {
   );
 }
 
+/** Who is logged in, and the way out. The request also sends a visitor with no session to /login (api.ts). */
+function User() {
+  const me = useApi("me", api.me);
+  async function logout() {
+    await api.logout().catch(() => {});
+    window.location.assign("/login");       // a full load: nothing of this user stays in memory
+  }
+  if (!me.data) return null;
+  return (
+    <div className="topbar__user">
+      <span title={me.data.email}>{me.data.name}</span>
+      <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>
+    </div>
+  );
+}
+
 function TopBarInner() {
   const { id } = useParams<{ id?: string }>();
+  const pathname = usePathname();
   const inProject = !!id && id !== "new";
   return (
     <header className="topbar">
@@ -55,6 +74,7 @@ function TopBarInner() {
       </Link>
       <div className="topbar__spacer" />
       {inProject && <Suspense fallback={null}><ProjectSearch id={id} /></Suspense>}
+      {!AUTH_PATHS.includes(pathname) && <User />}
     </header>
   );
 }

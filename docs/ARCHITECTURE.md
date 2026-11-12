@@ -155,10 +155,11 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     keeps it, and it is set again in each new transaction). New rows get `jurisdiction_id` from the contextvar as a column
     default (`jurisdiction_default`), for ORM and core inserts alike; it is never read from a request body. No context
     set: writing raises, reading returns nothing.
-  - **API.** The dependency `jurisdiction` (`main.py`, `async` so the value reaches the endpoint) takes the slug from the
-    `X-Jurisdiction` header, else `DEV_DEFAULT_JURISDICTION` (dev.env: `demo`), resolves it to an id and sets the contextvar.
-    Unknown slug: 404; neither: 400. A project or any other row of another jurisdiction is simply not found (404).
-    This stand-in is replaced by the session user's membership in T1.2/T1.3 (the default and the header are then removed).
+  - **API.** The dependency `access` (`main.py`, `async` so the value reaches the endpoint) takes the user from the session
+    cookie (401), the county slug from the `X-Jurisdiction` header (or `?jurisdiction=`, for an `<img>`; 400 without),
+    resolves it to an id, sets the contextvar and looks up the user's role there (see Authorization). Unknown county, or no
+    role in it: the same 404. A project or any other row of another jurisdiction is simply not found (404). There is no
+    dev default county any more (T1.3); scripts and tests that open their own database session use `SCRIPT_JURISDICTION`.
   - **Worker.** A job row carries `jurisdiction_id`; the id is also passed to the RQ function
     (`run_intake(job_id, jurisdiction_id)`, `run_extraction(...)`) because the worker cannot read the job row before the
     jurisdiction is set. `_run` sets the contextvar before opening a session; Gemini call logging, which runs in
@@ -168,9 +169,40 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `SECURITY DEFINER` and returns only true or false. Same-content files of two counties therefore share one object; whether to
     separate them per county is open (T1.x / production storage layout).
   - Checks: `validation/test26_isolation.py` (catalog, database, API).
-- **Authorization:** one function, `can(user, action, resource)`, backed by a role × action table. Endpoints call it;
-  nothing checks roles inline.
-- **Outside reviewers:** limited to the applications and disciplines they are given.
+- **Authorization (built, T1.3; `backend/app/authz.py`):** one function, `can(who, action, project)`, backed by the table
+  `PERMISSIONS` (role -> set of `<thing>.<verb>` actions). `who` is the logged-in user, the county and the role there.
+  Endpoints get the check from a dependency `need("<action>")` (`main.py`); no role is tested anywhere else. A test
+  (`test29_authz.py`) lists the app's routes and fails when one but `/health` and `/auth/*` lacks `need(<known action>)`.
+  - **Memberships.** Table `memberships` (user, jurisdiction, role, `limits` JSONB, `ended_at`; row-level security by county
+    like the other county tables; one active membership per user and county). Roles: `county_admin`, `review_lead`,
+    `reviewer`, `outside_reviewer`. **Lookup:** `access` first sets the contextvar from the slug (the `jurisdictions` table
+    is readable and a slug is not a secret), then reads the user's active membership *under row-level security*, so only that
+    county's memberships can be seen. No membership function with elevated rights is needed. No membership: if the user owns a
+    project there (`projects.owner_user_id`) the role is `applicant`, else 404.
+  - **Role x action** (a dot means allowed). Staff = county admin, review lead, reviewer: they have the same actions today
+    (review lead and admin differ once workflow and invitations exist); only the county admin has `member.manage`
+    (endpoints in T1.6).
+
+    | Action | admin | lead | reviewer | outside | applicant |
+    |---|---|---|---|---|---|
+    | `slots.read` | . | . | . | . | . |
+    | `project.create` | . | . | . | | |
+    | `project.list`, `project.read`, `version.read`, `job.read` | . | . | . | . | . |
+    | `project.update` | . | . | . | | . |
+    | `version.create`, `file.upload`, `file.delete` | . | . | . | | . |
+    | `extract.run` | . | . | . | | |
+    | `extraction.read` (pages, documents, sheets, links, notes, regions, facts, sections, search, previews) | . | . | . | . | |
+    | `finding.read` | . | . | . | . (own disciplines) | |
+    | `correction.read` | . | . | . | . | |
+    | `correction.create`, `correction.withdraw` | . | . | . | | |
+    | `member.manage` | . | | | | |
+  - **Resource limits.** An outside reviewer reaches only the projects in `limits.applications` and sees only findings whose
+    `discipline` is in `limits.disciplines` (empty or missing: nothing; no wildcard). An applicant reaches only projects with
+    `owner_user_id` = them, and gets no extraction, findings or corrections (what an applicant sees of the review is decided
+    with the portal, step 3; applicants cannot create projects yet). Lists (`GET /projects`) are filtered the same way.
+  - **Refusals.** A project the user may not read is 404 (as if it did not exist); an action the role lacks on a project it can
+    read is 403. Extracted data discipline-filtering beyond findings (sheets by discipline) is not done yet.
+- **Outside reviewers:** limited to the applications and disciplines they are given (above).
 - **Platform root:** manages jurisdictions and sees usage, but not application data without a support grant.
 - **Accounts, passwords and sessions (built, T1.2; `backend/app/auth.py`):** three global tables, no row-level security
   and no `jurisdiction_id`: `users` (email unique lower-case, argon2id `password_hash`, `email_verified_at`,
@@ -182,10 +214,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     (`common_passwords.txt`, also with digits/symbols stripped from the end) or made of two characters. Errors never tell
     whether an email has an account: wrong email and wrong password are one 401 (an unknown email still costs one hash),
     forgot-password and signup always answer 202 (signup of an existing email emails that person `account_exists`).
+    Both are also limited per hour in Redis (`mail_rate:*`): 5 per email and 20 per client address; over the limit they answer the
+    same 202 and do nothing (no mail, no account), so the limit does not show either; Redis down: 503 whatever the email.
   - **Sessions.** Cookie `session` = 32 random bytes, `HttpOnly; SameSite=Lax; Path=/`, `Secure` unless
     `COOKIE_SECURE=0` (dev.env). Idle timeout 12 h, absolute 7 days; each login makes a new token; logout, password change
-    and reset end the other sessions (reset: all). The `current_user` dependency (401 without a valid session) and
-    `optional_user` exist; the project endpoints do not use them until T1.3. The scheduler deletes expired sessions and old tokens.
+    and reset end the other sessions (reset: all). The `access` dependency (T1.3, `main.py`) answers 401 without a valid
+    session on every route but `/health` and `/auth/*`. The scheduler deletes expired sessions and old tokens.
   - **Tokens and mail.** Reset tokens: 1 h, single use (one `UPDATE ... RETURNING`), a new request voids older ones; verify
     tokens 48 h. Mails go through the outbox (`password_reset`, `verify_email`, `account_exists` in `config/email/`); the
     link base is `APP_URL`. An outbox payload with `"secret": true` loses its `context` (the link) when sent.
@@ -193,7 +227,11 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     (also counts wrong current passwords at `password/change`); a success clears the email's counter; Redis down: 503.
   - **CSRF.** `main.py` `csrf_origin_check`: POST/PUT/PATCH/DELETE with an `Origin` not in `CORS_ORIGINS` is 403; with no
     `Origin` it is 403 only when a `session` cookie is sent. CORS allows credentials for the listed origins only.
-  - Checks: `validation/test28_auth.py`.
+  - Checks: `validation/test28_auth.py` (accounts), `validation/test29_authz.py` (roles, scopes, counties, every route).
+  - **Frontend.** `lib/api.ts` sends every request with `credentials: "include"` and `X-Jurisdiction: demo`
+    (`NEXT_PUBLIC_JURISDICTION`) until the county route groups arrive (step 3); a 401 goes to `/login?next=...`. Pages
+    `/login` (with "forgot password"), `/reset-password?token=`, `/verify-email?token=` (the emailed links, `APP_URL`); the top
+    bar shows the user and a log out button. Page previews (`<img>`) name the county in `?jurisdiction=`.
 
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.
