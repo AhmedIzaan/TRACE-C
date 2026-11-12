@@ -527,7 +527,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 Done when: county isolation tests pass for every endpoint.
 
 ### T1.1 Jurisdictions, jurisdiction_id everywhere, row-level security
-- Status: todo
+- Status: decided
 - Goal: a `jurisdictions` table; every table has `jurisdiction_id`; Postgres row-level security uses the request's
   jurisdiction.
 - Starting decisions: B1, B2, B5; ARCHITECTURE §7.
@@ -536,6 +536,32 @@ Done when: county isolation tests pass for every endpoint.
   - Migrating existing projects into a demo jurisdiction.
 - Done when: a query without the variable set returns nothing; existing data sits in a demo county.
 - Depends on: T0.4
+- Decision (2026-11-12, lead default; founders said "move forwards"): standard Postgres RLS with a non-owner app role,
+  the jurisdiction set per transaction from the request or the job.
+- Plan (lead, 2026-11-12):
+  1. **Table `jurisdictions`** (global): id, name, slug (unique, for URLs), state, settings JSONB, adopted_codes JSONB,
+     created_at. Migration creates one "Demo County" (slug `demo`) and puts every existing row in it.
+     `projects.jurisdiction` (free text) stays as `authority_name` display text for now.
+  2. **`jurisdiction_id`** (String(36) FK, NOT NULL, indexed) on every non-global table: projects, versions, files,
+     jobs, pages, blocks, documents, sheets, regions, sections, tables, statements, links, facts, findings,
+     corrections, llm_calls. Child rows take it from their project when written (one helper; never from the client).
+  3. **Roles.** Migrations and backups keep the owner `fyp`. A new login role `fyp_app` (not owner, not superuser,
+     no BYPASSRLS; password from env, `fyp_app` in dev) gets SELECT/INSERT/UPDATE/DELETE on all tables and sequences
+     (and default privileges for future tables). API and worker connect as `fyp_app` (`DATABASE_URL`); alembic uses
+     `MIGRATION_DATABASE_URL` (owner).
+  4. **RLS.** On every table with `jurisdiction_id`: `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy
+     `USING (jurisdiction_id = current_setting('app.jurisdiction', true)) WITH CHECK (same)`. No variable → no rows.
+     `jurisdictions` itself: readable by `fyp_app`, not writable (root admin comes in T1.4).
+  5. **Setting the variable.** A contextvar `current_jurisdiction`; a SQLAlchemy `after_begin` event runs
+     `SELECT set_config('app.jurisdiction', :j, true)` (transaction-local, so pooled connections never leak it, and it
+     is re-set after each commit). API: a dependency sets it per request; until T1.2/T1.3 it comes from header
+     `X-Jurisdiction` (slug) or, only when `DEV_DEFAULT_JURISDICTION` is set in dev.env, that slug — this fallback is
+     removed in T1.3. Worker: jobs carry `jurisdiction_id`; `run_*` sets the contextvar before opening a session.
+  6. **Checks** (`validation/test26_isolation.py`): catalog check that every table with `jurisdiction_id` has RLS
+     enabled+forced and a policy, and that `fyp_app` is not owner/superuser; two jurisdictions with a project each:
+     A sees only A, no variable sees nothing, inserting a row for B while set to A fails; the API with header A gets
+     404 for B's project and lists only A's. Oaks scores 45/45 and 76/76 through the API (dev default = demo); the
+     agents step runs on Oaks; frontend still loads (dev default). Backup first; `restore-check` still passes.
 
 ### T1.2 Users, passwords, sessions, password reset
 - Status: todo
