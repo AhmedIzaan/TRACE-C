@@ -45,6 +45,17 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 - Rows: `docker compose exec db psql -U fyp -c "select id, status, attempts, next_attempt_at, last_error from outbox order by created_at desc limit 10"`. A `failed` row gave up after 8 attempts; set `status='pending', attempts=0` by hand to retry.
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test27_outbox.py` (an isolated part in a throwaway schema, then a stack part with the real worker and scheduler; `--no-stack` skips the second; its rows and files are removed; no Gemini). Backups include the table, so take a new one after a migration before `restore-check`.
 
+## Accounts and login (T1.2)
+
+- Routes under `/auth` (see http://localhost:8002/docs): signup, login, logout, me, password forgot/reset/change, verify. The session is the cookie `session` (HttpOnly, SameSite=Lax, 12 h idle / 7 days). The project endpoints do not need a login yet (T1.3).
+- `backend/dev.env`: `APP_URL=http://localhost:3001` (the base of the links in reset and verify mails; the frontend pages for them come with the login page in T1.3) and `COOKIE_SECURE=0` (dev is plain http; leave it unset in production so the cookie is `Secure`). Changing them needs the containers recreated (see above).
+- Mails are the files in `cache/mail/` (`MAILER=log`): open the newest to get a reset or verify link. A curl try-out: `curl -c jar -X POST localhost:8002/auth/signup -H 'content-type: application/json' -d '{"email":"me@example.com","name":"Me","password":"a long passphrase 42"}'`, then read the mail, `POST /auth/verify {"token": ...}`, `POST /auth/login`, `curl -b jar localhost:8002/auth/me`.
+- A script that sends a POST while carrying the session cookie must also send `Origin: <one of CORS_ORIGINS>` (the CSRF check, `docs/ARCHITECTURE.md` §7); without a cookie no Origin is needed. A browser page on another origin gets 403.
+- Login limit: 5 failed logins per email and 20 per address in 15 minutes give 429. To clear it by hand: `docker compose exec redis redis-cli --scan --pattern 'login_fail:*'` then `DEL` the keys.
+- Users: `docker compose exec db psql -U fyp -c "select email, email_verified_at, disabled_at from users"`. Disable one with `update users set disabled_at = now() where email = '...'` (their sessions stop working at once).
+- `argon2-cffi` is in `backend/requirements.txt`: after adding a dependency rebuild (`docker compose build api worker scheduler`) and recreate the containers.
+- Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test28_auth.py` (TestClient part, then a live part against the API on :8002 and the real worker via `host.docker.internal`; `--no-live` skips the live part; test users `*@t28.invalid` are removed; no Gemini).
+
 ## Frontend (Next.js 16)
 
 ```

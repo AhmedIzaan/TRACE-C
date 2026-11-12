@@ -172,8 +172,28 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   nothing checks roles inline.
 - **Outside reviewers:** limited to the applications and disciplines they are given.
 - **Platform root:** manages jurisdictions and sees usage, but not application data without a support grant.
-- **Passwords and sessions:** argon2; login rate limit; reset tokens hashed and expiring; server sessions in an
-  httpOnly cookie.
+- **Accounts, passwords and sessions (built, T1.2; `backend/app/auth.py`):** three global tables, no row-level security
+  and no `jurisdiction_id`: `users` (email unique lower-case, argon2id `password_hash`, `email_verified_at`,
+  `disabled_at`), `sessions` (id = sha256 of the cookie token; `last_seen_at`, `expires_at`, ip, user agent) and
+  `auth_tokens` (sha256 of an emailed token, purpose `reset`/`verify`, `expires_at`, `used_at`). What a user may do in a
+  county comes from memberships (T1.3).
+  - **Endpoints** `/auth/signup` (applicants; staff join by invite, T1.6), `login`, `logout`, `me`, `password/forgot`,
+    `password/reset`, `password/change`, `verify`. Passwords: argon2id, 12-128 characters, refused when in the common list
+    (`common_passwords.txt`, also with digits/symbols stripped from the end) or made of two characters. Errors never tell
+    whether an email has an account: wrong email and wrong password are one 401 (an unknown email still costs one hash),
+    forgot-password and signup always answer 202 (signup of an existing email emails that person `account_exists`).
+  - **Sessions.** Cookie `session` = 32 random bytes, `HttpOnly; SameSite=Lax; Path=/`, `Secure` unless
+    `COOKIE_SECURE=0` (dev.env). Idle timeout 12 h, absolute 7 days; each login makes a new token; logout, password change
+    and reset end the other sessions (reset: all). The `current_user` dependency (401 without a valid session) and
+    `optional_user` exist; the project endpoints do not use them until T1.3. The scheduler deletes expired sessions and old tokens.
+  - **Tokens and mail.** Reset tokens: 1 h, single use (one `UPDATE ... RETURNING`), a new request voids older ones; verify
+    tokens 48 h. Mails go through the outbox (`password_reset`, `verify_email`, `account_exists` in `config/email/`); the
+    link base is `APP_URL`. An outbox payload with `"secret": true` loses its `context` (the link) when sent.
+  - **Login limit.** Redis counters of failed logins: 5 per email and 20 per client address per 15 minutes, then 429
+    (also counts wrong current passwords at `password/change`); a success clears the email's counter; Redis down: 503.
+  - **CSRF.** `main.py` `csrf_origin_check`: POST/PUT/PATCH/DELETE with an `Origin` not in `CORS_ORIGINS` is 403; with no
+    `Origin` it is 403 only when a `session` cookie is sent. CORS allows credentials for the listed origins only.
+  - Checks: `validation/test28_auth.py`.
 
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.

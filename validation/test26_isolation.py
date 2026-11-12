@@ -30,8 +30,9 @@ from app.main import app  # noqa: E402
 from app.models import Job, Project, SubmittedFile, Tenant, Version  # noqa: E402
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
-# Platform tables: not tenant-secured (outbox has a nullable jurisdiction_id for reporting only; see test27).
-GLOBAL = {"jurisdictions", "alembic_version", "outbox"}
+# Platform tables: not tenant-secured (outbox has a nullable jurisdiction_id for reporting only, see test27; users, sessions and
+# auth_tokens are accounts, see test28).
+GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens"}
 TENANT = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, Tenant))
 checks = []
 

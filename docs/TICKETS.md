@@ -572,7 +572,7 @@ Done when: county isolation tests pass for every endpoint.
   containers recreated (RUNNING.md); prod owner needs BYPASSRLS for pg_dump.
 
 ### T1.2 Users, passwords, sessions, password reset
-- Status: decided
+- Status: done
 - Goal: sign up, log in, log out, reset password; server sessions in an httpOnly cookie.
 - Starting decisions: C1, C7, C6 (MFA later).
 - Explore first:
@@ -600,6 +600,13 @@ Done when: county isolation tests pass for every endpoint.
      stored hashed, 1 h, single use; verify tokens 48 h. Emails go through the outbox (T1.5).
   5. **Check** (`validation/test28_auth.py`, FastAPI TestClient): every flow incl. wrong password, expired/used
      token, rate limit, cross-origin POST refused, session expiry, hash is argon2id, no token stored in plain.
+- Outcome (2026-11-12): `users`, `sessions`, `auth_tokens` (global, migration `a6f3b92d7e14`); `/auth` signup, login,
+  logout, me, password forgot/reset/change, verify. argon2id, 12+ chars, common-password list; session cookie
+  (HttpOnly, SameSite=Lax, Secure unless dev), only token hashes stored, idle 12 h / absolute 7 days; login limit 5 per
+  email and 20 per IP per 15 min (503 if Redis is down). CSRF: unsafe requests with a foreign Origin, or with a session
+  cookie and no Origin, get 403. Signup never reveals an existing email (`account_exists` mail); token links are
+  scrubbed from sent outbox rows. Checked: test28 144/144 (incl. live mails via the worker), test26, test27, scores,
+  restore-check OK. Left: rate limit on signup/forgot (added to T1.3), resend-verification, frontend auth pages (T1.3).
 
 ### T1.3 Memberships, roles and the authorization function
 - Status: decided

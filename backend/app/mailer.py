@@ -26,9 +26,9 @@ class LogMailer:
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = config.MAIL_FROM, to, subject
         msg["X-Idempotency-Key"] = key
-        msg.set_content(text)
+        msg.set_content(text, cte="8bit")      # not quoted-printable: the file stays readable (links are not split)
         if html:
-            msg.add_alternative(html, subtype="html")
+            msg.add_alternative(html, subtype="html", cte="8bit")
         config.MAIL_DIR.mkdir(parents=True, exist_ok=True)
         path = config.MAIL_DIR / f"{key}.eml"
         tmp = path.with_suffix(".tmp")

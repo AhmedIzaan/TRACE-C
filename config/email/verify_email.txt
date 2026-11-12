@@ -1,0 +1,8 @@
+Subject: Confirm your email address
+Hello {{ name }},
+
+Welcome. Please confirm your email address by opening this link:
+
+{{ link }}
+
+The link works once and expires in {{ hours }} hours.

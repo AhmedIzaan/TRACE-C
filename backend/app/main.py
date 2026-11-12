@@ -6,12 +6,14 @@ import re
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import config, corrections, jobs, storage
+from . import auth, config, corrections, jobs, storage
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import Block, Correction, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -19,7 +21,29 @@ from .schemas import (BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOu
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
-app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+async def csrf_origin_check(request: Request, call_next):
+    """CSRF protection for the session cookie (T1.2). An unsafe request (POST/PUT/PATCH/DELETE) is refused with 403 when
+    - it has an `Origin` header that is not in CORS_ORIGINS (a page on another site; browsers always send Origin on these), or
+    - it has no `Origin` but carries the session cookie (a browser that hid it, or a script replaying a cookie: it must say
+      `Origin: <an allowed origin>`).
+    A request with no Origin and no session cookie is allowed: only a browser can be tricked into a cross-site request, and
+    it sends Origin; scripts and tests without a login (the score scripts, /auth/login) work unchanged. Safe methods are
+    never checked."""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in config.CORS_ORIGINS:
+            return JSONResponse({"detail": "Cross-origin request refused"}, status_code=403)
+        if origin is None and auth.COOKIE in request.cookies:
+            return JSONResponse({"detail": "Origin header required with a session cookie"}, status_code=403)
+    return await call_next(request)
+
+
+# Added first so it runs inside CORS (the last one added is the outermost). Credentials are allowed only for the listed origins.
+app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
+app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth.router)
 
 
 async def jurisdiction(request: Request):

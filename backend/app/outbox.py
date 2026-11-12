@@ -85,7 +85,9 @@ def claim(session, limit=BATCH):
 
 
 def mark_sent(session, row_id):
-    session.execute(text("UPDATE outbox SET status = 'sent', sent_at = now(), last_error = NULL "
+    # A payload marked "secret" (reset and verification links) loses its context once sent, so the token does not stay in the table.
+    session.execute(text("UPDATE outbox SET status = 'sent', sent_at = now(), last_error = NULL, "
+                         "payload = CASE WHEN payload->>'secret' = 'true' THEN payload - 'context' ELSE payload END "
                          "WHERE id = :id AND status = 'sending'"), {"id": row_id})
     session.commit()
 

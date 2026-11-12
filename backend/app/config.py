@@ -23,3 +23,7 @@ MAIL_DIR = Path(os.environ.get("MAIL_DIR", _ROOT / "cache" / "mail"))
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", _ROOT / "config"))
 # Seconds between scheduler ticks (the loop that enqueues send_outbox).
 SCHEDULER_INTERVAL = int(os.environ.get("SCHEDULER_INTERVAL", "30"))
+# Accounts (T1.2). APP_URL is the frontend's base URL, used in the links of reset and verification emails.
+APP_URL = os.environ.get("APP_URL", "http://localhost:3000").rstrip("/")
+# The session cookie is Secure unless COOKIE_SECURE=0 (plain http in dev).
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1").lower() not in ("0", "false", "no")
