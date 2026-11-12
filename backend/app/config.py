@@ -8,3 +8,5 @@ S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "fypadmin123")
 S3_BUCKET = os.environ.get("S3_BUCKET", "submissions")
 CORS_ORIGINS = [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o]
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "250"))
+# Gemini requests per minute, shared by all workers (0 = no limit). Set to the tier limit once it is known.
+GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "60"))

@@ -117,7 +117,7 @@ Every table has `jurisdiction_id` unless marked *global*.
 |---|---|
 | `activity` | Append-only log: who, what, when, on which record |
 | `outbox` | Emails, server-sent events and later webhooks; written in the same transaction, sent by the worker |
-| `llm_calls` | Jurisdiction, application, version, step/agent, model, tokens, cost, cache hit |
+| `llm_calls` | One row per Gemini ask: project, version, job, step (agent ids later), label, model, cache hit, tokens in/out, seconds, error (key hidden). No cost column: compute it from tokens and model. Jurisdiction comes with tenancy |
 
 ## 5. Application states
 ```
@@ -164,7 +164,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   `SYSTEM_DESIGN_V2.md`.
 - **Agents:** `pipeline/agents/`, interface in `AGENTS.md`. They read through a read-only `ctx` (extraction +
   corrections + application + code sections).
-- **The Gemini adapter** logs to `llm_calls` and applies a Redis rate limiter shared by all workers.
+- **The Gemini adapter** (`pipeline/gemini.py`) has no database or Redis code. The backend passes in an `on_call(record)`
+  callback (`jobs._gemini` writes an `llm_calls` row in its own short session, so a failing step keeps its rows) and a
+  `limiter` (`pipeline/ratelimit.py`, Redis INCR per clock minute, shared by all workers, `GEMINI_RPM` in
+  `backend/dev.env`, default 60, 0 = off). A cache hit or offline miss is logged but never waits on the limiter; each real
+  request (every retry) waits and is logged. Scripts without Redis pass no limiter.
+- **Workers:** `docker-compose.yml` runs the `worker` service with 2 replicas (no `container_name`); RQ names each one itself.
 
 ## 10. Backend modules (`backend/app`)
 | Module | Holds |

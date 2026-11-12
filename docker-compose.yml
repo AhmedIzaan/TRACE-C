@@ -25,6 +25,8 @@ services:
   worker:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: rq worker --url redis://redis:6379/0 intake extraction
+    # Two workers share the queues and the Gemini rate limit (GEMINI_RPM in backend/dev.env). No container_name, so replicas work.
+    deploy: {replicas: 2}
     env_file: [backend/dev.env]
     # The Gemini key file is mounted read-only (never baked into the image); answers are cached in ./cache.
     volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./cache:/code/cache", "./.env:/code/.env:ro"]

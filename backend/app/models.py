@@ -98,6 +98,25 @@ class Job(Base):
     project: Mapped[Project] = relationship(back_populates="jobs")
 
 
+class LlmCall(Base):
+    """One Gemini ask: answered from the cache (cache_hit) or one API request (ok, or failed with `error`).
+    Cost is not stored; compute it later from the tokens and the model."""
+    __tablename__ = "llm_calls"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    step: Mapped[str] = mapped_column(String(30))            # extraction step key (sheets, facts), later also agent ids
+    label: Mapped[str] = mapped_column(String(200), default="")
+    model: Mapped[str] = mapped_column(String(100))
+    cache_hit: Mapped[bool] = mapped_column(Boolean)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    error: Mapped[str | None] = mapped_column(Text)          # the key is replaced by [key] before it gets here
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Page(Base):
     """One page of one submitted file, as ingested (step 1)."""
     __tablename__ = "pages"

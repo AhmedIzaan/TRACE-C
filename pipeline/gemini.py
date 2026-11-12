@@ -1,6 +1,11 @@
 """One way to call Gemini: retries, and a cache on disk so the same question is never paid for twice.
 
 The key is read from FYP/.env and never printed; errors have it replaced with [key].
+
+Two optional hooks keep this file free of database and Redis code (the backend passes them in):
+  on_call(record)  called for every ask: a cache hit, an offline miss, and each API request (ok or failed).
+                   record = {label, model, cache_hit, tokens_in, tokens_out, seconds, error}
+  limiter.wait()   called before each API request (never for a cache hit); see pipeline/ratelimit.py.
 """
 import hashlib
 import json
@@ -17,9 +22,11 @@ WORKERS = int(os.environ.get("GEMINI_WORKERS", "16"))   # requests in flight at 
 
 
 class Gemini:
-    def __init__(self, model=MODEL, offline=False):
+    def __init__(self, model=MODEL, offline=False, on_call=None, limiter=None):
         """offline=True answers only from the cache and returns None for anything not cached."""
         self.model, self.offline, self.client, self.key = model, offline, None, ""
+        self.on_call, self.limiter = on_call, limiter
+        self.asks = 0     # every ask, answered from the cache or not
         self.misses = 0   # asks the cache could not answer: unanswered when offline, API calls when online
         CACHE.mkdir(parents=True, exist_ok=True)
 
@@ -49,6 +56,16 @@ class Gemini:
                     done(n, len(items))
         return out
 
+    def _log(self, label, cache_hit, tokens_in=0, tokens_out=0, seconds=0.0, error=None):
+        if self.on_call:
+            if error:
+                error = str(error).replace(self.key, "[key]")[:500] if self.key else str(error)[:500]
+            try:
+                self.on_call({"label": label, "model": self.model, "cache_hit": cache_hit, "tokens_in": tokens_in or 0,
+                              "tokens_out": tokens_out or 0, "seconds": round(seconds, 2), "error": error})
+            except Exception as problem:   # logging must never break an answer
+                print("  gemini: could not log the call:", str(problem)[:100])
+
     def ask(self, prompt, images=(), schema=None, label="", attempts=4, pause=2):
         """Ask about PNG images (Pixmaps or bytes). Returns a dict if a Pydantic schema is given, else text.
 
@@ -62,29 +79,38 @@ class Gemini:
         digest = hashlib.sha256(self.model.encode() + prompt.encode() + b"".join(data)
                                 + (json.dumps(schema.model_json_schema()).encode() if schema else b"")).hexdigest()[:24]
         path = CACHE / f"{digest}.json"
+        with self._lock:
+            self.asks += 1
         if path.exists():
+            self._log(label, True)
             return json.loads(path.read_text(encoding="utf-8"))["answer"]
         with self._lock:
             self.misses += 1
         if self.offline:
+            self._log(label, False, error="offline: not in the cache")
             return None
         self._connect()
         parts = [images[n] if n in texts else types.Part.from_bytes(data=d, mime_type="image/png")
                  for n, d in enumerate(data)] + [prompt]
         config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema) if schema else None
         for attempt in range(attempts):
+            start = time.time()
             try:
-                start = time.time()
+                if self.limiter:
+                    self.limiter.wait()
+                    start = time.time()
                 response = self.client.models.generate_content(model=self.model, contents=parts, config=config)
                 answer = response.parsed.model_dump() if schema else response.text.strip()
                 usage = response.usage_metadata
                 print(f"  gemini {label}: {time.time() - start:.1f}s, tokens in {usage.prompt_token_count}, out {usage.candidates_token_count}")
+                self._log(label, False, usage.prompt_token_count, usage.candidates_token_count, time.time() - start)
                 path.write_text(json.dumps({"model": self.model, "label": label, "answer": answer}, ensure_ascii=False), encoding="utf-8")
                 time.sleep(pause)
                 return answer
             except Exception as error:
                 message = str(error).replace(self.key, "[key]") if self.key else str(error)
                 print(f"  gemini {label} attempt {attempt + 1}:", message[:140])
+                self._log(label, False, seconds=time.time() - start, error=message)
                 if message.startswith("402") or "credits are depleted" in message:
                     print("  gemini: out of credit, answering only from the cache from now on")
                     self.offline = True

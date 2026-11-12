@@ -15,7 +15,7 @@ from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, reg
 from . import config, storage
 from .context import Context
 from .db import Session
-from .models import Block, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
+from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
 
 
 def enqueue(job):
@@ -156,13 +156,23 @@ def step_documents(session, job, project, share):
     return summary
 
 
-def _gemini():
+def _gemini(job, step):
     """The vision reader when switched on (GEMINI_VISION=1 and the key file mounted), else None.
-    With GEMINI_OFFLINE=1 it answers only from the cache (no key, no calls) and counts what it could not answer."""
+    With GEMINI_OFFLINE=1 it answers only from the cache (no key, no calls) and counts what it could not answer.
+    Every ask is logged to llm_calls (own short session, so a failing step does not lose the rows); real API
+    requests wait on the Redis limit shared by all workers (config.GEMINI_RPM)."""
     if os.environ.get("GEMINI_VISION") != "1":
         return None
     from pipeline.gemini import Gemini
-    return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1")
+    from pipeline.ratelimit import RateLimiter
+    project_id, version_id, job_id = job.project_id, job.version_id, job.id
+
+    def log(record):
+        with Session() as session:
+            session.add(LlmCall(project_id=project_id, version_id=version_id, job_id=job_id, step=step, **{**record, "label": record["label"][:200]}))
+            session.commit()
+    return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1", on_call=log,
+                  limiter=RateLimiter(Redis.from_url(config.REDIS_URL), config.GEMINI_RPM))
 
 
 def step_sheets(session, job, project, share):
@@ -174,7 +184,7 @@ def step_sheets(session, job, project, share):
         session.execute(query)
     session.execute(delete(Block).where(Block.version_id == job.version_id, Block.source == "image"))
     docs = session.scalars(select(Document).where(Document.version_id == job.version_id)).all()
-    gemini = _gemini()
+    gemini = _gemini(job, "sheets")
     reports = [{"key": d.id, "firm": d.firm, "date": d.date, "number": d.number, "kind": d.kind}
                for d in docs if d.kind != "drawing_set"]
     summary = {"sheets": 0, "confidence": {}, "flagged": 0, "references": 0, "resolved": 0, "notes": 0,
@@ -302,6 +312,7 @@ def step_sheets(session, job, project, share):
                 summary["citations"] += 1
                 summary["cited_found"] += c["resolved"]
     summary["gemini_cache_misses"] = gemini.misses if gemini else 0
+    summary["gemini_asks"] = gemini.asks if gemini else 0
     session.commit()
     return summary
 
@@ -351,7 +362,7 @@ def step_facts(session, job, project, share):
     """Step 5: design values from drawing notes and tables and from report pages, each with the exact text
     that states it (Gemini reads, rules check: pipeline/fact_read.py)."""
     session.execute(delete(Fact).where(Fact.version_id == job.version_id))
-    gemini = _gemini()
+    gemini = _gemini(job, "facts")
     summary = {"calls": 0, "facts": 0, "ok": 0, "failed_calls": 0, "checks": {}}
     if not gemini:
         summary["note"] = "Gemini is off (GEMINI_VISION=1 and the key are needed); no facts read."
@@ -403,6 +414,7 @@ def step_facts(session, job, project, share):
             facts.append({**f, "doc": u["doc"], "page_id": u["page_id"]})
     facts = fact_read.dedupe(facts)
     summary["gemini_cache_misses"] = gemini.misses
+    summary["gemini_asks"] = gemini.asks
     for f in facts:
         session.add(Fact(project_id=project.id, version_id=job.version_id, document_id=f["doc"], page_id=f["page_id"], topic=f["topic"],
                          value_text=f["value_text"], value_num=f["value_num"], unit=f["unit"], condition=f["condition"],
