@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 Slot = Literal["drawings", "geotech_report", "structural_calcs", "correction_response", "other"]
 
@@ -265,3 +265,33 @@ class FindingOut(BaseModel):
     status: str
     info: dict
     created_at: datetime
+
+
+class CorrectionIn(BaseModel):
+    """A reviewer's fix. `version`: the version number it is made on (default: the newest frozen one). `seal`: for a
+    `seals.*` field of a sheet, the seal's name as read ("" for a seal with no name)."""
+    version: int | None = None
+    target: str
+    row_id: str
+    field: str
+    new_value: Any
+    seal: str | None = None
+    who: str = Field(min_length=1, max_length=200)
+    reason: str | None = None
+
+
+class CorrectionOut(BaseModel):
+    id: str
+    project_id: str
+    version_id: str
+    version: int
+    target: str
+    row_id: str
+    match_key: dict
+    field: str
+    old_value: Any
+    new_value: Any
+    who: str
+    reason: str | None
+    created_at: datetime
+    withdrawn_at: datetime | None

@@ -31,7 +31,7 @@ class Agent:
     def run(self, ctx: Context, config: dict) -> list[Finding]: ...
 ```
 **`Context`** is read-only and scoped to one jurisdiction, application and version. It returns extraction data with
-reviewer corrections applied:
+reviewer corrections applied (sheets and facts):
 - `ctx.application`: form answers, permit type, address, adopted code editions (today: the project's form fields as a dict);
 - `ctx.pages()`, `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
   `ctx.statements(kind=…)`, `ctx.sections(document_id)`. All return plain dicts (every column, plus `page` as the page
@@ -40,7 +40,11 @@ reviewer corrections applied:
 - `ctx.code(code, edition, section)`: code library lookups (raises until T2.6);
 - `ctx.previous()`: the previous version's context, for agents that compare versions;
 - `ctx.llm`: the Gemini adapter (logged, rate-limited, cached). Only LLM agents use it. `None` until the first LLM agent.
-- Reviewer corrections are not applied yet (T0.11).
+- Reviewer corrections (T0.11) are applied to `sheets` and `facts` rows: the dict holds the corrected values and
+  `corrected` (`{field: {old, new, by, at, id, reason}}`; `{}` when nothing changed). Seal fields are keyed
+  `seals[<NAME>].expiry` and sit corrected inside `sources.read.seals`, where the seals agent reads them. Other methods
+  return extraction as read. `Context(session, version_id, apply_corrections=False)` gives the uncorrected extraction.
+  Rules and match keys: ARCHITECTURE §4, `backend/app/corrections.py`.
 
 In phase 2, custom AI agent blocks get a subset of these methods as tools.
 

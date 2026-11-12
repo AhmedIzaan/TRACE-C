@@ -85,8 +85,20 @@ Every table has `jurisdiction_id` unless marked *global*.
   the rows of its own version, so other versions are never changed.
 - Runs: `extraction_runs` (today's `jobs`, which also carry `version_id`) records each run, its steps and its progress.
   Steps that use Gemini report `gemini_cache_misses`.
-- `corrections`: reviewer fixes (target table, row, field, old value, new value, who, when). Agents read extraction
-  plus corrections.
+- `corrections` (built, T0.11): a reviewer's fix to one extracted value: `project_id`, `version_id` (where it was made),
+  `target` table, `row_id`, `match_key` (JSON), `field`, `old_value`, `new_value` (JSON), `who` (free text until accounts
+  exist), `reason`, `created_at`, `withdrawn_at`. Never edited: withdraw it and add a new one. Extraction rows are never
+  changed; `Context` applies corrections and adds `corrected: {field: {old, new, by, at, id, reason}}` to the row.
+  - Allowed (one list, `backend/app/corrections.py`): `sheets` (`number`, `title`, and the seal fields the seals agent
+    reads, `seals.name`, `seals.expiry`, `seals.license_number`: they live in `sheets.sources.read.seals`, not in
+    `regions`) and `facts` (`value_text`, `value_num`, `unit`).
+  - Match key (from extraction values, never ids, pages or boxes): sheet = number as read + document kind (no number:
+    title; neither: file and page); seal = the sheet's key + the seal's name as read; fact = topic + document (kind,
+    number, firm) + condition + quote. Text is upper-cased with spaces collapsed.
+  - Applied for a version: corrections made on it apply to their row (by match key if that row was extracted again),
+    corrections from earlier versions by match key; withdrawn ones are ignored; the newest wins per row and field.
+  - API: `POST /projects/{id}/corrections`, `GET /projects/{id}/corrections?version=` (those that count for the version,
+    withdrawn ones included), `POST /corrections/{id}/withdraw`.
 
 **Assistant and review**
 | Table | Purpose |

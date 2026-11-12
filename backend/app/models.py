@@ -317,3 +317,23 @@ class Finding(Base):
     info: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (Index("ix_findings_version_agent_fingerprint", "version_id", "agent", "fingerprint", unique=True),)
+
+
+class Correction(Base):
+    """A reviewer's fix to one extracted value. The extraction row is never changed; `Context` applies the correction
+    when it hands the row to an agent. `row_id` is the row it was made on (in `version_id`); `match_key` finds the same
+    thing in later versions (backend/app/corrections.py). Never edited: withdraw it (`withdrawn_at`) and add a new one."""
+    __tablename__ = "corrections"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    target: Mapped[str] = mapped_column(String(30))           # table: sheets | facts
+    row_id: Mapped[str] = mapped_column(String(36))
+    match_key: Mapped[dict] = mapped_column(JSONB)
+    field: Mapped[str] = mapped_column(String(60))            # a column, or seals.name / seals.expiry / seals.license_number
+    old_value = mapped_column(JSONB)                          # the extracted value when the correction was made
+    new_value = mapped_column(JSONB)
+    who: Mapped[str] = mapped_column(String(200))             # free text until accounts exist
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

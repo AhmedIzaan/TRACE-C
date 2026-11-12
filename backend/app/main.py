@@ -10,10 +10,11 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import config, jobs, storage
+from . import config, corrections, jobs, storage
+from .context import Context
 from .db import get_session
-from .models import Block, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
-from .schemas import (BlockOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
+from .models import Block, Correction, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
+from .schemas import (BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
@@ -348,6 +349,69 @@ def list_findings(project_id: str, agent: str | None = None, kind: str | None = 
     if kind:
         query = query.where(Finding.kind == kind)
     return session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+
+
+def _correction_out(correction, number):
+    return {**{c.name: getattr(correction, c.name) for c in Correction.__table__.columns}, "version": number}
+
+
+@app.post("/projects/{project_id}/corrections", response_model=CorrectionOut, status_code=201)
+def add_correction(project_id: str, body: CorrectionIn, session=Depends(get_session)):
+    """Correct one extracted value (backend/app/corrections.py: what may be corrected, and the match key). The old value
+    is the extraction's. The extraction row is not changed; agents see the corrected value through `Context`."""
+    version = read_version(session, project_id, body.version)
+    try:
+        new = corrections.check(body.target, body.field, body.new_value)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    ctx = Context(session, version.id, apply_corrections=False)
+    row = next((r for r in (ctx.sheets() if body.target == "sheets" else ctx.facts()) if r["id"] == body.row_id), None)
+    if row is None:
+        raise HTTPException(404, f"No {body.target} row {body.row_id} in version {version.number}")
+    seal = None
+    if body.field.startswith("seals."):
+        if body.seal is None:
+            raise HTTPException(422, "Name the seal (as read) in `seal`")
+        seal = corrections.norm(body.seal) or ""
+        seals = [s for s in corrections.seals_of(row) if corrections.seal_name(s) == seal]
+        if not seals:
+            raise HTTPException(404, f"Sheet {row['number']} has no seal named {body.seal!r}")
+        old = seals[0].get(body.field.split(".", 1)[1])
+    else:
+        old = row[body.field]
+    if old == new:
+        raise HTTPException(422, "The extracted value is already that")
+    doc = next((d for d in ctx.documents() if d["id"] == row.get("document_id")), None)
+    correction = Correction(project_id=project_id, version_id=version.id, target=body.target, row_id=row["id"],
+                            match_key=corrections.match_key(body.target, row, doc, seal), field=body.field,
+                            old_value=old, new_value=new, who=body.who.strip(), reason=body.reason)
+    session.add(correction)
+    session.commit()
+    return _correction_out(correction, version.number)
+
+
+@app.get("/projects/{project_id}/corrections", response_model=list[CorrectionOut])
+def list_corrections(project_id: str, version: int | None = None, session=Depends(get_session)):
+    """The corrections that count for the version: made on it or on an earlier version (withdrawn ones included,
+    with `withdrawn_at`), oldest first."""
+    v = read_version(session, project_id, version)
+    rows = session.execute(select(Correction, Version.number).join(Version, Version.id == Correction.version_id)
+                           .where(Correction.project_id == project_id, Version.number <= v.number)
+                           .order_by(Correction.created_at, Correction.id)).all()
+    return [_correction_out(c, n) for c, n in rows]
+
+
+@app.post("/corrections/{correction_id}/withdraw", response_model=CorrectionOut)
+def withdraw_correction(correction_id: str, session=Depends(get_session)):
+    """Withdraw a correction (it is never edited). Agents stop seeing it from their next run."""
+    correction = session.get(Correction, correction_id)
+    if correction is None:
+        raise HTTPException(404, "Correction not found")
+    if correction.withdrawn_at:
+        raise HTTPException(409, "Already withdrawn")
+    correction.withdrawn_at = now()
+    session.commit()
+    return _correction_out(correction, session.get(Version, correction.version_id).number)
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])

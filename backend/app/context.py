@@ -1,9 +1,14 @@
 """`Context`: what an agent sees (docs/AGENTS.md §2). Read-only and bound to one version. Every method returns
 plain dicts (all columns, plus the page number as `page` and the file name), never database rows, in a fixed order
-(upload order, page, id), so an agent gives the same answer on every run."""
+(upload order, page, id), so an agent gives the same answer on every run.
+
+Reviewer corrections (T0.11, `corrections.py`) are applied to sheets and facts: the dict holds the corrected values and
+`corrected` lists what changed, `{field: {old, new, by, at, id, reason}}`. The database rows are never changed.
+`Context(session, version_id, apply_corrections=False)` gives the extraction as it was read."""
 from sqlalchemy import select
 
-from .models import Document, Fact, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version
+from . import corrections
+from .models import Correction, Document, Fact, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version
 
 PAGE_NUMBERS = {"page_id": "page", "to_page_id": "to_page", "last_page_id": "last_page"}
 
@@ -15,8 +20,11 @@ def _plain(row):
 class Context:
     llm = None   # the Gemini adapter, for LLM agents; comes with the first of them
 
-    def __init__(self, session, version_id):
+    def __init__(self, session, version_id, apply_corrections=True):
         self.session = session
+        self._use_corrections = apply_corrections
+        self._found = self._docs = None
+        self._ids = {}
         self.version_id = version_id
         version = session.get(Version, version_id)
         self.version = {"id": version.id, "number": version.number, "status": version.status}
@@ -35,6 +43,28 @@ class Context:
             return file_id, number
         return d["file_id"], d.get("first_page") or d["number"]
 
+    def _corrections(self):
+        """Corrections that count for this version: not withdrawn, made on it or an earlier version, oldest first."""
+        if self._found is None:
+            self._found = self.session.scalars(
+                select(Correction).join(Version, Version.id == Correction.version_id)
+                .where(Correction.project_id == self._project_id, Correction.withdrawn_at.is_(None),
+                       Version.number <= self.version["number"]).order_by(Correction.created_at, Correction.id)).all() if self._use_corrections else []
+        return self._found
+
+    def _correct(self, model, d):
+        table = model.__tablename__
+        if table not in corrections.ALLOWED:
+            return d
+        if not self._corrections():
+            return {**d, "corrected": {}}
+        if self._docs is None:
+            self._docs = {x.id: _plain(x) for x in self.session.scalars(select(Document).where(Document.version_id == self.version_id))}
+        if table not in self._ids:
+            self._ids[table] = set(self.session.scalars(select(model.id).where(model.version_id == self.version_id)))
+        d, notes = corrections.apply(table, d, self._docs.get(d.get("document_id")), self._corrections(), self.version_id, self._ids[table])
+        return {**d, "corrected": notes}
+
     def _rows(self, model, *conditions):
         rows = []
         for row in self.session.scalars(select(model).where(model.version_id == self.version_id, *conditions)):
@@ -43,7 +73,7 @@ class Context:
             for column, name in PAGE_NUMBERS.items():
                 if d.get(column):
                     d[name] = self._pages[d[column]][0]
-            rows.append(d)
+            rows.append(self._correct(model, d))
         def order(d):
             file_id, page = self._place(d)
             return (self._files[file_id][:2], page, d["id"])
