@@ -6,6 +6,7 @@ Content is `{form: {schema, ui}, slots: [{key, label, kind, multiple, required_i
 - the shape (that schema, with `jsonschema`);
 - `form.schema` is itself a valid JSON Schema (draft 2020-12) and has only local `$ref`s (a county's schema never makes the
   server fetch an address);
+- the form stays within the subset the renderer supports, and its `ui` hints are valid (`app/formschema.py`, T2.2);
 - slot keys are unique;
 - every `required_if` is a valid rule (`app/jsonlogic.py`) and each `var` in it is a field in `form.schema.properties`.
 
@@ -24,7 +25,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from . import config, jsonlogic
+from . import config, formschema, jsonlogic
 
 log = logging.getLogger("configcontent")
 
@@ -87,6 +88,8 @@ def check(content):
     if not isinstance(props, dict):
         props = {}
         problems.append({"path": "form/schema/properties", "message": "properties must be an object of fields."})
+    if not problems:
+        problems += formschema.check(content["form"])       # the subset of JSON Schema forms may use, and the ui hints (T2.2)
     seen = set()
     for i, slot in enumerate(content["slots"]):
         if slot["key"] in seen:

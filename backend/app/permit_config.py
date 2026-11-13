@@ -15,7 +15,8 @@ The routes are written once (`register`) and added twice:
   `actor_kind` `platform`.
 
 Every write records activity (`permit_type.created`, `permit_type.updated`, `config.draft_saved`, `config.draft_discarded`,
-`config.published`) in the same transaction. Nothing here is read by intake or completeness yet (T2.3).
+`config.published`) in the same transaction. Nothing here is read by intake or completeness yet (T2.3). `validate-answers` only reads: it
+checks answers against a version's form (`app/formschema.py`, T2.2).
 """
 import copy
 import re
@@ -29,7 +30,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import defer
 
-from . import activity, audit, auth, authz, configcontent
+from . import activity, audit, auth, authz, configcontent, formschema
 from .db import Session, current_jurisdiction
 from .models import ConfigVersion, Jurisdiction, PermitType, User, now
 
@@ -47,6 +48,11 @@ class PatchIn(BaseModel):
 
 class DraftIn(BaseModel):
     content: dict
+
+
+class AnswersIn(BaseModel):
+    answers: dict
+    form: dict | None = None        # the form being edited (preview): checked and used instead of the stored one
 
 
 @dataclass
@@ -148,6 +154,34 @@ def export_version(ctx, key, number):
     pt, v = get_version(ctx, key, number)
     return Response(configcontent.export_yaml(pt.key, pt.name, v.number, v.content), media_type="text/yaml; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{pt.key}-v{v.number}.yaml"'})
+
+
+def validate_answers(ctx, key, number, body):
+    """Check `body.answers` against a form: the one given (preview of an unsaved edit), else version `number`, else the draft, else the
+    current version. {ok, errors: [{path, message}], source: {state, number} | null}. The same function applications use (formschema.validate)."""
+    pt = _type(ctx.session, key)
+    source = None
+    if body.form is not None:
+        problems = configcontent.check({"form": body.form, "slots": [], "settings": {}})
+        if problems:
+            raise invalid(problems, "The form has errors.")
+        form = body.form
+    else:
+        if number is not None:
+            v = get_version(ctx, key, number)[1]
+        else:
+            v = ctx.session.scalar(select(ConfigVersion).where(ConfigVersion.permit_type_id == pt.id, ConfigVersion.state == "draft"))
+            v = v or (ctx.session.get(ConfigVersion, pt.current_version_id) if pt.current_version_id else None)
+        if v is None:
+            raise HTTPException(409, f"{pt.name} has no form yet.")
+        form, source = v.content["form"], {"state": v.state, "number": v.number}
+        problems = formschema.check(form)
+        if problems:
+            raise invalid(problems, "This version's form is outside what forms support. Fix it in the Form tab first.")
+    if len(configcontent.canonical(body.answers)) > formschema.MAX_ANSWER_BYTES:
+        raise HTTPException(422, f"The answers are over {formschema.MAX_ANSWER_BYTES // 1000} KB.")
+    errors = formschema.validate(form, body.answers)
+    return {"ok": not errors, "errors": errors, "source": source}
 
 
 # ---------- writing ----------
@@ -384,6 +418,16 @@ def register(router, base, ctx_dep, **route_args):
     @router.get(path + "/{key}/versions/{number}", **route_args)
     def version_route(key: str, number: int, ctx=Depends(read)):
         return read_version(ctx, key, number)
+
+    @router.post(path + "/{key}/validate-answers", **route_args)
+    def validate_route(key: str, body: AnswersIn, ctx=Depends(read)):
+        """Check answers against the form: `form` if given (a preview of unsaved edits), else the draft, else the current version. Changes nothing."""
+        return validate_answers(ctx, key, None, body)
+
+    @router.post(path + "/{key}/versions/{number}/validate-answers", **route_args)
+    def validate_version_route(key: str, number: int, body: AnswersIn, ctx=Depends(read)):
+        """The same, against published version `number`."""
+        return validate_answers(ctx, key, number, body)
 
     @router.get(path + "/{key}/versions/{number}/export", **route_args)
     def export_route(key: str, number: int, ctx=Depends(read)):

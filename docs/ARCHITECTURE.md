@@ -379,7 +379,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `/login` (with "forgot password"), `/reset-password?token=`, `/verify-email?token=` (the emailed links, `APP_URL`); the top
     bar shows the user and a log out button. Page previews (`<img>`) name the county in `?jurisdiction=`.
 
-## 7a. Configuration (built, T2.1; `backend/app/permit_config.py`, `configcontent.py`, `jsonlogic.py`, `config/`)
+## 7a. Configuration (built, T2.1 and T2.2; `backend/app/permit_config.py`, `configcontent.py`, `jsonlogic.py`, `formschema.py`, `config/`)
 A county is set up **in the app**, not in files: the database is the source of truth (B3, D2, F8).
 - **Permit types and versions** (§4 tables). A permit type has at most one **draft** (a partial unique index) and any number of **published**
   versions, numbered 1, 2, ... A draft already carries the number it will get. Publishing turns the draft into the next version and moves
@@ -407,13 +407,59 @@ A county is set up **in the app**, not in files: the database is the source of t
 - **Pinning.** `projects.permit_type_id` and `config_version_id` (nullable; existing projects keep null). `POST /projects` with `permit_type` equal to the key of one of
   the county's permit types pins that permit type's current published version (and marks it used); a free-text `permit_type` that names no permit type is stored as
   before and pins nothing; an inactive permit type or one with nothing published is 409. A pinned application keeps its version when later ones are published.
-- **Not yet:** intake and completeness still read `intake.SLOTS` (T2.3 switches them to the pinned slots); the form renderer and preview (T2.2); the other
-  settings parts (workflow template, comment templates, due days, numbering).
+- **Not yet:** intake and completeness still read `intake.SLOTS` (T2.3 switches them to the pinned slots); the other
+  settings parts (workflow template, comment templates, due days, numbering); applications do not store form answers yet (step 3 calls
+  `formschema.validate` with the pinned version's form).
+
+### Forms (T2.2; D2: JSON Schema + UI hints, one renderer, one rule set)
+`content.form = {schema, ui}`. Our own small renderer over a narrow subset, not react-jsonschema-form (it has no maintained Carbon theme and
+accepts far more than we want a county typing JSON to be able to build). `backend/app/formschema.py` is the rule set (checking a form,
+hiding fields, checking answers); `frontend/lib/forms.ts` is its port, so the browser reacts as you type; `frontend/components/FormRenderer.tsx`
+draws it. **The server decides**; the browser's copy only saves a round trip.
+- **Schema subset** (anything else is refused when the content is saved, with its path and a message; the content validator, `configcontent.check`, calls
+  `formschema.check`). The form is `{type: "object", properties, required?, title?, description?}`; property names are `[A-Za-z_][A-Za-z0-9_]*`. A property is:
+  - `string`: `title description default enum format(date|email) minLength maxLength pattern`. With `enum`: a select or radio. `format: date`: a date box (`YYYY-MM-DD`).
+    A string with no `maxLength` is limited to 10 000 characters. A `pattern` needs a `maxLength` of 1000 or less, is at most 200 characters, may escape only
+    `d D w W s S . - / \ [ ] ( ) { } * + ? | ^ $`, and cannot use look-arounds, named groups, back-references or a repeated group (the same text must
+    mean the same in Python and JavaScript, and a county's regex must not hang the server); it is matched as ASCII.
+  - `number`, `integer`: `title description default minimum maximum`.
+  - `boolean`: `title description default`. A checkbox, a toggle, or Yes/No radios (the radios tell "no" from "not answered").
+  - `array` of choices: `items: {type: string, enum: [...]}`, `minItems maxItems`; checkboxes. Each option once.
+  - `object` (a group, one level): `title description properties required`; its properties are the types above, not another group.
+  - Not supported, so refused: `$ref`, `$defs`, `oneOf anyOf allOf not if/then/else`, `additionalProperties`, `patternProperties`, `const`, `exclusive*`,
+    `uniqueItems`, a list of types (`["string","null"]`), arrays of anything but choices, `enum` on numbers, formats other than date and email, and any keyword
+    not listed above (the message names the keywords the field accepts).
+- **`ui`** `{order, sections, fields}` (unknown keys refused). `sections: [{title, description?, fields: [names]}]` (a field in at most one section; fields in
+  none follow in an untitled section); `order` lists field names (the order of fields outside sections); `fields` maps a field name, or `group.field`, to
+  `{widget, help, placeholder, show_if, labels}`. `widget` must fit the field: text `text|textarea`; options `select|radio`; date `date`; number `text`;
+  yes/no `checkbox|toggle|radio`; choices `checkbox`. `labels` maps an option to its display text. `help` and `placeholder` are plain text.
+- **`show_if`** is JSONLogic (`app/jsonlogic.py`) over the answers. It may read only fields that come **earlier** in the form (display order: sections,
+  then the rest), so a follow-up comes after its question and conditions cannot loop; it cannot read a group. A group's fields are conditioned on top-level
+  fields before the group. A hidden field is dropped from the answers and is never required; a hidden group hides its fields; what depends on a hidden
+  field is hidden too (the condition sees the field as unanswered).
+- **Answers** `{field: answer, group: {field: answer}}`. `null`, `""` and `[]` mean "not answered". `validate(form, answers)` returns `[{path, message}]` (empty:
+  good): unknown fields, then for each field that is on screen, in display order: required (`This field is required.`), else the first failing rule, checked with
+  `jsonschema` (type, options, format, length, pattern, minimum, maximum, choices); an option error has the path `field/index`. Messages are plain sentences
+  and identical in the browser. Paths are `field` or `group/field`.
+- **Endpoints** (`config.read`, county and platform root): `POST /permit-types/{key}/validate-answers` and `POST /permit-types/{key}/versions/{n}/validate-answers`,
+  body `{answers, form?}`, answer `{ok, errors: [{path, message}], source: {state, number} | null}`. Without `form` it uses version `n`, else the draft, else the
+  current version; with `form` (the Form tab's unsaved edit) it checks that form first (422 with the problems and paths) and uses it, `source` is null.
+  Writes nothing. A stored form outside the subset (saved before T2.2) is 422 "outside what forms support" until it is fixed.
+- **Parity.** `validation/forms_parity.json` holds cases `(form, answers) -> shown fields, errors` and JSONLogic rules `(rule, answers) -> result`; both
+  `validation/test35_forms.py` (Python) and `validation/test35_forms_ts.cjs` (runs `frontend/lib/forms.ts` as it is) must pass it. Change a rule in one place and the
+  other fails.
+- **Renderer** `FormRenderer` `{form, answers, onChange, errors, focusSummary}`: sections with headings, labels tied to inputs, help text and errors tied with
+  `aria-describedby`, `aria-invalid`, optional fields marked "(optional)", an error summary at the top that takes focus and links to each field, native
+  keyboard behaviour, one column from phone width up. It validates nothing itself. The permit type page's **Form tab** is the JSON editor beside a live preview
+  (answers stay in the browser); "Check answers" sends the answers and the edited form to the server and shows the browser's and the server's errors, and
+  says so when they disagree.
+- Templates (`commercial_building`, `house`) have sections, help text, option labels and a follow-up question (foundation type when there are new
+  foundations; for the commercial one also the note shown for a resubmittal). Generic fields only.
 - **Frontend.** Top bar link "Permit types" (needs `config.read`): `/settings/permit-types` (list, New from template, Import YAML) and
   `/settings/permit-types/[key]` with tabs Slots (table editor: add, remove, reorder, label, kind, several files, condition as "field equals value" or raw
   JSONLogic), Form and Settings (JSON editors that show parse errors and the server's path-and-message errors), Versions (list, YAML export, line diff between two
   versions or the working copy) and the buttons Save draft, Discard draft, Publish. Read only for `config.read`.
-- Checks: `validation/test34_config.py` (with test26, test29, test30, test32 updated).
+- Checks: `validation/test34_config.py` (with test26, test29, test30, test32 updated); `validation/test35_forms.py` and `validation/test35_forms_ts.cjs` (forms, T2.2).
 
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.

@@ -89,6 +89,9 @@ NO_ACTIVITY = {
     **{(m, f"/platform/counties/{{county_id}}/permit-types{tail}"): "the platform root's configuration writes go to the platform audit log and to the county's activity "
                                                                  "(actor_kind platform); checked in test34"
        for m, tail in (("POST", ""), ("POST", "/import"), ("PATCH", "/{key}"), ("PUT", "/{key}/draft"), ("DELETE", "/{key}/draft"), ("POST", "/{key}/publish"))},
+    **{("POST", prefix + tail): "only reads: checks answers against a form and changes nothing (T2.2; test35)"
+       for prefix in ("/permit-types", "/platform/counties/{county_id}/permit-types")
+       for tail in ("/{key}/validate-answers", "/{key}/versions/{number}/validate-answers")},
     ("POST", "/auth/invite/preview"): "changes nothing: says what an invitation token is for",
     **{("POST", f"/auth/mfa/{name}"): "the platform root's second factor is global (no county): events go to the platform audit log "
                                       "(mfa.enrolled, mfa.verified, mfa.failed, mfa.recovery_used; test33 checks each one)"
@@ -270,8 +273,8 @@ def every_route(w):
     stale = [r for r in list(plan) + list(NO_ACTIVITY) if r not in routes]
     check(not stale, f"no entry here is for a route that does not exist ({stale})")
     check(not (set(plan) & set(NO_ACTIVITY)), "no route is both tested and allow-listed")
-    check(all(NO_ACTIVITY.values()) and all(k[1].startswith(("/auth/", "/platform/")) for k in NO_ACTIVITY),
-          "the allow-list holds only /auth/* and /platform/* routes (they write the platform audit log, test32), each with a reason")
+    check(all(NO_ACTIVITY.values()) and all(k[1].startswith(("/auth/", "/platform/")) or k[1].endswith("validate-answers") for k in NO_ACTIVITY),
+          "the allow-list holds only /auth/* and /platform/* routes (they write the platform audit log, test32) and the read-only validate-answers checks, each with a reason")
     admin = w.u["county_admin"]
     for route, (go, event) in plan.items():
         before = rows_for(w.id["a"])

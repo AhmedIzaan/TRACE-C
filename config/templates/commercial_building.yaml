@@ -9,18 +9,18 @@ content:
   form:
     schema:
       type: object
-      required: [name]
+      required: [name, address]
       properties:
         name: {type: string, title: Project name, maxLength: 300}
         address: {type: string, title: Site address, maxLength: 300}
         parcel: {type: string, title: Parcel number, maxLength: 100}
-        permit_numbers:
-          type: array
-          title: Permit numbers
-          items: {type: string}
-        scope: {type: string, title: Scope of work}
+        permit_numbers: {type: string, title: Related permit numbers, maxLength: 300}
+        scope: {type: string, title: Scope of work, maxLength: 5000}
         occupancy: {type: string, title: Occupancy, maxLength: 50}
-        risk_category: {type: string, title: Risk category, maxLength: 10}
+        risk_category:
+          type: string
+          title: Risk category
+          enum: [I, II, III, IV]
         code_edition: {type: string, title: Code edition claimed, maxLength: 100}
         engineer_name: {type: string, title: Engineer of record, maxLength: 200}
         engineer_license: {type: string, title: Engineer license number, maxLength: 50}
@@ -29,14 +29,46 @@ content:
           title: Submission type
           enum: [initial, resubmittal]
           default: initial
+        previous_submission_note: {type: string, title: What changed since the last submission, maxLength: 5000}
         cycle: {type: integer, title: Review cycle, minimum: 1, default: 1}
-        new_foundations: {type: boolean, title: New foundations, default: true}
-        structural_work: {type: boolean, title: Structural work, default: true}
+        new_foundations: {type: boolean, title: Are there new foundations, default: true}
+        foundation_type:
+          type: string
+          title: Foundation type
+          enum: [spread_footings, mat_slab, deep_foundation, other]
+        structural_work: {type: boolean, title: Is there structural work, default: true}
     ui:
-      order: [name, address, parcel, permit_numbers, scope, occupancy, risk_category, code_edition, engineer_name, engineer_license, submission_type, cycle, new_foundations, structural_work]
+      sections:
+        - title: Project
+          description: Where the work is and what it is.
+          fields: [name, address, parcel, permit_numbers, scope]
+        - title: Building
+          fields: [occupancy, risk_category, code_edition]
+        - title: Design professional
+          fields: [engineer_name, engineer_license]
+        - title: Submission
+          description: Tells us which documents to ask for.
+          fields: [submission_type, previous_submission_note, cycle, new_foundations, foundation_type, structural_work]
       fields:
-        scope: {widget: textarea}
-        permit_numbers: {help: One number per line.}
+        name: {placeholder: Name used on the drawings}
+        address: {help: Street address of the site.}
+        permit_numbers: {help: Separate several numbers with commas.}
+        scope: {widget: textarea, help: Describe the work in a few sentences.}
+        risk_category: {help: Risk category from the building code.}
+        code_edition: {help: The edition of the building code the drawings state.}
+        submission_type:
+          widget: radio
+          labels: {initial: First submission, resubmittal: Resubmittal after corrections}
+        previous_submission_note:
+          widget: textarea
+          help: Summarize the changes you made in response to the corrections.
+          show_if: {"==": [{var: submission_type}, resubmittal]}
+        new_foundations: {widget: radio, help: A geotechnical report is requested when there are.}
+        foundation_type:
+          widget: select
+          labels: {spread_footings: Spread footings, mat_slab: Mat or slab, deep_foundation: Deep foundation, other: Other}
+          show_if: {"==": [{var: new_foundations}, true]}
+        structural_work: {widget: radio, help: Structural calculations are requested when there is.}
   slots:
     - {key: drawings, label: Drawing set, kind: drawings, multiple: true, required_if: true}
     - key: geotech_report

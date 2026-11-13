@@ -92,11 +92,15 @@ def _truthy(value):
 
 
 def _same(a, b):
-    """Equality without type conversion: true is not 1, 1 is not "1" (1 and 1.0 are equal)."""
+    """Equality without type conversion: true is not 1, 1 is not "1" (1 and 1.0 are equal); lists and objects compare item by item."""
     if isinstance(a, bool) or isinstance(b, bool):
         return isinstance(a, bool) and isinstance(b, bool) and a == b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return a == b
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
     return type(a) is type(b) and a == b
 
 

@@ -801,7 +801,7 @@ Done when: a demo county is set up in the app (from a starter template), with no
   v1 → v2 → diff. Left: intake still reads `intake.SLOTS` (T2.3), form renderer (T2.2), root config UI (T3.1).
 
 ### T2.2 Form schema format and renderer
-- Status: todo
+- Status: done
 - Goal: forms defined in JSON Schema plus UI hints; one Carbon form renderer; server-side validation from the same
   schema.
 - Starting decisions: D2.
@@ -810,6 +810,14 @@ Done when: a demo county is set up in the app (from a starter template), with no
   - Conditional fields.
 - Done when: the commercial form renders and validates on both sides.
 - Depends on: T2.1
+- Outcome (2026-11-13): own renderer over a narrow JSON Schema subset (string/number/integer/boolean, enum arrays, one
+  level of groups; refused: $ref, oneOf/anyOf/allOf, if/then, etc.; safe regex subset) + `ui` (order, sections, widget,
+  help, placeholder, labels, `show_if` JSONLogic over earlier fields; hidden = dropped and not required). Rules in
+  `backend/app/formschema.py`; `frontend/lib/forms.ts` mirrors them; shared fixture `validation/forms_parity.json` run by
+  Python and node. `POST /permit-types/{key}[/versions/{n}]/validate-answers` → {ok, errors[{path,message}]}.
+  `FormRenderer.tsx` + live preview in the Form tab. Templates have sections, help and `show_if` follow-ups. Checked:
+  test35 194/194, node parity 124, test26–34, scores 45/45 + 76/76, tsc + build, headless preview/show_if/errors.
+  Left: answers stored on applications (step 3); a must-be-true consent checkbox; show_if can't read group fields.
 
 ### T2.3 Document slots and conditions
 - Status: todo

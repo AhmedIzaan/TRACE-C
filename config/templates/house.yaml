@@ -6,19 +6,36 @@ content:
   form:
     schema:
       type: object
-      required: [name]
+      required: [name, address]
       properties:
         name: {type: string, title: Project name, maxLength: 300}
         address: {type: string, title: Site address, maxLength: 300}
         parcel: {type: string, title: Parcel number, maxLength: 100}
-        scope: {type: string, title: Scope of work}
+        scope: {type: string, title: Scope of work, maxLength: 5000}
         engineer_name: {type: string, title: Engineer or designer, maxLength: 200}
         engineer_license: {type: string, title: License number, maxLength: 50}
-        new_foundations: {type: boolean, title: New foundation, default: true}
+        new_foundations: {type: boolean, title: Is there a new foundation, default: true}
+        foundation_type:
+          type: string
+          title: Foundation type
+          enum: [slab_on_grade, pier_and_beam, other]
     ui:
-      order: [name, address, parcel, scope, engineer_name, engineer_license, new_foundations]
+      sections:
+        - title: Project
+          fields: [name, address, parcel, scope]
+        - title: Designer
+          fields: [engineer_name, engineer_license]
+        - title: Foundation
+          description: A soils report and foundation design are requested when the foundation is new.
+          fields: [new_foundations, foundation_type]
       fields:
-        scope: {widget: textarea}
+        address: {help: Street address of the site.}
+        scope: {widget: textarea, help: Describe the work in a few sentences.}
+        new_foundations: {widget: radio}
+        foundation_type:
+          widget: select
+          labels: {slab_on_grade: Slab on grade, pier_and_beam: Pier and beam, other: Other}
+          show_if: {"==": [{var: new_foundations}, true]}
   slots:
     - {key: drawings, label: Drawing set, kind: drawings, multiple: true, required_if: true}
     - key: soils_report

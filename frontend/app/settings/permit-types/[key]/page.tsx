@@ -4,8 +4,10 @@ import { Add, ArrowDown, ArrowUp, Download, TrashCan } from "@carbon/icons-react
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import FormRenderer from "@/components/FormRenderer";
 import { Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
-import { api, ApiError, type ConfigContent, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
+import { api, ApiError, type AnswersCheck, type ConfigContent, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
+import { initialAnswers, validate as validateAnswers, type Answers, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 
@@ -155,6 +157,84 @@ function JsonEditor({ value, disabled, label, onChange }: { value: unknown; disa
   );
 }
 
+// ---------- the form: JSON on the left, a live preview on the right ----------
+
+const errorKey = (e: ConfigProblem) => `${e.path} ${e.message}`;
+
+function FormTab({ pkey, content, disabled, rev, answers, setAnswers, onChange }: {
+  pkey: string; content: ConfigContent; disabled: boolean; rev: number; answers: Answers | null; setAnswers: (a: Answers) => void;
+  onChange: (form: ConfigContent["form"]) => void;
+}) {
+  const form = content.form as unknown as FormDef;
+  const current = useMemo(() => answers ?? (() => { try { return initialAnswers(form); } catch { return {}; } })(), [answers, form]);
+  const [checked, setChecked] = useState(false);
+  const [server, setServer] = useState<AnswersCheck | null>(null);
+  const [formProblems, setFormProblems] = useState<{ message: string; errors: ConfigProblem[] } | null>(null);
+  const [failure, setFailure] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [focus, setFocus] = useState(0);
+
+  const client = useMemo<ConfigProblem[]>(() => { try { return validateAnswers(form, current); } catch { return []; } }, [form, current]);
+  const shown = useMemo(() => {
+    if (!checked) return [];
+    const seen = new Set(client.map(errorKey));
+    return [...client, ...(server?.errors ?? []).filter((e) => !seen.has(errorKey(e)))];
+  }, [checked, client, server]);
+  const differs = useMemo(() => {
+    if (!server) return [];
+    const a = new Set(client.map(errorKey)), b = new Set(server.errors.map(errorKey));
+    return [...client.filter((e) => !b.has(errorKey(e))).map((e) => ({ who: "the browser", e })), ...server.errors.filter((e) => !a.has(errorKey(e))).map((e) => ({ who: "the server", e }))];
+  }, [client, server]);
+
+  const change = (next: Answers) => { setAnswers(next); setServer(null); };
+  async function check() {
+    setChecked(true);
+    setBusy(true);
+    setFailure("");
+    setFormProblems(null);
+    try { setServer(await api.validateAnswers(pkey, current, content.form)); }
+    catch (e) {
+      setServer(null);
+      const err = e as ApiError;
+      if (err.errors?.length) setFormProblems({ message: err.message, errors: err.errors }); else setFailure(err.message);
+    }
+    setBusy(false);
+    setFocus((n) => n + 1);
+  }
+
+  return (
+    <div className="formtab">
+      <JsonEditor key={`form${rev}`} label="Form: a JSON Schema of the answers (schema) and display hints (ui)" disabled={disabled} value={content.form}
+        onChange={(v) => onChange(v as ConfigContent["form"])} />
+      <aside className="formtab__preview" aria-label="Form preview">
+        <div>
+          <h2>Preview</h2>
+          <p className="helper">The form as an applicant sees it. What you type here stays in this browser and is not saved.</p>
+        </div>
+        <FormRenderer form={form} answers={current} onChange={change} errors={shown} prefix="preview" focusSummary={focus} />
+        <div className="formtab__bar">
+          <button className="btn btn--primary" disabled={busy} onClick={check}>Check answers</button>
+          <button className="btn btn--ghost" disabled={busy} onClick={() => { setAnswers(initialAnswers(form)); setChecked(false); setServer(null); setFormProblems(null); setFailure(""); }}>Reset answers</button>
+        </div>
+        {failure && <Notice tone="red" title="Could not check the answers">{failure}</Notice>}
+        {formProblems && (
+          <Notice tone="red" title={formProblems.message}>
+            <ul className="problems">{formProblems.errors.map((p, i) => <li key={i}><span className="mono">{p.path || "form"}</span>: {p.message}</li>)}</ul>
+          </Notice>
+        )}
+        {server && (server.ok
+          ? <Notice tone="green" title="The server accepts these answers" />
+          : <Notice tone="yellow" title={`The server found ${plural(server.errors.length, "problem")}`}>They are shown under the fields above.</Notice>)}
+        {differs.length > 0 && (
+          <Notice tone="red" title="The browser and the server disagree">
+            <ul className="problems">{differs.map((d, i) => <li key={i}>Only {d.who} says <span className="mono">{d.e.path || "form"}</span>: {d.e.message}</li>)}</ul>
+          </Notice>
+        )}
+      </aside>
+    </div>
+  );
+}
+
 // ---------- versions and their difference ----------
 
 type Line = { kind: "same" | "add" | "del"; text: string };
@@ -270,6 +350,7 @@ function PermitTypeView() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [previewAnswers, setPreviewAnswers] = useState<Answers | null>(null);
 
   // The working copy starts as the draft, else the published version; a new answer from the server replaces it.
   const loaded = detail.data;
@@ -353,8 +434,8 @@ function PermitTypeView() {
           <div style={{ marginTop: 24 }}>
             {tab === "slots" && <SlotsEditor content={content} disabled={!manage} onChange={edit} />}
             {tab === "form" && (
-              <JsonEditor key={`form${rev}`} label="Form: a JSON Schema of the answers (schema) and display hints (ui)" disabled={!manage} value={content.form}
-                onChange={(v) => edit({ ...content, form: v as ConfigContent["form"] })} />
+              <FormTab pkey={key} content={content} disabled={!manage} rev={rev} answers={previewAnswers} setAnswers={setPreviewAnswers}
+                onChange={(form) => edit({ ...content, form })} />
             )}
             {tab === "settings" && (
               <JsonEditor key={`settings${rev}`} label="Settings (JSON)" disabled={!manage} value={content.settings} onChange={(v) => edit({ ...content, settings: v })} />

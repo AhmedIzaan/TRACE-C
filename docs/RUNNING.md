@@ -108,6 +108,12 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 - Published versions cannot be changed or deleted, even by the owner. Test and clean-up code that must remove them runs `select set_config('app.purge_config', 'on', true)` first in the same transaction, then `update permit_types set current_version_id = null`, deletes `config_versions`, then `permit_types` (activity rows need `app.purge_activity`).
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test34_config.py` (three throwaway counties, removed at the end; no Gemini).
 
+## Application forms (T2.2)
+
+- A permit type's form is the JSON Schema subset plus `ui` hints described in `docs/ARCHITECTURE.md` §7a. On the permit type page, **Form** shows the JSON beside a live preview; **Check answers** sends the answers (and the unsaved form) to the server. A form that uses anything outside the subset is refused when the draft is saved (422, with the path).
+- By hand: `curl -b jar -H 'X-Jurisdiction: demo' -H 'Origin: http://localhost:3001' -H 'content-type: application/json' -d '{"answers": {"name": "x"}}' localhost:8002/permit-types/<key>/validate-answers` (add `/versions/<n>` before `/validate-answers` for a published version). No migration; recreate the API container after backend changes (`docker rm -f fyp-api-8002 && docker compose run -d --no-deps --name fyp-api-8002 -p 8002:8000 api`).
+- Server side: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test35_forms.py` (a throwaway county; no Gemini; `config/` is already mounted by the compose file). Browser side, from the repo root on the host: `node validation/test35_forms_ts.cjs` (runs `frontend/lib/forms.ts` over `validation/forms_parity.json`, the same cases the Python test runs; needs `frontend/node_modules`). From Git Bash on Windows set `MSYS_NO_PATHCONV=1` before `docker compose run`, so `/code/...` is not rewritten.
+
 ## Frontend (Next.js 16)
 
 ```

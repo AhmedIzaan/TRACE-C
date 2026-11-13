@@ -214,6 +214,8 @@ export type PermitTypeDetail = {
 };
 export type ConfigTemplate = { key: string; name: string; description: string; slots: number };
 export type ConfigProblem = { path: string; message: string };
+/** The server's verdict on a set of answers (POST /permit-types/{key}/validate-answers); `source` is null when the form was sent along. */
+export type AnswersCheck = { ok: boolean; errors: ConfigProblem[]; source: { state: "draft" | "published"; number: number } | null };
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -253,6 +255,9 @@ export const api = {
   saveDraft: (key: string, content: ConfigContent) => call<PermitTypeDetail>(`/permit-types/${key}/draft`, { ...json({ content }), method: "PUT" }),
   discardDraft: (key: string) => call<void>(`/permit-types/${key}/draft`, { method: "DELETE" }),
   publish: (key: string) => call<PermitTypeDetail>(`/permit-types/${key}/publish`, { method: "POST" }),
+  /** Check answers on the server. With `form`, the form being edited (unsaved) is used; else the draft, else the current version. */
+  validateAnswers: (key: string, answers: Record<string, unknown>, form?: ConfigContent["form"]) =>
+    call<AnswersCheck>(`/permit-types/${key}/validate-answers`, json(form ? { answers, form } : { answers })),
   configVersion: (key: string, number: number) => call<ConfigVersion>(`/permit-types/${key}/versions/${number}`),
   /** The published version as YAML text (for a download). */
   exportVersion: async (key: string, number: number) => {
