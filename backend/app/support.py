@@ -11,18 +11,27 @@ and calls `record_access`, which writes the activity row `support.accessed` (act
 its own transaction, so the visit is logged even when the endpoint then refuses or fails. The row carries the method, the path
 (never the query string, which can hold search terms) and the grant id, and the application's id when the path names one.
 
+The county always knows (T1.8): every active county admin gets the mail `grant_created` when a grant is made, and the scheduler
+(`notify_expiring`) sends `grant_expiring` once per grant (`support_grants.expiry_notice_sent_at`) when it has GRANT_NOTICE_HOURS (2) left,
+or right after its start when it is shorter than that, so a 1-hour grant is announced at once and not only at the end.
+
 Functions here run in the request's county (row-level security) and leave the commit to the caller, except `record_access`.
 """
 from datetime import timedelta
 
+import logging
+
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import func, literal_column, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import aliased
 
-from . import activity, auth
-from .models import Activity, Project, SupportGrant, User, now
+from . import activity, auth, config, members, outbox
+from .db import Session, use_jurisdiction
+from .models import Activity, Jurisdiction, Membership, Project, SupportGrant, User, now
+
+log = logging.getLogger("support")
 
 MAX_HOURS = 72
 MAX_REASON = 500
@@ -87,6 +96,52 @@ def listing(session):
     return [grant_out(g, u, by, *used.get(g.id, (0, None))) for g, u, by in rows]
 
 
+# ---------- mails to the county's admins (T1.8) ----------
+
+def _ends(grant):
+    return grant.ends_at.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _left(grant):
+    """Time left, as words: "3 hours", "45 minutes"."""
+    minutes = max(int((grant.ends_at - now()).total_seconds() // 60), 1)
+    if minutes >= 60:
+        hours = minutes // 60
+        return f"{hours} hour" + ("" if hours == 1 else "s")
+    return f"{minutes} minute" + ("" if minutes == 1 else "s")
+
+
+def mail_admins(session, template, grant, grantee, **extra):
+    """Queue `template` to every active county admin of the grant's county (in the caller's transaction). Returns how many."""
+    county = session.get(Jurisdiction, grant.jurisdiction_id)
+    admins = session.execute(select(User.name, User.email).join(Membership, Membership.user_id == User.id)
+                             .where(Membership.role == "county_admin", members.ACTIVE, User.disabled_at.is_(None))
+                             .order_by(User.email)).all()
+    for admin in admins:
+        outbox.add(session, "email", {"to": admin.email, "template": template, "context": {
+            "name": admin.name, "app_url": config.APP_URL, "link": f"{config.APP_URL}/members", "county": county.name,
+            "grantee_name": grantee.name, "grantee_email": grantee.email, "reason": grant.reason, "ends": _ends(grant), **extra}})
+    return len(admins)
+
+
+def notify_expiring():
+    """Scheduler task: for every county, queue `grant_expiring` for each active grant with at most GRANT_NOTICE_HOURS left that has
+    not been announced, and set `expiry_notice_sent_at` in the same transaction (a failure leaves it unset, so the next tick retries;
+    one UPDATE claims the grant, so two schedulers never send it twice). A grant made shorter than that is announced right away."""
+    with Session() as session:
+        county_ids = session.scalars(select(Jurisdiction.id)).all()
+    for county_id in county_ids:
+        with use_jurisdiction(county_id), Session() as session:
+            ids = session.execute(text(
+                "UPDATE support_grants SET expiry_notice_sent_at = now() WHERE expiry_notice_sent_at IS NULL AND revoked_at IS NULL "
+                "AND starts_at <= now() AND ends_at > now() AND ends_at - now() <= make_interval(hours => :h) RETURNING id"),
+                {"h": config.GRANT_NOTICE_HOURS}).scalars().all()
+            for grant_id in ids:
+                grant = session.get(SupportGrant, grant_id)
+                mail_admins(session, "grant_expiring", grant, session.get(User, grant.grantee_user_id), left=_left(grant))
+            session.commit()
+
+
 def create(session, who, body):
     """A new grant to a platform root, active now. The caller commits."""
     email = auth.clean_email(body.grantee_email)
@@ -111,6 +166,7 @@ def create(session, who, body):
     activity.record(session, who, "support.granted", target=("grant", grant.id),
                     payload={"grantee": activity.clip(grantee.email), "hours": body.hours, "reason": activity.clip(reason, 300),
                              "ends": grant.ends_at.strftime("%Y-%m-%d %H:%M UTC")})
+    mail_admins(session, "grant_created", grant, grantee, granted_by=who.user.name, left=_left(grant))
     return grant_out(grant, grantee, who.user.name)
 
 

@@ -28,3 +28,11 @@ SCHEDULER_INTERVAL = int(os.environ.get("SCHEDULER_INTERVAL", "30"))
 APP_URL = os.environ.get("APP_URL", "http://localhost:3000").rstrip("/")
 # The session cookie is Secure unless COOKIE_SECURE=0 (plain http in dev).
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1").lower() not in ("0", "false", "no")
+# Second factor for platform roots (T1.8). MFA_SECRET_KEY is a Fernet key (`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`)
+# that encrypts the TOTP secrets in the database; without it enrolment and verification answer 503. MFA_ISSUER is the name an authenticator app shows.
+MFA_SECRET_KEY = os.environ.get("MFA_SECRET_KEY", "")
+MFA_ISSUER = os.environ.get("MFA_ISSUER", "Plan Review")
+# Invitations that were accepted, revoked or ran out more than this many days ago are deleted by the scheduler (at least 7).
+INVITATION_KEEP_DAYS = max(7, int(os.environ.get("INVITATION_KEEP_DAYS", "30")))
+# Mail the county's admins when a support grant has this many hours left (or at its start, when it is shorter).
+GRANT_NOTICE_HOURS = int(os.environ.get("GRANT_NOTICE_HOURS", "2"))

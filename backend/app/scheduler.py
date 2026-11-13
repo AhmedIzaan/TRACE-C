@@ -1,17 +1,18 @@
 """The scheduler: a small loop (compose service `scheduler`) that runs the periodic tasks every SCHEDULER_INTERVAL
 seconds (30). Today: enqueue `send_outbox`, so no outbox row is ever stuck (a missed trigger, a restart, a retry that
-became due), and delete expired login sessions and tokens (`auth.purge_expired`). Later tickets add timeouts and due dates to TASKS.
+became due), delete expired login sessions and tokens (`auth.purge_expired`), mail the county admins before a support grant ends
+(`support.notify_expiring`) and delete finished invitations older than 30 days (`members.purge_old_invitations`). Later tickets add timeouts and due dates to TASKS.
 
     python -m app.scheduler
 """
 import logging
 import time
 
-from . import auth, config, outbox
+from . import auth, config, members, outbox, support
 
 log = logging.getLogger("scheduler")
 
-TASKS = [outbox.trigger, auth.purge_expired]     # each is a function with no arguments; one that raises is logged and the others still run
+TASKS = [outbox.trigger, auth.purge_expired, support.notify_expiring, members.purge_old_invitations]     # each is a function with no arguments; one that raises is logged and the others still run
 
 
 def tick():

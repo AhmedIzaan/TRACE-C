@@ -11,6 +11,10 @@ Signup and forgot-password are limited per hour (5 per email, 20 per address; ov
 Staff join by invitation (T1.6, `/auth/invite/*`): the emailed token names a pending invitation of one county (`invitations`,
 created by `app/members.py`); accepting creates the account when the email has none, and the membership.
 
+A platform root must also pass a second factor (T1.8, `app/mfa.py`): its session carries `mfa_at` once a TOTP or recovery code
+was verified, and `mfa_status` / `need_mfa` (here, because the platform routes and `main.access` both use them) refuse a root
+session without it. County roles are never asked.
+
 Logins, logouts, signups, password resets and changes and accepted invitations are written to the platform audit log
 (`app/audit.py`, table `platform_events`, T1.4); a failed login with the sha256 of the email only.
 
@@ -32,7 +36,7 @@ from sqlalchemy import delete, select, text, update
 
 from . import activity, audit, authz, config, outbox
 from .db import Session, use_jurisdiction
-from .models import AuthSession, AuthToken, Invitation, Jurisdiction, Membership, User
+from .models import AuthSession, AuthToken, Invitation, Jurisdiction, Membership, User, UserMfa
 
 log = logging.getLogger("auth")
 
@@ -220,6 +224,23 @@ def current_user(request: Request, session=Depends(db)):
     return user
 
 
+def mfa_status(session, user, row):
+    """The second-factor state of this session: "none" (not a platform root: not asked), "ok" (verified in this session),
+    "required" (a root with a second factor, not yet verified) or "setup_required" (a root that has not enrolled)."""
+    if not user.is_platform_root:
+        return "none"
+    if row is not None and row.mfa_at is not None:
+        return "ok"
+    enabled = session.scalar(select(UserMfa.enabled_at).where(UserMfa.user_id == user.id))
+    return "required" if enabled is not None else "setup_required"
+
+
+def need_mfa(state):
+    """403 `mfa_required` / `mfa_setup_required` when a platform root's session has not passed the second factor."""
+    if state in ("required", "setup_required"):
+        raise HTTPException(403, f"mfa_{state}")
+
+
 def purge_expired():
     """Scheduler task: delete sessions past their lifetime or idle limit, and tokens expired over a day ago."""
     t = now()
@@ -288,9 +309,10 @@ class ChangeIn(BaseModel):
     new_password: str
 
 
-def user_out(user):
+def user_out(user, mfa="none"):
+    """`mfa`: "none" | "ok" | "required" | "setup_required" (`mfa_status`); the frontend sends a root to the code page unless "ok"."""
     return {"id": user.id, "email": user.email, "name": user.name, "email_verified": user.email_verified_at is not None,
-            "is_platform_root": bool(user.is_platform_root)}
+            "is_platform_root": bool(user.is_platform_root), "mfa": mfa}
 
 
 def clean_email(value):
@@ -350,7 +372,7 @@ def login(body: LoginIn, request: Request, response: Response, session=Depends(d
     audit.record(session, "login.ok", actor=user.id, ip=ip)
     session.commit()
     clear_login_failures(email)
-    return user_out(user)
+    return user_out(user, mfa_status(session, user, None))        # a new session has not passed the second factor
 
 
 @router.post("/logout", status_code=204)
@@ -367,8 +389,11 @@ def logout(request: Request, response: Response, session=Depends(db)):
 
 
 @router.get("/me")
-def me(user=Depends(current_user)):
-    return user_out(user)
+def me(request: Request, session=Depends(db)):
+    user, row = session_user(session, request.cookies.get(COOKIE))
+    if user is None:
+        raise HTTPException(401, "Not logged in")
+    return user_out(user, mfa_status(session, user, row))
 
 
 @router.post("/password/forgot", status_code=202)

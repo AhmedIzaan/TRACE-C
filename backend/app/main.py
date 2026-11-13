@@ -17,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, config, corrections, jobs, members, platform_root, storage, support
+from . import activity, auth, authz, config, corrections, jobs, members, mfa, platform_root, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -53,8 +53,10 @@ app.include_router(platform_root.router)
 
 
 def _session_user(token):
+    """(user, second-factor state) of a session cookie, or (None, None). The state is `auth.mfa_status`."""
     with Session() as session:
-        return auth.session_user(session, token)[0]
+        user, row = auth.session_user(session, token)
+        return (user, auth.mfa_status(session, user, row)) if user is not None else (None, None)
 
 
 def _role_in_county(user_id):
@@ -86,12 +88,14 @@ async def access(request: Request):
     (or, for an image tag that cannot send headers, `?jurisdiction=`): 400 without, 404 for an unknown county or one where
     the user has no role (so a county's existence is not shown to its outsiders). A platform root has no role by itself: it
     is `support` (read only) in a county whose admin gave it a grant that is active now, and each request is logged there;
-    without one the answer is the same 404. Keeps the county in
+    without one the answer is the same 404. A root whose session has not passed the second factor (T1.8) gets 403
+    `mfa_required` / `mfa_setup_required` first, so nothing is logged for it. Keeps the county in
     `db.current_jurisdiction` so the database session sees only its rows (row-level security). This is `async` so the value
     reaches the endpoint's thread."""
-    user = await run_in_threadpool(_session_user, request.cookies.get(auth.COOKIE))
+    user, second_factor = await run_in_threadpool(_session_user, request.cookies.get(auth.COOKIE))
     if user is None:
         raise HTTPException(401, "Not logged in")
+    auth.need_mfa(second_factor)        # a platform root that has not passed the second factor (T1.8) gets 403 before anything else, and nothing is logged
     slug = request.headers.get("X-Jurisdiction") or request.query_params.get("jurisdiction")
     if not slug:
         raise HTTPException(400, "No jurisdiction: send the X-Jurisdiction header")

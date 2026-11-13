@@ -26,7 +26,9 @@ function LoginForm() {
       } else {
         const me = await api.login(email, password);
         // A full load, so nothing of the previous user stays in memory. Only paths of this site are followed.
-        window.location.assign(next && next.startsWith("/") && !next.startsWith("//") ? next : me.is_platform_root ? "/platform" : "/");
+        const target = next && next.startsWith("/") && !next.startsWith("//") ? next : me.is_platform_root ? "/platform" : "/";
+        // A platform root also enters a code (or enrols) before anything else opens (T1.8).
+        window.location.assign(me.mfa === "required" || me.mfa === "setup_required" ? `/mfa?next=${encodeURIComponent(target)}` : target);
         return;
       }
     } catch (e) {

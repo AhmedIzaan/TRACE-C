@@ -4,17 +4,21 @@
 
 Email and password are DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD (backend/dev.env). Running it again resets the password to that
 value and makes sure the membership is active. When DEV_ROOT_EMAIL / DEV_ROOT_PASSWORD are set it also makes a platform root
-(T1.4; the account has no county role; the flag is set as the database owner, like scripts/make_root.py). Refuses to run when
+(T1.4; the account has no county role; the flag is set as the database owner, like scripts/make_root.py). With DEV_ROOT_TOTP_SECRET
+(a base32 secret, dev only) it also turns the root's two-factor sign-in on with that fixed secret (T1.8), so scripts and tests can compute
+its codes: `from app import mfa; mfa.code_for(secret, mfa.current_step())`. Without it the root enrols itself at its first login
+(it gets `mfa_setup_required`). Refuses to run when
 COOKIE_SECURE is on (a production-like setup).
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, "/code/backend")
 
 from sqlalchemy import create_engine, select, text  # noqa: E402
 
-from app import auth, config  # noqa: E402
+from app import auth, config, mfa  # noqa: E402
 from app.db import Session, jurisdiction_id_for, use_jurisdiction  # noqa: E402
 from app.models import Membership, User, now  # noqa: E402
 
@@ -45,6 +49,18 @@ def seed_root():
             c.execute(text("insert into platform_events (id, event, target, payload) values (gen_random_uuid()::text, 'root.promoted', :t, '{}')"),
                       {"t": f"user:{user_id}"})
             print("made", email, "a platform root")
+        secret = os.environ.get("DEV_ROOT_TOTP_SECRET", "").strip().replace(" ", "").upper()
+        if secret:
+            if not re.fullmatch(r"[A-Z2-7]{16,}", secret) or len(secret) % 8:
+                raise SystemExit("DEV_ROOT_TOTP_SECRET must be base32: letters A-Z and digits 2-7, 16 or more, a multiple of 8 long (e.g. 32)")
+            known = c.execute(text("select secret_enc, enabled_at from user_mfa where user_id = :i"), {"i": user_id}).first()
+            if known is not None and known.enabled_at is not None and mfa.decrypt(known.secret_enc) == secret:
+                print("two-factor of", email, "already on with the dev secret")
+            else:
+                c.execute(text("delete from user_mfa where user_id = :i"), {"i": user_id})
+                c.execute(text("insert into user_mfa (user_id, secret_enc, enabled_at, last_step) values (:i, :s, now(), 0)"),
+                          {"i": user_id, "s": mfa.encrypt(secret)})
+                print("two-factor of", email, "turned on with DEV_ROOT_TOTP_SECRET (no recovery codes in dev: reset with make_root.py --reset-mfa)")
 
 
 def main():

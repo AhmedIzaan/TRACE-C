@@ -425,6 +425,8 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     ip: Mapped[str | None] = mapped_column(String(45))
     user_agent: Mapped[str | None] = mapped_column(String(300))
+    # When this session passed the second factor (T1.8); null until then. Only platform roots are asked for one.
+    mfa_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AuthToken(Base):
@@ -525,10 +527,35 @@ class SupportGrant(Tenant, Base):
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Set (once) when the scheduler queued the "access ends soon" mail to the county's admins (T1.8).
+    expiry_notice_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         CheckConstraint("ends_at > starts_at AND ends_at <= starts_at + interval '72 hours'", name="ck_support_grants_window"),
         CheckConstraint("length(reason) > 0", name="ck_support_grants_reason"),
     )
+
+
+class UserMfa(Base):
+    """A platform root's TOTP second factor (T1.8). Platform table. `secret_enc` is the base32 secret encrypted with
+    `MFA_SECRET_KEY` (Fernet), never returned after enrolment; `enabled_at` is null while enrolment is pending (setup done,
+    code not yet confirmed); `last_step` is the newest 30-second step already accepted, so a code works once. `fyp_app` can
+    insert and update (not delete): turning it off is `scripts/make_root.py --reset-mfa`, as the owner."""
+    __tablename__ = "user_mfa"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    secret_enc: Mapped[str] = mapped_column(String(300))
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_step: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MfaRecoveryCode(Base):
+    """One of a root's 10 one-time recovery codes (T1.8): only the sha256 is stored; `used_at` is set when it is spent."""
+    __tablename__ = "mfa_recovery_codes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class PlatformEvent(Base):

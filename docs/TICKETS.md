@@ -728,8 +728,24 @@ Done when: county isolation tests pass for every endpoint.
 - Done when: every endpoint that changes data writes activity (enforced by a test).
 - Depends on: T1.3
 
+### T1.8 Root two-factor, grant-expiry mail, invitation clean-up
+- Status: done
+- Goal: close the small gaps left by T1.4 and T1.6 before real counties.
+- Decision (2026-11-13, founders): do now; retention of activity/platform_events waits for M4; multi-county UI is T3.1.
+- Done when: a root can't reach `/platform` or a support grant without a second factor; county admins get a mail
+  before a grant ends; old invitations are removed by the scheduler.
+- Depends on: T1.4, T1.5, T1.6
+- Outcome (2026-11-13): migration `a1d5c7e93b42`. Roots need a TOTP code (pyotp) per session or every `/platform/*` and
+  county route answers 403 `mfa_required`/`mfa_setup_required`; secret Fernet-encrypted (`MFA_SECRET_KEY`), 10
+  hashed one-time recovery codes, codes single use, 5 wrong per account / 20 per IP in 15 min → 429; reset only by
+  `scripts/make_root.py --reset-mfa`; `/mfa` page. Grant mails: `grant_created` to county admins, `grant_expiring` once
+  ≤2 h before the end. Scheduler purges invitations finished >30 days ago via SECURITY DEFINER `purge_invitations`.
+  Checked: test33 113/113, test26–32 pass, scores 45/45 + 76/76, tsc + build, headless root MFA flows. Left: MFA key
+  rotation, QR image, retention of logs (M4).
+
+
 ## Step 2. Configuration
-Done when: a demo county is set up by config files only.
+Done when: a demo county is set up in the app (from a starter template), with no code or file changes.
 - Outcome (2026-11-13): append-only `activity` table (RLS forced; `fyp_app` INSERT/SELECT only; trigger refuses
   UPDATE/DELETE/TRUNCATE, owner may DELETE only with `app.purge_activity='on'` for retention/tests; no FKs so the log
   outlives rows; migration `c3e7a9b15d28`). `backend/app/activity.py` `record()` in the same transaction as each change;
@@ -739,15 +755,39 @@ Done when: a demo county is set up by config files only.
   test26 98/98, test27, test28, test24, scores 45/45 + 76/76, agents 31, restore-check OK. Left: retention job (M4),
   activity tab in the UI (T3.7).
 
-### T2.1 Config versions and YAML seeding
+### T2.1 Config versions, drafts and publishing
 - Status: todo
-- Goal: `permit_types` and `config_versions` (immutable once used); YAML under `config/` loaded by a command.
+- Goal: `permit_types` and `config_versions` (immutable once published), edited in the app with draft → publish; starter templates in YAML.
 - Starting decisions: B3, D2, F8; ARCHITECTURE §4.
 - Explore first:
   - The YAML layout per jurisdiction.
   - Validation with JSON Schema.
   - How applications pin versions.
 - Done when: loading the demo county's YAML creates versioned config; a change creates a new version.
+- Decision (2026-11-13, founders' picks): B3 = core set + email templates, due days, numbering format; D2 = form as
+  JSON Schema + UI hints, one renderer; F8 = versions never change once used, an application keeps its version.
+- Plan (lead, 2026-11-13, revised after founder feedback: setup happens in the app, not in files):
+  1. The database is the source of truth. Tables (tenant, RLS forced): `permit_types` (key unique per county, name,
+     active, current_version_id) and `config_versions` (permit_type_id, number, state `draft`/`published`, content
+     JSONB {form {schema, ui}, slots [{key, label, kind, required_if (JSONLogic)}], settings}, content_sha256,
+     created_by, published_at, published_by, used_at). One draft per permit type at a time. Published versions never
+     change (trigger); an application pins the published version it started with (F8).
+  2. Edit flow through the API: create permit type → edit its draft (PUT content, validated against JSON Schemas in
+     `config/schemas/`, errors with path and message) → preview → publish (draft becomes version n+1, current pointer
+     moves; publishing identical content is refused as "no changes"). Discard draft. Every step writes activity.
+  3. Who: county admin (new action `config.manage`); platform root may set up a county's config only while the county
+     has no admin yet (onboarding, like the first-admin rule in T1.4) or under a support grant marked "setup" — decide in
+     build; reviewers/leads/support get `config.read`.
+  4. Starter templates: `config/templates/<key>.yaml` in the repo (e.g. `commercial_building`, `house`), maintained by
+     us. "Create permit type from template" copies one into a new draft; the county edits from there. Export a permit
+     type version as YAML (for backup, sharing between counties, tests). No per-county YAML files.
+  5. Screens (admin, Carbon): Settings → Permit types list; permit type page with tabs Slots (table editor: add, order,
+     label, kind, required/condition with a simple builder for "field equals value" plus raw JSONLogic), Form (JSON
+     editor + live preview once T2.2's renderer exists; JSON only until then), Settings; Versions list with diff;
+     Publish button.
+  6. `POST /projects` accepts `permit_type` key → pins current published version. Checks `validation/test34_config.py`:
+     draft → publish v1; edit → v2, v1 unchanged; published can't change; identical publish refused; invalid content
+     refused; template copy; export → import round trip; RLS isolation; roles; pinned project keeps v1.
 - Depends on: T1.1
 
 ### T2.2 Form schema format and renderer

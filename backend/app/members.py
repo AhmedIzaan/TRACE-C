@@ -7,6 +7,10 @@ that has a pending invitation replaces it. A membership is ended, never deleted 
 check (`main.access`) finds no active membership. An outside reviewer needs `limits` ({applications: [project ids in this
 county], disciplines: [...]}) and may have an end date (`expires_at`); no other role has either.
 
+Finished invitations (accepted, revoked, or past `valid_until`) are deleted by the scheduler once they are INVITATION_KEEP_DAYS (30) old
+(`purge_old_invitations`, T1.8). `fyp_app` has no DELETE on `invitations`; the database function `purge_invitations` (SECURITY DEFINER) does it
+for every county, and only for rows that old.
+
 Every function here runs in the admin's request (the county is the request's) and leaves the commit to the caller.
 """
 import logging
@@ -14,9 +18,10 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from pydantic import BaseModel
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, text
 
-from . import activity, auth, config, outbox
+from . import activity, audit, auth, config, outbox
+from .db import Session
 from .models import Invitation, Jurisdiction, Membership, Project, User, now
 
 log = logging.getLogger("members")
@@ -113,6 +118,18 @@ def invitation_out(inv, inviter=None):
     return {"id": inv.id, "email": inv.email, "role": inv.role, "limits": inv.limits, "expires_at": inv.expires_at,
             "created_at": inv.created_at, "valid_until": inv.valid_until, "expired": inv.valid_until <= now(),
             "invited_by": inviter}
+
+
+def purge_old_invitations():
+    """Scheduler task: delete the invitations that were accepted, revoked or expired more than INVITATION_KEEP_DAYS ago, in every county.
+    Writes the platform event `invitations.purged` (a count, nothing else) when it deleted any."""
+    with Session() as session:
+        deleted = session.execute(text("SELECT purge_invitations(:d)"), {"d": config.INVITATION_KEEP_DAYS}).scalar()
+        if deleted:
+            audit.record(session, "invitations.purged", payload={"deleted": deleted, "keep_days": config.INVITATION_KEEP_DAYS})
+            log.info("deleted %s old invitations", deleted)
+        session.commit()
+    return deleted
 
 
 def pending(inv_id=None):

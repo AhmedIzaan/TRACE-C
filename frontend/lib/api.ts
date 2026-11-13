@@ -136,6 +136,11 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
       window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
     const body = await reply.json().catch(() => ({}));
+    // A platform root that has not passed the second factor in this session (T1.8): to the code page, which comes back here.
+    if (reply.status === 403 && (body.detail === "mfa_required" || body.detail === "mfa_setup_required") && typeof window !== "undefined"
+        && !AUTH_PATHS.includes(window.location.pathname) && window.location.pathname !== "/mfa") {
+      window.location.assign(`/mfa?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    }
     throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${reply.status})`);
   }
   return reply.status === 204 ? (undefined as T) : reply.json();
@@ -143,7 +148,9 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
 
 /** The /auth calls: a 401 here is an answer (wrong password), not a reason to leave the page. */
 const authCall = <T,>(path: string, init?: RequestInit) => call<T>(path, init, { auth: true });
-export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean };
+/** `mfa`: "none" (not a platform root), "ok" (second factor passed in this session), "required" (enter a code) or "setup_required" (enrol first). */
+export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean; mfa: "none" | "ok" | "required" | "setup_required" };
+export type MfaSetup = { secret: string; otpauth_uri: string; issuer: string; account: string };
 
 export type StaffRole = "county_admin" | "review_lead" | "reviewer" | "outside_reviewer";
 export const ROLE_LABELS: Record<StaffRole, string> = {
@@ -186,6 +193,9 @@ export const api = {
   me: () => call<Me>("/auth/me"),
   login: (email: string, password: string) => authCall<Me>("/auth/login", json({ email, password })),
   logout: () => authCall<void>("/auth/logout", { method: "POST" }),
+  mfaSetup: () => authCall<MfaSetup>("/auth/mfa/setup", { method: "POST" }),
+  mfaConfirm: (code: string) => authCall<{ ok: true; recovery_codes: string[] }>("/auth/mfa/confirm", json({ code })),
+  mfaVerify: (input: { code: string } | { recovery_code: string }) => authCall<{ ok: true; recovery_codes_left?: number }>("/auth/mfa/verify", json(input)),
   forgotPassword: (email: string) => authCall<{ ok: true }>("/auth/password/forgot", json({ email })),
   resetPassword: (token: string, password: string) => authCall<{ ok: true }>("/auth/password/reset", json({ token, password })),
   verifyEmail: (token: string) => authCall<{ ok: true }>("/auth/verify", json({ token })),

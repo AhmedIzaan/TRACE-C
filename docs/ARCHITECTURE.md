@@ -62,6 +62,7 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 | `invitations` | A county admin's emailed, single-use invitation to a role (hashed token, 7 days; built, T1.6; §7 "Members and invitations") |
 | `support_grants` | County-granted, time-limited, read-only support access for a platform root (C11; built, T1.4; row-level secured; §7 "Platform root") |
 | `platform_events` *(global)* | The platform audit log: logins, password changes, accepted invitations, the root's own acts. Append-only (built, T1.4; §7) |
+| `user_mfa`, `mfa_recovery_codes` *(global)* | A platform root's TOTP second factor (encrypted secret, last accepted step) and its hashed one-time recovery codes (built, T1.8; §7 "Platform root") |
 | `sessions` *(global)* | Server sessions (httpOnly cookie) |
 
 **Configuration** (versioned JSON, seeded from YAML in `config/`)
@@ -269,7 +270,8 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     root) as the database owner: the migration took table-wide INSERT and UPDATE on `users` from `fyp_app` and gave them back per
     column without this one, so no API can set it (test32 tries). A root is never a county member by being root: `access`
     ignores a root's memberships, an invitation to a root's email is refused (409), and a root cannot accept one.
-  - **`/platform/*`** (`need_root()`: 401 without a session, 404 for a user who is not a root, as if the page did not exist):
+  - **`/platform/*`** (`need_root()`: 401 without a session, 404 for a user who is not a root, as if the page did not exist, 403
+    `mfa_required` / `mfa_setup_required` for a root session that has not passed the second factor, below):
     `GET /counties` (usage per county: members, admins, applications, versions, files, pages, findings, Gemini calls and tokens,
     active grants, last activity, this root's own grant window: counts only, no names or content), `POST /counties` {slug, name,
     state} (409 when the slug exists), `PATCH /counties/{id}`, `POST /counties/{id}/admins` {email} (the T1.6 invitation with the
@@ -283,7 +285,8 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     TRUNCATE, the owner may DELETE only with `app.purge_platform_events = 'on'` (retention, tests). Events: `login.ok`,
     `login.failed` (the sha256 of the email only, never a password; the actor when the account exists), `logout`, `signup`,
     `password.reset`, `password.changed`, `invite.accepted`, `jurisdiction.created`, `jurisdiction.updated`, `admin.invited`,
-    `root.promoted`/`root.removed` (the owner script). `audit.record(session, ...)` joins the caller's transaction; `audit.log(...)`
+    `root.promoted`/`root.removed`, `mfa.reset` (the owner script), `mfa.enrolled`, `mfa.verified`, `mfa.failed`, `mfa.recovery_used`,
+    `invitations.purged` (T1.8). `audit.record(session, ...)` joins the caller's transaction; `audit.log(...)`
     writes in its own, for a failed login. Everything the root does that writes goes here.
   - **Support grants** (`support_grants`, a county table, RLS forced; `fyp_app`: SELECT, INSERT, UPDATE of `revoked_at` only): the
     county admin (`support.manage`) creates a grant for a platform root by email: 1-72 hours (a check constraint), a reason, from
@@ -300,8 +303,52 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     shows a Platform link when `/auth/me` says `is_platform_root`) and a Support access section on `/members` (grants with hours
     and reason, list with status and use count, End now). The county the UI shows is still the fixed `NEXT_PUBLIC_JURISDICTION`
     (county route groups come in step 3), so a root reads a county in the UI only when the app is built for it.
-  - Checks: `validation/test32_platform.py` (plus test29's role table with the `support` column, test30 and test26).
-  - Not done: MFA for roots (before production), a retention job for `platform_events`, an expiry mail before a grant ends.
+  - **Mails about a grant** (built, T1.8): the county always knows. When a grant is made, every active county admin (membership
+    `county_admin`, not ended, user not disabled) gets the mail `grant_created` (who, the root, reason, end time, link to End now).
+    The scheduler task `support.notify_expiring` sends `grant_expiring` once per grant (`support_grants.expiry_notice_sent_at`,
+    claimed by one UPDATE in the same transaction as the outbox rows, so two schedulers or a retry never send it twice) when the
+    grant is active and has `GRANT_NOTICE_HOURS` (2) or less left. A grant made shorter than 2 hours is therefore announced
+    right after it starts, together with `grant_created` (so every grant gets exactly one expiry mail, and a 1-hour grant is not
+    announced only when it is nearly over); a revoked grant never gets one. The task goes county by county under RLS (no
+    cross-county function needed). Templates `config/email/grant_created.*`, `grant_expiring.*`.
+  - **Two-factor sign-in for roots** (built, T1.8; `backend/app/mfa.py`, `auth.mfa_status`): TOTP (RFC 6238, `pyotp`: 6 digits,
+    30 s, one step of drift either side). County roles are never asked (not offered; their `/auth/mfa/*` calls are 404).
+    - **Tables** (global, no RLS): `user_mfa` (user, `secret_enc`, `enabled_at` null while enrolment is pending, `last_step`) and
+      `mfa_recovery_codes` (user, sha256 of each code, `used_at`); `sessions.mfa_at` marks a session that passed the second factor. The
+      secret is Fernet-encrypted with `MFA_SECRET_KEY` (without it the three calls answer 503) and never returned again after
+      setup; the audit log never holds a secret or a code. `fyp_app` can SELECT, INSERT and UPDATE only the columns enrolment and
+      verification change and has no DELETE on either table; the `users` grants did not change.
+    - **Enrol** (logged-in root): `POST /auth/mfa/setup` -> `{secret, otpauth_uri}` (shown as text; a replaced pending secret stops
+      working); `POST /auth/mfa/confirm {code}` -> turns it on, verifies this session and returns **10 recovery codes** once.
+      **Each login:** `POST /auth/mfa/verify {code}` or `{recovery_code}` sets `mfa_at` on that session only. One accepted code
+      works once (`last_step` only moves forward, in one UPDATE, so the same code cannot pass twice, even in two sessions). A
+      recovery code works once. Wrong or malformed codes: 400 and `mfa.failed`; 5 per account or 20 per address in 15 minutes give
+      429 (Redis `mfa_fail:*`; 503 when Redis is down).
+    - **Gate.** `/auth/login` and `/auth/me` carry `mfa`: `none` (not a root), `ok`, `required` or `setup_required`. A root session
+      that is not `ok` gets **403 `{"detail":"mfa_required"}`** (or `mfa_setup_required` when not enrolled) in `need_root()` on every
+      `/platform/*` route and in `main.access` on every county route, so also under a support grant, before the grant is looked up:
+      nothing is logged for it. Not gated: `/auth/*` (so a root can log out, enrol and verify) and `/health`.
+    - **Turning it off** is not an API: `scripts/make_root.py --reset-mfa <email>` as the DB owner deletes the secret and the codes,
+      clears `mfa_at` on that account's sessions (they are `mfa_setup_required` at once) and writes `mfa.reset`; the root enrols
+      again at its next login. Platform events: `mfa.enrolled`, `mfa.verified`, `mfa.failed` (method and stage only),
+      `mfa.recovery_used` (codes left), `mfa.reset`. Dev: `seed_dev.py` turns it on for the dev root with the fixed
+      `DEV_ROOT_TOTP_SECRET` (`backend/dev.env`, base32, a multiple of 8 long), so scripts and tests can compute codes.
+    - **Frontend.** After the password a root with `mfa` `required` or `setup_required` goes to `/mfa` (the API client also sends
+      a 403 `mfa_*` there): a code page (with "Use a recovery code"), or setup (secret text, the otpauth link, a code field, then the
+      recovery codes once). No QR image yet.
+    - Not done / decided: the second-factor mark lasts as long as the session (7 days absolute, 12 h idle); no mail when a recovery
+      code is used; setup needs only the password session, so a root account should be enrolled right after it is made (the dev
+      seed and the runbook do); the key is one Fernet key, rotation is not built.
+  - **Clean-up of invitations** (built, T1.8): the scheduler task `members.purge_old_invitations` deletes invitations that were
+    accepted, revoked, or expired (`valid_until`) more than `INVITATION_KEEP_DAYS` (30, at least 7) ago, in every county, and writes
+    the platform event `invitations.purged` (a count) when it deleted any. `fyp_app` has no DELETE on `invitations` (and should
+    not), and the rows are in every county, so the job calls the `SECURITY DEFINER` function `purge_invitations(keep_days)`: it sets
+    `app.jurisdiction` county by county itself (so it works whether or not the owner bypasses RLS), deletes only rows that old, refuses
+    fewer than 7 days, restores the setting, and returns the count. Running the job as the owner instead would put owner credentials
+    in the scheduler container; the function keeps the app role's rights narrow.
+  - Checks: `validation/test32_platform.py` (plus test29's role table with the `support` column, test30 and test26) and
+    `validation/test33_mfa.py` (second factor, grant mails, invitation clean-up).
+  - Not done: a retention job for `platform_events` and `activity` (M4).
 - **Accounts, passwords and sessions (built, T1.2; `backend/app/auth.py`):** three global tables, no row-level security
   and no `jurisdiction_id`: `users` (email unique lower-case, argon2id `password_hash`, `email_verified_at`,
   `disabled_at`), `sessions` (id = sha256 of the cookie token; `last_seen_at`, `expires_at`, ip, user agent) and

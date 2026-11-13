@@ -4,7 +4,8 @@ admin gave it (`app/support.py`, role `support`, read only, every request logged
 
 A root is a user with `users.is_platform_root`, set only by `scripts/make_root.py` as the database owner (the app role has no
 privilege on that column). The routes under `/platform` use `need_root()`: no session is 401, a logged-in user who is not a root
-gets 404 (as if the page did not exist). Every write goes to the platform audit log (`app/audit.py`).
+gets 404 (as if the page did not exist), and a root whose session has not passed the second factor (T1.8, `app/mfa.py`) gets 403
+`mfa_required` / `mfa_setup_required`. Every write goes to the platform audit log (`app/audit.py`).
 
 The app role cannot write `jurisdictions` or read across counties, so three `SECURITY DEFINER` database functions do the two
 cross-county things: `platform_usage` (counts per county), `platform_create_jurisdiction` and `platform_update_jurisdiction`.
@@ -32,13 +33,15 @@ USAGE_FIELDS = ("members", "admins", "projects", "versions", "files", "pages", "
 
 
 def need_root():
-    """A dependency that allows the route only for a logged-in platform root (401 without a session, 404 for anyone else)."""
+    """A dependency that allows the route only for a logged-in platform root that passed the second factor in this session (401
+    without a session, 404 for anyone else, 403 `mfa_required` / `mfa_setup_required` before the second factor)."""
     def check(request: Request, session=Depends(auth.db)):
-        user = auth.session_user(session, request.cookies.get(auth.COOKIE))[0]
+        user, row = auth.session_user(session, request.cookies.get(auth.COOKIE))
         if user is None:
             raise HTTPException(401, "Not logged in")
         if not user.is_platform_root:
             raise HTTPException(404, "Not found")
+        auth.need_mfa(auth.mfa_status(session, user, row))
         return user
     check.platform_root = True
     return check

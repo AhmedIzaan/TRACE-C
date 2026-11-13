@@ -85,6 +85,9 @@ NO_ACTIVITY = {
        ("POST", "/platform/counties/{county_id}/admins"): "writes member.invited in the county (actor_kind platform) and admin.invited in the "
                                                           "platform audit log; checked in test32"},
     ("POST", "/auth/invite/preview"): "changes nothing: says what an invitation token is for",
+    **{("POST", f"/auth/mfa/{name}"): "the platform root's second factor is global (no county): events go to the platform audit log "
+                                      "(mfa.enrolled, mfa.verified, mfa.failed, mfa.recovery_used; test33 checks each one)"
+       for name in ("setup", "confirm", "verify")},
 }
 
 

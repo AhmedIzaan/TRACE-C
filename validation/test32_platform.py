@@ -236,6 +236,9 @@ def platform(w, outbox_ids):
     bad = [(m, r.path, x.status_code) for r in routes for m, x in zip(sorted(r.methods - {"HEAD", "OPTIONS"}), request(w.u["stranger"].client("none"), r, w.id["a"])) if x.status_code != 404]
     check(not bad, "a user with no role anywhere: 404 on every /platform route")
 
+    unverified = w.u["root"].client(verified=False)
+    check(unverified.get("/platform/counties").json() == {"detail": "mfa_setup_required"} and unverified.get("/platform/counties").status_code == 403,
+          "a root that has not passed the second factor (T1.8) gets 403 mfa_setup_required on /platform (authkit marks the other root sessions verified; test33 has the rest)")
     root = w.u["root"].client()
     listing = root.get("/platform/counties")
     check(listing.status_code == 200, "a root lists the counties")
@@ -421,6 +424,10 @@ def support(w, outbox_ids):
     check(w.badmin.get("/support/grants").json() == [] and w.badmin.post(f"/support/grants/{g1['id']}/revoke").status_code == 404,
           "another county's admin sees no grant of A and cannot revoke it (404)")
 
+    # under a grant: without the second factor nothing opens and nothing is logged
+    raw = w.u["root"].client(w.slug["a"], verified=False)
+    check(raw.get("/projects").status_code == 403 and raw.get("/projects").json() == {"detail": "mfa_setup_required"} and not accessed(w.id["a"]),
+          "a root session without the second factor gets 403 on a county route even under a grant, and nothing is logged")
     # under a grant: reads
     before = len(accessed(w.id["a"]))
     wrong = []
