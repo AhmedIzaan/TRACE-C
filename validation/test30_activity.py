@@ -163,7 +163,7 @@ def rows_for(county, **where):
 class Fake:     # for the extract request: intake is 'ok' and nothing is queued (the real worker must not pick the job up)
     def __enter__(self):
         self.saved = app_main.report, jobs.enqueue
-        app_main.report = lambda project, files: IntakeReport(status="ok", can_extract=True, project_checks=[], files=[])
+        app_main.report = lambda project, files, slots: IntakeReport(status="ok", can_extract=True, project_checks=[], files=[])
         jobs.enqueue = lambda job: None
         return self
 

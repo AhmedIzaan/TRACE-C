@@ -108,6 +108,13 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 - Published versions cannot be changed or deleted, even by the owner. Test and clean-up code that must remove them runs `select set_config('app.purge_config', 'on', true)` first in the same transaction, then `update permit_types set current_version_id = null`, deletes `config_versions`, then `permit_types` (activity rows need `app.purge_activity`).
 - Check: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test34_config.py` (three throwaway counties, removed at the end; no Gemini).
 
+## Document slots and conditions (T2.3)
+
+- An application's upload slots come from the config version it pins (`projects.config_version_id`); an application that pins none uses the starter template `config/templates/commercial_building.yaml` (`DEFAULT_TEMPLATE`; read once per process, so after editing a template recreate the worker and scheduler, `docker compose up -d --no-deps --force-recreate worker scheduler`, and the API container as above). `GET /projects/<id>/slots` shows them with `required` and the reason now; `GET /slots` no longer exists. A slot can carry `help` (a sentence on the upload screen) and `if_missing` (`blocked` or `warning`).
+- `projects.answers` (JSONB) holds the answers to the pinned form; `POST /projects` and `PATCH /projects/<id>` accept `answers` (422 with paths when they do not fit the form). Without it the project's form columns are the answers.
+- The migration `c4d7a9e25b81` adds `projects.answers`: take a backup before it (`docker compose run --rm backup once`), `restore-check` after (take a new backup first).
+- Check: `docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" api python /code/validation/test36_slots.py` (a throwaway county; only reads the demo county's applications; no Gemini). The completeness agent's engine part: `test23_completeness_agents.py`.
+
 ## Application forms (T2.2)
 
 - A permit type's form is the JSON Schema subset plus `ui` hints described in `docs/ARCHITECTURE.md` §7a. On the permit type page, **Form** shows the JSON beside a live preview; **Check answers** sends the answers (and the unsaved form) to the server. A form that uses anything outside the subset is refused when the draft is saved (422, with the path).

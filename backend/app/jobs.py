@@ -12,7 +12,7 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import activity, config, storage
+from . import activity, config, slots, storage
 from .context import Context
 from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -68,7 +68,8 @@ def run_intake(job_id, jurisdiction_id):
         doc, _, _ = intake.open_upload(storage.get(file.object_key), file.name, config.MAX_UPLOAD_MB)
         _update(session, job, step="Checking pages", progress=0.3)
         info = intake.profile(doc)
-        checks = [c for c in file.checks if c["level"] == "blocked"] + intake.file_checks(doc, file.slot, info)
+        slot = slots.find(slots.slots_for(session, session.get(Project, file.project_id)), file.slot)
+        checks = [c for c in file.checks if c["level"] == "blocked"] + intake.file_checks(doc, (slot or {}).get("kind"), info)
         file.info, file.pages, file.checks, file.status = info, info["pages"], checks, intake.status(checks)
         session.commit()
     _run(job_id, jurisdiction_id, body)
@@ -160,8 +161,9 @@ def step_documents(session, job, project, share):
     """Step 2: documents in each file (drawing set, report) and the parts of each report."""
     session.execute(delete(Document).where(Document.version_id == job.version_id))
     summary = {"documents": 0, "kinds": {}, "parts": 0, "flags": 0}
+    project_slots = slots.slots_for(session, project)
     for file in stored_files(session, job.version_id):
-        for found in doctype.documents(load_pages(session, file), file.slot):
+        for found in doctype.documents(load_pages(session, file), slots.find(project_slots, file.slot)):
             doc = Document(project_id=project.id, version_id=job.version_id, file_id=file.id, **found)
             session.add(doc)
             session.flush()

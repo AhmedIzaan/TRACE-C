@@ -301,15 +301,17 @@ def runs(pages):
 
 
 def documents(pages, slot=None):
-    """Documents in one file, in page order. `slot` is where the applicant uploaded it."""
+    """Documents in one file, in page order. `slot` is where the applicant uploaded it, as the application's slot (`{label, kind}`,
+    kind `drawings`, `report` or `other`; `app/slots.py`), or None when unknown."""
+    slot_kind = (slot or {}).get("kind")
     pages = sorted(pages, key=lambda p: p["number"])
     found = []
     for kind, group in runs(pages):
         flags, doc = [], {"kind": kind, "first_page": group[0]["number"], "last_page": group[-1]["number"]}
         if kind == "drawing_set":
             doc.update(title=drawing_title(group), firm=None, date=None, number=None, info={"parts": []})
-            if slot not in (None, "drawings", "other"):
-                flags.append(f"drawing sheets in the '{slot}' slot")
+            if slot_kind == "report":
+                flags.append(f"drawing sheets in the '{slot['label']}' slot")
         else:
             parts, offset = parts_of(group, flags)
             body_first = next(p["first_page"] for p in parts if p["kind"] == "body")
@@ -318,8 +320,8 @@ def documents(pages, slot=None):
             doc.update(title=report_title(group), firm=firm_name(group, client), date=report_date(group, body_first),
                        number=number, info={"parts": parts, "page_offset": offset, "numbers": numbers,
                                             "client": client})
-            if slot == "drawings":
-                flags.append("document pages (not drawing size) in the drawing set slot")
+            if slot_kind == "drawings":
+                flags.append(f"document pages (not drawing size) in the '{slot['label']}' slot")
         for field in ("title", "date") if kind == "report" else ("title",):
             if not doc.get(field):
                 flags.append(f"{field} not found")

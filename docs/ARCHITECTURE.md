@@ -379,7 +379,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `/login` (with "forgot password"), `/reset-password?token=`, `/verify-email?token=` (the emailed links, `APP_URL`); the top
     bar shows the user and a log out button. Page previews (`<img>`) name the county in `?jurisdiction=`.
 
-## 7a. Configuration (built, T2.1 and T2.2; `backend/app/permit_config.py`, `configcontent.py`, `jsonlogic.py`, `formschema.py`, `config/`)
+## 7a. Configuration (built, T2.1, T2.2 and T2.3; `backend/app/permit_config.py`, `configcontent.py`, `jsonlogic.py`, `formschema.py`, `slots.py`, `config/`)
 A county is set up **in the app**, not in files: the database is the source of truth (B3, D2, F8).
 - **Permit types and versions** (§4 tables). A permit type has at most one **draft** (a partial unique index) and any number of **published**
   versions, numbered 1, 2, ... A draft already carries the number it will get. Publishing turns the draft into the next version and moves
@@ -387,14 +387,14 @@ A county is set up **in the app**, not in files: the database is the source of t
   a published row immutable: content, hash, number, state and owners cannot change and it cannot be deleted (the owner only inside
   `app.purge_config = 'on'`, for test clean-up); `used_at` is set once, when an application first pins the version. Drafts can be updated
   and deleted. `content_sha256` is the sha256 of canonical JSON (sorted keys, no spaces).
-- **Content** `{form: {schema, ui}, slots: [{key, label, kind (drawings|report|other), multiple, required_if}], settings}`, described by
+- **Content** `{form: {schema, ui}, slots: [{key, label, kind (drawings|report|other), multiple, required_if, help?, if_missing? (blocked|warning, default blocked)}], settings}`, described by
   `config/schemas/permit_type.schema.json` and checked with `jsonschema` (errors come back as `{path, message}`, 422). Also checked: `form.schema` is a
   valid JSON Schema (draft 2020-12) with local `$ref`s only; slot keys are snake_case and unique; each `required_if` (`true`, `false` or a
   JSONLogic rule) is valid and every `var` in it is a field of `form.schema.properties`. JSONLogic is our own small evaluator
   (`==`, `!=`, `in`, `and`, `or`, `!`, `var`; no type conversion; depth limit): a county types these rules, so the language is kept to what a
   checklist needs. `settings` is open for later tickets.
 - **Starter templates** `config/templates/<key>.yaml` (`commercial_building`, `house`), maintained by us and generic (no county data); the
-  commercial one carries today's `intake.SLOTS` and their conditions as JSONLogic (test34 checks they equal `intake.required_slots`). `GET /config-templates`
+  commercial one carries the slots and conditions the platform started with (a drawing set; a geotechnical report with new foundations; calculations with structural work; a response on a resubmittal) as JSONLogic, and is also the **default** for applications that pin no version (below). `GET /config-templates`
   lists them; "new from template" copies one into a new draft. **Export** `GET /permit-types/{key}/versions/{n}/export` gives YAML (`key`, `name`, `version`,
   `content`); **import** `POST /permit-types/import` (YAML body, no anchors or aliases, 500 KB) makes a new permit type with a draft, or a new draft on the
   county's permit type with that key (409 when it already has a draft). No per-county YAML files.
@@ -407,9 +407,21 @@ A county is set up **in the app**, not in files: the database is the source of t
 - **Pinning.** `projects.permit_type_id` and `config_version_id` (nullable; existing projects keep null). `POST /projects` with `permit_type` equal to the key of one of
   the county's permit types pins that permit type's current published version (and marks it used); a free-text `permit_type` that names no permit type is stored as
   before and pins nothing; an inactive permit type or one with nothing published is 409. A pinned application keeps its version when later ones are published.
-- **Not yet:** intake and completeness still read `intake.SLOTS` (T2.3 switches them to the pinned slots); the other
-  settings parts (workflow template, comment templates, due days, numbering); applications do not store form answers yet (step 3 calls
-  `formschema.validate` with the pinned version's form).
+- **Slots and conditions (T2.3; D3, D4; `backend/app/slots.py`).** One function, `slots.slots_for(session, project)`, gives an application's slots: those of
+  its pinned config version, else (every application made before configuration existed, e.g. Oaks and SGRCG) those of the starter template named by
+  `config.DEFAULT_TEMPLATE` (`commercial_building`), read from `config/templates/`; no slot list is written in code. Each slot comes back with `required`
+  (its `required_if`, evaluated by `jsonlogic.py`, the one evaluator, over the application's answers), `reason` ("Required because New foundations is Yes": the rule
+  in plain words), `condition`, and `fields` (the answers the rule reads). **Answers** are `projects.answers` (JSONB, nullable; migration `c4d7a9e25b81`) when the
+  application has them, else its form columns (`new_foundations`, `structural_work`, ...) as a dict; they pass through the version's form first
+  (`formschema.resolve`), so an answer to a field the form hides (`show_if` false) counts as unanswered. `POST /projects` and `PATCH /projects/{id}` accept `answers`,
+  checked with `formschema.validate` against the pinned form (422 with paths; refused when no permit type is pinned). `if_missing` says what an empty required slot
+  does at intake: `blocked` (default) stops the submission, `warning` lets a person accept it. Consumers: `GET /projects/{id}/slots` (replaces `GET /slots`; action
+  `slots.read`), the upload route (only that application's slot keys, 422 listing them; a slot with `multiple: false` refuses a second usable file with 409 until the
+  first is removed), the intake report (`intake.project_checks(files, slots)`), the file and document checks (by slot `kind`, not by key) and the `completeness`
+  agent through `ctx.slots()`. An application keeps its version's slots when newer versions are published (F8). `jsonlogic.py` is imported by `slots.py` and
+  `formschema.py`; the engine reaches it only through `Context`, so it did not need to move.
+- **Not yet:** the other settings parts (workflow template, comment templates, due days, numbering); the applicant form that stores `answers` when an application is
+  created (step 3; the API accepts them now); finer document types than drawing set / report.
 
 ### Forms (T2.2; D2: JSON Schema + UI hints, one renderer, one rule set)
 `content.form = {schema, ui}`. Our own small renderer over a narrow subset, not react-jsonschema-form (it has no maintained Carbon theme and

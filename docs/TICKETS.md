@@ -820,12 +820,20 @@ Done when: a demo county is set up in the app (from a starter template), with no
   Left: answers stored on applications (step 3); a must-be-true consent checkbox; show_if can't read group fields.
 
 ### T2.3 Document slots and conditions
-- Status: todo
+- Status: done
 - Goal: slots per permit type with JSONLogic conditions on form answers; the completeness agent reads the same rules.
 - Starting decisions: D3, D4, D5.
 - Explore first: Which conditions do real county checklists need?
 - Done when: "geotech report required if new foundation" works in the form and in completeness.
 - Depends on: T2.1, T0.9
+- Outcome (2026-11-13): `backend/app/slots.py` `slots_for(project)`: pinned version's slots, else the
+  `commercial_building` template file (`DEFAULT_TEMPLATE`); `intake.SLOTS` removed (test36 greps for slot lists in code).
+  `required_if` via `jsonlogic.py` over `projects.answers` (new, migration `c4d7a9e25b81`) or the form columns, hidden
+  fields unanswered. `GET /projects/{id}/slots` (required + plain reason) replaces `/slots`; uploads accept only the
+  project's slot keys (422), `multiple: false` refuses a second file (409). Slot fields `help`, `if_missing`
+  (blocked/warning). Completeness agent v2 reads `ctx.slots()`. Upload page shows Required + reason. Checked: test36
+  84/84 (geotech required iff new foundations, in slots and completeness), Oaks 31 / SGRCG 48 fingerprints identical,
+  test19–24 engine, test26–35, scores 45/45 + 76/76, tsc + build. Left: storing applicant answers (step 3).
 
 ### T2.4 Commercial building permit config
 - Status: todo

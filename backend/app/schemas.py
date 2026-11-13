@@ -3,8 +3,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Slot = Literal["drawings", "geotech_report", "structural_calcs", "correction_response", "other"]
-
 
 class ProjectIn(BaseModel):
     name: str
@@ -23,6 +21,30 @@ class ProjectIn(BaseModel):
     cycle: int = 1
     new_foundations: bool = True
     structural_work: bool = True
+    # Answers to the form of the permit type the application pins (T2.3); checked against it. The form columns above are the
+    # answers of an application that has none.
+    answers: dict | None = None
+
+
+class SlotFieldOut(BaseModel):
+    name: str
+    label: str
+    answer: Any = None
+    shown: str
+
+
+class SlotOut(BaseModel):
+    """A document slot of one application (backend/app/slots.py): `required` is for its answers now, `reason` says why."""
+    key: str
+    label: str
+    kind: Literal["drawings", "report", "other"]
+    multiple: bool
+    help: str
+    if_missing: Literal["blocked", "warning"]
+    required: bool
+    reason: str | None
+    condition: str | None
+    fields: list[SlotFieldOut]
 
 
 class FileOut(BaseModel):

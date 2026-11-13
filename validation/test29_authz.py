@@ -179,7 +179,7 @@ def cases(w):
     p = w.p1
     body = {"target": "facts", "row_id": "nope", "field": "value_text", "new_value": "1", "who": "t"}
     return {
-        "slots.read": ("get", "/slots", {}),
+        "slots.read": ("get", f"/projects/{p}/slots", {}),
         "project.create": ("post", "/projects", {"json": {"name": "az-new", "jurisdiction": "x"}}),
         "project.list": ("get", "/projects", {}),
         "project.read": ("get", f"/projects/{p}", {}),

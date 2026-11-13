@@ -67,6 +67,8 @@ class Project(Tenant, Base):
     # Null for applications made before configuration existed, and for a free-text `permit_type` that names no permit type.
     permit_type_id: Mapped[str | None] = mapped_column(ForeignKey("permit_types.id"), index=True)
     config_version_id: Mapped[str | None] = mapped_column(ForeignKey("config_versions.id"), index=True)
+    # The answers to the pinned version's form (T2.3). Null: the form columns above are the answers (`app/slots.py`).
+    answers: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     files: Mapped[list["SubmittedFile"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="SubmittedFile.uploaded_at")
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")

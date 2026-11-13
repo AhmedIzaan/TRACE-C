@@ -28,7 +28,9 @@
           "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$", "description": "snake_case, unique within the permit type."},
           "label": {"type": "string", "minLength": 1, "maxLength": 200},
           "kind": {"enum": ["drawings", "report", "other"], "description": "What is read from it: a drawing set, a report, or nothing special."},
-          "multiple": {"type": "boolean", "description": "May the applicant upload more than one file."},
+          "multiple": {"type": "boolean", "description": "May the applicant upload more than one file. A slot that takes one file refuses a second until the first is removed."},
+          "help": {"type": "string", "maxLength": 500, "description": "A sentence shown under the slot's name on the upload screen. Optional."},
+          "if_missing": {"enum": ["blocked", "warning"], "description": "When the slot is required and empty: `blocked` stops the submission, `warning` lets a person accept it. Optional; blocked when absent."},
           "required_if": {
             "type": ["boolean", "object"],
             "description": "true or false, or a JSONLogic rule over the form's answers (operators: ==, !=, and, or, !, in, var)."

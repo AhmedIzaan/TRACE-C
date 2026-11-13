@@ -14,13 +14,6 @@ import pymupdf
 from . import seals, sheets
 from .text import text_pieces
 
-SLOTS = {
-    "drawings": "Drawing set",
-    "geotech_report": "Geotechnical report or addendum",
-    "structural_calcs": "Structural calculations",
-    "correction_response": "Response to corrections",
-    "other": "Other",
-}
 MAX_MB = 250
 DRAWING_MIN_IN = 17          # shorter side of a drawing sheet, inches (11x17 and up)
 TEXT_WORDS = 30              # a page with fewer words is treated as having no text layer
@@ -95,8 +88,9 @@ def sheet_numbers(doc, pages):
     return found, index_page, listed
 
 
-def file_checks(doc, slot, info, today=None):
-    """Warnings and info for one stored file. Adds sheet details to info for drawing sets."""
+def file_checks(doc, kind, info, today=None):
+    """Warnings and info for one stored file. `kind` is the kind of its slot (`drawings`, `report`, `other`; None when the slot is
+    unknown). Adds sheet details to info for drawing sets."""
     today = today or date.today().isoformat()
     out = []
     n = info["pages"]
@@ -110,7 +104,7 @@ def file_checks(doc, slot, info, today=None):
         sizes = ", ".join(f"{k} in ({v})" for k, v in sorted(info["sizes_in"].items(), key=lambda kv: -kv[1]))
         out.append(check("info", "mixed_sizes", f"Mixed page sizes: {sizes}."))
 
-    if slot == "drawings":
+    if kind == "drawings":
         pages = drawing_pages(doc)
         big = {p.number for p in pages}
         small = [p.number + 1 for p in doc if p.number not in big]
@@ -148,7 +142,7 @@ def file_checks(doc, slot, info, today=None):
             kinds = sorted({f"{label(d)} (expired {e})" for _, d, e in expired})
             out.append(check("warning", "expired_seal", f"Seal renewal date has passed on {len(expired)} sheets: {', '.join(kinds)}.", sorted({p for p, _, _ in expired})))
         out.append(check("info", "seals_text_only", "Seals printed as images are not checked at intake; they are read during extraction."))
-    elif slot in ("geotech_report", "structural_calcs", "correction_response"):
+    elif kind == "report":
         big = drawing_pages(doc)
         if len(big) > n / 2:
             out.append(check("warning", "looks_like_drawings", "Most pages are drawing size. Is this the right slot?"))
@@ -157,36 +151,15 @@ def file_checks(doc, slot, info, today=None):
 
 # ---------- per project ----------
 
-# Why a slot is required: (application field that makes it so, its label on the form, how to say it).
-# Field None: every submission.
-REQUIRED_BECAUSE = {
-    "drawings": (None, None, "every submission needs a drawing set"),
-    "geotech_report": ("new_foundations", "New foundations", "the application says there are new foundations"),
-    "structural_calcs": ("structural_work", "Structural work", "the application says there is structural work"),
-    "correction_response": ("submission_type", "Submission type", "this is a resubmittal"),
-}
-
-
-def required_slots(project):
-    """{slot: level when missing}. Calcs are a warning for now; a county can make it blocking."""
-    need = {"drawings": "blocked"}
-    if project.get("new_foundations"):
-        need["geotech_report"] = "blocked"
-    if project.get("structural_work"):
-        need["structural_calcs"] = "warning"
-    if project.get("submission_type") == "resubmittal":
-        need["correction_response"] = "warning"
-    return need
-
-
-def project_checks(project, files):
-    """files: [{id, slot, name, sha256, status}]. Checks that need the whole package."""
+def project_checks(files, slots):
+    """files: [{id, slot, name, sha256, status}]; slots: the application's slots with `required` (`app/slots.py`). Checks that need the
+    whole package. A required slot with no usable file is blocked or a warning, as the slot's `if_missing` says."""
     out = []
     usable = [f for f in files if f["status"] != "blocked"]
     have = Counter(f["slot"] for f in usable)
-    for slot, level in required_slots(project).items():
-        if not have[slot]:
-            out.append(check(level, f"missing_{slot}", f"Required document missing: {SLOTS[slot]}."))
+    for slot in slots:
+        if slot["required"] and not have[slot["key"]]:
+            out.append(check(slot["if_missing"], f"missing_{slot['key']}", f"Required document missing: {slot['label']}."))
     seen = {}
     for f in files:
         if f["sha256"] in seen:

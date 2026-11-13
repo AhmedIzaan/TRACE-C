@@ -22,6 +22,9 @@ MAIL_FROM = os.environ.get("MAIL_FROM", "noreply@example.invalid")
 _ROOT = Path(__file__).resolve().parents[2]          # the repo root (/code in the containers)
 MAIL_DIR = Path(os.environ.get("MAIL_DIR", _ROOT / "cache" / "mail"))
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", _ROOT / "config"))
+# The starter template (config/templates/<key>.yaml) whose form and slots an application uses when it pins no config version (T2.3):
+# every application made before configuration existed.
+DEFAULT_TEMPLATE = os.environ.get("DEFAULT_TEMPLATE", "commercial_building")
 # Seconds between scheduler ticks (the loop that enqueues send_outbox).
 SCHEDULER_INTERVAL = int(os.environ.get("SCHEDULER_INTERVAL", "30"))
 # Accounts (T1.2). APP_URL is the frontend's base URL, used in the links of reset and verification emails.

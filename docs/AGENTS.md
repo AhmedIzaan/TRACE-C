@@ -32,7 +32,8 @@ class Agent:
 ```
 **`Context`** is read-only and scoped to one jurisdiction, application and version. It returns extraction data with
 reviewer corrections applied (sheets and facts):
-- `ctx.application`: form answers, permit type, address, adopted code editions (today: the project's form fields as a dict);
+- `ctx.application`: form answers, permit type, address, adopted code editions (today: the project's form fields as a dict, with `answers` the stored answers or null);
+- `ctx.slots()` (T2.3): the application's document slots, `[{key, label, kind (drawings|report|other), multiple, help, if_missing (blocked|warning), required, reason, condition, fields: [{name, label, answer, shown}]}]`, in the config's order: the slots of the config version the application pins, else the default template's. `required` and `reason` are for the application's answers now (JSONLogic over `projects.answers`, else the form columns; hidden fields count as unanswered). An agent never names a slot: it reads `kind`, `required` and `if_missing`;
 - `ctx.pages()`, `ctx.files()` (the version's uploaded files: slot, name, sha256, status), `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
   `ctx.statements(kind=…)`, `ctx.sections(document_id)`. All return plain dicts (every column, plus `page` as the page
   number, `file_name`), never database rows, in a fixed order (upload order, page, id). `ctx.tables()` is not built yet;
@@ -92,7 +93,7 @@ agents, plus new ones.
 
 | Agent | Checks | From | Discipline |
 |---|---|---|---|
-| `completeness` | Required slots filled (conditions met), right kind of document in each slot (drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9**) | completeness |
+| `completeness` | Required slots filled (`ctx.slots()`: `required_if` met; `issue` when the slot's `if_missing` is blocked, `possible` when it is warning), right kind of document in each slot (the slot's `kind`: drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9; slots from the config, T2.3**) | completeness |
 | `sheet_index` | Sheets not on the index, index rows with no sheet (unless the row says omitted), one number on several pages, pages with no number. Not checked: gaps in numbering (sets leave numbers out), index titles that differ. Needs the stored index table | sheets step (**built, T0.9**) | building |
 | `references` | Callouts to sheets/details not in the set, missing details, numbers written wrong, discipline not in set | `grounding.py`, `refs.ts` | structural |
 | `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9; read during extraction as `signature` regions, read not verified) | `seals.ts`, `signatures.py` (**built, T0.7**) | structural |
@@ -102,8 +103,9 @@ agents, plus new ones.
 | `code_residential` | IRC chapters 3–5: foundation and design-criteria checks for houses | new | structural |
 | `house_foundation` | House foundation design values (PVR, edge/centre lift, bearing, beam/pier sizes) vs the soils report | new fact topics + compare | geotech |
 
-Evidence of a finding about a missing document (`complete.slot_empty`) is the application answer that requires it
-(`source: "form"`, no document or page): there is no page to point at.
+Evidence of a finding about a missing document (`complete.slot_empty`) is the application answer(s) that require it, named by form field
+(`quote` "New foundations: Yes", `source: "form"`, no document or page; `info.fields` lists the field names): there is no page to point at.
+Its key is the slot key.
 
 Each new agent's ticket decides its exact checks after exploring the data (see `TICKETS.md`).
 

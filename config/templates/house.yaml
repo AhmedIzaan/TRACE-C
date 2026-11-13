@@ -14,7 +14,7 @@ content:
         scope: {type: string, title: Scope of work, maxLength: 5000}
         engineer_name: {type: string, title: Engineer or designer, maxLength: 200}
         engineer_license: {type: string, title: License number, maxLength: 50}
-        new_foundations: {type: boolean, title: Is there a new foundation, default: true}
+        new_foundations: {type: boolean, title: New foundation, default: true}
         foundation_type:
           type: string
           title: Foundation type

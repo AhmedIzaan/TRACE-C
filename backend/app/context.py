@@ -7,7 +7,7 @@ Reviewer corrections (T0.11, `corrections.py`) are applied to sheets and facts: 
 `Context(session, version_id, apply_corrections=False)` gives the extraction as it was read."""
 from sqlalchemy import select
 
-from . import corrections
+from . import corrections, slots
 from .models import Correction, Document, Fact, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version
 
 PAGE_NUMBERS = {"page_id": "page", "to_page_id": "to_page", "last_page_id": "last_page"}
@@ -29,7 +29,8 @@ class Context:
         version = session.get(Version, version_id)
         self.version = {"id": version.id, "number": version.number, "status": version.status}
         self._project_id = version.project_id
-        project = _plain(session.get(Project, version.project_id))
+        self._project = session.get(Project, version.project_id)
+        project = _plain(self._project)
         project.pop("created_at")
         self.application = project
         files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version_id)).all()
@@ -88,6 +89,12 @@ class Context:
         for d in rows:
             d["file_name"] = d["name"]
         return sorted(rows, key=lambda d: (d["uploaded_at"].isoformat(), d["id"]))
+
+    def slots(self):
+        """The application's document slots with `required` and `reason` for its answers now (`app/slots.py`): the slots of the config
+        version it pins, else the default template's. `[{key, label, kind (drawings|report|other), multiple, help, if_missing
+        (blocked|warning), required, reason, condition, fields: [{name, label, answer, shown}]}]`, in the config's order."""
+        return slots.slots_for(self.session, self._project)
 
     def documents(self):
         return self._rows(Document)

@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from app import slots as slot_rules  # noqa: E402  (the same rules ctx.slots() uses; no database needed)
 from pipeline.agents import REGISTRY, fingerprint  # noqa: E402
 from pipeline.agents.completeness import CompletenessAgent  # noqa: E402
 from pipeline.agents.sheet_index import SheetIndexAgent  # noqa: E402
@@ -27,6 +29,11 @@ class FakeCtx:
     def __init__(self, application=None, files=(), documents=(), pages=(), links=(), sheets=(), regions=()):
         self.application = {"new_foundations": True, "structural_work": False, "submission_type": "initial", **(application or {})}
         self._files, self._docs, self._pages, self._links, self._sheets, self._regions = files, documents, pages, links, sheets, regions
+
+    def slots(self):
+        """What Context.slots() gives an application that pins no config version: the default template's slots for its answers."""
+        content = slot_rules.default_content()
+        return slot_rules.resolve(content, slot_rules.formschema.resolve(content["form"], self.application)[0])
 
     files = lambda self: list(self._files)
     documents = lambda self: list(self._docs)
@@ -62,7 +69,7 @@ def test_completeness():
     assert agent.run(FakeCtx(**package()), {}) == []
     got = agent.run(FakeCtx({"structural_work": True}, **package()), {})
     assert kinds(got) == [("complete.slot_empty", "possible", ["structural_calcs"])], kinds(got)
-    assert got[0].sentence == "Required document missing: Structural calculations (the application says there is structural work)."
+    assert got[0].sentence == "Required document missing: Structural calculations (required because Structural work is Yes)."
     assert got[0].evidence == [{"document_id": None, "page_id": None, "box": None, "quote": "Structural work: Yes", "source": "form", "role": "application"}]
     assert got[0].discipline is None and CompletenessAgent.discipline == "completeness"
 
@@ -179,7 +186,7 @@ def test_sheet_index():
 def test_registry():
     assert set(REGISTRY) >= {"completeness", "sheet_index"}
     for a in AGENTS:
-        assert REGISTRY[a.id] is a and a.version == "1"
+        assert REGISTRY[a.id] is a and a.version == {"completeness": "2"}.get(a.id, "1")
 
 
 def test_engine():

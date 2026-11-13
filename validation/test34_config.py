@@ -97,12 +97,14 @@ def content():
     check(set(templates) >= {"commercial_building", "house"}, f"starter templates found: {sorted(templates)}")
     check(all(configcontent.check(t["content"]) == [] for t in templates.values()), "every starter template is valid")
     cb = templates["commercial_building"]["content"]
-    from pipeline import intake
-    check([s["key"] for s in cb["slots"]] == list(intake.SLOTS), "the commercial template's slots are today's intake slots, in order")
+    check([s["key"] for s in cb["slots"]] == ["drawings", "geotech_report", "structural_calcs", "correction_response", "other"], "the commercial template's slots, in order")
     rule = {s["key"]: s["required_if"] for s in cb["slots"]}
-    for form in ({}, {"new_foundations": True}, {"structural_work": True, "submission_type": "resubmittal"}, {"new_foundations": True, "structural_work": True}):
-        need = {k for k in intake.SLOTS if jsonlogic.evaluate(rule[k], form)}
-        check(need == set(intake.required_slots(form)), f"template conditions equal intake.required_slots for {form}")
+    wanted = {  # form -> the slots its conditions require (test36 checks the same through the slot rules)
+        (): {"drawings"}, (("new_foundations", True),): {"drawings", "geotech_report"},
+        (("structural_work", True), ("submission_type", "resubmittal")): {"drawings", "structural_calcs", "correction_response"},
+        (("new_foundations", True), ("structural_work", True)): {"drawings", "geotech_report", "structural_calcs"}}
+    for form, need in wanted.items():
+        check({k for k in rule if jsonlogic.evaluate(rule[k], dict(form))} == need, f"template conditions require {sorted(need)} for {dict(form)}")
     check(configcontent.sha256(cb) == configcontent.sha256(json.loads(json.dumps(cb, sort_keys=True))), "the hash does not depend on key order")
     check(configcontent.canonical({"b": 1, "a": [1, 2]}) == '{"a":[1,2],"b":1}', "canonical JSON: sorted keys, no spaces")
     base = lambda: json.loads(json.dumps(cb))

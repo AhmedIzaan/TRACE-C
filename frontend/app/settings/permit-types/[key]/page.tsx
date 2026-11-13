@@ -105,7 +105,7 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
       {slots.length > 0 && (
         <div className="tablewrap">
           <table className="dt slots">
-            <thead><tr><th className="shrink"><span className="sr-only">Order</span></th><th>Label</th><th>Key</th><th>Kind</th><th>Several files</th><th>Required</th><th className="shrink"><span className="sr-only">Remove</span></th></tr></thead>
+            <thead><tr><th className="shrink"><span className="sr-only">Order</span></th><th>Label</th><th>Key</th><th>Kind</th><th>Several files</th><th>Required</th><th>If missing</th><th className="shrink"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
               {slots.map((s, i) => (
                 <tr key={i} style={{ "--i": i } as React.CSSProperties}>
@@ -113,7 +113,11 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
                     <button className="btn btn--icon" disabled={disabled || i === 0} aria-label={`Move ${s.label} up`} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden /></button>
                     <button className="btn btn--icon" disabled={disabled || i === slots.length - 1} aria-label={`Move ${s.label} down`} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden /></button>
                   </td>
-                  <td><input className="input" disabled={disabled} value={s.label} aria-label="Label" onChange={(e) => patch(i, { label: e.target.value })} /></td>
+                  <td>
+                    <input className="input" disabled={disabled} value={s.label} aria-label="Label" onChange={(e) => patch(i, { label: e.target.value })} />
+                    <input className="input" style={{ marginTop: 4 }} disabled={disabled} value={s.help ?? ""} placeholder="Help text (optional)" aria-label="Help text" maxLength={500}
+                      onChange={(e) => patch(i, { help: e.target.value || undefined })} />
+                  </td>
                   <td><input className="input mono" disabled={disabled} value={s.key} aria-label="Key" onChange={(e) => patch(i, { key: e.target.value })} /></td>
                   <td>
                     <select className="select" disabled={disabled} value={s.kind} aria-label="Kind" onChange={(e) => patch(i, { kind: e.target.value as SlotKind })}>
@@ -122,6 +126,12 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
                   </td>
                   <td><input type="checkbox" disabled={disabled} checked={s.multiple} aria-label="Several files" onChange={(e) => patch(i, { multiple: e.target.checked })} /></td>
                   <td><Condition slot={s} fields={fields} disabled={disabled} onChange={(rule) => patch(i, { required_if: rule })} /></td>
+                  <td>
+                    <select className="select" disabled={disabled} value={s.if_missing ?? "blocked"} aria-label="If missing" onChange={(e) => patch(i, { if_missing: e.target.value as "blocked" | "warning" })}>
+                      <option value="blocked">Blocks the submission</option>
+                      <option value="warning">Warns; a person can accept</option>
+                    </select>
+                  </td>
                   <td className="shrink"><button className="btn btn--icon" disabled={disabled} aria-label={`Remove ${s.label}`} onClick={() => put(slots.filter((_, j) => j !== i))}><TrashCan size={16} aria-hidden /></button></td>
                 </tr>
               ))}

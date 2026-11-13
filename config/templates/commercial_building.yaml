@@ -1,7 +1,9 @@
 # Starter template: commercial building permit. "New from template" copies it into a county's own draft; the county
 # edits it from there (nothing here is county-specific). The slots and conditions are those the platform used before
-# configuration existed (pipeline/intake.py): a drawing set always; a geotechnical report with new foundations;
-# structural calculations with structural work; a response to corrections on a resubmittal.
+# configuration existed: a drawing set always; a geotechnical report with new foundations; structural calculations with
+# structural work; a response to corrections on a resubmittal. Applications that pin no configuration version use this
+# template (backend/app/slots.py, config DEFAULT_TEMPLATE). `if_missing: warning` lets a person accept the submission
+# without the document; the default is blocked.
 key: commercial_building
 name: Commercial building
 description: Drawings and reports for a new commercial building or an addition or alteration.
@@ -31,12 +33,12 @@ content:
           default: initial
         previous_submission_note: {type: string, title: What changed since the last submission, maxLength: 5000}
         cycle: {type: integer, title: Review cycle, minimum: 1, default: 1}
-        new_foundations: {type: boolean, title: Are there new foundations, default: true}
+        new_foundations: {type: boolean, title: New foundations, default: true}
         foundation_type:
           type: string
           title: Foundation type
           enum: [spread_footings, mat_slab, deep_foundation, other]
-        structural_work: {type: boolean, title: Is there structural work, default: true}
+        structural_work: {type: boolean, title: Structural work, default: true}
     ui:
       sections:
         - title: Project
@@ -70,21 +72,31 @@ content:
           show_if: {"==": [{var: new_foundations}, true]}
         structural_work: {widget: radio, help: Structural calculations are requested when there is.}
   slots:
-    - {key: drawings, label: Drawing set, kind: drawings, multiple: true, required_if: true}
+    - key: drawings
+      label: Drawing set
+      kind: drawings
+      multiple: true
+      help: The full drawing set as one PDF, or one per discipline. Full-size sheets, bookmarked by sheet.
+      required_if: true
     - key: geotech_report
       label: Geotechnical report or addendum
       kind: report
       multiple: true
+      help: Each geotechnical report and each addendum as its own PDF.
       required_if: {"==": [{var: new_foundations}, true]}
     - key: structural_calcs
       label: Structural calculations
       kind: report
       multiple: true
+      help: Structural calculations, signed and stamped.
+      if_missing: warning
       required_if: {"==": [{var: structural_work}, true]}
     - key: correction_response
       label: Response to corrections
-      kind: other
-      multiple: false
+      kind: report
+      multiple: true
+      help: The written response to each correction comment (resubmittals).
+      if_missing: warning
       required_if: {"==": [{var: submission_type}, resubmittal]}
-    - {key: other, label: Other, kind: other, multiple: true, required_if: false}
+    - {key: other, label: Other, kind: other, multiple: true, help: Anything else the reviewer should see., required_if: false}
   settings: {}

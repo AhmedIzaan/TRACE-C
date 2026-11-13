@@ -373,7 +373,7 @@ def auth_events(w, outbox_ids):
 
 # ---------- 4. support grants ----------
 
-CASES_GET = ["/slots", "/projects", "{p}", "{p}/versions", "{p}/findings", "{p}/pages", "{p}/corrections", "{p}/activity", "{p}/intake",
+CASES_GET = ["{p}/slots", "/projects", "{p}", "{p}/versions", "{p}/findings", "{p}/pages", "{p}/corrections", "{p}/activity", "{p}/intake",
              "{p}/search?q=secretterm", "/pages/{page}", "/me/access"]
 
 
@@ -455,7 +455,7 @@ def support(w, outbox_ids):
     by_page = [r for r in rows_a if r["payload"]["path"] == f"/pages/{w.page}"]
     check(by_page and by_page[0]["project_id"] == w.pa, "a path naming a page records the page's application")
     check(all("secretterm" not in json.dumps(r["payload"]) and "?" not in r["payload"]["path"] for r in rows_a), "no query string in a support.accessed row")
-    check(any(r["payload"]["path"] == "/slots" and r["project_id"] is None for r in rows_a), "a path naming no application has none")
+    check(any(r["payload"]["path"] == "/me/access" and r["project_id"] is None for r in rows_a), "a path naming no application has none")
     # writes: 403, and logged
     writes = [("post", "/projects", {"json": {"name": "x", "jurisdiction": "x"}}), ("patch", p, {"json": {"scope": "x"}}), ("post", f"{p}/versions", {}),
               ("post", f"{p}/files", {"data": {"slot": "drawings"}, "files": {"file": ("x.txt", b"not a pdf", "text/plain")}}), ("delete", f"/files/{w.file}", {}),

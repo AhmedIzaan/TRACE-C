@@ -39,7 +39,9 @@ export type ProjectForm = {
   submission_type: "initial" | "resubmittal"; cycle: number; new_foundations: boolean; structural_work: boolean;
 };
 
-export type Project = ProjectForm & { id: string; warnings_accepted: boolean; created_at: string };
+export type Project = ProjectForm & {
+  id: string; warnings_accepted: boolean; created_at: string; config_version_id?: string | null; answers?: Record<string, unknown> | null;
+};
 export type Intake = { status: "checking" | "blocked" | "warnings" | "ok"; can_extract: boolean; project_checks: Check[]; files: SubmittedFile[] };
 export type ProjectDetail = Project & { files: SubmittedFile[]; jobs: Job[]; intake: Intake };
 
@@ -197,7 +199,15 @@ export const MAX_GRANT_HOURS = 72;
 
 /** The content of one configuration version (T2.1; config/schemas/permit_type.schema.json). */
 export type SlotKind = "drawings" | "report" | "other";
-export type ConfigSlot = { key: string; label: string; kind: SlotKind; multiple: boolean; required_if: boolean | Record<string, unknown> };
+export type ConfigSlot = {
+  key: string; label: string; kind: SlotKind; multiple: boolean; required_if: boolean | Record<string, unknown>;
+  help?: string; if_missing?: "blocked" | "warning";
+};
+/** A slot of one application (GET /projects/{id}/slots): `required` for its answers now, `reason` says why (T2.3). */
+export type ProjectSlot = {
+  key: string; label: string; kind: SlotKind; multiple: boolean; help: string; if_missing: "blocked" | "warning";
+  required: boolean; reason: string | null; condition: string | null; fields: { name: string; label: string; answer: unknown; shown: string }[];
+};
 export type ConfigContent = { form: { schema: Record<string, unknown>; ui: Record<string, unknown> }; slots: ConfigSlot[]; settings: Record<string, unknown> };
 export type ConfigVersionSummary = {
   id: string; number: number; state: "draft" | "published"; content_sha256: string; created_at: string; updated_at: string;
@@ -265,7 +275,7 @@ export const api = {
     if (!reply.ok) throw new Error(`Request failed (${reply.status})`);
     return reply.text();
   },
-  slots: () => call<Record<string, string>>("/slots"),
+  slots: (id: string) => call<ProjectSlot[]>(`/projects/${id}/slots`),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),
   createProject: (form: ProjectForm) => call<ProjectDetail>("/projects", json(form)),

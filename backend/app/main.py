@@ -17,13 +17,13 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, config, corrections, jobs, members, mfa, permit_config, platform_root, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, auth, authz, config, corrections, jobs, members, mfa, permit_config, platform_root, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
-                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
+                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
 
@@ -192,10 +192,8 @@ def open_version(session, project_id):
     return version
 
 
-def report(project, files):
-    form = {"new_foundations": project.new_foundations, "structural_work": project.structural_work,
-            "submission_type": project.submission_type}
-    checks = intake.project_checks(form, [{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files])
+def report(project, files, project_slots):
+    checks = intake.project_checks([{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files], project_slots)
     levels = {f.status for f in files} | {c["level"] for c in checks}
     status = ("checking" if "checking" in levels else "blocked" if "blocked" in levels
               else "warnings" if levels & {"warning", "warnings"} else "ok")
@@ -209,7 +207,7 @@ def detail(session, project):
     files = version_files(session, newest_version(session, project.id))
     return ProjectDetail(**ProjectOut.model_validate(project).model_dump(),
                          files=[FileOut.model_validate(f) for f in files],
-                         jobs=[JobOut.model_validate(j) for j in project.jobs], intake=report(project, files))
+                         jobs=[JobOut.model_validate(j) for j in project.jobs], intake=report(project, files, slots.slots_for(session, project)))
 
 
 @app.get("/health")
@@ -226,9 +224,11 @@ def my_access(who=Depends(need("access.read")), session=Depends(get_session)):
             "actions": sorted(authz.PERMISSIONS[who.role])}
 
 
-@app.get("/slots")
-def slots(who=Depends(need("slots.read"))):
-    return intake.SLOTS
+def _check_answers(session, project, answers):
+    """422 with the problems when `answers` do not fit the form the project pins (or it pins none)."""
+    problems = slots.check_answers(session, project, answers)
+    if problems:
+        raise HTTPException(422, {"message": "The answers do not fit the permit type's form.", "errors": problems})
 
 
 @app.post("/projects", response_model=ProjectDetail, status_code=201)
@@ -237,6 +237,8 @@ def create_project(body: ProjectIn, who=Depends(need("project.create")), session
     pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
     if pinned:
         project.permit_type_id, project.config_version_id = pinned[0].id, pinned[1].id
+    if body.answers is not None:
+        _check_answers(session, project, body.answers)
     session.add(project)
     session.flush()
     session.add(Version(project_id=project.id, number=1))
@@ -269,6 +271,8 @@ def update_project(project_id: str, body: dict, who=Depends(need("project.update
         if key not in allowed:
             raise HTTPException(422, f"Unknown field: {key}")
         setattr(project, key, value)
+    if body.get("answers") is not None:
+        _check_answers(session, project, body["answers"])
     activity.record(session, who, "project.updated", project_id=project_id, target=("project", project_id),
                     payload={"fields": sorted(body), **({"warnings_accepted": body["warnings_accepted"]} if "warnings_accepted" in body else {})})
     session.commit()
@@ -306,11 +310,24 @@ def create_version(project_id: str, who=Depends(need("version.create")), session
                       frozen_at=None, files=len(files))
 
 
+@app.get("/projects/{project_id}/slots", response_model=list[SlotOut])
+def project_slots(project_id: str, who=Depends(need("slots.read")), session=Depends(get_session)):
+    """The document slots this application may upload into, in the config's order: label, kind, whether more than one file is allowed,
+    whether the slot is required now for its answers and why (`reason`, `condition`; backend/app/slots.py)."""
+    return slots.slots_for(session, get_project(session, project_id))
+
+
 @app.post("/projects/{project_id}/files", response_model=FileOut, status_code=201)
-async def upload(project_id: str, slot: Slot = Form(...), note: str | None = Form(None),
+async def upload(project_id: str, slot: str = Form(...), note: str | None = Form(None),
                  file: UploadFile = File(...), who=Depends(need("file.upload")), session=Depends(get_session)):
     project = get_project(session, project_id)
     version = open_version(session, project_id)
+    mine = slots.slots_for(session, project)
+    chosen = slots.find(mine, slot)
+    if chosen is None:
+        raise HTTPException(422, f"Unknown slot {slot!r} for this application; use one of: {', '.join(s['key'] for s in mine)}")
+    if not chosen["multiple"] and any(f.slot == slot and f.status != "blocked" for f in version_files(session, version)):
+        raise HTTPException(409, f"{chosen['label']} takes one file. Remove the earlier one before uploading another.")
     data = await file.read()
     doc, digest, checks = intake.open_upload(data, file.filename or "upload", config.MAX_UPLOAD_MB)
     blocked = intake.status(checks) == "blocked"
@@ -358,7 +375,7 @@ def delete_file(file_id: str, who=Depends(need("file.delete")), session=Depends(
 @app.get("/projects/{project_id}/intake", response_model=IntakeReport)
 def intake_report(project_id: str, who=Depends(need("project.read")), session=Depends(get_session)):
     project = get_project(session, project_id)
-    return report(project, version_files(session, newest_version(session, project_id)))
+    return report(project, version_files(session, newest_version(session, project_id)), slots.slots_for(session, project))
 
 
 @app.post("/projects/{project_id}/extract", response_model=JobOut, status_code=202)
@@ -367,7 +384,7 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(n
     their inputs must exist."""
     project = get_project(session, project_id)
     version = newest_version(session, project_id)
-    result = report(project, version_files(session, version))
+    result = report(project, version_files(session, version), slots.slots_for(session, project))
     if not result.can_extract:
         raise HTTPException(409, f"Intake is '{result.status}'. Fix blocked items or accept warnings first.")
     unknown = [s for s in steps if s not in jobs.STEP_KEYS]
@@ -653,7 +670,7 @@ ORDER BY rank DESC LIMIT :limit""")
 
 
 @app.get("/projects/{project_id}/search", response_model=list[SearchHit])
-def search(project_id: str, q: str, slot: Slot | None = None, limit: int = 30, version: int | None = None,
+def search(project_id: str, q: str, slot: str | None = None, limit: int = 30, version: int | None = None,
            who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Full-text search over every page of the version (PDF text, annotations and OCR)."""
     params = {"version": read_version(session, project_id, version).id, "q": q, "slot": slot, "limit": min(limit, 200)}
