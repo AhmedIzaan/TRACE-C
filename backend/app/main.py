@@ -17,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, config, corrections, jobs, members, mfa, platform_root, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, auth, authz, config, corrections, jobs, members, mfa, permit_config, platform_root, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -48,6 +48,9 @@ async def csrf_origin_check(request: Request, call_next):
 # Added first so it runs inside CORS (the last one added is the outermost). Credentials are allowed only for the listed origins.
 app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# The platform root's permit-type routes (T2.1: any county, always), added to its router before it is included.
+_root_guard = platform_root.need_root()
+permit_config.register(platform_root.router, "/counties/{county_id}", permit_config.platform_ctx(_root_guard), dependencies=[Depends(_root_guard)])
 app.include_router(auth.router)
 app.include_router(platform_root.router)
 
@@ -147,6 +150,10 @@ def need(action):
     return check
 
 
+# The county's permit types and configuration versions (T2.1; app/permit_config.py): config.read / config.manage.
+permit_config.register(app, "", permit_config.county_ctx(need, get_session))
+
+
 def get_project(session, project_id):
     project = session.get(Project, project_id)
     if project is None:
@@ -227,11 +234,14 @@ def slots(who=Depends(need("slots.read"))):
 @app.post("/projects", response_model=ProjectDetail, status_code=201)
 def create_project(body: ProjectIn, who=Depends(need("project.create")), session=Depends(get_session)):
     project = Project(**body.model_dump())
+    pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
+    if pinned:
+        project.permit_type_id, project.config_version_id = pinned[0].id, pinned[1].id
     session.add(project)
     session.flush()
     session.add(Version(project_id=project.id, number=1))
     activity.record(session, who, "project.created", project_id=project.id, target=("project", project.id),
-                    payload={"name": activity.clip(project.name)})
+                    payload={"name": activity.clip(project.name), **({"permit_type": pinned[0].key, "config_version": pinned[1].number} if pinned else {})})
     session.commit()
     session.refresh(project)
     return detail(session, project)

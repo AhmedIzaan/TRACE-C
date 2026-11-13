@@ -10,8 +10,9 @@ gets 404 (as if the page did not exist), and a root whose session has not passed
 The app role cannot write `jurisdictions` or read across counties, so three `SECURITY DEFINER` database functions do the two
 cross-county things: `platform_usage` (counts per county), `platform_create_jurisdiction` and `platform_update_jurisdiction`.
 
-A root may invite a county's first admin only while the county has no admin: afterwards the county's admins invite their own people,
-and the root cannot add itself or a colleague behind the county's back.
+A root may invite a county admin at any time (founders' decision, T2.1; it was "only the first admin" in T1.4). It cannot add itself or
+another root: an invitation to a root's email is refused (409), and a root has no county role anyway. The invitation is logged in the
+county's activity (`member.invited`, actor_kind `platform`) and in the platform audit log (`admin.invited`).
 """
 import re
 
@@ -22,7 +23,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import activity, audit, auth, authz, members, support
 from .db import Session, use_jurisdiction
-from .models import Jurisdiction, Membership, PlatformEvent, User
+from .models import Jurisdiction, PlatformEvent, User
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -134,12 +135,10 @@ def update_county(county_id: str, body: CountyPatch, request: Request, root=Depe
 
 @router.post("/counties/{county_id}/admins", status_code=201)
 def invite_first_admin(county_id: str, body: AdminIn, request: Request, root=Depends(need_root()), session=Depends(auth.db)):
-    """Invite the county's first admin (the T1.6 invitation: emailed link, 7 days, one use). Only while the county has no admin;
-    inviting again before it is accepted replaces the pending invitation."""
+    """Invite a county admin (the T1.6 invitation: emailed link, 7 days, one use), at any time; inviting again before it is accepted
+    replaces the pending invitation. A root's email is refused (409)."""
     county = _county(session, county_id)
     with use_jurisdiction(county.id), Session() as s:
-        if s.scalar(select(Membership.id).where(Membership.role == "county_admin", members.ACTIVE).limit(1)):
-            raise HTTPException(409, "This county already has an admin. Its admins invite their own people.")
         who = authz.Access(user=root, jurisdiction_id=county.id, role="county_admin")
         invitation = members.invite(s, who, members.InviteIn(email=body.email, role="county_admin"), actor_kind="platform")
         audit.record(s, "admin.invited", actor=root.id, target=("jurisdiction", county.id), ip=auth.client_ip(request),

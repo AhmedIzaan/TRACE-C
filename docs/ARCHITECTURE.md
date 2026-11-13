@@ -51,7 +51,7 @@ Rules:
 | Engine | `pipeline/` | Extraction steps and agents; pure Python, no web code |
 
 ## 4. Data model (starting point)
-Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on all 17 tables that exist today (projects, versions, files, jobs, llm_calls, pages, blocks, documents, sheets, regions, sections, tables, statements, links, facts, findings, corrections): `String(36)` FK to `jurisdictions`, NOT NULL, indexed, row-level security (§7). A new table must add it (model mixin `Tenant` in `backend/app/models.py`) and the migration must enable and force RLS with the standard policy; `validation/test26_isolation.py` fails if a table is missed.
+Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on all 17 tables that existed then (projects, versions, files, jobs, llm_calls, pages, blocks, documents, sheets, regions, sections, tables, statements, links, facts, findings, corrections), and on every county table added since (memberships, invitations, activity, support_grants, permit_types, config_versions): `String(36)` FK to `jurisdictions`, NOT NULL, indexed, row-level security (§7). A new table must add it (model mixin `Tenant` in `backend/app/models.py`) and the migration must enable and force RLS with the standard policy; `validation/test26_isolation.py` fails if a table is missed.
 
 **Tenancy and people**
 | Table | Purpose |
@@ -65,11 +65,11 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 | `user_mfa`, `mfa_recovery_codes` *(global)* | A platform root's TOTP second factor (encrypted secret, last accepted step) and its hashed one-time recovery codes (built, T1.8; §7 "Platform root") |
 | `sessions` *(global)* | Server sessions (httpOnly cookie) |
 
-**Configuration** (versioned JSON, seeded from YAML in `config/`)
+**Configuration** (versioned JSON in the database, edited in the app; starter templates in `config/templates/`; "Configuration" below)
 | Table | Purpose |
 |---|---|
-| `permit_types` | e.g. commercial building, house; holds the current version pointers |
-| `config_versions` | Form schema, document slots with JSONLogic conditions, workflow templates, comment templates, numbering format. Immutable once used |
+| `permit_types` | **Built (T2.1).** A kind of permit a county accepts: `key` (snake_case, unique per county), `name`, `active`, `current_version_id`. Never deleted by the app role |
+| `config_versions` | **Built (T2.1).** One version of a permit type: `number`, `state` (`draft` or `published`), `content` JSONB, `content_sha256`, who and when created, published and first used. Content today: form (JSON Schema + UI hints), document slots with JSONLogic conditions, `settings` (open; later tickets add workflow templates, comment templates, due days, numbering format). Immutable once published (trigger) |
 | `code_sections` *(global)* | Code, edition, section, title, our summary, key values |
 
 **Applications**
@@ -183,7 +183,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     project there (`projects.owner_user_id`) the role is `applicant`, else 404.
   - **Role x action** (a dot means allowed). Staff = county admin, review lead, reviewer: they have the same actions today
     (review lead and admin differ once workflow exists); only the county admin has `member.manage` (the member and invitation
-    endpoints, T1.6) and `support.manage` (support grants, T1.4). `support` is not a membership: it is a platform root under an
+    endpoints, T1.6), `support.manage` (support grants, T1.4) and `config.manage` (permit types and their configuration, T2.1; staff and `support` have `config.read`). `support` is not a membership: it is a platform root under an
     active support grant of that county ("Platform root" below): everything to read, nothing to write. An ended membership, or an outside reviewer's one past `expires_at`, gives no role (the lookup skips it).
 
     | Action | admin | lead | reviewer | outside | applicant | support |
@@ -201,6 +201,8 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     | `activity.read` | . | . | . | | | . |
     | `member.manage` (members and invitations, below) | . | | | | | |
     | `support.manage` (support grants and the support log, below) | . | | | | | |
+    | `config.read` (permit types, versions, YAML export; T2.1) | . | . | . | | | . |
+    | `config.manage` (create, edit drafts, publish, import, switch off; and the starter-template list) | . | | | | | |
     | `access.read` (`GET /me/access`: own role, limits and actions in the county) | . | . | . | . | . | . |
   - **Resource limits.** An outside reviewer reaches only the projects in `limits.applications` and sees only findings whose
     `discipline` is in `limits.disciplines` (empty or missing: nothing; no wildcard). An applicant reaches only projects with
@@ -223,12 +225,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   - **Events** (`<thing>.<past tense>`): `project.created`, `project.updated` (field names; `warnings_accepted` value),
     `version.created`, `file.uploaded`, `file.deleted`, `extraction.requested` (by a user), `extraction.started`,
     `extraction.finished`, `extraction.failed`, `intake.finished`, `intake.failed`, `agents.run` (by the system, from the
-    worker), `correction.created`, `correction.withdrawn`. `member.invited` (also a resend, `resent: true`, or a replacing invitation, `replaced: true`),
+    worker), `correction.created`, `correction.withdrawn`. `permit_type.created`, `permit_type.updated`, `config.draft_saved`, `config.draft_discarded`, `config.published` (T2.1; about a permit type or a version, so no project; the payload has the key, version number and a 12-character hash prefix, never the content). `member.invited` (also a resend, `resent: true`, or a replacing invitation, `replaced: true`),
     `member.invite_revoked`, `member.joined` (the joiner is the actor), `member.role_changed`, `member.ended` (T1.6; about a person, so
     no project; the payload has the email and role, never a token or link), `support.granted`, `support.revoked` (T1.4; the
     grantee, hours and reason), `support.accessed` (T1.4, written by `main.access` for every request under a grant, see "Platform root"),
     decisions and comments with their tickets: each new endpoint adds its events and a step in test30. `actor_kind` is `user`,
-    `system`, `support` (a platform root under a grant) or `platform` (the root's own act in a county: `member.invited` for a first admin).
+    `system`, `support` (a platform root under a grant) or `platform` (the root's own act in a county: `member.invited` for an admin, and the `permit_type.*` / `config.*` events of the root's configuration work).
   - **Auth events are not in `activity`** (login, failed login, logout, password reset and change): users have no county, so a
     row would have no jurisdiction. They go to the platform audit log `platform_events` (T1.4, "Platform root" below).
   - **Reading.** `GET /projects/{id}/activity?limit=50&offset=0` (action `activity.read`: admin, review lead, reviewer; an
@@ -265,7 +267,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `member.manage`. Checks: `validation/test31_invites.py` (plus test29 and test30).
 - **Outside reviewers:** limited to the applications and disciplines they are given (above).
 - **Platform root (built, T1.4; `backend/app/platform_root.py`, `support.py`, `audit.py`):** our own staff account (P6, B4, C11). It
-  creates counties and each county's first admin and sees usage; it opens a county's data only inside a grant the county gave.
+  creates counties, invites their admins, may manage their configuration (T2.1) and sees usage; it opens a county's data only inside a grant the county gave.
   - **The flag.** `users.is_platform_root` (default false). Set only by `scripts/make_root.py <email>` (or `seed_dev.py` for the dev
     root) as the database owner: the migration took table-wide INSERT and UPDATE on `users` from `fyp_app` and gave them back per
     column without this one, so no API can set it (test32 tries). A root is never a county member by being root: `access`
@@ -275,8 +277,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `GET /counties` (usage per county: members, admins, applications, versions, files, pages, findings, Gemini calls and tokens,
     active grants, last activity, this root's own grant window: counts only, no names or content), `POST /counties` {slug, name,
     state} (409 when the slug exists), `PATCH /counties/{id}`, `POST /counties/{id}/admins` {email} (the T1.6 invitation with the
-    county set, role `county_admin`; **only while the county has no admin**, so the root cannot add itself or a colleague behind
-    the county's back; the county's activity records `member.invited` with `actor_kind` `platform`), `GET /counties/{id}/grants`
+    county set, role `county_admin`; **at any time** since T2.1, founders' decision: it was only while the county had no admin in T1.4; a root's own email is still refused, 409, so a root cannot become a county member; the county's activity records `member.invited` with `actor_kind` `platform` and the audit log `admin.invited`), and the county's configuration routes `/counties/{id}/permit-types...` ("Configuration" below), `GET /counties/{id}/grants`
     (grant metadata), `GET /events` (the audit log). The app role cannot write `jurisdictions` or read across counties, so three
     `SECURITY DEFINER` functions do exactly that: `platform_usage(root id)`, `platform_create_jurisdiction`,
     `platform_update_jurisdiction` (execute for `fyp_app` only; the API calls them only for a root).
@@ -378,6 +379,42 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     `/login` (with "forgot password"), `/reset-password?token=`, `/verify-email?token=` (the emailed links, `APP_URL`); the top
     bar shows the user and a log out button. Page previews (`<img>`) name the county in `?jurisdiction=`.
 
+## 7a. Configuration (built, T2.1; `backend/app/permit_config.py`, `configcontent.py`, `jsonlogic.py`, `config/`)
+A county is set up **in the app**, not in files: the database is the source of truth (B3, D2, F8).
+- **Permit types and versions** (§4 tables). A permit type has at most one **draft** (a partial unique index) and any number of **published**
+  versions, numbered 1, 2, ... A draft already carries the number it will get. Publishing turns the draft into the next version and moves
+  `permit_types.current_version_id`; publishing a draft whose hash equals the current version is refused (409 "No changes"). A trigger makes
+  a published row immutable: content, hash, number, state and owners cannot change and it cannot be deleted (the owner only inside
+  `app.purge_config = 'on'`, for test clean-up); `used_at` is set once, when an application first pins the version. Drafts can be updated
+  and deleted. `content_sha256` is the sha256 of canonical JSON (sorted keys, no spaces).
+- **Content** `{form: {schema, ui}, slots: [{key, label, kind (drawings|report|other), multiple, required_if}], settings}`, described by
+  `config/schemas/permit_type.schema.json` and checked with `jsonschema` (errors come back as `{path, message}`, 422). Also checked: `form.schema` is a
+  valid JSON Schema (draft 2020-12) with local `$ref`s only; slot keys are snake_case and unique; each `required_if` (`true`, `false` or a
+  JSONLogic rule) is valid and every `var` in it is a field of `form.schema.properties`. JSONLogic is our own small evaluator
+  (`==`, `!=`, `in`, `and`, `or`, `!`, `var`; no type conversion; depth limit): a county types these rules, so the language is kept to what a
+  checklist needs. `settings` is open for later tickets.
+- **Starter templates** `config/templates/<key>.yaml` (`commercial_building`, `house`), maintained by us and generic (no county data); the
+  commercial one carries today's `intake.SLOTS` and their conditions as JSONLogic (test34 checks they equal `intake.required_slots`). `GET /config-templates`
+  lists them; "new from template" copies one into a new draft. **Export** `GET /permit-types/{key}/versions/{n}/export` gives YAML (`key`, `name`, `version`,
+  `content`); **import** `POST /permit-types/import` (YAML body, no anchors or aliases, 500 KB) makes a new permit type with a draft, or a new draft on the
+  county's permit type with that key (409 when it already has a draft). No per-county YAML files.
+- **Endpoints** (county: `config.read` for reads, `config.manage` for writes): `GET /config-templates`, `GET|POST /permit-types`, `POST /permit-types/import`,
+  `GET|PATCH /permit-types/{key}`, `PUT|DELETE /permit-types/{key}/draft`, `POST /permit-types/{key}/publish`, `GET /permit-types/{key}/versions/{n}`,
+  `GET /permit-types/{key}/versions/{n}/export`. The same routes exist for the platform root under `/platform/counties/{id}/...` (`need_root()`, second
+  factor required): the root may manage **any** county's configuration at any time (founders' decision: configuration is not application data), but
+  still opens no application without a support grant; under a grant it is `support` and only reads (`config.read`). Every root write goes to the
+  platform audit log and to the county's activity (`actor_kind` `platform`).
+- **Pinning.** `projects.permit_type_id` and `config_version_id` (nullable; existing projects keep null). `POST /projects` with `permit_type` equal to the key of one of
+  the county's permit types pins that permit type's current published version (and marks it used); a free-text `permit_type` that names no permit type is stored as
+  before and pins nothing; an inactive permit type or one with nothing published is 409. A pinned application keeps its version when later ones are published.
+- **Not yet:** intake and completeness still read `intake.SLOTS` (T2.3 switches them to the pinned slots); the form renderer and preview (T2.2); the other
+  settings parts (workflow template, comment templates, due days, numbering).
+- **Frontend.** Top bar link "Permit types" (needs `config.read`): `/settings/permit-types` (list, New from template, Import YAML) and
+  `/settings/permit-types/[key]` with tabs Slots (table editor: add, remove, reorder, label, kind, several files, condition as "field equals value" or raw
+  JSONLogic), Form and Settings (JSON editors that show parse errors and the server's path-and-message errors), Versions (list, YAML export, line diff between two
+  versions or the working copy) and the buttons Save draft, Discard draft, Publish. Read only for `config.read`.
+- Checks: `validation/test34_config.py` (with test26, test29, test30, test32 updated).
+
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.
   The phase 2 React Flow builder edits the same format.
@@ -416,7 +453,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 |---|---|
 | `tenancy` | jurisdictions, memberships, the authorization function |
 | `auth` | users, sessions, password reset |
-| `config` | permit types, config versions, templates |
+| `config` | permit types, config versions, templates (built, T2.1: `permit_config.py`, `configcontent.py`, `jsonlogic.py`) |
 | `applications` | applications, contacts, versions, files, states |
 | `extraction` | runs and read APIs for extraction data |
 | `workflows` | runs, steps, tasks |

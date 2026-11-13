@@ -1,6 +1,6 @@
 "use client";
 
-import { Building, Logout, Search, UserMultiple } from "@carbon/icons-react";
+import { Building, Document, Logout, Search, UserMultiple } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -52,6 +52,7 @@ function User() {
   const root = !!me.data?.is_platform_root;           // platform staff have no role in a county: no county request from here
   const access = useApi(me.data && !root ? "access" : null, api.access);        // a user with no role in the county gets an error here: no Members link
   const admin = !!access.data?.actions.includes("member.manage");
+  const config = !!access.data?.actions.includes("config.read");
   async function logout() {
     await api.logout().catch(() => {});
     window.location.assign("/login");       // a full load: nothing of this user stays in memory
@@ -60,6 +61,7 @@ function User() {
   return (
     <div className="topbar__user">
       {root && <Link href="/platform" className="btn btn--ghost btn--sm">Platform <Building size={16} aria-hidden /></Link>}
+      {config && <Link href="/settings/permit-types" className="btn btn--ghost btn--sm">Permit types <Document size={16} aria-hidden /></Link>}
       {admin && <Link href="/members" className="btn btn--ghost btn--sm">Members <UserMultiple size={16} aria-hidden /></Link>}
       <span title={me.data.email}>{me.data.name}</span>
       <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>

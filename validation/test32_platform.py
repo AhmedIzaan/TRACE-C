@@ -11,7 +11,7 @@ limiter keys), also when a check fails.
    trigger, purge only as the owner), `support_grants` (row-level security, window of at most 72 h, grantee must be a root, the app
    role can only set `revoked_at`), the usage function returns counts only (no names, no content).
 2. /platform: 401 without a session, 404 for a logged-in user who is not a root (every route); a root creates a county (validation,
-   duplicate 409), renames it, invites its first admin (platform actor in the county's activity, only while it has no admin, never a
+   duplicate 409), renames it, invites its first admin and later ones (platform actor in the county's activity, any time, never a
    root's email), the admin accepts; usage counts; the platform events of all of that.
 3. Auth events: signup, login ok, failed login (the email hash only, no password), logout, forgot/reset, change password.
 4. Support grants: a root with no grant gets the same 404 as a stranger on every county route (also with a membership row);
@@ -296,8 +296,14 @@ def platform(w, outbox_ids):
     check(len(pe) == 1 and pe[0]["target"] == f"jurisdiction:{w.new}" and pe[0]["payload"] == {"role": "county_admin", "new_account": True}, "platform event invite.accepted (the joiner is the actor)")
     first = authkit.client_as(email, PW, new)
     check(first.get("/members").status_code == 200 and first.get("/me/access").json()["role"] == "county_admin", "the first admin signs in to the new county and manages members")
-    check(root.post(f"/platform/counties/{w.new}/admins", json={"email": f"x-{email}"}).status_code == 409, "a county that has an admin: the root cannot invite another (409)")
-    check(root.post(f"/platform/counties/{w.id['a']}/admins", json={"email": f"x-{email}"}).status_code == 409, "the same for an older county that has an admin")
+    # since T2.1 (founders): the root may invite a county admin at any time, also when the county has one
+    again = root.post(f"/platform/counties/{w.new}/admins", json={"email": f"x-{email}"})
+    check(again.status_code == 201 and again.json()["role"] == "county_admin", "a county that already has an admin: the root can invite another (201)")
+    older = root.post(f"/platform/counties/{w.id['a']}/admins", json={"email": f"x2-{email}"})
+    check(older.status_code == 201, "the same for an older county that has an admin")
+    outbox_ids.update(i for i, p in captured if p["to"] in (f"x-{email}", f"x2-{email}"))
+    check(len(rows("select * from activity where jurisdiction_id = :j and event = 'member.invited' and actor_kind = 'platform'", j=w.id["a"])) == 1
+          and len(events("admin.invited", actor_user_id=w.u["root"].id)) == 4, "...logged in the county's activity (platform) and as admin.invited")
     check(root.post(f"/platform/counties/{uuid.uuid4()}/admins", json={"email": email}).status_code == 404, "an unknown county: 404")
     # no admin yet, and a root's own email
     other = root.post("/platform/counties", json={"slug": f"p32-{w.slug['a'][-6:]}-two", "name": "Two"}).json()["id"]

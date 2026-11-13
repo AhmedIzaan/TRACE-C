@@ -68,6 +68,8 @@ class ProjectOut(ProjectIn):
     model_config = ConfigDict(from_attributes=True)
     id: str
     warnings_accepted: bool
+    permit_type_id: str | None = None          # the permit type and published config version the application pinned (T2.1); null if none
+    config_version_id: str | None = None
     created_at: datetime
 
 

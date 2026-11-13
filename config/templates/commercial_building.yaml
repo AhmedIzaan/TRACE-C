@@ -1,0 +1,58 @@
+# Starter template: commercial building permit. "New from template" copies it into a county's own draft; the county
+# edits it from there (nothing here is county-specific). The slots and conditions are those the platform used before
+# configuration existed (pipeline/intake.py): a drawing set always; a geotechnical report with new foundations;
+# structural calculations with structural work; a response to corrections on a resubmittal.
+key: commercial_building
+name: Commercial building
+description: Drawings and reports for a new commercial building or an addition or alteration.
+content:
+  form:
+    schema:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, title: Project name, maxLength: 300}
+        address: {type: string, title: Site address, maxLength: 300}
+        parcel: {type: string, title: Parcel number, maxLength: 100}
+        permit_numbers:
+          type: array
+          title: Permit numbers
+          items: {type: string}
+        scope: {type: string, title: Scope of work}
+        occupancy: {type: string, title: Occupancy, maxLength: 50}
+        risk_category: {type: string, title: Risk category, maxLength: 10}
+        code_edition: {type: string, title: Code edition claimed, maxLength: 100}
+        engineer_name: {type: string, title: Engineer of record, maxLength: 200}
+        engineer_license: {type: string, title: Engineer license number, maxLength: 50}
+        submission_type:
+          type: string
+          title: Submission type
+          enum: [initial, resubmittal]
+          default: initial
+        cycle: {type: integer, title: Review cycle, minimum: 1, default: 1}
+        new_foundations: {type: boolean, title: New foundations, default: true}
+        structural_work: {type: boolean, title: Structural work, default: true}
+    ui:
+      order: [name, address, parcel, permit_numbers, scope, occupancy, risk_category, code_edition, engineer_name, engineer_license, submission_type, cycle, new_foundations, structural_work]
+      fields:
+        scope: {widget: textarea}
+        permit_numbers: {help: One number per line.}
+  slots:
+    - {key: drawings, label: Drawing set, kind: drawings, multiple: true, required_if: true}
+    - key: geotech_report
+      label: Geotechnical report or addendum
+      kind: report
+      multiple: true
+      required_if: {"==": [{var: new_foundations}, true]}
+    - key: structural_calcs
+      label: Structural calculations
+      kind: report
+      multiple: true
+      required_if: {"==": [{var: structural_work}, true]}
+    - key: correction_response
+      label: Response to corrections
+      kind: other
+      multiple: false
+      required_if: {"==": [{var: submission_type}, resubmittal]}
+    - {key: other, label: Other, kind: other, multiple: true, required_if: false}
+  settings: {}

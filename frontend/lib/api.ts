@@ -126,6 +126,11 @@ export type Section = {
   page: number; page_id: string; last_page: number; box: Box | null; source: string;
 };
 
+/** A failed request. `errors` is set for a refused configuration (422): every problem with its path in the content. */
+export class ApiError extends Error {
+  errors?: { path: string; message: string }[];
+}
+
 /** Every request carries the session cookie and names the county. A 401 (not logged in, or the session ended) goes to /login. */
 async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean } = {}): Promise<T> {
   const reply = await fetch(`${API}${path}`, {
@@ -141,7 +146,10 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
         && !AUTH_PATHS.includes(window.location.pathname) && window.location.pathname !== "/mfa") {
       window.location.assign(`/mfa?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
-    throw new Error(typeof body.detail === "string" ? body.detail : `Request failed (${reply.status})`);
+    const detail = body.detail;
+    const failure = new ApiError(typeof detail === "string" ? detail : typeof detail?.message === "string" ? detail.message : `Request failed (${reply.status})`);
+    if (Array.isArray(detail?.errors)) failure.errors = detail.errors;
+    throw failure;
   }
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
@@ -187,6 +195,26 @@ export type SupportGrant = {
 export type GrantInput = { grantee_email: string; hours: number; reason: string };
 export const MAX_GRANT_HOURS = 72;
 
+/** The content of one configuration version (T2.1; config/schemas/permit_type.schema.json). */
+export type SlotKind = "drawings" | "report" | "other";
+export type ConfigSlot = { key: string; label: string; kind: SlotKind; multiple: boolean; required_if: boolean | Record<string, unknown> };
+export type ConfigContent = { form: { schema: Record<string, unknown>; ui: Record<string, unknown> }; slots: ConfigSlot[]; settings: Record<string, unknown> };
+export type ConfigVersionSummary = {
+  id: string; number: number; state: "draft" | "published"; content_sha256: string; created_at: string; updated_at: string;
+  published_at: string | null; used_at: string | null; created_by: string | null; published_by: string | null;
+};
+export type ConfigVersion = ConfigVersionSummary & { content: ConfigContent };
+export type PermitTypeRow = {
+  id: string; key: string; name: string; active: boolean;
+  current: { number: number; published_at: string } | null; draft: { number: number; updated_at: string } | null;
+};
+export type PermitTypeDetail = {
+  id: string; key: string; name: string; active: boolean; created_at: string;
+  current: ConfigVersion | null; draft: ConfigVersion | null; versions: ConfigVersionSummary[];
+};
+export type ConfigTemplate = { key: string; name: string; description: string; slots: number };
+export type ConfigProblem = { path: string; message: string };
+
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export const api = {
@@ -216,6 +244,22 @@ export const api = {
   platformCounties: () => call<CountyUsage[]>("/platform/counties"),
   createCounty: (slug: string, name: string, state: string) => call<{ id: string; slug: string; name: string }>("/platform/counties", json({ slug, name, state: state || null })),
   inviteFirstAdmin: (countyId: string, email: string) => call<Invitation>(`/platform/counties/${countyId}/admins`, json({ email })),
+  configTemplates: () => call<ConfigTemplate[]>("/config-templates"),
+  permitTypes: () => call<PermitTypeRow[]>("/permit-types"),
+  permitType: (key: string) => call<PermitTypeDetail>(`/permit-types/${key}`),
+  createPermitType: (input: { template?: string; key?: string; name?: string }) => call<PermitTypeDetail>("/permit-types", json(input)),
+  importPermitType: (yaml: string) => call<PermitTypeDetail>("/permit-types/import", { method: "POST", headers: { "Content-Type": "text/yaml" }, body: yaml }),
+  updatePermitType: (key: string, input: { name?: string; active?: boolean }) => call<PermitTypeDetail>(`/permit-types/${key}`, { ...json(input), method: "PATCH" }),
+  saveDraft: (key: string, content: ConfigContent) => call<PermitTypeDetail>(`/permit-types/${key}/draft`, { ...json({ content }), method: "PUT" }),
+  discardDraft: (key: string) => call<void>(`/permit-types/${key}/draft`, { method: "DELETE" }),
+  publish: (key: string) => call<PermitTypeDetail>(`/permit-types/${key}/publish`, { method: "POST" }),
+  configVersion: (key: string, number: number) => call<ConfigVersion>(`/permit-types/${key}/versions/${number}`),
+  /** The published version as YAML text (for a download). */
+  exportVersion: async (key: string, number: number) => {
+    const reply = await fetch(`${API}/permit-types/${key}/versions/${number}/export`, { credentials: "include", headers: { "X-Jurisdiction": JURISDICTION } });
+    if (!reply.ok) throw new Error(`Request failed (${reply.status})`);
+    return reply.text();
+  },
   slots: () => call<Record<string, string>>("/slots"),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),

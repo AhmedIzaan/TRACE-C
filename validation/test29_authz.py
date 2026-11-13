@@ -57,9 +57,9 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage", "support.manage"},
+    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage"},
     "review_lead": STAFF,
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
@@ -68,7 +68,7 @@ EXPECTED = {
                   "file.delete", "job.read"},
     # A platform root under a county's support grant (T1.4): everything to read, nothing to write, no member.manage, no support.manage.
     "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
-                "correction.read", "activity.read"},
+                "correction.read", "activity.read", "config.read"},
 }
 ROLES = list(EXPECTED)
 DENIED_404 = ("Not found", "Unknown jurisdiction")
@@ -91,6 +91,8 @@ def table():
     check(not authz.can(probe("nobody"), "project.read") and not authz.can(probe(""), "slots.read"), "an unknown role may do nothing")
     check([r for r in ROLES if authz.can(probe(r), "member.manage")] == ["county_admin"], "member.manage: county admin only")
     check([r for r in ROLES if authz.can(probe(r), "support.manage")] == ["county_admin"], "support.manage: county admin only (support cannot grant itself access)")
+    check([r for r in ROLES if authz.can(probe(r), "config.manage")] == ["county_admin"], "config.manage: county admin only")
+    check([r for r in ROLES if authz.can(probe(r), "config.read")] == ["county_admin", "review_lead", "reviewer", "support"], "config.read: staff and support (read only)")
     writes = {a for a in authz.ACTIONS if not a.endswith((".read", ".list"))}
     check(not (writes & EXPECTED["support"]) and {a for a in EXPECTED["support"] if a.endswith((".read", ".list"))} == EXPECTED["support"],
           "support: read and list actions only, no write action")
@@ -197,6 +199,8 @@ def cases(w):
         "access.read": ("get", "/me/access", {}),
         "member.manage": ("get", "/members", {}),
         "support.manage": ("get", "/support/grants", {}),
+        "config.read": ("get", "/permit-types", {}),
+        "config.manage": ("get", "/config-templates", {}),
     }
 
 

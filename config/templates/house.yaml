@@ -1,0 +1,35 @@
+# Starter template: house (one- and two-family dwelling). Generic: a county edits it into its own.
+key: house
+name: House
+description: "A new house or an addition to one: drawings, soils report, foundation design and energy documents."
+content:
+  form:
+    schema:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, title: Project name, maxLength: 300}
+        address: {type: string, title: Site address, maxLength: 300}
+        parcel: {type: string, title: Parcel number, maxLength: 100}
+        scope: {type: string, title: Scope of work}
+        engineer_name: {type: string, title: Engineer or designer, maxLength: 200}
+        engineer_license: {type: string, title: License number, maxLength: 50}
+        new_foundations: {type: boolean, title: New foundation, default: true}
+    ui:
+      order: [name, address, parcel, scope, engineer_name, engineer_license, new_foundations]
+      fields:
+        scope: {widget: textarea}
+  slots:
+    - {key: drawings, label: Drawing set, kind: drawings, multiple: true, required_if: true}
+    - key: soils_report
+      label: Soils report
+      kind: report
+      multiple: true
+      required_if: {"==": [{var: new_foundations}, true]}
+    - key: foundation_design
+      label: Foundation design
+      kind: report
+      multiple: true
+      required_if: {"==": [{var: new_foundations}, true]}
+    - {key: energy_other, label: Energy compliance and other documents, kind: other, multiple: true, required_if: false}
+  settings: {}

@@ -1,0 +1,373 @@
+"use client";
+
+import { Add, ArrowDown, ArrowUp, Download, TrashCan } from "@carbon/icons-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
+import { api, ApiError, type ConfigContent, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
+import { fmtDate, fmtDateTime, plural } from "@/lib/format";
+import { invalidate, useApi } from "@/lib/useApi";
+
+type Tab = "slots" | "form" | "settings" | "versions";
+const KINDS: Record<SlotKind, string> = { drawings: "Drawing set", report: "Report", other: "Other document" };
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+// ---------- conditions: "<field> equals <value>" with a raw JSONLogic fallback ----------
+
+type Mode = "always" | "never" | "equals" | "custom";
+
+function modeOf(rule: ConfigSlot["required_if"]): Mode {
+  if (rule === true) return "always";
+  if (rule === false) return "never";
+  const eq = (rule as { "==": unknown })["=="];
+  if (Object.keys(rule).length === 1 && Array.isArray(eq) && eq.length === 2) {
+    const [a, b] = eq as [unknown, unknown];
+    if (a && typeof a === "object" && Object.keys(a).length === 1 && typeof (a as { var?: unknown }).var === "string" && ["string", "number", "boolean"].includes(typeof b)) return "equals";
+  }
+  return "custom";
+}
+const equalsParts = (rule: ConfigSlot["required_if"]) => {
+  const [a, b] = (rule as { "==": [{ var: string }, string | number | boolean] })["=="];
+  return { field: a.var, value: String(b) };
+};
+/** What a person typed as the value: true/false and numbers are typed, anything else is text. */
+const typed = (text: string): string | number | boolean => (text === "true" ? true : text === "false" ? false : text.trim() !== "" && !Number.isNaN(Number(text)) ? Number(text) : text);
+
+function RawRule({ rule, disabled, onChange }: { rule: ConfigSlot["required_if"]; disabled: boolean; onChange: (rule: ConfigSlot["required_if"]) => void }) {
+  const [text, setText] = useState(JSON.stringify(rule));
+  const [bad, setBad] = useState("");
+  return (
+    <>
+      <textarea className="textarea mono" rows={2} disabled={disabled} value={text} aria-label="Condition as JSONLogic" aria-invalid={!!bad}
+        onChange={(e) => {
+          setText(e.target.value);
+          try {
+            const parsed = JSON.parse(e.target.value);
+            if (typeof parsed !== "boolean" && (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))) throw new Error("A rule is an object, or true or false.");
+            setBad("");
+            onChange(parsed);
+          } catch (err) { setBad((err as Error).message); }
+        }} />
+      {bad && <div className="helper" style={{ color: "var(--red-ink)" }}>{bad}</div>}
+    </>
+  );
+}
+
+function Condition({ slot, fields, disabled, onChange }: { slot: ConfigSlot; fields: string[]; disabled: boolean; onChange: (rule: ConfigSlot["required_if"]) => void }) {
+  const mode = modeOf(slot.required_if);
+  const eq = mode === "equals" ? equalsParts(slot.required_if) : null;
+  const set = (m: Mode) => {
+    if (m === "always") onChange(true);
+    else if (m === "never") onChange(false);
+    else if (m === "equals") onChange({ "==": [{ var: fields[0] ?? "" }, true] });
+    else onChange(mode === "custom" ? slot.required_if : { and: [slot.required_if === true || slot.required_if === false ? slot.required_if : true] });
+  };
+  return (
+    <div className="cond">
+      <select className="select" disabled={disabled} value={mode} aria-label="When is it required" onChange={(e) => set(e.target.value as Mode)}>
+        <option value="always">Always required</option>
+        <option value="never">Optional</option>
+        <option value="equals">Required when a field equals…</option>
+        <option value="custom">Custom rule (JSONLogic)</option>
+      </select>
+      {eq && (
+        <div className="cond__eq">
+          <select className="select" disabled={disabled} value={eq.field} aria-label="Field" onChange={(e) => onChange({ "==": [{ var: e.target.value }, typed(eq.value)] })}>
+            {!fields.includes(eq.field) && <option value={eq.field}>{eq.field}</option>}
+            {fields.map((f) => <option key={f} value={f}>{f}</option>)}
+          </select>
+          <span aria-hidden>equals</span>
+          <input className="input" disabled={disabled} value={eq.value} aria-label="Value" onChange={(e) => onChange({ "==": [{ var: eq.field }, typed(e.target.value)] })} />
+        </div>
+      )}
+      {mode === "custom" && <RawRule rule={slot.required_if} disabled={disabled} onChange={onChange} />}
+    </div>
+  );
+}
+
+function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; disabled: boolean; onChange: (c: ConfigContent) => void }) {
+  const fields = Object.keys((content.form.schema.properties as Record<string, unknown> | undefined) ?? {});
+  const slots = content.slots;
+  const put = (next: ConfigSlot[]) => onChange({ ...content, slots: next });
+  const patch = (i: number, change: Partial<ConfigSlot>) => put(slots.map((s, j) => (j === i ? { ...s, ...change } : s)));
+  const move = (i: number, d: number) => { const next = [...slots]; [next[i], next[i + d]] = [next[i + d], next[i]]; put(next); };
+  const add = () => {
+    let n = slots.length + 1;
+    while (slots.some((s) => s.key === `document_${n}`)) n++;
+    put([...slots, { key: `document_${n}`, label: "New document", kind: "other", multiple: true, required_if: false }]);
+  };
+  return (
+    <>
+      {slots.length === 0 && <Empty title="No document slots">Add the documents an application may upload.</Empty>}
+      {slots.length > 0 && (
+        <div className="tablewrap">
+          <table className="dt slots">
+            <thead><tr><th className="shrink"><span className="sr-only">Order</span></th><th>Label</th><th>Key</th><th>Kind</th><th>Several files</th><th>Required</th><th className="shrink"><span className="sr-only">Remove</span></th></tr></thead>
+            <tbody>
+              {slots.map((s, i) => (
+                <tr key={i} style={{ "--i": i } as React.CSSProperties}>
+                  <td className="shrink">
+                    <button className="btn btn--icon" disabled={disabled || i === 0} aria-label={`Move ${s.label} up`} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden /></button>
+                    <button className="btn btn--icon" disabled={disabled || i === slots.length - 1} aria-label={`Move ${s.label} down`} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden /></button>
+                  </td>
+                  <td><input className="input" disabled={disabled} value={s.label} aria-label="Label" onChange={(e) => patch(i, { label: e.target.value })} /></td>
+                  <td><input className="input mono" disabled={disabled} value={s.key} aria-label="Key" onChange={(e) => patch(i, { key: e.target.value })} /></td>
+                  <td>
+                    <select className="select" disabled={disabled} value={s.kind} aria-label="Kind" onChange={(e) => patch(i, { kind: e.target.value as SlotKind })}>
+                      {Object.entries(KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                    </select>
+                  </td>
+                  <td><input type="checkbox" disabled={disabled} checked={s.multiple} aria-label="Several files" onChange={(e) => patch(i, { multiple: e.target.checked })} /></td>
+                  <td><Condition slot={s} fields={fields} disabled={disabled} onChange={(rule) => patch(i, { required_if: rule })} /></td>
+                  <td className="shrink"><button className="btn btn--icon" disabled={disabled} aria-label={`Remove ${s.label}`} onClick={() => put(slots.filter((_, j) => j !== i))}><TrashCan size={16} aria-hidden /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {!disabled && <div className="tools" style={{ marginTop: 16 }}><button className="btn btn--tertiary" onClick={add}>Add a document slot <Add size={16} aria-hidden /></button></div>}
+      <p className="helper" style={{ marginTop: 8 }}>Keys are lower-case letters, digits and underscores. A condition can only read fields of the Form tab.</p>
+    </>
+  );
+}
+
+/** A JSON editor: invalid text stays in the box with its error and is not applied. */
+function JsonEditor({ value, disabled, label, onChange }: { value: unknown; disabled: boolean; label: string; onChange: (value: Record<string, unknown>) => void }) {
+  const [text, setText] = useState(() => JSON.stringify(value, null, 2));
+  const [bad, setBad] = useState("");
+  return (
+    <label className="field">
+      <span className="field__label">{label}</span>
+      <textarea className="textarea mono json" rows={24} spellCheck={false} disabled={disabled} value={text} aria-invalid={!!bad}
+        onChange={(e) => {
+          setText(e.target.value);
+          try {
+            const parsed = JSON.parse(e.target.value);
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("This must be a JSON object.");
+            setBad("");
+            onChange(parsed);
+          } catch (err) { setBad((err as Error).message); }
+        }} />
+      {bad ? <span className="helper" style={{ color: "var(--red-ink)" }}>Not applied: {bad}</span> : <span className="helper">Applied as you type. Save draft checks it against the schema.</span>}
+    </label>
+  );
+}
+
+// ---------- versions and their difference ----------
+
+type Line = { kind: "same" | "add" | "del"; text: string };
+
+/** Line difference of two texts (longest common subsequence). */
+function diffLines(a: string[], b: string[]): Line[] {
+  const n = a.length, m = b.length;
+  const t: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const out: Line[] = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ kind: "same", text: a[i] }); i++; j++; }
+    else if (t[i + 1][j] >= t[i][j + 1]) out.push({ kind: "del", text: a[i++] });
+    else out.push({ kind: "add", text: b[j++] });
+  }
+  while (i < n) out.push({ kind: "del", text: a[i++] });
+  while (j < m) out.push({ kind: "add", text: b[j++] });
+  return out;
+}
+
+function Diff({ from, to }: { from: ConfigContent; to: ConfigContent }) {
+  const lines = useMemo(() => diffLines(JSON.stringify(from, null, 2).split("\n"), JSON.stringify(to, null, 2).split("\n")), [from, to]);
+  const added = lines.filter((l) => l.kind === "add").length, removed = lines.filter((l) => l.kind === "del").length;
+  if (!added && !removed) return <Notice tone="blue" title="No difference" />;
+  const shown: (Line | { gap: number })[] = [];
+  lines.forEach((l, i) => {
+    const near = lines.slice(Math.max(0, i - 2), i + 3).some((x) => x.kind !== "same");
+    if (l.kind !== "same" || near) shown.push(l);
+    else if (shown.length && "gap" in shown[shown.length - 1]) (shown[shown.length - 1] as { gap: number }).gap++;
+    else shown.push({ gap: 1 });
+  });
+  return (
+    <>
+      <p className="helper" style={{ marginBottom: 8 }}>{plural(added, "line")} added, {plural(removed, "line")} removed.</p>
+      <pre className="diff" aria-label="Difference between the two versions">
+        {shown.map((l, i) => "gap" in l
+          ? <div key={i} className="diff__gap">… {plural(l.gap, "unchanged line")}</div>
+          : <div key={i} className={`diff__line diff__line--${l.kind}`}><span aria-hidden>{l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}</span>{l.text}</div>)}
+      </pre>
+    </>
+  );
+}
+
+function Versions({ detail, working }: { detail: PermitTypeDetail; working: ConfigContent }) {
+  const numbers = detail.versions.map((v) => v.number);
+  const [a, setA] = useState<string>(String(numbers[1] ?? numbers[0] ?? ""));
+  const [b, setB] = useState<string>(String(numbers[0] ?? ""));
+  const left = useApi(a && a !== "working" ? `permit-types/${detail.key}/v${a}` : null, () => api.configVersion(detail.key, Number(a)));
+  const right = useApi(b && b !== "working" ? `permit-types/${detail.key}/v${b}` : null, () => api.configVersion(detail.key, Number(b)));
+  const content = (v: string, res: typeof left) => (v === "working" ? working : res.data?.content);
+  const from = content(a, left), to = content(b, right);
+  const options = [...numbers.map((n) => ({ value: String(n), label: `Version ${n}` })), { value: "working", label: "Working copy" }];
+
+  async function download(n: number) {
+    const text = await api.exportVersion(detail.key, n);
+    const url = URL.createObjectURL(new Blob([text], { type: "text/yaml" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `${detail.key}-v${n}.yaml` });
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <>
+      {detail.versions.length === 0 ? <Empty title="Nothing published yet">Publish the draft to make version 1. Applications use the newest published version.</Empty> : (
+        <div className="tablewrap">
+          <table className="dt">
+            <thead><tr><th>Version</th><th>Published</th><th>By</th><th>Used by applications</th><th className="shrink"><span className="sr-only">Export</span></th></tr></thead>
+            <tbody>
+              {detail.versions.map((v, i) => (
+                <tr key={v.id} style={{ "--i": i } as React.CSSProperties}>
+                  <td>Version {v.number} {detail.current?.number === v.number && <Tag tone="blue">Current</Tag>}<div className="helper mono">{v.content_sha256.slice(0, 12)}</div></td>
+                  <td>{fmtDateTime(v.published_at)}</td>
+                  <td>{v.published_by ?? <span className="muted">Unknown</span>}</td>
+                  <td>{v.used_at ? `Since ${fmtDate(v.used_at)}` : <span className="muted">Not yet</span>}</td>
+                  <td className="shrink"><button className="btn btn--ghost btn--sm" onClick={() => download(v.number)}>Export YAML <Download size={16} aria-hidden /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {options.length > 1 && (
+        <section className="section">
+          <div className="section__head"><h2 className="section__title">Compare</h2></div>
+          <div className="tools">
+            <label className="field" style={{ marginBottom: 0 }}><span className="field__label">From</span>
+              <select className="select" value={a} onChange={(e) => setA(e.target.value)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+            <label className="field" style={{ marginBottom: 0 }}><span className="field__label">To</span>
+              <select className="select" value={b} onChange={(e) => setB(e.target.value)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+          </div>
+          {from && to ? <Diff from={from} to={to} /> : <TableSkeleton rows={4} cols={1} />}
+        </section>
+      )}
+    </>
+  );
+}
+
+// ---------- the page ----------
+
+function PermitTypeView() {
+  const { key } = useParams<{ key: string }>();
+  const access = useApi("access", api.access);
+  const actions = access.data?.actions ?? [];
+  const read = actions.includes("config.read");
+  const manage = actions.includes("config.manage");
+  const detail = useApi(read ? `permit-types/${key}` : null, () => api.permitType(key));
+  const [tab, setTab] = useState<Tab>("slots");
+  const [content, setContent] = useState<ConfigContent | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [rev, setRev] = useState(0);
+  const [problems, setProblems] = useState<ConfigProblem[]>([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // The working copy starts as the draft, else the published version; a new answer from the server replaces it.
+  const loaded = detail.data;
+  useEffect(() => {
+    if (!loaded) return;
+    const source = loaded.draft ?? loaded.current;
+    setContent(source ? clone(source.content) : null);
+    setDirty(false);
+    setRev((r) => r + 1);
+  }, [loaded]);
+
+  const edit = (next: ConfigContent) => { setContent(next); setDirty(true); setNotice(""); };
+  function fail(e: unknown) {
+    setProblems((e as ApiError).errors ?? []);
+    setError((e as Error).message);
+  }
+  async function run(work: () => Promise<unknown>, message: string) {
+    setBusy(true);
+    setError("");
+    setProblems([]);
+    setNotice("");
+    try { await work(); invalidate("permit-types"); setNotice(message); } catch (e) { fail(e); }
+    setBusy(false);
+  }
+  const save = () => run(() => api.saveDraft(key, content!), "Draft saved.");
+  const publish = () => run(async () => {
+    if (dirty) await api.saveDraft(key, content!);
+    await api.publish(key);
+  }, "Published. Applications that start now use this version; ones already started keep theirs.");
+  const discard = () => run(() => api.discardDraft(key), "Draft discarded.");
+
+  if (access.data && !read) {
+    return (
+      <div className="page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+        <PageHead title="Permit type" />
+        <Notice tone="yellow" title="You cannot see the configuration." />
+      </div>
+    );
+  }
+  const d = detail.data;
+  const hasDraft = !!d?.draft;
+  const canPublish = manage && !!content && (dirty || hasDraft);
+
+  return (
+    <div className="page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <PageHead title={d?.name ?? "Permit type"} docTitle={d ? `${d.name} · Permit types` : "Permit type"}
+        sub={d ? (
+          <>
+            <Link href="/settings/permit-types">Permit types</Link> · <span className="mono">{d.key}</span> ·{" "}
+            {d.current ? `Version ${d.current.number} is published` : "Nothing published yet"}
+            {hasDraft && <> · <Tag tone="yellow">{dirty ? "Unsaved changes" : `Draft ${d.draft!.number}`}</Tag></>}
+            {!hasDraft && dirty && <> · <Tag tone="yellow">Unsaved changes</Tag></>}
+            {!d.active && <> · <Tag>Switched off</Tag></>}
+          </>
+        ) : undefined}
+        actions={manage && d ? (
+          <>
+            <button className="btn btn--ghost" disabled={busy} onClick={() => run(() => api.updatePermitType(key, { active: !d.active }), d.active ? "Switched off: no new applications." : "Accepting applications again.")}>
+              {d.active ? "Switch off" : "Switch on"}
+            </button>
+            {hasDraft && <button className="btn btn--ghost" disabled={busy} onClick={discard}>Discard draft</button>}
+            <button className="btn btn--tertiary" disabled={busy || !dirty} onClick={save}>Save draft</button>
+            <button className="btn btn--primary" disabled={busy || !canPublish} onClick={publish}>Publish</button>
+          </>
+        ) : undefined} />
+
+      {notice && <Notice tone="green" title={notice} />}
+      {error && (
+        <Notice tone="red" title={error}>
+          {problems.length > 0 && <ul className="problems">{problems.map((p, i) => <li key={i}><span className="mono">{p.path || "content"}</span>: {p.message}</li>)}</ul>}
+        </Notice>
+      )}
+      {!manage && access.data && <Notice tone="blue" title="Read only">Only county admins change permit types.</Notice>}
+      {detail.error && !d && <LoadError what="this permit type" message={detail.error} onRetry={detail.reload} />}
+      {(access.loading || detail.loading) && !d && <TableSkeleton rows={4} cols={4} />}
+
+      {d && content && (
+        <>
+          <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[
+            { value: "slots", label: `Slots (${content.slots.length})` }, { value: "form", label: "Form" }, { value: "settings", label: "Settings" }, { value: "versions", label: `Versions (${d.versions.length})` }]} />
+          <div style={{ marginTop: 24 }}>
+            {tab === "slots" && <SlotsEditor content={content} disabled={!manage} onChange={edit} />}
+            {tab === "form" && (
+              <JsonEditor key={`form${rev}`} label="Form: a JSON Schema of the answers (schema) and display hints (ui)" disabled={!manage} value={content.form}
+                onChange={(v) => edit({ ...content, form: v as ConfigContent["form"] })} />
+            )}
+            {tab === "settings" && (
+              <JsonEditor key={`settings${rev}`} label="Settings (JSON)" disabled={!manage} value={content.settings} onChange={(v) => edit({ ...content, settings: v })} />
+            )}
+            {tab === "versions" && <Versions detail={d} working={content} />}
+          </div>
+        </>
+      )}
+      {d && !content && <Empty title="Nothing to show">This permit type has no draft and no published version.</Empty>}
+    </div>
+  );
+}
+
+export default function PermitTypePage() {
+  return <Suspense fallback={<div className="page"><TableSkeleton rows={4} cols={4} /></div>}><PermitTypeView /></Suspense>;
+}

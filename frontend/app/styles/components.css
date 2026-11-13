@@ -304,3 +304,18 @@ a.queue__item:hover { background: var(--row-hover); }
 .modal__apps { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; max-height: 200px; overflow: auto; }
 .modal__apps legend { padding: 0; margin-bottom: 8px; }
 .dt td .btn--ghost { padding: 0 8px; gap: 8px; }
+
+/* Permit types (T2.1) */
+.slots td { vertical-align: top; }
+.slots .input, .slots .select, .slots .textarea { width: 100%; min-width: 120px; }
+.cond { display: grid; gap: 8px; min-width: 240px; }
+.cond__eq { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 14px; color: var(--ink-muted); }
+.json { width: 100%; font-size: 13px; line-height: 1.5; tab-size: 2; }
+.problems { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.diff { margin: 0; padding: 8px 0; background: var(--surface-1); border: 1px solid var(--hairline); font-family: var(--mono); font-size: 13px; line-height: 1.5; overflow-x: auto; }
+.diff__line { padding: 0 16px; white-space: pre; display: flex; gap: 12px; }
+.diff__line--add { background: var(--green-bg); color: var(--green-ink); }
+.diff__line--del { background: var(--red-bg); color: var(--red-ink); }
+.diff__gap { padding: 0 16px; color: var(--ink-helper); }
+.slots td:nth-child(2) .input { min-width: 220px; }
+.cond__eq { grid-template-columns: minmax(150px, 1fr) auto minmax(100px, 1fr); }

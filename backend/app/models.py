@@ -63,6 +63,10 @@ class Project(Tenant, Base):
     warnings_accepted: Mapped[bool] = mapped_column(Boolean, default=False)
     # The applicant who owns the application (the portal comes in step 3); null for projects staff created.
     owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    # The permit type and the published config version this application started with (T2.1, F8): it keeps that version for good.
+    # Null for applications made before configuration existed, and for a free-text `permit_type` that names no permit type.
+    permit_type_id: Mapped[str | None] = mapped_column(ForeignKey("permit_types.id"), index=True)
+    config_version_id: Mapped[str | None] = mapped_column(ForeignKey("config_versions.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     files: Mapped[list["SubmittedFile"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="SubmittedFile.uploaded_at")
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
@@ -510,6 +514,48 @@ class Activity(Tenant, Base):
         CheckConstraint("actor_kind in ('user', 'system', 'support', 'platform')", name="ck_activity_actor_kind"),
         CheckConstraint("actor_kind = 'system' OR actor_user_id IS NOT NULL", name="ck_activity_actor"),
         Index("ix_activity_project_created", "jurisdiction_id", "project_id", "created_at"),
+    )
+
+
+class PermitType(Tenant, Base):
+    """A kind of permit a county accepts (T2.1), e.g. commercial building or house. `key` (snake_case) is unique in the county and
+    is what an application names in `permit_type`; `current_version_id` is the newest published `config_versions` row (null until the
+    first publish). Never deleted: `active` false stops new applications."""
+    __tablename__ = "permit_types"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    key: Mapped[str] = mapped_column(String(60))
+    name: Mapped[str] = mapped_column(String(200))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    current_version_id: Mapped[str | None] = mapped_column(ForeignKey("config_versions.id", use_alter=True, name="fk_permit_types_current_version"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("ix_permit_types_key", "jurisdiction_id", "key", unique=True),)
+
+
+class ConfigVersion(Tenant, Base):
+    """One version of a permit type's configuration (T2.1): `draft` (editable, one per permit type) or `published` (immutable: a
+    trigger refuses any change to its content, hash, number or state, and its deletion; only `used_at` may be set, once, when an
+    application first pins it). `content` is `{form: {schema, ui}, slots: [...], settings}` (backend/app/configcontent.py;
+    `config/schemas/permit_type.schema.json`), `content_sha256` the hash of its canonical JSON. A draft already has the number it will
+    get when published."""
+    __tablename__ = "config_versions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    permit_type_id: Mapped[str] = mapped_column(ForeignKey("permit_types.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(10), default="draft")
+    content: Mapped[dict] = mapped_column(JSONB)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint("state in ('draft', 'published')", name="ck_config_versions_state"),
+        CheckConstraint("state = 'draft' OR published_at IS NOT NULL", name="ck_config_versions_published"),
+        CheckConstraint("number >= 1", name="ck_config_versions_number"),
+        Index("ix_config_versions_number", "permit_type_id", "number", unique=True),
+        Index("ix_config_versions_one_draft", "permit_type_id", unique=True, postgresql_where="state = 'draft'"),
     )
 
 

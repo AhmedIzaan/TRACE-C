@@ -74,6 +74,8 @@ def owner_sql(sql, purge=False, **params):
         c.execute(text(sql), params)
 
 
+IMPORT_DOC = "key: act_imported\nname: Imported\ncontent:\n  form: {schema: {type: object, properties: {}}, ui: {}}\n  slots: []\n  settings: {}\n"
+
 # Routes with an unsafe method that write no activity, and why. Everything else must have a step below.
 NO_ACTIVITY = {
     **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; the events go to the platform "
@@ -84,6 +86,9 @@ NO_ACTIVITY = {
        ("PATCH", "/platform/counties/{county_id}"): "platform audit log: jurisdiction.updated (test32)",
        ("POST", "/platform/counties/{county_id}/admins"): "writes member.invited in the county (actor_kind platform) and admin.invited in the "
                                                           "platform audit log; checked in test32"},
+    **{(m, f"/platform/counties/{{county_id}}/permit-types{tail}"): "the platform root's configuration writes go to the platform audit log and to the county's activity "
+                                                                 "(actor_kind platform); checked in test34"
+       for m, tail in (("POST", ""), ("POST", "/import"), ("PATCH", "/{key}"), ("PUT", "/{key}/draft"), ("DELETE", "/{key}/draft"), ("POST", "/{key}/publish"))},
     ("POST", "/auth/invite/preview"): "changes nothing: says what an invitation token is for",
     **{("POST", f"/auth/mfa/{name}"): "the platform root's second factor is global (no county): events go to the platform audit log "
                                       "(mfa.enrolled, mfa.verified, mfa.failed, mfa.recovery_used; test33 checks each one)"
@@ -208,6 +213,15 @@ def steps(w):
         assert reply.status_code == 201, reply.text
         state["grant"] = reply.json()["id"]
 
+    def config_flow(client):         # permit_type.created, then the rest in the next steps
+        reply = client.post("/permit-types", json={"template": "house"})
+        assert reply.status_code == 201, reply.text
+        state["draft_content"] = reply.json()["draft"]["content"]
+
+    def config_import(client):
+        reply = client.post("/permit-types/import", content=IMPORT_DOC)
+        assert reply.status_code == 201, reply.text
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -229,6 +243,12 @@ def steps(w):
         ("POST", "/auth/invite/accept"): (accept, "member.joined"),
         ("PATCH", "/members/{membership_id}"): (lambda client: call("PATCH", f"/members/{member_id()}", 200, json={"role": "review_lead"})(client), "member.role_changed"),
         ("POST", "/members/{membership_id}/end"): (lambda client: call("POST", f"/members/{member_id()}/end", 200)(client), "member.ended"),
+        ("POST", "/permit-types"): (config_flow, "permit_type.created"),
+        ("POST", "/permit-types/import"): (config_import, "permit_type.created"),
+        ("PUT", "/permit-types/{key}/draft"): (lambda client: call("PUT", "/permit-types/house/draft", 200, json={"content": {**state["draft_content"], "settings": {"x": 1}}})(client), "config.draft_saved"),
+        ("POST", "/permit-types/{key}/publish"): (call("POST", "/permit-types/house/publish", 200), "config.published"),
+        ("PATCH", "/permit-types/{key}"): (call("PATCH", "/permit-types/house", 200, json={"name": "House renamed"}), "permit_type.updated"),
+        ("DELETE", "/permit-types/{key}/draft"): (lambda client: (client.put("/permit-types/house/draft", json={"content": {**state["draft_content"], "settings": {"y": 2}}}), call("DELETE", "/permit-types/house/draft", 204)(client))[1], "config.draft_discarded"),
         ("POST", "/support/grants"): (grant, "support.granted"),
         ("POST", "/support/grants/{grant_id}/revoke"): (lambda client: call("POST", f"/support/grants/{state['grant']}/revoke", 200)(client), "support.revoked"),
     }
@@ -260,7 +280,7 @@ def every_route(w):
         mine = [r for r in new if r["event"] == event]
         check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
         row = mine[0]
-        if event.startswith(("member.", "support.")):     # about a person or a grant, not an application; a joiner is its own actor
+        if event.startswith(("member.", "support.", "permit_type.", "config.")):     # about a person or a grant, not an application; a joiner is its own actor
             actor = scalar("select id from users where email = :e", e=w.invitee) if event == "member.joined" else admin.id
             check(row["actor_kind"] == "user" and row["actor_user_id"] == actor and row["project_id"] is None and row["target_type"] and row["target_id"],
                   f"  {event}: actor is {'the joiner' if event == 'member.joined' else 'the admin'}, names a {row['target_type']} ({row['payload']})")
@@ -474,10 +494,14 @@ def cleanup(w_ids):
     for i in ids:        # mail files the real worker wrote (only seen when cache/ is mounted)
         (Path("/code/cache/mail") / f"{i}.eml").unlink(missing_ok=True)
     with owner.begin() as c:
+        c.execute(text("select set_config('app.purge_config', 'on', true)"))      # published config versions (T2.1) are deleted only with this
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
             for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
+                c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("update permit_types set current_version_id = null where jurisdiction_id = :j"), {"j": j})
+            for t in ("config_versions", "permit_types"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from jurisdictions where id = :j"), {"j": j})
 

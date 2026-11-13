@@ -756,7 +756,7 @@ Done when: a demo county is set up in the app (from a starter template), with no
   activity tab in the UI (T3.7).
 
 ### T2.1 Config versions, drafts and publishing
-- Status: todo
+- Status: done
 - Goal: `permit_types` and `config_versions` (immutable once published), edited in the app with draft → publish; starter templates in YAML.
 - Starting decisions: B3, D2, F8; ARCHITECTURE §4.
 - Explore first:
@@ -789,6 +789,16 @@ Done when: a demo county is set up in the app (from a starter template), with no
      draft → publish v1; edit → v2, v1 unchanged; published can't change; identical publish refused; invalid content
      refused; template copy; export → import round trip; RLS isolation; roles; pinned project keeps v1.
 - Depends on: T1.1
+- Outcome (2026-11-13): migration `b2e8f4a61d75`. `permit_types` + `config_versions` (RLS; published rows immutable by
+  trigger; one draft per type; `used_at` set once). Draft → publish in the app; identical publish → 409; content checked
+  by `config/schemas/permit_type.schema.json` + form-schema meta-check (local `$ref` only) + JSONLogic vars must be form
+  fields; own small JSONLogic evaluator (`backend/app/jsonlogic.py`). Templates `config/templates/{commercial_building,
+  house}.yaml`; YAML export/import. `POST /projects` with `permit_type` pins the current version. Roles: `config.read`
+  (admin, lead, reviewer, support), `config.manage` (admin). Founders' change: the platform root may manage any county's
+  config and invite admins at any time (`/platform/counties/{id}/permit-types…`), logged to platform_events and the
+  county's activity; applications still need a grant. Frontend Settings → Permit types (slots editor, form/settings
+  JSON, versions + diff). Checked: test34 178/178, test26–33, scores 45/45 + 76/76, tsc + build, headless draft →
+  v1 → v2 → diff. Left: intake still reads `intake.SLOTS` (T2.3), form renderer (T2.2), root config UI (T3.1).
 
 ### T2.2 Form schema format and renderer
 - Status: todo

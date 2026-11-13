@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planreview.invalid/schemas/permit_type.schema.json",
+  "title": "Permit type configuration (the content of one config version)",
+  "description": "What a county edits for one permit type: the application form (a JSON Schema plus display hints), the document slots with their conditions (JSONLogic over the form's fields), and settings (open: later tickets add their parts). Checked in backend/app/configcontent.py, which also checks that form.schema is itself a valid JSON Schema and that every `var` in a slot condition is a field of form.schema.properties.",
+  "type": "object",
+  "required": ["form", "slots", "settings"],
+  "additionalProperties": false,
+  "properties": {
+    "form": {
+      "type": "object",
+      "required": ["schema", "ui"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"type": "object", "description": "A JSON Schema (draft 2020-12) of the answers. Only local $ref values (\"#...\") are allowed."},
+        "ui": {"type": "object", "description": "Display hints for the form renderer (T2.2): field order, widgets, help texts."}
+      }
+    },
+    "slots": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "The document slots an application may upload into, in display order.",
+      "items": {
+        "type": "object",
+        "required": ["key", "label", "kind", "multiple", "required_if"],
+        "additionalProperties": false,
+        "properties": {
+          "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$", "description": "snake_case, unique within the permit type."},
+          "label": {"type": "string", "minLength": 1, "maxLength": 200},
+          "kind": {"enum": ["drawings", "report", "other"], "description": "What is read from it: a drawing set, a report, or nothing special."},
+          "multiple": {"type": "boolean", "description": "May the applicant upload more than one file."},
+          "required_if": {
+            "type": ["boolean", "object"],
+            "description": "true or false, or a JSONLogic rule over the form's answers (operators: ==, !=, and, or, !, in, var)."
+          }
+        }
+      }
+    },
+    "settings": {"type": "object", "description": "Open for later tickets (email templates, due days, numbering format)."}
+  }
+}

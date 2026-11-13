@@ -89,7 +89,7 @@ function AdminForm({ county, onClose, onDone }: { county: CountyUsage; onClose: 
         <label className="field">
           <span className="field__label">Email</span>
           <input className="input" type="email" required autoFocus autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <span className="helper">They become the county&apos;s admin and invite everyone else. You can do this only while the county has no admin.</span>
+          <span className="helper">They become the county&apos;s admin and invite everyone else. You can invite more admins later, at any time.</span>
         </label>
       </form>
     </Modal>
@@ -143,11 +143,10 @@ export default function Platform() {
                   <tr key={c.id} style={{ "--i": i } as React.CSSProperties}>
                     <td>{c.name}{c.state ? `, ${c.state}` : ""}<div className="helper">{c.slug} · since {fmtDate(c.created_at)}</div></td>
                     <td>
-                      {c.admins > 0 ? <span>{plural(c.admins, "admin")}</span> : (
-                        <button className="btn btn--ghost btn--sm" onClick={() => { setNotice(""); setDialog({ kind: "admin", county: c }); }}>
-                          Invite first admin <UserFollow size={16} aria-hidden />
-                        </button>
-                      )}
+                      {c.admins > 0 && <span>{plural(c.admins, "admin")}</span>}
+                      <button className="btn btn--ghost btn--sm" onClick={() => { setNotice(""); setDialog({ kind: "admin", county: c }); }}>
+                        {c.admins > 0 ? "Invite another admin" : "Invite first admin"} <UserFollow size={16} aria-hidden />
+                      </button>
                     </td>
                     <td className="num">{c.members.toLocaleString()}</td>
                     <td className="num">{c.projects.toLocaleString()}</td>
