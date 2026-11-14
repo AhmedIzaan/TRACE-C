@@ -38,6 +38,10 @@
         }
       }
     },
-    "settings": {"type": "object", "description": "Open for later tickets (email templates, due days, numbering format)."}
+    "settings": {
+      "type": "object",
+      "description": "Open for later tickets (email templates, due days, numbering format). `description` is the one or two sentences the county's public page shows under the permit type's name (T3.1).",
+      "properties": {"description": {"type": "string", "maxLength": 300}}
+    }
   }
 }

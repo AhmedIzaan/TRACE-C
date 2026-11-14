@@ -6,6 +6,9 @@ Only hashes are stored: `sessions.id` and `auth_tokens.token_hash` are the sha25
 cannot log anyone in. Errors never tell whether an email has an account: wrong email and wrong password give the same
 401; forgot-password and signup always give 202.
 
+Signup and forgot-password take an optional `county` (the portal's short name, T3.2): the mail's link then carries `&county=<slug>`, so the
+verify and reset pages lead back to `/<county>/login`. It is only a link hint.
+
 Signup and forgot-password are limited per hour (5 per email, 20 per address; over it they answer 202 and do nothing).
 
 Staff join by invitation (T1.6, `/auth/invite/*`): the emailed token names a pending invitation of one county (`invitations`,
@@ -284,6 +287,20 @@ class SignupIn(BaseModel):
     email: str
     name: str
     password: str
+    county: str | None = None       # the county portal the person signed up from (T3.2): its short name goes in the mail's links, so they come back there
+
+
+def county_slug(value):
+    """`value` when it looks like a county's short name, else None. Only a path hint for links in mails (the frontend builds `/<county>/login`
+    from it and checks it too); it grants nothing."""
+    slug = (value or "").strip().lower()
+    return slug if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,58}[a-z0-9]", slug) else None
+
+
+def county_link(value):
+    """`&county=<slug>` to add to a link's query, or "" ."""
+    slug = county_slug(value)
+    return f"&county={slug}" if slug else ""
 
 
 class LoginIn(BaseModel):
@@ -293,6 +310,7 @@ class LoginIn(BaseModel):
 
 class ForgotIn(BaseModel):
     email: str
+    county: str | None = None       # as in SignupIn
 
 
 class ResetIn(BaseModel):
@@ -340,12 +358,12 @@ def signup(body: SignupIn, request: Request, session=Depends(db)):
     existing = session.scalar(select(User).where(User.email == email))
     if existing is not None:
         if existing.disabled_at is None:
-            mail(session, existing, "account_exists", link=f"{config.APP_URL}/login")
+            mail(session, existing, "account_exists", link=f"{config.APP_URL}/{county_slug(body.county) + '/' if county_slug(body.county) else ''}login")
     else:
         user = User(email=email, name=name, password_hash=password_hash)
         session.add(user)
         session.flush()
-        mail(session, user, "verify_email", link=f"{config.APP_URL}/verify-email?token={issue_token(session, user, 'verify', VERIFY_TTL)}",
+        mail(session, user, "verify_email", link=f"{config.APP_URL}/verify-email?token={issue_token(session, user, 'verify', VERIFY_TTL)}{county_link(body.county)}",
              hours=int(VERIFY_TTL.total_seconds() // 3600))
         audit.record(session, "signup", actor=user.id, ip=client_ip(request))
     session.commit()
@@ -405,7 +423,7 @@ def forgot_password(body: ForgotIn, request: Request, session=Depends(db)):
         return {"ok": True}
     user = session.scalar(select(User).where(User.email == email)) if email else None
     if user is not None and user.disabled_at is None:
-        mail(session, user, "password_reset", link=f"{config.APP_URL}/reset-password?token={issue_token(session, user, 'reset', RESET_TTL)}",
+        mail(session, user, "password_reset", link=f"{config.APP_URL}/reset-password?token={issue_token(session, user, 'reset', RESET_TTL)}{county_link(body.county)}",
              minutes=int(RESET_TTL.total_seconds() // 60))
         session.commit()
     return {"ok": True}

@@ -144,6 +144,13 @@ Postgres row-level security keeps each county's rows apart (`docs/ARCHITECTURE.m
 - By hand: `curl -b jar -H 'X-Jurisdiction: demo' -H 'Origin: http://localhost:3001' -H 'content-type: application/json' -d '{"answers": {"name": "x"}}' localhost:8002/permit-types/<key>/validate-answers` (add `/versions/<n>` before `/validate-answers` for a published version). No migration; recreate the API container after backend changes (`docker rm -f fyp-api-8002 && docker compose run -d --no-deps --name fyp-api-8002 -p 8002:8000 api`).
 - Server side: `docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test35_forms.py` (a throwaway county; no Gemini; `config/` is already mounted by the compose file). Browser side, from the repo root on the host: `node validation/test35_forms_ts.cjs` (runs `frontend/lib/forms.ts` over `validation/forms_parity.json`, the same cases the Python test runs; needs `frontend/node_modules`). From Git Bash on Windows set `MSYS_NO_PATHCONV=1` before `docker compose run`, so `/code/...` is not rewritten.
 
+## Public county pages and applicant accounts (T3.1, T3.2)
+
+- `/<county>` shows the county's name, logo, colour and contact (Settings, County, Branding) and each ACTIVE permit type that has a PUBLISHED version, with a short description and a "What you'll need" list from its slots. The description is `settings.description` (up to 300 characters) in the permit type's configuration (edit it in the Settings tab of the permit type and publish; the starter templates carry one). A county with no open permit type, and an unknown one, show the same "not found" page. Short names that are site pages (`login`, `settings`, `projects`, `platform`, ...) cannot be used for a county (`portal.RESERVED_SLUGS`).
+- Applicants: Start on a permit type goes to `/<county>/login?next=/<county>/apply/<key>` unless logged in; there they log in, create an account (name, email, password of 12+ characters, a verification mail) or reset a password. Dev mails are files in `cache/mail/`. After login they land on `/<county>/apply/<key>` (a placeholder until the wizard, T3.3). Signing up gives no role in any county.
+- API (no login, per-address limit `PUBLIC_RATE_PER_MINUTE`, default 120 a minute): `GET /public/counties/<slug>`, `/permit-types`, `/permit-types/<key>`, `/logo`. Logged in: `GET /me/counties`. By hand: `curl localhost:8002/public/counties/demo/permit-types`.
+- Check: `docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" -v "$PWD/cache:/code/cache" api python /code/validation/test40_public_portal.py` (three throwaway counties, users, a live sign-up mail through the worker; removes everything; no Gemini). No migration; recreate the API container after backend changes.
+
 ## Frontend (Next.js 16)
 
 ```
@@ -153,7 +160,7 @@ npm run dev                   # http://localhost:3000 (or 3001 if 3000 is taken)
 NEXT_PUBLIC_API_URL=http://localhost:8002 NEXT_DIST_DIR=.next-3002 npx next dev -p 3002   # a second server on another API
 ```
 
-The API URL comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). Allowed origins (3000, 3001, 3002) are set in `CORS_ORIGINS` in `backend/dev.env`; another port needs adding there (and the API container recreated). Every request carries the session cookie and `X-Jurisdiction: demo` (`NEXT_PUBLIC_JURISDICTION`); without a session the page goes to `/login`. Type check: `npx tsc --noEmit`; build: `npm run build`.
+The API URL comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). Allowed origins (3000, 3001, 3002) are set in `CORS_ORIGINS` in `backend/dev.env`; another port needs adding there (and the API container recreated). The county is not set at build time (T3.1): a county's public pages are `/<county>` (e.g. http://localhost:3002/demo, no login), and the staff workspace takes the county from the user's roles (`GET /me/counties`; a switcher in the top bar when there are several; every request carries the session cookie and `X-Jurisdiction: <slug>`); without a session a staff page goes to `/login`, a county page's Start goes to `/<county>/login`. While a dev server runs on one dist dir, build into another so the two do not clash: `NEXT_DIST_DIR=.next-build npm run build` (Next rewrites `tsconfig.json` when it does; `git checkout frontend/tsconfig.json` afterwards). Type check: `npx tsc --noEmit`; build: `npm run build`.
 
 ## Load the test projects
 

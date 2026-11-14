@@ -307,8 +307,8 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     so a request that is then refused or fails is logged too. Writes under a grant are 403 (still logged).
   - **Frontend.** `/platform` (roots: counties with usage, New county, Invite first admin; login of a root lands here; the top bar
     shows a Platform link when `/auth/me` says `is_platform_root`) and a Support access section on `/members` (grants with hours
-    and reason, list with status and use count, End now). The county the UI shows is still the fixed `NEXT_PUBLIC_JURISDICTION`
-    (county route groups come in step 3), so a root reads a county in the UI only when the app is built for it.
+    and reason, list with status and use count, End now). The county the UI works in now comes from the user's roles (T3.1, §11),
+    so a root picks any county in the top bar.
   - **Mails about a grant** (built, T1.8): the county always knows. When a grant is made, every active county admin (membership
     `county_admin`, not ended, user not disabled) gets the mail `grant_created` (who, the root, reason, end time, link to End now).
     The scheduler task `support.notify_expiring` sends `grant_expiring` once per grant (`support_grants.expiry_notice_sent_at`,
@@ -379,8 +379,8 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
   - **CSRF.** `main.py` `csrf_origin_check`: POST/PUT/PATCH/DELETE with an `Origin` not in `CORS_ORIGINS` is 403; with no
     `Origin` it is 403 only when a `session` cookie is sent. CORS allows credentials for the listed origins only.
   - Checks: `validation/test28_auth.py` (accounts), `validation/test29_authz.py` (roles, scopes, counties, every route).
-  - **Frontend.** `lib/api.ts` sends every request with `credentials: "include"` and `X-Jurisdiction: demo`
-    (`NEXT_PUBLIC_JURISDICTION`) until the county route groups arrive (step 3); a 401 goes to `/login?next=...`. Pages
+  - **Frontend.** `lib/api.ts` sends every request with `credentials: "include"` and `X-Jurisdiction: <the active county>` (T3.1: from
+    `/me/counties`, §11; there is no build-time county any more); a 401 goes to `/login?next=...` (`/<county>/login?next=...` on a county's pages). Pages
     `/login` (with "forgot password"), `/reset-password?token=`, `/verify-email?token=` (the emailed links, `APP_URL`); the top
     bar shows the user and a log out button. Page previews (`<img>`) name the county in `?jurisdiction=`.
 
@@ -566,15 +566,36 @@ What a county sets about itself (B3: core set + email templates, due days, numbe
 | `workflows` | runs, steps, tasks |
 | `review` | findings, comments, decisions, rounds, approvals, PDFs |
 | `platform` | usage, support grants, root admin (built, T1.4: `platform_root.py`, `support.py`, `audit.py`) |
+| `portal` | public county data (`/public/counties/...`, no login) and `/me/counties` (built, T3.1: `portal.py`) |
 | `shared` | activity, outbox, storage, db |
 
 ## 11. Frontend
-- **Route groups:**
-  - `(portal)/[county]/…`: permit types, wizard, my applications, application page;
-  - `(staff)/[county]/staff/…`: queue, intake, review workspace, admin;
-  - `(platform)/…`: root admin (today `app/platform/page.tsx`).
-- **Auth:** checked on the server (middleware plus server components).
-- **County settings page (T2.7):** `app/settings/county/page.tsx`, tabs Codes, Numbering, Due days, Branding, Emails, History (read only for `settings.read`); the top bar shows the county's display name, logo and colour (`/me/access` `branding`); an application's record number shows in the project list and the project sidebar.
+- **The county comes from the address or from the user's roles, never from the build** (T3.1; K2: one Next.js app, B2: a path per county).
+  Route groups under `frontend/app/` (all URLs are as before except the county pages):
+  - `[county]/…` (public portal, applicants): `/<county>` landing page (no login), `/<county>/login` (log in, create account, forgot
+    password), `/<county>/apply/<permit type>` (where Start leads; checks the session and sends a visitor to `/<county>/login?next=…`; the wizard
+    is T3.3). Later: my applications, the application page.
+  - `(staff)/…` (the review workspace, URLs unchanged): `/` (projects), `/projects/…`, `/members`, `/settings/permit-types`,
+    `/settings/county`, `/platform`, `/mfa`. The county is the user's active county: `GET /me/counties` lists the counties where the user has a
+    role (a root: every county, with whether a support grant is active); one is the active one (remembered in this browser), a switcher shows in
+    the top bar when there is more than one, and its short name is sent as `X-Jurisdiction`. Switching reloads the page. A platform root's
+    configuration and settings calls (`/settings/permit-types`, `/settings/county`) go to `/platform/counties/<id>/…` (config is allowed at any
+    time); its applications open only under a support grant, otherwise the page says so.
+  - `(auth)/…`: `/login` (staff; after it, the workspace), `/reset-password`, `/verify-email`, `/accept-invite`. Mails sent from a county page
+    carry `&county=<short name>` so these pages lead back to `/<county>/login`.
+  - A county's short name is the first path segment, so the top-level names of the site are reserved (`portal.RESERVED_SLUGS`; refused when a
+    county is created).
+- **Public portal data** (`backend/app/portal.py`, test40): `GET /public/counties/{slug}` (name, branding, contact), `/permit-types`,
+  `/permit-types/{key}` (name, description from the published version's `settings.description`, form section titles, slots as "What you'll need":
+  label, help, required / conditional with the reason in words / optional), `/logo`. No login, read only, only active permit types with a
+  published version, nothing about applications or people; an unknown county and one with nothing open answer the same 404 (the page shows one
+  friendly "not found"). Limited per address (`PUBLIC_RATE_PER_MINUTE`, default 120, 429 over it).
+- **Applicants** have no membership: signing up (`/auth/signup`) grants no county role; a user is an `applicant` in a county only when it owns an
+  application there. One account can be staff in one county and applicant in another; the portal bar then links to the staff workspace.
+- **Design:** Carbon (K3) on both sides; the portal uses the same tokens and components as the workspace (hairlines, square corners, IBM Blue for
+  actions); a county's colour is only the 3 px line under the top bar. Applicant pages work from 390 px (A8); staff pages are tuned for 1280 px+.
+- **Auth:** checked on the server (API); pages ask `/auth/me` and the API's 401/403 send the browser to the right login.
+- **County settings page (T2.7):** `app/(staff)/settings/county/page.tsx`, tabs Codes, Numbering, Due days, Branding, Emails, History (read only for `settings.read`); the top bar shows the county's display name, logo and colour (`/me/access` `branding`); an application's record number shows in the project list and the project sidebar.
 - **API types:** generated from OpenAPI (`openapi-typescript`).
 - **Reuse:** today's viewer, findings list, sheets, references and values pages move into the review workspace.
 

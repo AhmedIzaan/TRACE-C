@@ -1,0 +1,22 @@
+import type { PublicSlot } from "@/lib/api";
+import { Tag } from "./ui";
+
+const LABEL = { required: "Required", conditional: "If it applies", optional: "Optional" } as const;
+
+/** "What you'll need": the documents a permit type asks for, each with whether it is always, sometimes or never required (and why, in words). */
+export default function Needs({ slots }: { slots: PublicSlot[] }) {
+  return (
+    <ul className="needs">
+      {slots.map((s) => (
+        <li key={s.key} className="needs__item">
+          <div className="needs__text">
+            <span className="needs__label">{s.label}</span>
+            {s.reason && <span className="needs__why">{s.reason}</span>}
+            {s.help && <span className="helper">{s.help}</span>}
+          </div>
+          <Tag tone={s.requirement === "required" ? "blue" : "gray"}>{LABEL[s.requirement]}</Tag>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -39,3 +39,5 @@ MFA_ISSUER = os.environ.get("MFA_ISSUER", "Plan Review")
 INVITATION_KEEP_DAYS = max(7, int(os.environ.get("INVITATION_KEEP_DAYS", "30")))
 # Mail the county's admins when a support grant has this many hours left (or at its start, when it is shorter).
 GRANT_NOTICE_HOURS = int(os.environ.get("GRANT_NOTICE_HOURS", "2"))
+# Public portal data (T3.1: /public/*, no login): requests per client address per minute; more get 429. Per address, because there is no account to count.
+PUBLIC_RATE_PER_MINUTE = int(os.environ.get("PUBLIC_RATE_PER_MINUTE", "120"))

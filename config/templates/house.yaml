@@ -49,4 +49,5 @@ content:
       multiple: true
       required_if: {"==": [{var: new_foundations}, true]}
     - {key: energy_other, label: Energy compliance and other documents, kind: other, multiple: true, required_if: false}
-  settings: {}
+  settings:
+    description: "A new house or an addition to one: drawings, soils report, foundation design and energy documents."

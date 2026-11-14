@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import activity, audit, auth, authz, members, support
+from . import activity, audit, auth, authz, members, portal, support
 from .db import Session, use_jurisdiction
 from .models import Jurisdiction, PlatformEvent, User
 
@@ -101,6 +101,8 @@ def create_county(body: CountyIn, request: Request, root=Depends(need_root()), s
     slug = body.slug.strip().lower()
     if len(slug) < 2 or not SLUG.fullmatch(slug):
         raise HTTPException(422, "The short name is 2-60 letters, digits and dashes (it goes in the address).")
+    if slug in portal.RESERVED_SLUGS:
+        raise HTTPException(422, "That short name is reserved (it is a page of the site). Choose another.")
     name, state = _name(body.name), _state(body.state)
     try:
         county_id = session.execute(text("SELECT platform_create_jurisdiction(:s, :n, :t)"), {"s": slug, "n": name, "t": state}).scalar()

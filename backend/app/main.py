@@ -2,7 +2,7 @@
 and the extracted map (pages, text blocks, search). Extraction reads take `?version=n`; the default is the newest
 frozen (extracted) version.
 
-Every route except /health, /auth/* and /platform/* needs a login (cookie `session`), a county (`X-Jurisdiction` header) in
+Every route except /health, /auth/*, /platform/*, /public/* and /me/counties (app/portal.py) needs a login (cookie `session`), a county (`X-Jurisdiction` header) in
 which the user has a role, and `need("<action>")`, the call to `authz.can` (app/authz.py). /platform/* is the platform root's
 (`need_root()`, app/platform_root.py)."""
 import re
@@ -17,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -54,6 +54,7 @@ permit_config.register(platform_root.router, "/counties/{county_id}", permit_con
 county_settings.register(platform_root.router, "/counties/{county_id}", permit_config.platform_ctx(_root_guard), dependencies=[Depends(_root_guard)])
 app.include_router(auth.router)
 app.include_router(platform_root.router)
+app.include_router(portal.router)          # /public/* (no login) and /me/counties (login, no county): app/portal.py
 
 
 def _session_user(token):

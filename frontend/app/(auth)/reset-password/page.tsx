@@ -6,10 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AuthCard from "@/components/AuthCard";
 import { Notice } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, loginHref } from "@/lib/api";
 
 function ResetForm() {
-  const token = useSearchParams().get("token") ?? "";
+  const params = useSearchParams();
+  const token = params.get("token") ?? "";
+  const login = loginHref(params.get("county"));
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
@@ -34,7 +36,7 @@ function ResetForm() {
     return (
       <AuthCard title="Reset your password">
         <Notice tone="red" title="This link has no token.">Open the link from the email again, or ask for a new one.</Notice>
-        <Link href="/login" className="btn btn--ghost">Log in</Link>
+        <Link href={login} className="btn btn--ghost">Log in</Link>
       </AuthCard>
     );
   }
@@ -42,7 +44,7 @@ function ResetForm() {
     return (
       <AuthCard title="Password changed">
         <Notice tone="green" title="Your password is changed.">You were logged out everywhere. Log in with the new one.</Notice>
-        <Link href="/login" className="btn btn--primary">Log in <ArrowRight size={16} aria-hidden /></Link>
+        <Link href={login} className="btn btn--primary">Log in <ArrowRight size={16} aria-hidden /></Link>
       </AuthCard>
     );
   }

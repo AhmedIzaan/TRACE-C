@@ -126,6 +126,21 @@ def resolve(content, answers):
     return out
 
 
+def public_summary(content):
+    """What an applicant is told before starting (T3.1), for each slot in order: `{key, label, kind, help, requirement, reason}`. `requirement`
+    is `required` (the rule is `true`), `conditional` (a rule over the answers, which are not known yet; `reason` says it in words, e.g.
+    "Needed if new foundations is Yes") or `optional` (`false`). Nothing about any application."""
+    out = []
+    for slot, resolved in zip(content["slots"], resolve(content, {})):
+        rule = slot["required_if"]
+        condition = resolved["condition"] or ""
+        words = condition[:1].lower() + condition[1:] if condition[1:2].islower() else condition
+        out.append({"key": slot["key"], "label": slot["label"], "kind": slot["kind"], "help": slot.get("help") or "",
+                    "requirement": "required" if rule is True else "optional" if rule is False else "conditional",
+                    "reason": f"Needed if {words}" if rule is not True and rule is not False else None})
+    return out
+
+
 def slots_for(session, project):
     """The slots of `project` (a `Project` row) with `required` and `reason` for its answers now."""
     content = content_of(session, project)

@@ -1,10 +1,32 @@
 import type { components } from "./api-types";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-/** The county every request names, until the county route groups arrive (step 3). The user needs a role there. */
-export const JURISDICTION = process.env.NEXT_PUBLIC_JURISDICTION ?? "demo";
-/** Pages that work without a login. */
+/** Pages that work without a login (the staff ones; a county's own `/<county>/login` is checked by `onLoginPage`). */
 export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email", "/accept-invite"];
+/** The staff workspace's top-level pages and the site's other pages: everything else at the top level is a county's address (`/<county>/...`). */
+export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings"];
+/** The short name in a portal address (`/demo/apply/x` gives "demo"), or null on a staff or site page. */
+export function portalCounty(pathname: string): string | null {
+  const first = pathname.split("/")[1] ?? "";
+  return first && !SITE_PREFIXES.includes(first) ? first : null;
+}
+const onLoginPage = (pathname: string) => AUTH_PATHS.includes(pathname) || /^\/[^/]+\/login$/.test(pathname);
+/** A county's short name as the server makes them (also checked before a mail's `county=` hint goes into a link). */
+export const SLUG = /^[a-z0-9][a-z0-9-]{0,58}[a-z0-9]$/;
+/** Where "Log in" leads from a mail's page: the county's own login when the link carried a valid `county` hint, else the staff login. */
+export const loginHref = (county: string | null | undefined) => (county && SLUG.test(county) ? `/${county}/login` : "/login");
+/** `next` from a query string if it is a path of this site (not `//host`), else `fallback`. */
+export const safeNext = (next: string | null | undefined, fallback: string) => (next && next.startsWith("/") && !next.startsWith("//") ? next : fallback);
+
+/** The county the staff workspace works in (chosen in the top bar, from `/me/counties`). Its short name is sent as `X-Jurisdiction`; for a
+ * platform root the configuration and settings calls go to `/platform/counties/<id>/...` (a root has no role in a county, T1.4). */
+export type ActiveCounty = { slug: string; id: string; root: boolean; name: string };
+let active: ActiveCounty | null = null;
+export function setActiveCounty(county: ActiveCounty | null) { active = county; }
+export const activeCounty = () => active;
+/** `path` for the county's own configuration and settings routes; a root's go through the platform router. */
+const cfg = (path: string) => (active?.root ? `/platform/counties/${active.id}${path}` : path);
+const NO_COUNTY = ["/auth/", "/public/", "/me/counties", "/platform/"];
 
 export type Level = "blocked" | "warning" | "info";
 export type Check = { level: Level; code: string; message: string; pages?: number[] };
@@ -132,26 +154,31 @@ export type Section = {
 
 /** A failed request. `errors` is set for a refused configuration (422): every problem with its path in the content. */
 export class ApiError extends Error {
+  status = 0;
   errors?: { path: string; message: string }[];
 }
 
 /** Every request carries the session cookie and names the county. A 401 (not logged in, or the session ended) goes to /login. */
 async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean } = {}): Promise<T> {
   const reply = await fetch(`${API}${path}`, {
-    ...init, credentials: "include", headers: { "X-Jurisdiction": JURISDICTION, ...init?.headers },
+    ...init, credentials: "include",
+    headers: { ...(active && !NO_COUNTY.some((p) => path.startsWith(p)) ? { "X-Jurisdiction": active.slug } : {}), ...init?.headers },
   });
   if (!reply.ok) {
-    if (reply.status === 401 && !opts.auth && typeof window !== "undefined" && !AUTH_PATHS.includes(window.location.pathname)) {
-      window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    if (reply.status === 401 && !opts.auth && typeof window !== "undefined" && !onLoginPage(window.location.pathname)) {
+      const here = window.location.pathname;
+      const county = portalCounty(here);
+      window.location.assign(`${county ? `/${county}/login` : "/login"}?next=${encodeURIComponent(here + window.location.search)}`);
     }
     const body = await reply.json().catch(() => ({}));
     // A platform root that has not passed the second factor in this session (T1.8): to the code page, which comes back here.
     if (reply.status === 403 && (body.detail === "mfa_required" || body.detail === "mfa_setup_required") && typeof window !== "undefined"
-        && !AUTH_PATHS.includes(window.location.pathname) && window.location.pathname !== "/mfa") {
+        && !onLoginPage(window.location.pathname) && window.location.pathname !== "/mfa") {
       window.location.assign(`/mfa?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
     const detail = body.detail;
     const failure = new ApiError(typeof detail === "string" ? detail : typeof detail?.message === "string" ? detail.message : `Request failed (${reply.status})`);
+    failure.status = reply.status;
     if (Array.isArray(detail?.errors)) failure.errors = detail.errors;
     throw failure;
   }
@@ -181,11 +208,21 @@ export type Invitation = {
 export type MemberList = { members: Member[]; invitations: Invitation[] };
 export type MemberInput = { role: StaffRole; limits?: Limits; expires_at?: string | null };
 /** The caller's role in the county and what it may do (GET /me/access). */
-export type Access = { county: { slug: string; name: string }; role: StaffRole | "applicant"; limits: Limits; actions: string[]; branding: PublicBranding };
+export type Access = { county: { slug: string; name: string }; role: StaffRole | "applicant" | "platform"; limits: Limits; actions: string[]; branding: PublicBranding };
 /** What every role of the county sees of its branding (T2.7). `logo` is the image's sha256 (a cache key), null when there is none. */
 export type PublicBranding = {
   display_name: string | null; primary_color: string | null; logo: string | null; contact_email: string | null; contact_phone: string | null; address: string | null;
 };
+/** One entry of GET /me/counties: where the caller has a role. `platform` is a root (every county; `grant_*`: a support grant that opens applications). */
+export type MyCounty = {
+  id: string; slug: string; name: string; role: StaffRole | "applicant" | "platform"; grant_active: boolean; grant_until: string | null;
+};
+/** The public pages' data (GET /public/counties/..., no login; backend/app/portal.py). */
+export type PublicCounty = { slug: string; name: string; state: string | null; branding: PublicBranding };
+export type PublicSlot = {
+  key: string; label: string; kind: SlotKind; help: string; requirement: "required" | "conditional" | "optional"; reason: string | null;
+};
+export type PublicPermitType = { key: string; name: string; description: string; sections: string[]; slots: PublicSlot[] };
 export type InvitePreview = { email: string; role: StaffRole; county: string; has_account: boolean };
 export type InviteAccepted = { ok: true; county: string; county_name: string; role: StaffRole; new_account: boolean };
 
@@ -268,14 +305,28 @@ export const api = {
   mfaSetup: () => authCall<MfaSetup>("/auth/mfa/setup", { method: "POST" }),
   mfaConfirm: (code: string) => authCall<{ ok: true; recovery_codes: string[] }>("/auth/mfa/confirm", json({ code })),
   mfaVerify: (input: { code: string } | { recovery_code: string }) => authCall<{ ok: true; recovery_codes_left?: number }>("/auth/mfa/verify", json(input)),
-  forgotPassword: (email: string) => authCall<{ ok: true }>("/auth/password/forgot", json({ email })),
+  forgotPassword: (email: string, county?: string) => authCall<{ ok: true }>("/auth/password/forgot", json({ email, county })),
+  signup: (email: string, name: string, password: string, county?: string) => authCall<{ ok: true }>("/auth/signup", json({ email, name, password, county })),
+  myCounties: () => call<MyCounty[]>("/me/counties"),
+  publicCounty: (slug: string) => call<PublicCounty>(`/public/counties/${slug}`),
+  publicPermitTypes: (slug: string) => call<PublicPermitType[]>(`/public/counties/${slug}/permit-types`),
+  publicPermitType: (slug: string, key: string) => call<PublicPermitType>(`/public/counties/${slug}/permit-types/${key}`),
+  /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
+  publicLogoUrl: (slug: string, sha: string) => `${API}/public/counties/${slug}/logo?v=${sha.slice(0, 12)}`,
   resetPassword: (token: string, password: string) => authCall<{ ok: true }>("/auth/password/reset", json({ token, password })),
   verifyEmail: (token: string) => authCall<{ ok: true }>("/auth/verify", json({ token })),
   /** Who is logged in, or null: for pages that work without a login (no redirect on 401). */
   meOrNull: () => authCall<Me>("/auth/me").catch(() => null),
   invitePreview: (token: string) => authCall<InvitePreview>("/auth/invite/preview", json({ token })),
   inviteAccept: (token: string, name?: string, password?: string) => authCall<InviteAccepted>("/auth/invite/accept", json({ token, name, password })),
-  access: () => call<Access>("/me/access"),
+  /** The caller's role and actions in the active county. A platform root has no role there, but may use configuration and settings at any time. */
+  access: async (): Promise<Access> => {
+    if (active?.root) {
+      return { county: { slug: active.slug, name: active.name }, role: "platform", limits: {}, branding: { display_name: null, primary_color: null, logo: null, contact_email: null, contact_phone: null, address: null },
+        actions: ["access.read", "code.read", "config.read", "config.manage", "settings.read", "settings.manage"] };
+    }
+    return call<Access>("/me/access");
+  },
   members: () => call<MemberList>("/members"),
   inviteMember: (email: string, input: MemberInput) => call<Invitation>("/members/invitations", json({ email, ...input })),
   resendInvite: (id: string) => call<Invitation>(`/members/invitations/${id}/resend`, { method: "POST" }),
@@ -288,42 +339,42 @@ export const api = {
   platformCounties: () => call<CountyUsage[]>("/platform/counties"),
   createCounty: (slug: string, name: string, state: string) => call<{ id: string; slug: string; name: string }>("/platform/counties", json({ slug, name, state: state || null })),
   inviteFirstAdmin: (countyId: string, email: string) => call<Invitation>(`/platform/counties/${countyId}/admins`, json({ email })),
-  configTemplates: () => call<ConfigTemplate[]>("/config-templates"),
-  permitTypes: () => call<PermitTypeRow[]>("/permit-types"),
-  permitType: (key: string) => call<PermitTypeDetail>(`/permit-types/${key}`),
-  createPermitType: (input: { template?: string; key?: string; name?: string }) => call<PermitTypeDetail>("/permit-types", json(input)),
-  importPermitType: (yaml: string) => call<PermitTypeDetail>("/permit-types/import", { method: "POST", headers: { "Content-Type": "text/yaml" }, body: yaml }),
-  updatePermitType: (key: string, input: { name?: string; active?: boolean }) => call<PermitTypeDetail>(`/permit-types/${key}`, { ...json(input), method: "PATCH" }),
-  saveDraft: (key: string, content: ConfigContent) => call<PermitTypeDetail>(`/permit-types/${key}/draft`, { ...json({ content }), method: "PUT" }),
-  discardDraft: (key: string) => call<void>(`/permit-types/${key}/draft`, { method: "DELETE" }),
-  publish: (key: string) => call<PermitTypeDetail>(`/permit-types/${key}/publish`, { method: "POST" }),
+  configTemplates: () => call<ConfigTemplate[]>(cfg("/config-templates")),
+  permitTypes: () => call<PermitTypeRow[]>(cfg("/permit-types")),
+  permitType: (key: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}`)),
+  createPermitType: (input: { template?: string; key?: string; name?: string }) => call<PermitTypeDetail>(cfg("/permit-types"), json(input)),
+  importPermitType: (yaml: string) => call<PermitTypeDetail>(cfg("/permit-types/import"), { method: "POST", headers: { "Content-Type": "text/yaml" }, body: yaml }),
+  updatePermitType: (key: string, input: { name?: string; active?: boolean }) => call<PermitTypeDetail>(cfg(`/permit-types/${key}`), { ...json(input), method: "PATCH" }),
+  saveDraft: (key: string, content: ConfigContent) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/draft`), { ...json({ content }), method: "PUT" }),
+  discardDraft: (key: string) => call<void>(cfg(`/permit-types/${key}/draft`), { method: "DELETE" }),
+  publish: (key: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/publish`), { method: "POST" }),
   /** Check answers on the server. With `form`, the form being edited (unsaved) is used; else the draft, else the current version. */
   validateAnswers: (key: string, answers: Record<string, unknown>, form?: ConfigContent["form"]) =>
-    call<AnswersCheck>(`/permit-types/${key}/validate-answers`, json(form ? { answers, form } : { answers })),
-  configVersion: (key: string, number: number) => call<ConfigVersion>(`/permit-types/${key}/versions/${number}`),
+    call<AnswersCheck>(cfg(`/permit-types/${key}/validate-answers`), json(form ? { answers, form } : { answers })),
+  configVersion: (key: string, number: number) => call<ConfigVersion>(cfg(`/permit-types/${key}/versions/${number}`)),
   /** The published version as YAML text (for a download). */
   exportVersion: async (key: string, number: number) => {
-    const reply = await fetch(`${API}/permit-types/${key}/versions/${number}/export`, { credentials: "include", headers: { "X-Jurisdiction": JURISDICTION } });
+    const reply = await fetch(`${API}${cfg(`/permit-types/${key}/versions/${number}/export`)}`, { credentials: "include", headers: active ? { "X-Jurisdiction": active.slug } : {} });
     if (!reply.ok) throw new Error(`Request failed (${reply.status})`);
     return reply.text();
   },
-  settings: () => call<SettingsState>("/settings"),
-  saveSettings: (content: SettingsContent, baseVersion: number) => call<SettingsState>("/settings", { ...json({ content, base_version: baseVersion }), method: "PUT" }),
-  settingsHistory: () => call<SettingsVersion[]>("/settings/history"),
-  adoptedOn: (date: string) => call<AdoptedOn>(`/settings/adopted?date=${encodeURIComponent(date)}`),
+  settings: () => call<SettingsState>(cfg("/settings")),
+  saveSettings: (content: SettingsContent, baseVersion: number) => call<SettingsState>(cfg("/settings"), { ...json({ content, base_version: baseVersion }), method: "PUT" }),
+  settingsHistory: () => call<SettingsVersion[]>(cfg("/settings/history")),
+  adoptedOn: (date: string) => call<AdoptedOn>(cfg(`/settings/adopted?date=${encodeURIComponent(date)}`)),
   numberPreview: (permitType: string, format?: string, prefix?: string) => {
     const q = new URLSearchParams({ permit_type: permitType });
     if (format) q.set("format", format);
     if (prefix) q.set("prefix", prefix);
-    return call<NumberPreview>(`/settings/numbering/preview?${q}`);
+    return call<NumberPreview>(cfg(`/settings/numbering/preview?${q}`));
   },
   uploadLogo: (file: File) => {
     const body = new FormData();
     body.append("file", file);
-    return call<SettingsState>("/settings/logo", { method: "POST", body });
+    return call<SettingsState>(cfg("/settings/logo"), { method: "POST", body });
   },
   /** The county's logo for an <img> (it cannot send headers: the county goes in the query; `sha` busts the cache when the logo changes). */
-  logoUrl: (sha: string) => `${API}/settings/logo?jurisdiction=${JURISDICTION}&v=${sha.slice(0, 12)}`,
+  logoUrl: (sha: string) => `${API}${cfg("/settings/logo")}?jurisdiction=${active?.slug ?? ""}&v=${sha.slice(0, 12)}`,
   slots: (id: string) => call<ProjectSlot[]>(`/projects/${id}/slots`),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),
@@ -353,5 +404,5 @@ export const api = {
   sections: (documentId: string) => call<Section[]>(`/documents/${documentId}/sections`),
   search: (id: string, q: string) => call<SearchHit[]>(`/projects/${id}/search?q=${encodeURIComponent(q)}&limit=40`),
   /** An <img> cannot send headers, so the county goes in the query string (the cookie still identifies the user). */
-  previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview?jurisdiction=${JURISDICTION}`,
+  previewUrl: (pageId: string) => `${API}/pages/${pageId}/preview?jurisdiction=${active?.slug ?? ""}`,
 };

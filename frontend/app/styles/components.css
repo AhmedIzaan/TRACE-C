@@ -379,3 +379,56 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 @media (max-width: 1000px) { .formtab { grid-template-columns: minmax(0, 1fr); } }
 @media (pointer: coarse), (max-width: 640px) { .radio { min-height: 44px; } .radio input { width: 44px; height: 44px; left: -14px; } .switch { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .switch__track, .switch__knob, .radio__dot::after { transition: none; } }
+
+/* ---------- County switcher in the top bar (T3.1) ---------- */
+.county__pick { display: inline-flex; }
+.select--bar { height: 32px; width: auto; max-width: 240px; font-weight: 600; color: var(--ink); background-color: var(--surface-1); padding: 0 40px 0 12px; text-overflow: ellipsis; }
+@media (max-width: 720px) { .select--bar { max-width: 140px; } }
+
+/* ---------- Public county portal (T3.1, T3.2) ---------- */
+.portal { max-width: 1056px; margin: 0 auto; padding: 48px 32px 96px; display: grid; gap: 48px; align-content: start; }
+.portal--narrow { max-width: 720px; gap: 24px; }
+.portal__brand { gap: 12px; min-width: 0; border-right: 0; }
+.portal__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+.county__logo--bar { height: 28px; max-width: 120px; }
+.portal__back { display: inline-flex; align-items: center; gap: 8px; width: fit-content; }
+.portal__head { display: grid; gap: 8px; }
+.portal__contact { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.portal__contact > div { display: grid; gap: 2px; min-width: 0; }
+.portal__contact dt { font-size: 12px; letter-spacing: 0.32px; color: var(--ink-muted); }
+.portal__contact dd { margin: 0; overflow-wrap: anywhere; }
+
+.ptype { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 48px; padding: 32px 0 8px; border-top: 1px solid var(--hairline); margin-top: 16px; }
+.ptype__intro { display: grid; gap: 12px; align-content: start; }
+.ptype__name { font-size: 24px; line-height: 1.25; font-weight: 400; letter-spacing: 0; }
+.ptype__desc { max-width: 60ch; }
+.ptype__start { width: fit-content; min-width: 224px; margin-top: 12px; }
+.ptype__needs-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+@media (max-width: 900px) { .ptype { grid-template-columns: minmax(0, 1fr); } }
+
+.needs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+.needs__item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.needs__text { display: grid; gap: 2px; min-width: 0; }
+.needs__label { font-weight: 600; overflow-wrap: anywhere; }
+.needs__why { color: var(--ink-muted); }
+.needs__item .tag { flex: none; margin-top: 2px; }
+
+.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; letter-spacing: 0.32px; color: var(--ink-helper); }
+.rules li { display: flex; align-items: flex-start; gap: 8px; }
+.rules svg { flex: none; fill: var(--ink-helper); margin-top: 1px; }
+.rules__ok { color: var(--green-ink); }
+.rules__ok svg { fill: var(--green); }
+
+@media (max-width: 640px) {
+  .portal { padding: 24px 16px 64px; gap: 32px; }
+  .page-title { font-size: 28px; }
+  .ptype { padding: 24px 0; gap: 24px; }
+  .ptype__name { font-size: 22px; }
+  .ptype__start { width: 100%; }
+  .needs__item { padding: 12px 0; }
+  .auth { margin-top: 32px; }
+  .portal__name { max-width: 40vw; }
+  .topbar__user .btn--sm { padding: 0 8px; }
+}
+.topbar__brand .portal__name { display: block; }     /* the narrow-screen rule that hides the product subtitle must not hide the county's name */
+.auth .tabs { overflow: visible; }

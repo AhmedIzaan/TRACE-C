@@ -4,15 +4,18 @@ import { Add, ArrowRight, Search } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Empty, LoadError, PageHead, TableSkeleton, Tag } from "@/components/ui";
+import { Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useCounty } from "@/lib/county";
 import { fmtDate, plural } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
 import { useApi } from "@/lib/useApi";
 
 export default function Projects() {
   const router = useRouter();
+  const { active } = useCounty();
   const projects = useApi("projects", api.projects);
+  const closedToRoot = active?.role === "platform" && !!projects.error && !projects.data;     // no support grant here: the API answers 404 (T1.4)
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
   const rows = (projects.data ?? []).filter((p) => !needle || `${p.name} ${p.jurisdiction} ${p.address ?? ""}`.toLowerCase().includes(needle));
@@ -21,9 +24,15 @@ export default function Projects() {
     <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title="Projects"
         sub="Each project is one permit application: the application form and the documents submitted with it."
-        actions={<Link href="/projects/new" className="btn btn--primary">New project <Add size={16} aria-hidden /></Link>} />
+        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New project <Add size={16} aria-hidden /></Link>} />
 
-      {projects.error && !projects.data && <LoadError what="projects" message={projects.error} onRetry={projects.reload} />}
+      {closedToRoot && (
+        <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}
+          action={<Link href="/settings/permit-types" className="btn btn--tertiary btn--sm">Permit types <ArrowRight size={16} aria-hidden /></Link>}>
+          Platform staff configure a county at any time (Permit types, County). Its applications open only while a county admin has given you a support grant (Members, Support access).
+        </Notice>
+      )}
+      {projects.error && !projects.data && !closedToRoot && <LoadError what="projects" message={projects.error} onRetry={projects.reload} />}
       {projects.loading && !projects.data && <TableSkeleton rows={4} cols={4} />}
       {projects.data && projects.data.length === 0 && (
         <Empty title="No projects yet" action={<Link href="/projects/new" className="btn btn--primary">Create the first project <ArrowRight size={16} aria-hidden /></Link>}>

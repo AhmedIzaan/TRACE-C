@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import TopBar from "@/components/TopBar";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/viewer.css";
@@ -18,8 +17,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <a className="skip" href="#main">Skip to content</a>
-        <TopBar />
-        <main className="app-body" id="main" tabIndex={-1}>{children}</main>
+        {children}
       </body>
     </html>
   );

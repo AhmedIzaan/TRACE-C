@@ -55,7 +55,10 @@ Lead picks ticket ──► explorer: Exploration + options in the ticket
 - No hardcoding: sample projects are test data only. Tide is held out.
 - No Gemini or PageIndex calls without founders' approval and a stated call count. Tests and score runs use the cache.
 - Never open or print `.env`. No PDFs in the repo. Temp files in the job's `tmp` folder.
-- Score runs must not drop (Oaks refs 45/45, facts 76/76).
+- Score runs must not drop (Oaks refs 45/45, facts 76/76) when the engine, extraction or agents change. Run only the
+  tests a change can affect; skip unrelated ones and say which were skipped.
+- Any frontend page, layout or UI/UX change uses the `impeccable` skill together with the repo's `DESIGN.md` (IBM
+  Carbon) and `PRODUCT.md`, and is checked rendered at desktop and phone width.
 - Decisions in `DECISIONS.md` are defaults; a ticket may change them, but says so in its Decision line.
 
 ## What gets written where

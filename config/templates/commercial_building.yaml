@@ -259,4 +259,5 @@ content:
       if_missing: warning
       required_if: {"==": [{var: submission_type}, resubmittal]}
     - {key: other, label: Other, kind: other, multiple: true, help: Anything else the reviewer should see., required_if: false}
-  settings: {}
+  settings:
+    description: Drawings and reports for a new commercial building, an addition, an alteration or a tenant fit-out.

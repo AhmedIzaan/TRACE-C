@@ -901,17 +901,27 @@ Done when: a demo county is set up in the app (from a starter template), with no
 Done when: an applicant submits Oaks and a house set, and they reach "processing".
 
 ### T3.1 Portal shell and county landing page
-- Status: todo
+- Status: done
 - Goal: `/[county]`: the county's permit types, each with a "what you'll need" list, and a start button.
 - Starting decisions: B2, K2, K3, A8.
 - Done when: the landing page works on desktop and phone.
 - Depends on: T2.4
+- Outcome (2026-11-14, with T3.2): county from the URL (`/[county]`) or the user's roles (`GET /me/counties`, switcher
+  in the top bar); `NEXT_PUBLIC_JURISDICTION` removed; root reaches config via `/platform/counties/<id>/…`. Public
+  landing page (no login): branding, active published permit types with description, form sections and "What you'll
+  need" (Required / If it applies + reason / Optional), Start. Public API `/public/counties/{slug}…` (GET only, per-IP
+  rate limit, same 404 for unknown/empty county, no application data). Staff pages in `app/(staff)`, auth pages in
+  `app/(auth)`; reserved slugs refused. Built with the impeccable skill + DESIGN.md (phone and desktop checked).
+  Checked: test40 97/97, test26–35, tsc + build, headless desktop/390px.
 
 ### T3.2 Applicant sign-up and login screens
-- Status: todo
+- Status: done
 - Goal: sign up, log in, reset password screens; login is asked only on "Start".
 - Starting decisions: C1, C8.
 - Depends on: T1.2
+- Outcome (2026-11-14): `/[county]/login` (log in, create account with live password rules, forgot password); sign-up
+  grants no role; mail links carry the county back; `/[county]/apply/[key]` needs a session (placeholder until T3.3).
+  See T3.1 Outcome for checks.
 
 ### T3.3 Application wizard and drafts
 - Status: todo
