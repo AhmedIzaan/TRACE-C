@@ -1,31 +1,93 @@
-# Starter template: commercial building permit. "New from template" copies it into a county's own draft; the county
-# edits it from there (nothing here is county-specific). The slots and conditions are those the platform used before
-# configuration existed: a drawing set always; a geotechnical report with new foundations; structural calculations with
-# structural work; a response to corrections on a resubmittal. Applications that pin no configuration version use this
-# template (backend/app/slots.py, config DEFAULT_TEMPLATE). `if_missing: warning` lets a person accept the submission
-# without the document; the default is blocked.
+# Starter template: commercial building permit (T2.4). "New from template" copies it into a county's own draft; the county edits it from
+# there (nothing here is county-specific, and no value comes from a sample project). Built from three public sets of forms, compared in
+# docs/research/commercial_permit_forms.md:
+#   A = City of Dallas TX (permit application, special inspection checklist, foundation-only and finish-out checklists)
+#   B = County of Riverside CA (Commercial Plan Checklist 284-142)
+#   C = Fairfax County VA (Building Permits Checklists, New Commercial Building Plan Review Record)
+#   D = Los Angeles County CA Public Works (Commercial and Industrial Minimum Plan Submittal Requirements)
+# The comments on each slot say which of them ask for that document. A county tightens or loosens the questions in its own copy.
+#
+# Applications that pin no configuration version use this template (backend/app/slots.py, config DEFAULT_TEMPLATE); their answers are the
+# project's form columns, so these names must stay: name, address, parcel, permit_numbers, scope, occupancy, risk_category, code_edition,
+# engineer_name, engineer_license, submission_type, cycle, new_foundations, structural_work. Every other slot below reads only fields that
+# the columns do not have (an unanswered field never makes a slot required), so those applications see exactly the slots they always had:
+# a drawing set; a geotechnical report with new foundations; structural calculations with structural work; a response to corrections on
+# a resubmittal. `if_missing: warning` lets a person accept the submission without the document; the default is blocked. A slot's `kind`
+# says what is read from the file (drawings, report, other); the documents added in T2.4 are kind `other`, so they are filed and
+# checked as present but not read.
 key: commercial_building
 name: Commercial building
-description: Drawings and reports for a new commercial building or an addition or alteration.
+description: Drawings and reports for a new commercial building, an addition, an alteration or a tenant fit-out.
 content:
   form:
     schema:
       type: object
-      required: [name, address]
+      required: [name, address, scope]
       properties:
+        # ---- Project (all of A, B, C ask where the work is and what it is) ----
         name: {type: string, title: Project name, maxLength: 300}
         address: {type: string, title: Site address, maxLength: 300}
         parcel: {type: string, title: Parcel number, maxLength: 100}
         permit_numbers: {type: string, title: Related permit numbers, maxLength: 300}
         scope: {type: string, title: Scope of work, maxLength: 5000}
-        occupancy: {type: string, title: Occupancy, maxLength: 50}
+        project_type:
+          type: string
+          title: Type of work
+          enum: [new_building, addition, alteration, tenant_improvement, shell]
+        change_of_use: {type: boolean, title: Change of use or occupancy}
+        valuation: {type: number, title: Estimated construction value (USD), minimum: 0}
+        building_area: {type: number, title: Total building area (sq ft), minimum: 0}
+        work_area: {type: number, title: Area of the new or changed work (sq ft), minimum: 0}
+        # ---- Building (A office section, C review record) ----
+        occupancy: {type: string, title: Occupancy group, maxLength: 50}
+        construction_type:
+          type: string
+          title: Type of construction
+          enum: [IA, IB, IIA, IIB, IIIA, IIIB, IV, VA, VB]
+        stories: {type: integer, title: Number of stories, minimum: 1, maximum: 200}
+        sprinklered:
+          type: string
+          title: Fire sprinklers
+          enum: [full, partial, none]
         risk_category:
           type: string
           title: Risk category
           enum: [I, II, III, IV]
         code_edition: {type: string, title: Code edition claimed, maxLength: 100}
+        # ---- Work included: each answer below can ask for a document (slots) ----
+        new_foundations: {type: boolean, title: New foundations, default: true}
+        foundation_type:
+          type: string
+          title: Foundation type
+          enum: [spread_footings, mat_slab, deep_foundation, other]
+        structural_work: {type: boolean, title: Structural work, default: true}
+        deep_excavation: {type: boolean, title: Deep excavation}
+        excavation_depth: {type: number, title: Deepest excavation (feet), minimum: 0}
+        special_inspections: {type: boolean, title: Work that needs special inspections}
+        special_inspection_agency: {type: string, title: Special inspection company, maxLength: 200}
+        conditioned_space: {type: boolean, title: Heated or cooled space}
+        fire_protection_work: {type: boolean, title: Fire sprinkler or fire alarm work}
+        fire_protection_systems:
+          type: array
+          title: Fire protection systems
+          items: {type: string, enum: [sprinkler, alarm, standpipe, other]}
+        prefab_trusses: {type: boolean, title: Prefabricated trusses}
+        food_service: {type: boolean, title: Food service}
+        grease_interceptor: {type: boolean, title: Grease interceptor on site}
+        # ---- Design professionals (C asks name and licence; B and D want the seal on the plans) ----
+        architect_name: {type: string, title: Architect of record, maxLength: 200}
+        architect_license: {type: string, title: Architect license number, maxLength: 50}
         engineer_name: {type: string, title: Engineer of record, maxLength: 200}
         engineer_license: {type: string, title: Engineer license number, maxLength: 50}
+        # ---- People (A asks applicant, contractor and owner) ----
+        applicant_name: {type: string, title: Applicant, maxLength: 200}
+        applicant_email: {type: string, title: Applicant email, format: email, maxLength: 200}
+        applicant_phone: {type: string, title: Applicant phone, maxLength: 40}
+        owner_name: {type: string, title: Property owner, maxLength: 200}
+        owner_email: {type: string, title: Owner email, format: email, maxLength: 200}
+        contractor_name: {type: string, title: Contractor, maxLength: 200}
+        contractor_license: {type: string, title: Contractor license number, maxLength: 50}
+        # ---- Submission ----
         submission_type:
           type: string
           title: Submission type
@@ -33,31 +95,92 @@ content:
           default: initial
         previous_submission_note: {type: string, title: What changed since the last submission, maxLength: 5000}
         cycle: {type: integer, title: Review cycle, minimum: 1, default: 1}
-        new_foundations: {type: boolean, title: New foundations, default: true}
-        foundation_type:
-          type: string
-          title: Foundation type
-          enum: [spread_footings, mat_slab, deep_foundation, other]
-        structural_work: {type: boolean, title: Structural work, default: true}
     ui:
       sections:
         - title: Project
           description: Where the work is and what it is.
-          fields: [name, address, parcel, permit_numbers, scope]
+          fields: [name, address, parcel, permit_numbers, scope, project_type, change_of_use, valuation, building_area, work_area]
         - title: Building
-          fields: [occupancy, risk_category, code_edition]
-        - title: Design professional
-          fields: [engineer_name, engineer_license]
+          description: How the finished building is described on the drawings.
+          fields: [occupancy, construction_type, stories, sprinklered, risk_category, code_edition]
+        - title: Work included
+          description: Your answers tell us which documents to ask for on the next step.
+          fields: [new_foundations, foundation_type, structural_work, deep_excavation, excavation_depth, special_inspections,
+                   special_inspection_agency, conditioned_space, fire_protection_work, fire_protection_systems, prefab_trusses,
+                   food_service, grease_interceptor]
+        - title: Design professionals
+          description: The architect and engineer whose seals are on the drawings.
+          fields: [architect_name, architect_license, engineer_name, engineer_license]
+        - title: People
+          description: Who is applying, who owns the property and who will build.
+          fields: [applicant_name, applicant_email, applicant_phone, owner_name, owner_email, contractor_name, contractor_license]
         - title: Submission
-          description: Tells us which documents to ask for.
-          fields: [submission_type, previous_submission_note, cycle, new_foundations, foundation_type, structural_work]
+          fields: [submission_type, previous_submission_note, cycle]
       fields:
         name: {placeholder: Name used on the drawings}
-        address: {help: Street address of the site.}
+        address: {help: "Street address of the site, with the suite or building number if there is one."}
+        parcel: {help: "The parcel or tax number, if you have it."}
         permit_numbers: {help: Separate several numbers with commas.}
-        scope: {widget: textarea, help: Describe the work in a few sentences.}
+        scope: {widget: textarea, help: Describe all of the work in a few sentences. The reviewer compares this with the drawings.}
+        project_type:
+          widget: select
+          labels: {new_building: New building, addition: Addition to a building, alteration: Alteration or remodel, tenant_improvement: Tenant improvement (interior fit-out), shell: Shell building only}
+        change_of_use:
+          widget: radio
+          help: Answer Yes if the building or space will be used differently than before.
+          show_if: {"in": [{var: project_type}, [alteration, tenant_improvement]]}
+        valuation: {help: Cost of the work in dollars. Fees are usually worked out from it.}
+        building_area: {help: "Floor area of the whole building, all floors together."}
+        work_area: {help: "Floor area covered by this permit, if it is only part of the building."}
+        occupancy: {help: "Occupancy group or groups from the building code, for example the letter and number printed on the drawings."}
+        construction_type:
+          widget: select
+          help: Type of construction from the building code.
+          labels: {IA: Type I-A, IB: Type I-B, IIA: Type II-A, IIB: Type II-B, IIIA: Type III-A, IIIB: Type III-B, IV: Type IV, VA: Type V-A, VB: Type V-B}
+        stories: {help: Number of stories above grade.}
+        sprinklered:
+          widget: radio
+          labels: {full: Fully sprinklered, partial: Partly sprinklered, none: Not sprinklered}
         risk_category: {help: Risk category from the building code.}
         code_edition: {help: The edition of the building code the drawings state.}
+        new_foundations: {widget: radio, help: A geotechnical report is requested when there are new foundations. Your county decides how strict this is.}
+        foundation_type:
+          widget: select
+          labels: {spread_footings: Spread footings, mat_slab: Mat or slab, deep_foundation: Deep foundation, other: Other}
+          show_if: {"==": [{var: new_foundations}, true]}
+        structural_work: {widget: radio, help: Structural calculations are requested when there is structural work.}
+        deep_excavation:
+          widget: radio
+          help: Answer Yes if any excavation is deeper than about 4 feet, or takes support away from a neighbouring building, property or the street.
+        excavation_depth:
+          help: The deepest cut, in feet.
+          show_if: {"==": [{var: deep_excavation}, true]}
+        special_inspections:
+          widget: radio
+          help: Answer Yes if the work includes structural concrete, reinforcing steel, welding, high-strength bolts, structural masonry, sprayed fireproofing, piles, piers or other deep foundations, or filling. The owner hires the inspector.
+        special_inspection_agency:
+          help: The company that will do the special inspections, if you know it yet.
+          show_if: {"==": [{var: special_inspections}, true]}
+        conditioned_space: {widget: radio, help: Answer Yes if any part of the building will be heated or cooled. Energy code documents are requested then.}
+        fire_protection_work: {widget: radio, help: Answer Yes if you are adding or changing fire sprinklers or a fire alarm.}
+        fire_protection_systems:
+          widget: checkbox
+          labels: {sprinkler: Sprinklers, alarm: Fire alarm, standpipe: Standpipes, other: Other}
+          show_if: {"==": [{var: fire_protection_work}, true]}
+        prefab_trusses: {widget: radio, help: Answer Yes if floor or roof trusses are made in a factory.}
+        food_service: {widget: radio, help: Answer Yes if food is prepared or sold in the building.}
+        grease_interceptor:
+          widget: radio
+          help: A food service building usually needs a grease interceptor.
+          show_if: {"==": [{var: food_service}, true]}
+        architect_name: {help: Leave empty if no architect is involved.}
+        architect_license: {help: As printed on the architect's seal.}
+        engineer_name: {help: The engineer who seals the structural drawings.}
+        engineer_license: {help: As printed on the engineer's seal.}
+        applicant_email: {help: The county writes to this address about the application.}
+        owner_name: {help: Person or company that owns the property.}
+        contractor_name: {help: Leave empty if the contractor is not chosen yet.}
+        contractor_license: {help: The contractor's license or registration number.}
         submission_type:
           widget: radio
           labels: {initial: First submission, resubmittal: Resubmittal after corrections}
@@ -65,25 +188,22 @@ content:
           widget: textarea
           help: Summarize the changes you made in response to the corrections.
           show_if: {"==": [{var: submission_type}, resubmittal]}
-        new_foundations: {widget: radio, help: A geotechnical report is requested when there are.}
-        foundation_type:
-          widget: select
-          labels: {spread_footings: Spread footings, mat_slab: Mat or slab, deep_foundation: Deep foundation, other: Other}
-          show_if: {"==": [{var: new_foundations}, true]}
-        structural_work: {widget: radio, help: Structural calculations are requested when there is.}
   slots:
+    # Drawing set: A, B, C and D all ask for plans.
     - key: drawings
       label: Drawing set
       kind: drawings
       multiple: true
       help: The full drawing set as one PDF, or one per discipline. Full-size sheets, bookmarked by sheet.
       required_if: true
+    # Geotechnical report: B always; C with new buildings (soil bearing over 2,000 psf or deep foundations); D "may be required"; A lists none.
     - key: geotech_report
       label: Geotechnical report or addendum
       kind: report
       multiple: true
       help: Each geotechnical report and each addendum as its own PDF.
       required_if: {"==": [{var: new_foundations}, true]}
+    # Structural calculations: B always; C new commercial buildings; D when the design departs from conventional construction.
     - key: structural_calcs
       label: Structural calculations
       kind: report
@@ -91,6 +211,46 @@ content:
       help: Structural calculations, signed and stamped.
       if_missing: warning
       required_if: {"==": [{var: structural_work}, true]}
+    # Statement or checklist of special inspections: A before the permit, for the listed kinds of work; C for new commercial buildings.
+    - key: special_inspection_statement
+      label: Statement of special inspections
+      kind: other
+      multiple: true
+      help: The list of work that needs special inspection and who inspects it, signed by the owner or the engineer.
+      if_missing: warning
+      required_if: {"==": [{var: special_inspections}, true]}
+    # Energy compliance: B energy calculations; D signed certificate of compliance; A compliance path form (certificate before final inspection).
+    - key: energy_compliance
+      label: Energy code compliance
+      kind: other
+      multiple: true
+      help: The energy calculations or compliance forms for the building.
+      if_missing: warning
+      required_if: {"==": [{var: conditioned_space}, true]}
+    # Shoring: C sheeting and shoring needs plans and calculations; D "may be required" for excavations over four feet.
+    - key: shoring_plans
+      label: Shoring plans and calculations
+      kind: other
+      multiple: true
+      help: Plans and calculations for shoring the excavation, signed and stamped.
+      if_missing: warning
+      required_if: {"==": [{var: deep_excavation}, true]}
+    # Fire protection: A sprinkler and alarm plans are submitted for review; C Fire Marshal plan review submission checklist.
+    - key: fire_protection_plans
+      label: Fire sprinkler and fire alarm plans
+      kind: other
+      multiple: true
+      help: The sprinkler and alarm drawings, if they are not in the drawing set.
+      if_missing: warning
+      required_if: {"==": [{var: fire_protection_work}, true]}
+    # Trusses: B layout and detail sheets signed by the engineer; C truss drawings when available at review.
+    - key: truss_drawings
+      label: Truss drawings
+      kind: other
+      multiple: true
+      help: Layout and detail sheets for the prefabricated trusses, signed by the engineer.
+      if_missing: warning
+      required_if: {"==": [{var: prefab_trusses}, true]}
     - key: correction_response
       label: Response to corrections
       kind: report

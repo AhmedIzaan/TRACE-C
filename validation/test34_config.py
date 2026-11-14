@@ -97,11 +97,14 @@ def content():
     check(set(templates) >= {"commercial_building", "house"}, f"starter templates found: {sorted(templates)}")
     check(all(configcontent.check(t["content"]) == [] for t in templates.values()), "every starter template is valid")
     cb = templates["commercial_building"]["content"]
-    check([s["key"] for s in cb["slots"]] == ["drawings", "geotech_report", "structural_calcs", "correction_response", "other"], "the commercial template's slots, in order")
+    check([s["key"] for s in cb["slots"]] == ["drawings", "geotech_report", "structural_calcs", "special_inspection_statement", "energy_compliance", "shoring_plans",
+                                                "fire_protection_plans", "truss_drawings", "correction_response", "other"], "the commercial template's slots, in order")
     rule = {s["key"]: s["required_if"] for s in cb["slots"]}
     wanted = {  # form -> the slots its conditions require (test36 checks the same through the slot rules)
         (): {"drawings"}, (("new_foundations", True),): {"drawings", "geotech_report"},
         (("structural_work", True), ("submission_type", "resubmittal")): {"drawings", "structural_calcs", "correction_response"},
+        (("special_inspections", True), ("conditioned_space", True)): {"drawings", "special_inspection_statement", "energy_compliance"},
+        (("deep_excavation", True), ("fire_protection_work", True), ("prefab_trusses", True)): {"drawings", "shoring_plans", "fire_protection_plans", "truss_drawings"},
         (("new_foundations", True), ("structural_work", True)): {"drawings", "geotech_report", "structural_calcs"}}
     for form, need in wanted.items():
         check({k for k in rule if jsonlogic.evaluate(rule[k], dict(form))} == need, f"template conditions require {sorted(need)} for {dict(form)}")

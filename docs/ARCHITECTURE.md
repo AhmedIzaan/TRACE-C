@@ -393,8 +393,13 @@ A county is set up **in the app**, not in files: the database is the source of t
   JSONLogic rule) is valid and every `var` in it is a field of `form.schema.properties`. JSONLogic is our own small evaluator
   (`==`, `!=`, `in`, `and`, `or`, `!`, `var`; no type conversion; depth limit): a county types these rules, so the language is kept to what a
   checklist needs. `settings` is open for later tickets.
-- **Starter templates** `config/templates/<key>.yaml` (`commercial_building`, `house`), maintained by us and generic (no county data); the
-  commercial one carries the slots and conditions the platform started with (a drawing set; a geotechnical report with new foundations; calculations with structural work; a response on a resubmittal) as JSONLogic, and is also the **default** for applications that pin no version (below). `GET /config-templates`
+- **Starter templates** `config/templates/<key>.yaml` (`commercial_building`, `house`), maintained by us and generic (no county data, no sample-project values). The
+  commercial one (T2.4, built from three public sets of forms compared in `docs/research/commercial_permit_forms.md`) has 43 questions in six sections (project,
+  building, work included, design professionals, people, submission) and ten slots: drawing set; geotechnical report with new foundations; structural calculations with
+  structural work; statement of special inspections with special inspections; energy compliance with heated or cooled space; shoring plans with deep excavation; fire
+  sprinkler/alarm plans with fire protection work; truss drawings with prefabricated trusses; response to corrections on a resubmittal; other. All are JSONLogic over the form; the
+  YAML comments name the department forms that ask for each. It is also the **default** for applications that pin no version (below): the form columns of the old applications keep
+  their names as questions, and every slot added in T2.4 reads only questions those columns do not have, so those applications see the slots they always had. `GET /config-templates`
   lists them; "new from template" copies one into a new draft. **Export** `GET /permit-types/{key}/versions/{n}/export` gives YAML (`key`, `name`, `version`,
   `content`); **import** `POST /permit-types/import` (YAML body, no anchors or aliases, 500 KB) makes a new permit type with a draft, or a new draft on the
   county's permit type with that key (409 when it already has a draft). No per-county YAML files.
@@ -465,8 +470,9 @@ draws it. **The server decides**; the browser's copy only saves a round trip.
   keyboard behaviour, one column from phone width up. It validates nothing itself. The permit type page's **Form tab** is the JSON editor beside a live preview
   (answers stay in the browser); "Check answers" sends the answers and the edited form to the server and shows the browser's and the server's errors, and
   says so when they disagree.
-- Templates (`commercial_building`, `house`) have sections, help text, option labels and a follow-up question (foundation type when there are new
-  foundations; for the commercial one also the note shown for a resubmittal). Generic fields only.
+- Templates (`commercial_building`, `house`) have sections, help text, option labels and follow-up questions (foundation type when there are new
+  foundations; the commercial one also: change of use for alterations, excavation depth, special inspection company, fire protection systems, grease interceptor, and the note
+  shown for a resubmittal). Generic fields only. In a YAML flow mapping (`{help: ...}`) quote a help text that contains a comma.
 - **Frontend.** Top bar link "Permit types" (needs `config.read`): `/settings/permit-types` (list, New from template, Import YAML) and
   `/settings/permit-types/[key]` with tabs Slots (table editor: add, remove, reorder, label, kind, several files, condition as "field equals value" or raw
   JSONLogic), Form and Settings (JSON editors that show parse errors and the server's path-and-message errors), Versions (list, YAML export, line diff between two

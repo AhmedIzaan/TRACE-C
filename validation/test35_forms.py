@@ -223,15 +223,16 @@ def templates():
         props = form["schema"]["properties"]
         check(all(r in props for r in form["schema"].get("required", [])), f"{key}: required fields exist")
         defaults = {n: s["default"] for n, s in props.items() if "default" in s}
-        errors = formschema.validate(form, {**defaults, "name": "N", "address": "A"})
-        check(errors == [], f"{key}: the defaults plus a name and address satisfy the form ({errors})")
-        shown_with = formschema.resolve(form, {**defaults, "name": "N", "address": "A"})[1]
-        shown_without = formschema.resolve(form, {**defaults, "new_foundations": False, "name": "N", "address": "A"})[1]
+        needed = {r: "x" for r in form["schema"].get("required", [])}      # every required field answered with plain text
+        errors = formschema.validate(form, {**defaults, **needed})
+        check(errors == [], f"{key}: the defaults plus the required fields satisfy the form ({errors})")
+        shown_with = formschema.resolve(form, {**defaults, **needed})[1]
+        shown_without = formschema.resolve(form, {**defaults, "new_foundations": False, **needed})[1]
         check("foundation_type" in shown_with and "foundation_type" not in shown_without, f"{key}: foundation type shows when there are new foundations and hides when not")
     cb = found["commercial_building"]["content"]["form"]
     check("previous_submission_note" in formschema.resolve(cb, {"submission_type": "resubmittal"})[1]
           and "previous_submission_note" not in formschema.resolve(cb, {"submission_type": "initial"})[1], "commercial: the note about changes shows only for a resubmittal")
-    check(formschema.validate(cb, {"name": "N", "address": "A", "foundation_type": "nonsense", "new_foundations": False}) == [], "commercial: a hidden foundation type is dropped")
+    check(formschema.validate(cb, {"name": "N", "address": "A", "scope": "S", "foundation_type": "nonsense", "new_foundations": False}) == [], "commercial: a hidden foundation type is dropped")
 
 
 # ---------- 4. parity ----------
@@ -295,8 +296,8 @@ def api(w):
     r = admin.post(url, json={"answers": {}})
     body = r.json()
     check(r.status_code == 200 and body["ok"] is False and body["source"] == {"state": "draft", "number": 1}, "validate-answers on the draft: not ok, source is the draft")
-    check({e["path"] for e in body["errors"]} == {"name", "address"} and all(set(e) == {"path", "message"} for e in body["errors"]), "...the missing required fields, as {path, message}")
-    good = {"name": "A building", "address": "1 Main St"}
+    check({e["path"] for e in body["errors"]} == {"name", "address", "scope"} and all(set(e) == {"path", "message"} for e in body["errors"]), "...the missing required fields, as {path, message}")
+    good = {"name": "A building", "address": "1 Main St", "scope": "A new office building"}
     check(admin.post(url, json={"answers": good}).json()["errors"] == [] and admin.post(url, json={"answers": good}).json()["ok"] is True, "valid answers: ok, no errors")
     r = admin.post(url, json={"answers": {**good, "new_foundations": True, "foundation_type": "nonsense"}}).json()
     check([e["path"] for e in r["errors"]] == ["foundation_type"], "a follow-up that is shown is checked by the server")

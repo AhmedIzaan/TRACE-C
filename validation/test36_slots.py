@@ -236,7 +236,7 @@ def published_type(w):
 def pinned(w):
     print("pinned applications: the geotech report is required if there are new foundations")
     admin = w.admin
-    base = {"name": "slt", "address": "1 Main St", "structural_work": False, "submission_type": "initial"}
+    base = {"name": "slt", "address": "1 Main St", "scope": "slt scope", "structural_work": False, "submission_type": "initial"}
     mat = {**base, "new_foundations": True, "foundation_type": "mat_slab"}
     spread = {**base, "new_foundations": True, "foundation_type": "spread_footings"}
     none = {**base, "new_foundations": False, "foundation_type": "mat_slab"}       # the type is hidden when there are no new foundations
@@ -247,7 +247,8 @@ def pinned(w):
         made[name] = r.json()["id"]
     w.made = made
     rows = {n: admin.get(f"/projects/{p}/slots").json() for n, p in made.items()}
-    check(all(keys(r) == ["drawings", "geotech_report", "structural_calcs", "correction_response", "other", "soils_addendum"] for r in rows.values()), "the slots are the pinned version's, in order")
+    template_keys = [s["key"] for s in configcontent.templates()[config.DEFAULT_TEMPLATE]["content"]["slots"]]
+    check(all(keys(r) == template_keys + ["soils_addendum"] for r in rows.values()), "the slots are the pinned version's, in order")
     check(required(rows["mat"]) == ["drawings", "geotech_report", "soils_addendum"], f"new foundations + mat slab -> {required(rows['mat'])}")
     check(required(rows["spread"]) == ["drawings", "geotech_report"], f"new foundations + spread footings -> {required(rows['spread'])}")
     check(required(rows["none"]) == ["drawings"], f"no new foundations (the hidden foundation type does not count) -> {required(rows['none'])}")
@@ -330,7 +331,7 @@ def uploads(w):
     draft = admin.put("/permit-types/slt_commercial/draft", json={"content": {**w.v1_content, "slots": [s for s in w.v1_content["slots"] if s["key"] != "soils_addendum"]}})
     check(draft.status_code == 200 and admin.post("/permit-types/slt_commercial/publish").status_code == 200, "version 2 without the soils addendum slot published")
     check(keys(admin.get(f"/projects/{made['mat']}/slots").json())[-1] == "soils_addendum", "an application pinned to version 1 keeps its slots")
-    new = admin.post("/projects", json={"name": "slt-v2", "jurisdiction": "x", "permit_type": "slt_commercial", "answers": {"name": "n", "address": "a", "new_foundations": False}}).json()
+    new = admin.post("/projects", json={"name": "slt-v2", "jurisdiction": "x", "permit_type": "slt_commercial", "answers": {"name": "n", "address": "a", "scope": "s", "new_foundations": False}}).json()
     check("soils_addendum" not in keys(admin.get(f"/projects/{new['id']}/slots").json()), "a new application pins version 2 and gets its slots")
     r = admin.post(f"/projects/{new['id']}/files", data={"slot": "soils_addendum"}, files=txt)
     check(r.status_code == 422, "version 2's application cannot upload into the removed slot")
@@ -349,7 +350,7 @@ def answers_and_roles(w):
     check(r.status_code == 422 and "permit type" in json.dumps(r.json()), "answers without a permit type: 422")
     check(scalar("select count(*) from projects where jurisdiction_id = :j and name = 'slt-bad'", j=w.id) == 0, "nothing was created by the refused requests")
     p = w.made["none"]
-    ok = admin.patch(f"/projects/{p}", json={"answers": {"name": "n", "address": "a", "new_foundations": True, "foundation_type": "mat_slab"}})
+    ok = admin.patch(f"/projects/{p}", json={"answers": {"name": "n", "address": "a", "scope": "s", "new_foundations": True, "foundation_type": "mat_slab"}})
     check(ok.status_code == 200 and required(admin.get(f"/projects/{p}/slots").json()) == ["drawings", "geotech_report", "soils_addendum"], "PATCH answers changes what is required")
     check(admin.patch(f"/projects/{p}", json={"answers": {"name": "n"}}).status_code == 422, "PATCH with answers that do not fit: 422")
     check(admin.get(f"/projects/{p}").json()["answers"]["new_foundations"] is True, "the refused PATCH changed nothing")

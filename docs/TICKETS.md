@@ -836,12 +836,20 @@ Done when: a demo county is set up in the app (from a starter template), with no
   test19–24 engine, test26–35, scores 45/45 + 76/76, tsc + build. Left: storing applicant answers (step 3).
 
 ### T2.4 Commercial building permit config
-- Status: todo
+- Status: done
 - Goal: form, slots and settings for a commercial building permit.
 - Starting decisions: A2, A3.
 - Explore first: Real county forms (2–3 counties) and what they ask.
 - Done when: Oaks can be submitted through it.
 - Depends on: T2.2, T2.3
+- Outcome (2026-11-14): research in `docs/research/commercial_permit_forms.md` (Dallas TX, Riverside County CA, Fairfax
+  County VA, plus LA County; source URLs). `commercial_building` template rebuilt: 43 questions in 6 sections, 10 slots
+  with `required_if` grounded in the sources (geotech if new foundations, calcs if structural work, special inspection
+  statement, energy compliance, shoring, fire protection, trusses, correction response on resubmittal). Only name,
+  address, scope required in the starter. test37 104/104: Oaks submitted through it in a throwaway county (answers read
+  from Oaks's row at test time, files copied by sha256); every required slot filled except structural calcs, which Oaks
+  truly lacks (same `slot_empty` as before). Oaks/SGRCG fingerprints identical; test23, test26–36, scores pass.
+  Left: must-be-true consent checkbox; recheck sources for newer editions.
 
 ### T2.5 House permit config
 - Status: todo
