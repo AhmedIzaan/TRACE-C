@@ -66,7 +66,7 @@ def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
                                                     "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
-    check(with_column == TENANT and len(TENANT) == 23, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
+    check(with_column == TENANT and len(TENANT) == 25, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")
     for table in with_column:
@@ -83,6 +83,9 @@ def catalog():
     check(not writes and scalar(owner, "select has_table_privilege('fyp_app','jurisdictions','SELECT')"), "fyp_app can read jurisdictions but not write it")
     check(scalar(owner, "select has_table_privilege('fyp_app','code_sections','SELECT')") and not scalar(owner, "select has_table_privilege('fyp_app','code_sections','INSERT') or has_table_privilege('fyp_app','code_sections','UPDATE') or has_table_privilege('fyp_app','code_sections','DELETE')"),
           "fyp_app can read the code library (global, no jurisdiction_id) but not write it")
+    check(not scalar(owner, "select has_table_privilege('fyp_app','jurisdiction_settings','UPDATE') or has_table_privilege('fyp_app','jurisdiction_settings','DELETE')")
+          and not scalar(owner, "select has_table_privilege('fyp_app','record_counters','DELETE')"),
+          "fyp_app cannot UPDATE or DELETE settings history rows and cannot DELETE record counters (T2.7)")
     check(scalar(owner, "select count(*) from jurisdictions where slug='demo'") == 1, "the demo jurisdiction exists")
     check(scalar(owner, "select count(*) from projects where jurisdiction_id is null") == 0, "no project without a jurisdiction")
 
@@ -108,6 +111,18 @@ def database(a, b, pa, pb):
             refused = refused_by_rls(lambda: c.execute(text(sql), {"i": str(uuid.uuid4()), "b": b, "pa": pa}))
             c.rollback()
         check(refused, f"variable = A: cannot {what} (row-level security error)")
+    # T2.7: the settings history and the record counters are county tables like the rest (the loops above already cover them; here with rows)
+    with owner.begin() as c:
+        for j, n in ((a, "A"), (b, "B")):
+            c.execute(text("insert into jurisdiction_settings (id, jurisdiction_id, number, content, content_sha256) values (gen_random_uuid()::text, :j, 1, cast(:c as jsonb), 'x')"),
+                      {"j": j, "c": '{"branding": {"display_name": "%s"}}' % n})
+            c.execute(text("insert into record_counters (id, jurisdiction_id, stem, last_value) values (gen_random_uuid()::text, :j, 'T-#', 5)"), {"j": j})
+    with app_engine.connect() as c:
+        c.execute(text("select set_config('app.jurisdiction', :j, true)"), {"j": a})
+        check([r[0] for r in c.execute(text("select content->'branding'->>'display_name' from jurisdiction_settings"))] == ["A"]
+              and c.execute(text("select count(*) from record_counters")).scalar() == 1, "variable = A: settings and counters show only A's row")
+        check(c.execute(text("update record_counters set last_value = 99 where jurisdiction_id = :b"), {"b": b}).rowcount == 0, "variable = A: B's counter cannot be raised")
+        c.rollback()
     single = create_engine(config.DATABASE_URL, pool_size=1, max_overflow=0)   # one connection, reused
     with single.connect() as c:
         c.execute(text("select set_config('app.jurisdiction', :j, true)"), {"j": a})
@@ -210,8 +225,11 @@ def main():
     finally:
         authkit.remove_users(owner)
         with owner.begin() as c:
+            c.execute(text("select set_config('app.purge_settings', 'on', true)"))
             for j in ids.values():
                 authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
+                c.execute(text("delete from jurisdiction_settings where jurisdiction_id = :j"), {"j": j})
+                c.execute(text("delete from record_counters where jurisdiction_id = :j"), {"j": j})
                 for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                           "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                     c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})

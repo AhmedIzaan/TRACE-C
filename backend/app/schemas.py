@@ -92,6 +92,7 @@ class ProjectOut(ProjectIn):
     warnings_accepted: bool
     permit_type_id: str | None = None          # the permit type and published config version the application pinned (T2.1); null if none
     config_version_id: str | None = None
+    record_number: str | None = None           # the county's number for it (T2.7), given when a permit type is pinned
     created_at: datetime
 
 

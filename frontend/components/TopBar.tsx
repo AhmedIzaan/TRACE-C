@@ -1,6 +1,6 @@
 "use client";
 
-import { Building, Document, Logout, Search, UserMultiple } from "@carbon/icons-react";
+import { Building, Document, Logout, Search, Settings, UserMultiple } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -53,6 +53,15 @@ function User() {
   const access = useApi(me.data && !root ? "access" : null, api.access);        // a user with no role in the county gets an error here: no Members link
   const admin = !!access.data?.actions.includes("member.manage");
   const config = !!access.data?.actions.includes("config.read");
+  const countySettings = !!access.data?.actions.includes("settings.read");
+  const branding = access.data?.branding;
+  const county = branding?.display_name || access.data?.county.name;
+  // The county's colour is a 3px line under the bar (and the contrast of white text on it was checked when it was saved).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (branding?.primary_color) root.style.setProperty("--county-color", branding.primary_color); else root.style.removeProperty("--county-color");
+    return () => { root.style.removeProperty("--county-color"); };
+  }, [branding?.primary_color]);
   async function logout() {
     await api.logout().catch(() => {});
     window.location.assign("/login");       // a full load: nothing of this user stays in memory
@@ -60,8 +69,15 @@ function User() {
   if (!me.data) return null;
   return (
     <div className="topbar__user">
+      {county && (
+        <span className="county" title={county}>
+          {branding?.logo && <img className="county__logo" src={api.logoUrl(branding.logo)} alt="" />}
+          <span className="county__name">{county}</span>
+        </span>
+      )}
       {root && <Link href="/platform" className="btn btn--ghost btn--sm">Platform <Building size={16} aria-hidden /></Link>}
       {config && <Link href="/settings/permit-types" className="btn btn--ghost btn--sm">Permit types <Document size={16} aria-hidden /></Link>}
+      {countySettings && <Link href="/settings/county" className="btn btn--ghost btn--sm">County <Settings size={16} aria-hidden /></Link>}
       {admin && <Link href="/members" className="btn btn--ghost btn--sm">Members <UserMultiple size={16} aria-hidden /></Link>}
       <span title={me.data.email}>{me.data.name}</span>
       <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>

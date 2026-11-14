@@ -175,7 +175,7 @@ def cleanup(w):
         c.execute(text("update projects set permit_type_id = null, config_version_id = null where jurisdiction_id = :j"), {"j": w.id})
         c.execute(text("update permit_types set current_version_id = null where jurisdiction_id = :j"), {"j": w.id})
         c.execute(text("delete from findings where jurisdiction_id = :j"), {"j": w.id})
-        for t in ("jobs", "files", "versions", "projects", "config_versions", "permit_types"):
+        for t in ("jobs", "files", "versions", "projects", "config_versions", "permit_types", "record_counters"):
             c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": w.id})
         c.execute(text("delete from jurisdictions where id = :j"), {"j": w.id})
 

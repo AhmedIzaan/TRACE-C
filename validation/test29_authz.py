@@ -57,9 +57,9 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage"},
+    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage"},
     "review_lead": STAFF,
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
@@ -68,7 +68,7 @@ EXPECTED = {
                   "file.delete", "job.read"},
     # A platform root under a county's support grant (T1.4): everything to read, nothing to write, no member.manage, no support.manage.
     "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
-                "correction.read", "activity.read", "config.read", "code.read"},
+                "correction.read", "activity.read", "config.read", "code.read", "settings.read"},
 }
 ROLES = list(EXPECTED)
 DENIED_404 = ("Not found", "Unknown jurisdiction")
@@ -95,6 +95,9 @@ def table():
     check([r for r in ROLES if authz.can(probe(r), "config.read")] == ["county_admin", "review_lead", "reviewer", "support"], "config.read: staff and support (read only)")
     check([r for r in ROLES if authz.can(probe(r), "code.read")] == ["county_admin", "review_lead", "reviewer", "outside_reviewer", "support"],
           "code.read (the code library, T2.6): every role but applicants")
+    check([r for r in ROLES if authz.can(probe(r), "settings.manage")] == ["county_admin"], "settings.manage (the county's settings, T2.7): county admin only")
+    check([r for r in ROLES if authz.can(probe(r), "settings.read")] == ["county_admin", "review_lead", "reviewer", "support"],
+          "settings.read: staff and support (read only); outside reviewers and applicants see only the branding through access.read")
     writes = {a for a in authz.ACTIONS if not a.endswith((".read", ".list"))}
     check(not (writes & EXPECTED["support"]) and {a for a in EXPECTED["support"] if a.endswith((".read", ".list"))} == EXPECTED["support"],
           "support: read and list actions only, no write action")
@@ -204,6 +207,8 @@ def cases(w):
         "config.read": ("get", "/permit-types", {}),
         "config.manage": ("get", "/config-templates", {}),
         "code.read": ("get", "/code-library?code=IBC&edition=2021&prefix=1613", {}),
+        "settings.read": ("get", "/settings", {}),
+        "settings.manage": ("put", "/settings", {"json": {"content": {}, "base_version": 0}}),
     }
 
 
@@ -400,8 +405,11 @@ def every_route(w):
 def cleanup(w_ids):
     authkit.remove_users(owner)
     with owner.begin() as c:
+        c.execute(text("select set_config('app.purge_settings', 'on', true)"))
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
+            for t in ("jurisdiction_settings", "record_counters"):
+                c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})

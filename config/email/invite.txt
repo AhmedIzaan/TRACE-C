@@ -1,6 +1,8 @@
 Subject: You are invited to {{ county }} on Plan Review
 Hello,
-
+{% if intro %}
+{{ intro }}
+{% endif %}
 {{ inviter }} invited you to join {{ county }} on Plan Review as {{ role }}.
 {% if outside %}
 You will see only the applications and disciplines you are given{% if ends %}, until {{ ends }}{% endif %}.

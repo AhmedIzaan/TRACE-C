@@ -41,6 +41,8 @@ export type ProjectForm = {
 
 export type Project = ProjectForm & {
   id: string; warnings_accepted: boolean; created_at: string; config_version_id?: string | null; answers?: Record<string, unknown> | null;
+  /** The county's own number (T2.7), e.g. BLD-2026-00007; null when no permit type was pinned. */
+  record_number?: string | null;
 };
 export type Intake = { status: "checking" | "blocked" | "warnings" | "ok"; can_extract: boolean; project_checks: Check[]; files: SubmittedFile[] };
 export type ProjectDetail = Project & { files: SubmittedFile[]; jobs: Job[]; intake: Intake };
@@ -179,7 +181,11 @@ export type Invitation = {
 export type MemberList = { members: Member[]; invitations: Invitation[] };
 export type MemberInput = { role: StaffRole; limits?: Limits; expires_at?: string | null };
 /** The caller's role in the county and what it may do (GET /me/access). */
-export type Access = { county: { slug: string; name: string }; role: StaffRole | "applicant"; limits: Limits; actions: string[] };
+export type Access = { county: { slug: string; name: string }; role: StaffRole | "applicant"; limits: Limits; actions: string[]; branding: PublicBranding };
+/** What every role of the county sees of its branding (T2.7). `logo` is the image's sha256 (a cache key), null when there is none. */
+export type PublicBranding = {
+  display_name: string | null; primary_color: string | null; logo: string | null; contact_email: string | null; contact_phone: string | null; address: string | null;
+};
 export type InvitePreview = { email: string; role: StaffRole; county: string; has_account: boolean };
 export type InviteAccepted = { ok: true; county: string; county_name: string; role: StaffRole; new_account: boolean };
 
@@ -226,6 +232,32 @@ export type ConfigTemplate = { key: string; name: string; description: string; s
 export type ConfigProblem = { path: string; message: string };
 /** The server's verdict on a set of answers (POST /permit-types/{key}/validate-answers); `source` is null when the form was sent along. */
 export type AnswersCheck = { ok: boolean; errors: ConfigProblem[]; source: { state: "draft" | "published"; number: number } | null };
+
+/** The county's settings (T2.7; config/schemas/jurisdiction_settings.schema.json). Every part is optional. */
+export type SettingsLogo = { sha256: string; content_type: "image/png" | "image/jpeg"; size: number; width?: number; height?: number; name?: string };
+export type AdoptedCode = { code: string; edition: string; effective_from: string; effective_to?: string | null; amendments_note?: string; amendments_url?: string | null };
+export type DueRound = { days: number; calendar: "business" | "calendar" };
+export type DueRounds = { first_review?: DueRound; resubmittal?: DueRound };
+export type SettingsContent = {
+  branding?: { display_name?: string; primary_color?: string; contact_email?: string; contact_phone?: string; address?: string; logo?: SettingsLogo | null };
+  codes?: AdoptedCode[];
+  numbering?: { format?: string; types?: Record<string, { prefix?: string; format?: string }> };
+  due_days?: { default?: DueRounds; types?: Record<string, DueRounds>; holidays?: { date: string; name?: string }[] };
+  emails?: Record<string, { subject?: string; intro?: string }>;
+};
+export type SettingsVersion = { number: number; created_at: string; created_by: string | null; actor_kind: "user" | "platform"; changed: string[]; content_sha256: string };
+export type SettingsMeta = {
+  permit_types: { key: string; name: string }[];
+  editions: { code: string; label: string; editions: { edition: string; seeded: boolean }[] }[];
+  email_templates: { name: string; placeholders: string[]; default_subject: string }[];
+  number_tokens: string[]; default_format: string; min_contrast: number; logo: { types: string[]; max_bytes: number };
+};
+export type SettingsState = { version: SettingsVersion | null; content: SettingsContent; warnings: ConfigProblem[]; meta: SettingsMeta };
+export type AdoptedOn = {
+  date: string; version: number | null;
+  codes: { code: string; edition: string; effective_from: string; effective_to: string | null; amendments_note: string; amendments_url: string | null; seeded: boolean }[];
+};
+export type NumberPreview = { number: string; format: string; prefix: string; next: number; permit_type: string | null };
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -275,6 +307,23 @@ export const api = {
     if (!reply.ok) throw new Error(`Request failed (${reply.status})`);
     return reply.text();
   },
+  settings: () => call<SettingsState>("/settings"),
+  saveSettings: (content: SettingsContent, baseVersion: number) => call<SettingsState>("/settings", { ...json({ content, base_version: baseVersion }), method: "PUT" }),
+  settingsHistory: () => call<SettingsVersion[]>("/settings/history"),
+  adoptedOn: (date: string) => call<AdoptedOn>(`/settings/adopted?date=${encodeURIComponent(date)}`),
+  numberPreview: (permitType: string, format?: string, prefix?: string) => {
+    const q = new URLSearchParams({ permit_type: permitType });
+    if (format) q.set("format", format);
+    if (prefix) q.set("prefix", prefix);
+    return call<NumberPreview>(`/settings/numbering/preview?${q}`);
+  },
+  uploadLogo: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return call<SettingsState>("/settings/logo", { method: "POST", body });
+  },
+  /** The county's logo for an <img> (it cannot send headers: the county goes in the query; `sha` busts the cache when the logo changes). */
+  logoUrl: (sha: string) => `${API}/settings/logo?jurisdiction=${JURISDICTION}&v=${sha.slice(0, 12)}`,
   slots: (id: string) => call<ProjectSlot[]>(`/projects/${id}/slots`),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),

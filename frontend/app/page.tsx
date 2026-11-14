@@ -45,7 +45,7 @@ export default function Projects() {
               <tbody>
                 {rows.map((p, i) => (
                   <tr key={p.id} data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} onClick={() => router.push(`/projects/${p.id}`)}>
-                    <td><Link href={`/projects/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link>{p.address && <div className="helper">{p.address}</div>}</td>
+                    <td><Link href={`/projects/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link>{p.record_number && <div className="helper mono" title="Record number">{p.record_number}</div>}{p.address && <div className="helper">{p.address}</div>}</td>
                     <td>{p.jurisdiction}</td>
                     <td>{p.submission_type === "resubmittal" ? <Tag tone="blue">Resubmittal, cycle {p.cycle}</Tag> : <Tag>Initial</Tag>}</td>
                     <td className="shrink">{fmtDate(p.created_at)}</td>

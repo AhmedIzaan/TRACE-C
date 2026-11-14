@@ -56,7 +56,7 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 **Tenancy and people**
 | Table | Purpose |
 |---|---|
-| `jurisdictions` *(global)* | A building authority (county or city): `id`, `name`, `slug` (unique; URLs and the `X-Jurisdiction` header), `state`, `settings` JSONB, `adopted_codes` JSONB, `created_at`. **Built (T1.1)**: the migration makes "Demo County" (slug `demo`) and puts all existing rows in it. The app role can read it, not write it: the platform root creates and renames counties through two `SECURITY DEFINER` functions (T1.4, §7 "Platform root"). `projects.jurisdiction` (free text) stays as the authority name shown on the form |
+| `jurisdictions` *(global)* | A building authority (county or city): `id`, `name`, `slug` (unique; URLs and the `X-Jurisdiction` header), `state`, `settings` JSONB, `adopted_codes` JSONB, `created_at`. **Built (T1.1)**: the migration makes "Demo County" (slug `demo`) and puts all existing rows in it. The app role can read it, not write it: the platform root creates and renames counties through two `SECURITY DEFINER` functions (T1.4, §7 "Platform root"). `projects.jurisdiction` (free text) stays as the authority name shown on the form. The `settings` and `adopted_codes` columns stay unused (the app role cannot write this table): a county's settings are in `jurisdiction_settings` (T2.7, §7b) |
 | `users` *(global)* | Email, password hash, name, MFA later; `is_platform_root` (T1.4: set only by `scripts/make_root.py` as the owner, the app role has no privilege on that column) |
 | `memberships` | User × jurisdiction × role (`county_admin`, `review_lead`, `reviewer`, `outside_reviewer`) plus the disciplines or applications they are limited to, and an optional end date (built, T1.3 and T1.6) |
 | `invitations` | A county admin's emailed, single-use invitation to a role (hashed token, 7 days; built, T1.6; §7 "Members and invitations") |
@@ -71,11 +71,13 @@ Every table has `jurisdiction_id` unless marked *global*. **Built (T1.1)** on al
 | `permit_types` | **Built (T2.1).** A kind of permit a county accepts: `key` (snake_case, unique per county), `name`, `active`, `current_version_id`. Never deleted by the app role |
 | `config_versions` | **Built (T2.1).** One version of a permit type: `number`, `state` (`draft` or `published`), `content` JSONB, `content_sha256`, who and when created, published and first used. Content today: form (JSON Schema + UI hints), document slots with JSONLogic conditions, `settings` (open; later tickets add workflow templates, comment templates, due days, numbering format). Immutable once published (trigger) |
 | `code_sections` *(global)* | **Built (T2.6).** The code library (decision P11: no code text): `code` (`IBC`, `CBC`, `ASCE7`, `IRC`), `edition` (`2021`; `7-16` for ASCE 7), `section` (as numbered, e.g. `1613.2.5`, `Table 1.5-2`), `title`, `summary` (ours, at most 400 characters), `key_values` JSONB (facts only: thresholds, table references, formulas, `fact_topics` that link it to extracted facts), `related` (refs `"<CODE> <edition> <section>"`; a CBC entry's first ref is the IBC section it follows), `source_note`, `updated_at`; unique (code, edition, section). No `jurisdiction_id`, no row-level security; the app role has SELECT only (migration `d6f2a8c41b95`). Seeded from `config/code_library/<code>-<edition>.yaml` (JSON Schema `config/schemas/code_library.schema.json`; `editions.yaml` says which editions exist, which ASCE 7 each adopts and what a state code is based on) by `scripts/load_code_library.py` (idempotent, as the owner). Read through `ctx.code` / `ctx.code_search` (`AGENTS.md` §2) and `GET /code-library`, `GET /code-library/{code}/{edition}/{section}`, `GET /code-library/editions` (action `code.read`: every role but applicants; global data, still needs a session and a county). Helpers in `backend/app/codelib.py` (`parse_edition`, `adopted_asce7`, `based_on`, `entry_for`). Held now: IBC 2018 and 2021 (97 each), CBC 2016 (96), 2019 and 2022 (97), ASCE 7-10 (35) and 7-16 (37), IRC 2018 and 2021 (26 each); scope in `docs/research/code_library_scope.md` |
+| `jurisdiction_settings` | **Built (T2.7).** One saved version of a county's settings: `number` (1, 2, ...; unique per county), `content` JSONB (branding, adopted codes, numbering, due days, email wording; `config/schemas/jurisdiction_settings.schema.json`), `content_sha256`, `changed` (the parts that differ from the previous version), `created_by` (a plain user id: the history outlives the user), `actor_kind` (`user` or `platform`), `created_at`. Row-level security (forced). **Immutable**: the app role has INSERT and SELECT only and a trigger refuses UPDATE, DELETE and TRUNCATE (the owner may DELETE only with `app.purge_settings = 'on'`, test clean-up). The current settings are the highest `number` (migration `a8c3e5b17d94`) |
+| `record_counters` | **Built (T2.7).** The sequence behind record numbers: `stem` (the number with its sequence left out, e.g. `BLD-2026-#`; unique per county), `last_value`. Row-level security (forced); the app role may INSERT, SELECT and UPDATE, never DELETE |
 
 **Applications**
 | Table | Purpose |
 |---|---|
-| `applications` | Record number, permit type, form answers, address (+ lat/long when geocoded), state (§5), pinned config versions, owner user |
+| `applications` | Record number (**built, T2.7**: `projects.record_number`, nullable, unique per county, given from the county's numbering format when a permit type is pinned), permit type, form answers, address (+ lat/long when geocoded), state (§5), pinned config versions, owner user |
 | `contacts` | Name, email, role (owner, engineer of record, contractor…) |
 | `versions` | A file set of a project: `number` (1, 2…), `status` (`open`: files can change; `frozen`: extraction started, files fixed), `created_at`, `frozen_at` |
 | `files` | `sha256`, name, slot, size, storage key `files/<sha256>`; belongs to a version. A new version copies the previous version's rows (same stored object); previews are stored by content too (`previews/<sha256>/<n>.jpg`) |
@@ -183,7 +185,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     project there (`projects.owner_user_id`) the role is `applicant`, else 404.
   - **Role x action** (a dot means allowed). Staff = county admin, review lead, reviewer: they have the same actions today
     (review lead and admin differ once workflow exists); only the county admin has `member.manage` (the member and invitation
-    endpoints, T1.6), `support.manage` (support grants, T1.4) and `config.manage` (permit types and their configuration, T2.1; staff and `support` have `config.read`). `support` is not a membership: it is a platform root under an
+    endpoints, T1.6), `support.manage` (support grants, T1.4) `config.manage` (permit types and their configuration, T2.1; staff and `support` have `config.read`) and `settings.manage` (the county's settings, T2.7; staff and `support` have `settings.read`). `support` is not a membership: it is a platform root under an
     active support grant of that county ("Platform root" below): everything to read, nothing to write. An ended membership, or an outside reviewer's one past `expires_at`, gives no role (the lookup skips it).
 
     | Action | admin | lead | reviewer | outside | applicant | support |
@@ -203,7 +205,10 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     | `support.manage` (support grants and the support log, below) | . | | | | | |
     | `config.read` (permit types, versions, YAML export; T2.1) | . | . | . | | | . |
     | `config.manage` (create, edit drafts, publish, import, switch off; and the starter-template list) | . | | | | | |
-    | `access.read` (`GET /me/access`: own role, limits and actions in the county) | . | . | . | . | . | . |
+    | `settings.read` (county settings, their history, adopted editions, number preview; T2.7) | . | . | . | | | . |
+    | `settings.manage` (save settings, upload the logo) | . | | | | | |
+    | `code.read` (the code library, T2.6) | . | . | . | . | | . |
+    | `access.read` (`GET /me/access`: own role, limits, actions and the county's branding; also the logo) | . | . | . | . | . | . |
   - **Resource limits.** An outside reviewer reaches only the projects in `limits.applications` and sees only findings whose
     `discipline` is in `limits.disciplines` (empty or missing: nothing; no wildcard). An applicant reaches only projects with
     `owner_user_id` = them, and gets no extraction, findings or corrections (what an applicant sees of the review is decided
@@ -425,7 +430,7 @@ A county is set up **in the app**, not in files: the database is the source of t
   first is removed), the intake report (`intake.project_checks(files, slots)`), the file and document checks (by slot `kind`, not by key) and the `completeness`
   agent through `ctx.slots()`. An application keeps its version's slots when newer versions are published (F8). `jsonlogic.py` is imported by `slots.py` and
   `formschema.py`; the engine reaches it only through `Context`, so it did not need to move.
-- **Not yet:** the other settings parts (workflow template, comment templates, due days, numbering); the applicant form that stores `answers` when an application is
+- **Not yet:** the other settings parts (workflow template, comment templates; due days and numbering are built, §7b); the applicant form that stores `answers` when an application is
   created (step 3; the API accepts them now); finer document types than drawing set / report.
 
 ### Forms (T2.2; D2: JSON Schema + UI hints, one renderer, one rule set)
@@ -479,6 +484,43 @@ draws it. **The server decides**; the browser's copy only saves a round trip.
   versions or the working copy) and the buttons Save draft, Discard draft, Publish. Read only for `config.read`.
 - Checks: `validation/test34_config.py` (with test26, test29, test30, test32 updated); `validation/test35_forms.py` and `validation/test35_forms_ts.cjs` (forms, T2.2).
 
+## 7b. County settings (built, T2.7; `backend/app/county_settings.py`, `settingscontent.py`, `config/schemas/jurisdiction_settings.schema.json`)
+What a county sets about itself (B3: core set + email templates, due days, numbering format; H4, H7, D8, I9), edited **in the app**, every change logged.
+- **Storage.** `jurisdiction_settings` (§4): every save is a new immutable row, the current settings are the highest `number`. (`jurisdictions.settings` cannot be
+  used: the app role cannot write `jurisdictions`.) `PUT /settings` takes `{content, base_version}`: 422 with every problem and its path, 409 when nothing changed or
+  `base_version` is not current any more; one save at a time per county (advisory lock), so numbers have no gaps. A county with no row has empty settings and the platform
+  defaults apply. Saving is publishing: there is no draft step (the history is the safety net). `GET /settings/history`, `GET /settings/versions/{n}`.
+- **Content** (all parts optional): `branding` {display_name, primary_color (white text on it must reach 4.5:1), contact_email, contact_phone, address, logo}; `codes`
+  [{code, edition, effective_from, effective_to?, amendments_note (our own short words), amendments_url?}]; `numbering` {format, types: {key: {prefix?, format?}}};
+  `due_days` {default, types: {key: {first_review, resubmittal}}, holidays: [{date, name?}]} with each round {days, calendar: business|calendar}; `emails`
+  {template: {subject?, intro?}}. Checked by the JSON Schema and by `settingscontent.check` (real dates, no two editions of one code in force at once, a known code with an
+  unknown edition is an error, a known edition we hold no entries for is a warning, an unknown code is a warning, number formats, contrast, email placeholders).
+- **Adopted codes.** `settingscontent.adopted_on(content, date)` is a pure function: the edition of each code in force on the date (both ends included; no end: still in force).
+  `GET /settings/adopted?date=` serves it. `ctx.application["adopted_codes"]` is the result for the day the application was created, and `ctx.code(code, section=...)` without an
+  edition uses it (`AGENTS.md` §2). Storing the edition on the application with a staff override and reason is T8.1 (H7).
+- **Record numbers.** Format tokens `{type}` (the permit type's prefix; default: first three letters of its key), `{yyyy}`, `{yy}`, `{mm}` and exactly one `{seq}` / `{seq:N}`;
+  default format `{type}-{yy}-{seq:4}` (D8). `county_settings.next_record_number(session, county, permit_type)` is called by `POST /projects` when a permit type is pinned. The counter is
+  a row in `record_counters` per stem (the number with its sequence left out: `BLD-2026-#`), raised by one `INSERT ... ON CONFLICT DO UPDATE` in the create's own transaction: the row
+  lock makes parallel creates take turns, a rolled-back create gives its number back (no gaps), and a new year (when the format has one) or another prefix or format is another stem,
+  so the sequence restarts and two permit types printing the same stem share one counter (no repeated number). `projects.record_number` is unique per county as a second guard.
+  The year is UTC today. `GET /settings/numbering/preview?permit_type=&format=&prefix=` shows the next number (also for an unsaved format) without using it.
+- **Due days.** `settingscontent.due_date(start, days, calendar, holidays)` ("business": Mon-Fri except the holidays; the start day is not counted), `due_days_for`, `due_date_for(content,
+  permit_type_key, round, start)`: for the review steps to come (nothing reads them yet; no default is invented: a county with none gets `None`).
+- **Branding.** The logo (PNG or JPEG, 500 KB, 16-4000 px, no SVG; decoded to check it) is uploaded with `POST /settings/logo` (a new settings version), stored at
+  `logos/<county id>/<sha256>` and served by `GET /settings/logo` to every role of the county (`access.read`; an `<img>` passes `?jurisdiction=`). A save can keep or remove the logo, never point
+  it elsewhere. `GET /me/access` carries `branding` for the top bar.
+- **Email wording.** `mailer.OVERRIDABLE` lists the templates a county may reword (`invite`, `grant_created`, `grant_expiring`: mails sent in a county's name; password and
+  verification mails are the platform's) and the `{placeholders}` each offers. `outbox.add` copies the county's override into the mail when it is queued (a queued mail keeps its
+  wording); `mailer.render` fills only the offered placeholders and passes the result to the template as a value (`{{ intro }}`, escaped in HTML), so nothing a county writes is ever
+  evaluated as a template; a subject or intro is one line without control characters.
+- **Who.** `settings.read` (admin, lead, reviewer, support) and `settings.manage` (admin). The platform root may read and write any county's settings at any time through the same
+  routes under `/platform/counties/{id}/settings` (second factor required); its writes go to the platform audit log and to the county's activity (`settings.saved`, `actor_kind`
+  `platform`). Every save writes `settings.saved` {version, changed, sha}.
+- **Demo county.** Set up through the app (T2.7 check): display name, a colour and a generic logo, CBC 2019 (2020-01-01 to 2022-12-31) and CBC 2022 (from 2023-01-01), numbering
+  `BLD-{yyyy}-{seq:5}`, due days 10 / 5 business days with two holidays, an `invite` wording, and the permit type `commercial_building` published from its template. These are generic demo values (the
+  public California adoption dates), not read from any sample project.
+- Checks: `validation/test39_settings.py`.
+
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.
   The phase 2 React Flow builder edits the same format.
@@ -518,6 +560,7 @@ draws it. **The server decides**; the browser's copy only saves a round trip.
 | `tenancy` | jurisdictions, memberships, the authorization function |
 | `auth` | users, sessions, password reset |
 | `config` | permit types, config versions, templates (built, T2.1: `permit_config.py`, `configcontent.py`, `jsonlogic.py`) |
+| `settings` | county settings: adopted codes, record numbers, due days, branding, email wording (built, T2.7: `county_settings.py`, `settingscontent.py`) |
 | `applications` | applications, contacts, versions, files, states |
 | `extraction` | runs and read APIs for extraction data |
 | `workflows` | runs, steps, tasks |
@@ -531,6 +574,7 @@ draws it. **The server decides**; the browser's copy only saves a round trip.
   - `(staff)/[county]/staff/…`: queue, intake, review workspace, admin;
   - `(platform)/…`: root admin (today `app/platform/page.tsx`).
 - **Auth:** checked on the server (middleware plus server components).
+- **County settings page (T2.7):** `app/settings/county/page.tsx`, tabs Codes, Numbering, Due days, Branding, Emails, History (read only for `settings.read`); the top bar shows the county's display name, logo and colour (`/me/access` `branding`); an application's record number shows in the project list and the project sidebar.
 - **API types:** generated from OpenAPI (`openapi-typescript`).
 - **Reuse:** today's viewer, findings list, sheets, references and values pages move into the review workspace.
 

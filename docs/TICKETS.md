@@ -880,11 +880,22 @@ Done when: a demo county is set up in the app (from a starter template), with no
   Not seeded: ASCE 7-22, CBC 2013, IBC/IRC 2015; CBC amendments and chapters 19A/22A/11B.
 
 ### T2.7 Jurisdiction settings
-- Status: todo
+- Status: done
 - Goal: adopted codes with effective dates and amendments; numbering format; due days; branding.
 - Starting decisions: H4, H7, D8, I9, B3.
 - Done when: the demo county shows its adopted editions; record numbers follow its format.
 - Depends on: T2.1, T2.6
+- Outcome (2026-11-14): migration `a8c3e5b17d94`. `jurisdiction_settings` (RLS, each save a new immutable version):
+  branding (logo, colour with contrast check), adopted codes with effective dates (no overlaps; unseeded edition =
+  warning), numbering tokens `{type} {yyyy} {yy} {mm} {seq:N}` with a gap-free `record_counters` row per stem
+  (`projects.record_number`, unique per county), due days (business/calendar, holidays), email subject/intro overrides
+  (whitelisted placeholders). `adopted_on(date)`; `ctx.application.adopted_codes`; `ctx.code()` without edition uses
+  it. `/settings…` (`settings.read`/`settings.manage`) and `/platform/counties/{id}/settings…` (logged). Settings →
+  County page; county name/logo in the top bar. Demo county: generic settings (CBC 2019 → CBC 2022 from 2023-01-01,
+  `BLD-{yyyy}-{seq:5}`) and `commercial_building` published. Checked: test39 237/237 (parallel numbering), test26–38,
+  scores 45/45 + 76/76, Oaks/SGRCG fingerprints identical, tsc + build, headless. Left: due days unused until step 5–6;
+  county timezone; root settings screen (T3.1).
+
 
 ## Step 3. Applicant portal
 Done when: an applicant submits Oaks and a house set, and they reach "processing".

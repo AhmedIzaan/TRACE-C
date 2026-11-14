@@ -20,18 +20,18 @@ from .models import Project, User
 STAFF = ("county_admin", "review_lead", "reviewer")
 
 # What a reviewer does: the whole review. Review lead and county admin do the same today, except `member.manage` (the county
-# admin's: invitations and members, T1.6) and `config.manage` (permit types and their configuration, T2.1; staff and support read it, `config.read`); every role but applicants may read the code library (`code.read`, T2.6: global reference data); they differ more (assigning, sign-off) when the workflow tickets arrive.
+# admin's: invitations and members, T1.6) and `config.manage` (permit types and their configuration, T2.1; staff and support read it, `config.read`); every role but applicants may read the code library (`code.read`, T2.6: global reference data); `settings.manage` (the county's settings: adopted codes, numbering, due days, branding, email wording, T2.7) is the county admin's, staff and support read it (`settings.read`; every role sees the display name and logo through `access.read`); they differ more (assigning, sign-off) when the workflow tickets arrive.
 # `access.read`: every role may read its own role and actions in the county (the frontend shows only what the user may do).
 _REVIEWER = {
     "access.read", "slots.read", "project.create", "project.list", "project.read", "project.update",
     "version.read", "version.create", "file.upload", "file.delete", "extract.run",
     "extraction.read", "job.read", "finding.read",
     "correction.read", "correction.create", "correction.withdraw", "activity.read",
-    "config.read", "code.read",
+    "config.read", "code.read", "settings.read",
 }
 
 PERMISSIONS: dict[str, set[str]] = {
-    "county_admin": _REVIEWER | {"member.manage", "support.manage", "config.manage"},
+    "county_admin": _REVIEWER | {"member.manage", "support.manage", "config.manage", "settings.manage"},
     "review_lead": set(_REVIEWER),
     "reviewer": set(_REVIEWER),
     # Read-only, on the applications they were given; findings only in their disciplines.
@@ -40,7 +40,7 @@ PERMISSIONS: dict[str, set[str]] = {
     # Platform staff under a county's support grant (C11): the county's data, read only. No writes, no member.manage, no
     # support.manage (it cannot extend or create its own grant).
     "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
-                "correction.read", "activity.read", "config.read", "code.read"},
+                "correction.read", "activity.read", "config.read", "code.read", "settings.read"},
     # Their own application: the form, files and new versions. Not the extracted map, findings or corrections (the county
     # decides later what an applicant sees of the review), and not extraction (it costs money and freezes the version).
     "applicant": {"access.read", "slots.read", "project.list", "project.read", "project.update", "version.read", "version.create",

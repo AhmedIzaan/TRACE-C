@@ -89,6 +89,9 @@ NO_ACTIVITY = {
     **{(m, f"/platform/counties/{{county_id}}/permit-types{tail}"): "the platform root's configuration writes go to the platform audit log and to the county's activity "
                                                                  "(actor_kind platform); checked in test34"
        for m, tail in (("POST", ""), ("POST", "/import"), ("PATCH", "/{key}"), ("PUT", "/{key}/draft"), ("DELETE", "/{key}/draft"), ("POST", "/{key}/publish"))},
+    **{(m, f"/platform/counties/{{county_id}}/settings{tail}"): "the platform root's settings writes go to the platform audit log and to the county's activity "
+                                                             "(settings.saved, actor_kind platform); checked in test39"
+       for m, tail in (("PUT", ""), ("POST", "/logo"))},
     **{("POST", prefix + tail): "only reads: checks answers against a form and changes nothing (T2.2; test35)"
        for prefix in ("/permit-types", "/platform/counties/{county_id}/permit-types")
        for tail in ("/{key}/validate-answers", "/{key}/versions/{number}/validate-answers")},
@@ -221,6 +224,17 @@ def steps(w):
         assert reply.status_code == 201, reply.text
         state["draft_content"] = reply.json()["draft"]["content"]
 
+    def settings_save(client):
+        reply = client.put("/settings", json={"content": {"branding": {"display_name": "Activity County"}}})
+        assert reply.status_code == 200, reply.text
+
+    def settings_logo(client):
+        import pymupdf
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 32, 32), False)
+        pix.clear_with(150)
+        reply = client.post("/settings/logo", files={"file": ("logo.png", pix.tobytes("png"), "image/png")})
+        assert reply.status_code == 200, reply.text
+
     def config_import(client):
         reply = client.post("/permit-types/import", content=IMPORT_DOC)
         assert reply.status_code == 201, reply.text
@@ -252,6 +266,8 @@ def steps(w):
         ("POST", "/permit-types/{key}/publish"): (call("POST", "/permit-types/house/publish", 200), "config.published"),
         ("PATCH", "/permit-types/{key}"): (call("PATCH", "/permit-types/house", 200, json={"name": "House renamed"}), "permit_type.updated"),
         ("DELETE", "/permit-types/{key}/draft"): (lambda client: (client.put("/permit-types/house/draft", json={"content": {**state["draft_content"], "settings": {"y": 2}}}), call("DELETE", "/permit-types/house/draft", 204)(client))[1], "config.draft_discarded"),
+        ("PUT", "/settings"): (settings_save, "settings.saved"),
+        ("POST", "/settings/logo"): (settings_logo, "settings.saved"),
         ("POST", "/support/grants"): (grant, "support.granted"),
         ("POST", "/support/grants/{grant_id}/revoke"): (lambda client: call("POST", f"/support/grants/{state['grant']}/revoke", 200)(client), "support.revoked"),
     }
@@ -283,7 +299,7 @@ def every_route(w):
         mine = [r for r in new if r["event"] == event]
         check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
         row = mine[0]
-        if event.startswith(("member.", "support.", "permit_type.", "config.")):     # about a person or a grant, not an application; a joiner is its own actor
+        if event.startswith(("member.", "support.", "permit_type.", "config.", "settings.")):     # about a person or a grant, not an application; a joiner is its own actor
             actor = scalar("select id from users where email = :e", e=w.invitee) if event == "member.joined" else admin.id
             check(row["actor_kind"] == "user" and row["actor_user_id"] == actor and row["project_id"] is None and row["target_type"] and row["target_id"],
                   f"  {event}: actor is {'the joiner' if event == 'member.joined' else 'the admin'}, names a {row['target_type']} ({row['payload']})")
@@ -496,10 +512,16 @@ def cleanup(w_ids):
         c.execute(text("delete from outbox where payload->>'to' like '%@authkit.invalid'"))
     for i in ids:        # mail files the real worker wrote (only seen when cache/ is mounted)
         (Path("/code/cache/mail") / f"{i}.eml").unlink(missing_ok=True)
+    from app import storage
+    for j in w_ids:        # the logo the settings step uploaded (T2.7)
+        storage.delete_prefix(f"logos/{j}/")
     with owner.begin() as c:
         c.execute(text("select set_config('app.purge_config', 'on', true)"))      # published config versions (T2.1) are deleted only with this
+        c.execute(text("select set_config('app.purge_settings', 'on', true)"))    # the settings history (T2.7) likewise
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
+            for t in ("jurisdiction_settings", "record_counters"):
+                c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",
                       "blocks", "pages", "llm_calls", "jobs", "files", "versions", "projects"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})

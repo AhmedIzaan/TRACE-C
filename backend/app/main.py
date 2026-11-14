@@ -17,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, codelib, config, corrections, jobs, members, mfa, permit_config, platform_root, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -51,6 +51,7 @@ app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_cred
 # The platform root's permit-type routes (T2.1: any county, always), added to its router before it is included.
 _root_guard = platform_root.need_root()
 permit_config.register(platform_root.router, "/counties/{county_id}", permit_config.platform_ctx(_root_guard), dependencies=[Depends(_root_guard)])
+county_settings.register(platform_root.router, "/counties/{county_id}", permit_config.platform_ctx(_root_guard), dependencies=[Depends(_root_guard)])
 app.include_router(auth.router)
 app.include_router(platform_root.router)
 
@@ -152,6 +153,8 @@ def need(action):
 
 # The county's permit types and configuration versions (T2.1; app/permit_config.py): config.read / config.manage.
 permit_config.register(app, "", permit_config.county_ctx(need, get_session))
+# The county's settings (T2.7; app/county_settings.py): settings.read / settings.manage.
+county_settings.register(app, "", permit_config.county_ctx(need, get_session))
 
 
 def get_project(session, project_id):
@@ -218,10 +221,10 @@ def health():
 @app.get("/me/access")
 def my_access(who=Depends(need("access.read")), session=Depends(get_session)):
     """The caller's role in this county, its limits and the actions it may do (the frontend shows only what the user may do;
-    the server decides every request again)."""
+    the server decides every request again). `branding` is the county's display name, logo (its sha256), colour and contact details (T2.7)."""
     jurisdiction = session.get(Jurisdiction, who.jurisdiction_id)
     return {"county": {"slug": jurisdiction.slug, "name": jurisdiction.name}, "role": who.role, "limits": who.limits,
-            "actions": sorted(authz.PERMISSIONS[who.role])}
+            "actions": sorted(authz.PERMISSIONS[who.role]), "branding": county_settings.branding_public(session)}
 
 
 def _check_answers(session, project, answers):
@@ -237,13 +240,14 @@ def create_project(body: ProjectIn, who=Depends(need("project.create")), session
     pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
     if pinned:
         project.permit_type_id, project.config_version_id = pinned[0].id, pinned[1].id
+        project.record_number = county_settings.next_record_number(session, who.jurisdiction_id, pinned[0])     # the county's numbering format (T2.7, D8)
     if body.answers is not None:
         _check_answers(session, project, body.answers)
     session.add(project)
     session.flush()
     session.add(Version(project_id=project.id, number=1))
     activity.record(session, who, "project.created", project_id=project.id, target=("project", project.id),
-                    payload={"name": activity.clip(project.name), **({"permit_type": pinned[0].key, "config_version": pinned[1].number} if pinned else {})})
+                    payload={"name": activity.clip(project.name), **({"permit_type": pinned[0].key, "config_version": pinned[1].number, "record_number": project.record_number} if pinned else {})})
     session.commit()
     session.refresh(project)
     return detail(session, project)

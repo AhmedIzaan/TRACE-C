@@ -31,7 +31,13 @@ QUEUE = "outbox"
 
 
 def add(session, kind, payload):
-    """Add an outbox row to the caller's transaction. Never commits: if the caller rolls back, there is no row."""
+    """Add an outbox row to the caller's transaction. Never commits: if the caller rolls back, there is no row. An email of a template a county
+    may reword (`mailer.OVERRIDABLE`), made inside a county, carries that county's override of its subject and intro (T2.7)."""
+    if kind == "email" and payload.get("template") in mailer.OVERRIDABLE and current_jurisdiction.get() is not None:
+        from . import county_settings           # here, not at the top: county_settings imports modules that import this one
+        override = county_settings.email_override(session, payload["template"])
+        if override:
+            payload = {**payload, "override": override}
     row = Outbox(id=new_id(), kind=kind, payload=payload, jurisdiction_id=current_jurisdiction.get())   # id now, so the caller can read it
     session.add(row)
     session.info["outbox_added"] = True

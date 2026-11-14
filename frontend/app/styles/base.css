@@ -70,6 +70,7 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 .topbar {
   height: var(--top-h); display: flex; align-items: stretch; background: var(--canvas);
   border-bottom: 1px solid var(--hairline); position: relative; z-index: 20;
+  box-shadow: inset 0 -3px 0 var(--county-color, transparent);      /* the county's colour (settings, T2.7) */
 }
 .topbar__brand {
   display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--ink); font-size: 14px; font-weight: 600;

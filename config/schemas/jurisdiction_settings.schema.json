@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planreview.invalid/schemas/jurisdiction_settings.schema.json",
+  "title": "Jurisdiction settings (the content of one settings version, T2.7)",
+  "description": "What a county (or the platform root, for any county) edits in the app: branding, adopted codes with effective dates, the record-number format, review due days with holidays, and per-county subject/intro lines for the email templates. Every part is optional (an empty object is valid: platform defaults apply). Checked in backend/app/settingscontent.py, which also checks what a schema cannot: real calendar dates, no overlapping editions of one code, editions known to the code library, format tokens, colour contrast, email placeholders.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "A calendar date, YYYY-MM-DD."},
+    "round": {
+      "type": "object",
+      "required": ["days", "calendar"],
+      "additionalProperties": false,
+      "properties": {
+        "days": {"type": "integer", "minimum": 1, "maximum": 365},
+        "calendar": {"enum": ["business", "calendar"], "description": "business: Monday to Friday except the county's holidays; calendar: every day."}
+      }
+    },
+    "rounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "first_review": {"$ref": "#/$defs/round"},
+        "resubmittal": {"$ref": "#/$defs/round"}
+      }
+    }
+  },
+  "properties": {
+    "branding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {"type": "string", "minLength": 1, "maxLength": 120},
+        "primary_color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+        "contact_email": {"type": "string", "maxLength": 200, "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"},
+        "contact_phone": {"type": "string", "maxLength": 40, "pattern": "^[0-9 ()+.x-]{3,40}$"},
+        "address": {"type": "string", "maxLength": 300},
+        "logo": {
+          "type": ["object", "null"],
+          "description": "Set only by the logo upload (POST /settings/logo); a save can keep it or remove it (null).",
+          "required": ["sha256", "content_type", "size"],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "content_type": {"enum": ["image/png", "image/jpeg"]},
+            "size": {"type": "integer", "minimum": 1, "maximum": 1000000},
+            "width": {"type": "integer", "minimum": 1, "maximum": 10000},
+            "height": {"type": "integer", "minimum": 1, "maximum": 10000},
+            "name": {"type": "string", "maxLength": 200}
+          }
+        }
+      }
+    },
+    "codes": {
+      "type": "array",
+      "maxItems": 60,
+      "description": "The codes the county has adopted. `code` is the code family as the code library names it (IBC, CBC, IRC, ASCE7); `amendments_note` is the county's local amendments in a short sentence of our own words, `amendments_url` where the full text is.",
+      "items": {
+        "type": "object",
+        "required": ["code", "edition", "effective_from"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{1,15}$"},
+          "edition": {"type": "string", "pattern": "^[0-9A-Za-z.-]{1,12}$"},
+          "effective_from": {"$ref": "#/$defs/date"},
+          "effective_to": {"anyOf": [{"$ref": "#/$defs/date"}, {"type": "null"}]},
+          "amendments_note": {"type": "string", "maxLength": 600},
+          "amendments_url": {"anyOf": [{"type": "string", "pattern": "^https?://[^\\s]+$", "maxLength": 300}, {"type": "null"}]}
+        }
+      }
+    },
+    "numbering": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Record numbers. A format has tokens {type} (the permit type's prefix), {yyyy}, {yy}, {mm} and exactly one {seq} or {seq:N} (N digits, zero padded), and literal letters, digits and - _ / . between them. The sequence restarts whenever the rest of the number changes (a new year when the format has a year).",
+      "properties": {
+        "format": {"type": "string", "minLength": 1, "maxLength": 60},
+        "types": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]{1,59}$"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "prefix": {"type": "string", "pattern": "^[A-Z0-9]{1,12}$"},
+              "format": {"type": "string", "minLength": 1, "maxLength": 60}
+            }
+          }
+        }
+      }
+    },
+    "due_days": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {"$ref": "#/$defs/rounds"},
+        "types": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": {"pattern": "^[a-z][a-z0-9_]{1,59}$"},
+          "additionalProperties": {"$ref": "#/$defs/rounds"}
+        },
+        "holidays": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": ["date"],
+            "additionalProperties": false,
+            "properties": {
+              "date": {"$ref": "#/$defs/date"},
+              "name": {"type": "string", "maxLength": 100}
+            }
+          }
+        }
+      }
+    },
+    "emails": {
+      "type": "object",
+      "maxProperties": 20,
+      "description": "Per template name: a replacement subject and an intro line placed after the greeting. Only {placeholders} the template offers are filled in; nothing else is evaluated.",
+      "propertyNames": {"pattern": "^[a-z][a-z_]{1,39}$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "subject": {"type": "string", "maxLength": 150},
+          "intro": {"type": "string", "maxLength": 500}
+        }
+      }
+    }
+  }
+}

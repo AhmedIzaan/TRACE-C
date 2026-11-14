@@ -1,5 +1,8 @@
 """Email: a mailer interface, the log mailer used in dev, and Jinja2 templates in `config/email/`.
 
+A county may reword the subject and add an intro line to some templates (`OVERRIDABLE`, T2.7): `outbox.add` copies the county's override into the
+payload and `render` applies it with safe placeholder substitution (`fill`).
+
 `send(to, subject, text, html, key)`: `key` is the outbox id and the idempotency key. The log mailer writes one file per
 key (`MAIL_DIR/<key>.eml`, overwritten on a resend), so a send repeated after a crash is not a second email. A real
 provider's mailer passes `key` as its idempotency header. Templates: `config/email/<name>.txt` (first line
@@ -15,6 +18,15 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from . import config
 
 log = logging.getLogger("mailer")
+
+# Templates a county may reword (T2.7): the mails sent on a county's behalf, and the {placeholders} each offers to a county's subject and intro
+# (every one is in the template's context). Password and verification mails are the platform's own and are never reworded.
+OVERRIDABLE = {
+    "invite": ["county", "inviter", "role", "days"],
+    "grant_created": ["county", "name", "grantee_name", "left"],
+    "grant_expiring": ["county", "name", "grantee_name", "left"],
+}
+PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 
 
 class LogMailer:
@@ -43,10 +55,27 @@ def get_mailer():
     raise RuntimeError(f"Unknown MAILER {config.MAILER!r}: only 'log' exists until a provider is chosen")
 
 
-def render(template, context):
-    """(subject, text, html) from `config/email/<template>.txt` and `.html` (the html file is optional)."""
+def fill(text, template, context):
+    """`text` with each `{name}` that `OVERRIDABLE[template]` offers replaced by the context's value (as one line of text). Nothing else is
+    evaluated: not Jinja, not another `{...}`; a placeholder the template does not offer stays as written. The result is only ever passed to
+    a template as a value (`{{ intro }}`, escaped in HTML), never compiled as a template."""
+    offered = OVERRIDABLE.get(template, [])
+
+    def one(m):
+        if m.group(1) in offered and m.group(1) in context:
+            return " ".join("".join(c if c.isprintable() else " " for c in str(context[m.group(1)])).split())
+        return m.group(0)
+    return PLACEHOLDER.sub(one, text)
+
+
+def render(template, context, override=None):
+    """(subject, text, html) from `config/email/<template>.txt` and `.html` (the html file is optional). `override`: the county's `{subject?,
+    intro?}` (T2.7) for a template in `OVERRIDABLE`: the subject replaces the template's, the intro is the template's `{{ intro }}` line
+    (empty without one); both go through `fill`."""
     if not re.fullmatch(r"[A-Za-z0-9_]+", template):
         raise ValueError(f"bad template name {template!r}")
+    override = override if template in OVERRIDABLE else {}
+    context = {**context, "intro": fill((override or {}).get("intro") or "", template, context)}
     loader = FileSystemLoader(config.CONFIG_DIR / "email")
     body = Environment(loader=loader, undefined=StrictUndefined, autoescape=False).get_template(f"{template}.txt").render(**context)
     first, _, text = body.partition("\n")
@@ -55,10 +84,13 @@ def render(template, context):
     html = None
     if (config.CONFIG_DIR / "email" / f"{template}.html").exists():
         html = Environment(loader=loader, undefined=StrictUndefined, autoescape=True).get_template(f"{template}.html").render(**context)
-    return first[len("Subject:"):].strip(), text.lstrip("\n"), html
+    subject = first[len("Subject:"):].strip()
+    if (override or {}).get("subject"):
+        subject = fill(override["subject"], template, context).strip() or subject
+    return subject, text.lstrip("\n"), html
 
 
 def send_email(payload, key):
     """Send one outbox email payload: {"to": ..., "template": ..., "context": {...}}."""
-    subject, text, html = render(payload["template"], payload.get("context", {}))
+    subject, text, html = render(payload["template"], payload.get("context", {}), payload.get("override"))
     get_mailer().send(payload["to"], subject, text, html, key)

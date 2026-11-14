@@ -290,6 +290,28 @@ a.queue__item:hover { background: var(--row-hover); }
 .topbar__user { display: flex; align-items: center; gap: 8px; padding-left: 16px; color: var(--ink-muted); font-size: 14px; }
 .topbar__user span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) { .topbar__user span { display: none; } }
+.topbar__user .county { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; padding-right: 8px; color: var(--ink); font-weight: 600; }
+.county__logo { height: 24px; width: auto; max-width: 96px; object-fit: contain; flex: none; }
+.topbar__user .county__name { max-width: 200px; }
+@media (max-width: 720px) { .topbar__user .county { display: inline-flex; } .topbar__user .county__name { display: none; } }
+
+/* ---------- County settings (T2.7) ---------- */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; max-width: 760px; }
+.settings-grid .span-2 { grid-column: 1 / -1; }
+.cells { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.cells .field { flex: 1 1 140px; }
+.cells .field--wide { flex: 3 1 260px; }
+.cells .field--narrow { flex: 0 1 110px; }
+.rowcard { border: 1px solid var(--hairline); padding: 16px; margin-bottom: 8px; background: var(--canvas); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-family: var(--mono); font-size: 12px; padding: 2px 8px; border: 1px solid var(--hairline-strong, var(--ink)); background: var(--surface-1); cursor: pointer; color: var(--ink); }
+.chip:hover { background: var(--hover-strong); }
+.chip:disabled { cursor: default; opacity: 0.6; }
+.swatch { width: 40px; height: 40px; border: 1px solid var(--hairline); flex: none; }
+.brand-preview { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border: 1px solid var(--hairline); background: var(--canvas); font-size: 14px; font-weight: 600; max-width: 420px; }
+.logo-box { width: 160px; height: 96px; border: 1px dashed var(--hairline-strong, var(--ink-subtle)); display: grid; place-items: center; background: var(--surface-1); flex: none; }
+.logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.preview-line { font-family: var(--mono); font-size: 14px; }
 
 /* ---------- Modal (native <dialog>) ---------- */
 .modal { border: 0; padding: 0; background: transparent; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); color: var(--ink); overflow: visible; }

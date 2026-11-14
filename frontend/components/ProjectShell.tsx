@@ -40,6 +40,7 @@ function SideNav() {
         {project.data ? (
           <>
             <p className="sidenav__name">{project.data.name}</p>
+            {project.data.record_number && <p className="helper mono" title="Record number">{project.data.record_number}</p>}
             <p className="helper">{project.data.jurisdiction}</p>
           </>
         ) : (

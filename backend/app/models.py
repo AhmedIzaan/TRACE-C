@@ -69,9 +69,13 @@ class Project(Tenant, Base):
     config_version_id: Mapped[str | None] = mapped_column(ForeignKey("config_versions.id"), index=True)
     # The answers to the pinned version's form (T2.3). Null: the form columns above are the answers (`app/slots.py`).
     answers: Mapped[dict | None] = mapped_column(JSONB)
+    # The county's own number for the application (T2.7, D8), e.g. BLD-2026-00007: given when a permit type is pinned, by the county's numbering
+    # format; unique in the county. Null for applications without a pinned permit type.
+    record_number: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     files: Mapped[list["SubmittedFile"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="SubmittedFile.uploaded_at")
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
+    __table_args__ = (Index("ix_projects_record_number", "jurisdiction_id", "record_number", unique=True, postgresql_where="record_number IS NOT NULL"),)
 
 
 class Version(Tenant, Base):
@@ -559,6 +563,40 @@ class ConfigVersion(Tenant, Base):
         Index("ix_config_versions_number", "permit_type_id", "number", unique=True),
         Index("ix_config_versions_one_draft", "permit_type_id", unique=True, postgresql_where="state = 'draft'"),
     )
+
+
+class JurisdictionSettings(Tenant, Base):
+    """One saved version of a county's settings (T2.7): branding, adopted codes, numbering, due days, email wording
+    (`app/settingscontent.py`, `config/schemas/jurisdiction_settings.schema.json`). Every save is a new row; the current settings are the row with
+    the highest `number`. Rows never change: the app role has INSERT and SELECT only and a trigger refuses UPDATE and DELETE (the owner may DELETE
+    only inside a transaction that sets `app.purge_settings`, for test clean-up). `jurisdictions.settings` stays unused: the app role cannot write it.
+    `created_by` is a plain user id (no foreign key, so the history outlives the user); `actor_kind` is `user` or `platform` (the root)."""
+    __tablename__ = "jurisdiction_settings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    number: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict] = mapped_column(JSONB)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    changed: Mapped[list] = mapped_column(JSONB, default=list)           # the parts that differ from the previous version
+    created_by: Mapped[str | None] = mapped_column(String(36))
+    actor_kind: Mapped[str] = mapped_column(String(10), default="user")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (
+        CheckConstraint("actor_kind in ('user', 'platform')", name="ck_jurisdiction_settings_actor_kind"),
+        CheckConstraint("number >= 1", name="ck_jurisdiction_settings_number"),
+        Index("ix_jurisdiction_settings_number", "jurisdiction_id", "number", unique=True),
+    )
+
+
+class RecordCounter(Tenant, Base):
+    """The sequence behind record numbers (T2.7, D8): one row per `stem` (the number with its sequence left out, e.g. `BLD-2026-#`) and county.
+    `last_value` is raised by `INSERT ... ON CONFLICT DO UPDATE` inside the transaction that creates the application, so the row lock serializes
+    concurrent creates, a rolled-back create gives its number back (no gaps), and nothing is ever deleted."""
+    __tablename__ = "record_counters"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    stem: Mapped[str] = mapped_column(String(60))
+    last_value: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("ix_record_counters_stem", "jurisdiction_id", "stem", unique=True),)
 
 
 class SupportGrant(Tenant, Base):
