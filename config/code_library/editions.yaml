@@ -1,0 +1,34 @@
+# Which code editions exist, how they relate, and how a drawing names them (T2.6, used by backend/app/codelib.py).
+# seeded: false = we hold no entries for it; entries may still point to it (CBC 2016 is based on IBC 2015).
+# asce7: the ASCE 7 edition the edition adopts. based_on: the model code a state code is based on.
+# names: how the code is written on drawings (lower case, matched as whole words).
+codes:
+  IBC:
+    label: International Building Code
+    names: [ibc, international building code]
+    editions:
+      "2015": {seeded: false, asce7: "7-10"}
+      "2018": {seeded: true, asce7: "7-16"}
+      "2021": {seeded: true, asce7: "7-16"}
+  CBC:
+    label: California Building Code
+    names: [cbc, california building code]
+    editions:
+      "2013": {seeded: false, asce7: "7-10", based_on: "IBC 2012"}
+      "2016": {seeded: true, asce7: "7-10", based_on: "IBC 2015"}
+      "2019": {seeded: true, asce7: "7-16", based_on: "IBC 2018"}
+      "2022": {seeded: true, asce7: "7-16", based_on: "IBC 2021"}
+  IRC:
+    label: International Residential Code
+    names: [irc, international residential code]
+    editions:
+      "2015": {seeded: false, asce7: "7-10"}
+      "2018": {seeded: true, asce7: "7-16"}
+      "2021": {seeded: true, asce7: "7-16"}
+  ASCE7:
+    label: ASCE 7 Minimum Design Loads
+    names: [asce 7, asce/sei 7, asce7]
+    editions:
+      "7-10": {seeded: true}
+      "7-16": {seeded: true}
+      "7-22": {seeded: false}

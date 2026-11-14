@@ -291,6 +291,18 @@ class FindingOut(BaseModel):
     created_at: datetime
 
 
+class CodeSectionOut(BaseModel):
+    """A code library entry (T2.6): number, title, our own summary, key values that are facts, related refs ("<CODE> <edition> <section>"). No code text."""
+    code: str
+    edition: str
+    section: str
+    title: str
+    summary: str
+    key_values: dict
+    related: list[str]
+    source_note: str
+
+
 class CorrectionIn(BaseModel):
     """A reviewer's fix. `version`: the version number it is made on (default: the newest frozen one). `seal`: for a
     `seals.*` field of a sheet, the seal's name as read ("" for a seal with no name)."""

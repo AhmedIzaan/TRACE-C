@@ -17,12 +17,12 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, config, corrections, jobs, members, mfa, permit_config, platform_root, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, auth, authz, codelib, config, corrections, jobs, members, mfa, permit_config, platform_root, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (Activity, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
-from .schemas import (ActivityPage, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
+from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, VersionOut)
 
 app = FastAPI(title="Plan review platform")
@@ -533,6 +533,33 @@ def list_findings(project_id: str, agent: str | None = None, kind: str | None = 
     if disciplines is not None:
         query = query.where(Finding.discipline.in_(disciplines))
     return session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+
+
+# The code library (T2.6, decision P11): global reference data, the same in every county; needs a login and a county like any route.
+@app.get("/code-library/editions")
+def code_library_editions(who=Depends(need("code.read")), session=Depends(get_session)):
+    """The codes and editions we hold entries for: `[{code, label, edition, sections, asce7, based_on}]`."""
+    counts = {f"{c} {e}": n for c, e, n in session.execute(select(CodeSection.code, CodeSection.edition, func.count()).group_by(CodeSection.code, CodeSection.edition))}
+    return [{"code": code, "label": info["label"], "edition": edition, "sections": counts[f"{code} {edition}"],
+             "asce7": e.get("asce7"), "based_on": e.get("based_on")}
+            for code, info in codelib.editions().items() for edition, e in info["editions"].items() if f"{code} {edition}" in counts]
+
+
+@app.get("/code-library", response_model=list[CodeSectionOut])
+def search_code_library(code: str | None = None, edition: str | None = None, q: str | None = Query(None, max_length=100),
+                        prefix: str | None = Query(None, max_length=40), who=Depends(need("code.read")), session=Depends(get_session)):
+    """Entries by `code` (IBC, CBC, ASCE7, IRC), `edition`, section-number `prefix` and/or text `q` in the number, title or summary."""
+    if code and code not in codelib.editions():
+        raise HTTPException(404, "Unknown code")
+    return codelib.search(session, code, edition, prefix, q, limit=200)
+
+
+@app.get("/code-library/{code}/{edition}/{section}", response_model=CodeSectionOut)
+def get_code_section(code: str, edition: str, section: str, who=Depends(need("code.read")), session=Depends(get_session)):
+    found = codelib.get(session, code, edition, section)
+    if found is None:
+        raise HTTPException(404, "No such code section")
+    return found
 
 
 def _correction_out(correction, number):

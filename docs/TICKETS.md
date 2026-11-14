@@ -860,7 +860,7 @@ Done when: a demo county is set up in the app (from a starter template), with no
 - Depends on: T2.2, T2.3
 
 ### T2.6 Code library
-- Status: todo
+- Status: done
 - Goal: a `code_sections` table seeded with section numbers, titles, our own summaries and key values for IBC 16–18,
   ASCE 7 (seismic, wind) and IRC chapters 3–5, for the editions we need.
 - Starting decisions: H1, P11, H6.
@@ -869,6 +869,15 @@ Done when: a demo county is set up in the app (from a starter template), with no
   - Which editions (CBC 2016/2019/2022, IBC/IRC 2018/2021).
   - How to write summaries without copying code text.
 - Done when: the seed loads; `ctx.code()` returns entries.
+- Outcome (2026-11-14): global `code_sections` (app role SELECT only; migration `d6f2a8c41b95`), 608 entries: IBC
+  2018/2021, CBC 2016/2019/2022, ASCE 7-10/7-16, IRC 2018/2021 (scope in `docs/research/code_library_scope.md`). YAML in
+  `config/code_library/` + schema, idempotent `scripts/load_code_library.py`; rules: summary ≤ 400 chars, our words,
+  no ≥ 8-word quotes, no "shall" voice, `source_note` says "not code text". `ctx.code()` returns entry or None,
+  `ctx.code_search()`, `codelib.parse_edition`, edition mapping; `GET /code-library…` (`code.read`). Checked: test38
+  146/146, test26–37, scores 45/45 + 76/76, agents 31 same fingerprints, restore-check OK.
+  **Caveat:** section numbers/titles are from memory, only partly confirmed on public pages (ICC viewer refuses
+  automated access); must be checked against licensed text before agents rely on them (list in the scope doc).
+  Not seeded: ASCE 7-22, CBC 2013, IBC/IRC 2015; CBC amendments and chapters 19A/22A/11B.
 
 ### T2.7 Jurisdiction settings
 - Status: todo

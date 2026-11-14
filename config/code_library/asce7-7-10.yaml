@@ -1,0 +1,300 @@
+# Code library seed (T2.6). Section numbers, titles and our own summaries only (P11); no code text. Loader: scripts/load_code_library.py.
+code: ASCE7
+edition: 7-10
+source_note: summary written by us; not code text. Number and title from the model code's numbering; check against the licensed text (P11).
+sections:
+- section: 1.5.1
+  title: Risk categorization
+  summary: Buildings are put in risk categories I to IV by the hazard to people if they fail. Category II is the ordinary building.
+  key_values:
+    categories:
+    - I
+    - II
+    - III
+    - IV
+    table: Table 1.5-1
+    fact_topics:
+    - risk_category
+  related:
+  - IBC 2015 1604.5
+- section: Table 1.5-2
+  title: Importance factors by risk category
+  summary: Importance factors for snow, ice and earthquake loads, by risk category. The seismic factor Ie goes into the base shear formula.
+  key_values:
+    seismic_Ie:
+      I: 1.0
+      II: 1.0
+      III: 1.25
+      IV: 1.5
+    snow_Is:
+      I: 0.8
+      II: 1.0
+      III: 1.1
+      IV: 1.2
+    fact_topics:
+    - risk_category
+- section: '2.3'
+  title: Combining factored loads using strength design
+  summary: The factored load combinations used with strength design.
+- section: '2.4'
+  title: Combining nominal loads using allowable stress design
+  summary: The load combinations used with allowable stress design.
+- section: '4.3'
+  title: Uniform live loads
+  summary: Minimum uniform live loads by occupancy or use are in a table.
+  key_values:
+    table: Table 4.3-1
+- section: '7.2'
+  title: Ground snow loads
+  summary: Ground snow load pg comes from the map or the local study and starts the roof snow load.
+- section: '11.4'
+  title: Seismic ground motion values
+  summary: Steps from mapped accelerations, through the site class, to the design spectral values SDS and SD1.
+  related:
+  - ASCE7 7-10 11.4.1
+  - ASCE7 7-10 11.4.2
+  - ASCE7 7-10 11.4.3
+  - ASCE7 7-10 11.4.4
+  - ASCE7 7-10 11.6
+- section: 11.4.1
+  title: Mapped acceleration parameters
+  summary: Mapped risk-targeted accelerations SS (0.2 s) and S1 (1 s) at the site.
+  key_values:
+    parameters:
+    - SS
+    - S1
+    fact_topics:
+    - ss
+    - s1
+  related:
+  - IBC 2015 1613.2.1
+- section: 11.4.2
+  title: Site class
+  summary: The site class comes from section 20, from the soil investigation; a default applies if properties are unknown.
+  key_values:
+    fact_topics:
+    - site_class
+  related:
+  - ASCE7 7-10 20.3
+- section: 11.4.3
+  title: Site coefficients and adjusted MCER accelerations
+  summary: Fa and Fv from tables by site class and mapped values give SMS and SM1.
+  key_values:
+    sms: Fa * SS
+    sm1: Fv * S1
+    tables:
+    - Table 11.4-1
+    - Table 11.4-2
+    fact_topics:
+    - fa
+    - fv
+    - sms
+    - sm1
+  related:
+  - IBC 2015 1613.2.3
+- section: 11.4.4
+  title: Design spectral acceleration parameters
+  summary: SDS and SD1 are two thirds of SMS and SM1.
+  key_values:
+    sds: 2/3 * SMS
+    sd1: 2/3 * SM1
+    fact_topics:
+    - sds
+    - sd1
+  related:
+  - IBC 2015 1613.2.4
+- section: 11.4.5
+  title: Design response spectrum
+  summary: Builds the design spectrum from SDS, SD1 and the long-period transition TL.
+- section: 11.4.7
+  title: Site-specific ground motion procedures
+  summary: Site-specific ground motion analysis, needed in some cases (in the 2016 edition for soft sites with high S1). Check the edition for
+    when it is required.
+- section: 11.5.1
+  title: Importance factor
+  summary: The seismic importance factor Ie is read from the risk category.
+  related:
+  - ASCE7 7-10 Table 1.5-2
+- section: '11.6'
+  title: Seismic design category
+  summary: The category depends on the risk category and on SDS and SD1, using two tables; the more severe governs. High S1 gives E or F directly.
+  key_values:
+    tables:
+    - Table 11.6-1 (SDS)
+    - Table 11.6-2 (SD1)
+    sds_limits_g:
+    - 0.167
+    - 0.33
+    - 0.5
+    sd1_limits_g:
+    - 0.067
+    - 0.133
+    - 0.2
+    risk_category_I_to_III:
+      sds_below_0.167: A
+      sds_0.167_to_0.33: B
+      sds_0.33_to_0.50: C
+      sds_0.50_up: D
+      sd1_below_0.067: A
+      sd1_0.067_to_0.133: B
+      sd1_0.133_to_0.20: C
+      sd1_0.20_up: D
+    risk_category_IV:
+      sds_below_0.167: A
+      sds_0.167_to_0.33: C
+      sds_0.33_up: D
+      sd1_below_0.067: A
+      sd1_0.067_to_0.133: C
+      sd1_0.133_up: D
+    e_if_s1_at_least_g: 0.75
+    f_for_risk_category_IV_if_s1_at_least_g: 0.75
+    fact_topics:
+    - seismic_design_category
+    - sds
+    - sd1
+    - risk_category
+  related:
+  - IBC 2015 1613.2.5
+- section: 11.8.1
+  title: Site limitation for SDC E and F
+  summary: Structures in these categories are not sited where an active fault could rupture the ground at the structure.
+  key_values:
+    applies_to_sdc:
+    - E
+    - F
+- section: 11.8.2
+  title: Geotechnical investigation report for SDC C through F
+  summary: In these categories the soils report evaluates slope instability, liquefaction, settlement and surface displacement from faulting or
+    spreading.
+  key_values:
+    applies_to_sdc:
+    - C
+    - D
+    - E
+    - F
+    hazards:
+    - slope instability
+    - liquefaction
+    - total and differential settlement
+    - surface displacement from faulting or lateral spreading
+  related:
+  - IBC 2015 1803.5.11
+- section: 11.8.3
+  title: Additional report requirements for SDC D through F
+  summary: The report adds earthquake soil pressures on basement and retaining walls, what liquefaction or strength loss would do, and how to
+    reduce it.
+  key_values:
+    applies_to_sdc:
+    - D
+    - E
+    - F
+  related:
+  - IBC 2015 1803.5.12
+- section: '12.2'
+  title: Structural system selection
+  summary: The seismic force-resisting system comes from a table with its R, overstrength and deflection factors, and height limits by category.
+  key_values:
+    table: Table 12.2-1
+    factors:
+    - R
+    - Omega0
+    - Cd
+    fact_topics:
+    - seismic_design_category
+- section: '12.4'
+  title: Seismic load effects and combinations
+  summary: How earthquake loads are combined with gravity loads, including the redundancy and overstrength effects.
+- section: '12.8'
+  title: Equivalent lateral force procedure
+  summary: 'The simplest analysis: base shear from the seismic response coefficient and weight, spread up the height.'
+  related:
+  - ASCE7 7-10 12.8.1.1
+- section: 12.8.1.1
+  title: Calculation of the seismic response coefficient
+  summary: Cs is limited from above by an SDS formula and period formulas, and from below by minimum values. Drawings that state Cs, R and Ie
+    can be checked against these.
+  key_values:
+    cs_upper_short_period: SDS / (R / Ie)
+    cs_lower: 0.044 * SDS * Ie, not less than 0.01
+    cs_lower_when_s1_at_least_0.6g: 0.5 * S1 / (R / Ie)
+    fact_topics:
+    - sds
+    - s1
+    - seismic_design_category
+- section: '12.13'
+  title: Foundation design
+  summary: Foundations are designed for the seismic forces and to resist them in the soil; extra ties and detailing in higher categories.
+  key_values:
+    fact_topics:
+    - seismic_design_category
+  related:
+  - ASCE7 7-10 12.13.5
+- section: 12.13.5
+  title: Strength design for foundation geotechnical capacity
+  summary: Where strength design is used for soil capacity, the geotechnical engineer supplies the nominal capacity and the resistance factor.
+- section: '20.1'
+  title: Site classification
+  summary: Every site is classed A to F from soil properties in the top 100 feet; if unknown, default D unless the authority says E or F applies.
+  key_values:
+    default_when_unknown: D
+    fact_topics:
+    - site_class
+- section: '20.3'
+  title: Site class definitions
+  summary: Site class from shear wave velocity, standard penetration resistance or undrained shear strength in the top 100 feet; a table sets
+    the ranges.
+  key_values:
+    table: Table 20.3-1
+    shear_wave_velocity_ft_s:
+      A: above 5000
+      B: 2500 to 5000
+      C: 1200 to 2500
+      D: 600 to 1200
+      E: below 600
+    fact_topics:
+    - site_class
+  related:
+  - IBC 2015 1613.2.2
+- section: '26.1'
+  title: 'Wind: procedures'
+  summary: Chooses the wind procedure from the building type, with a list of parameters (speed, exposure, directionality, topography).
+- section: 26.5.1
+  title: Basic wind speed
+  summary: Basic wind speed comes from the maps for the building's risk category, or from a local study.
+  key_values:
+    maps: by risk category
+    fact_topics:
+    - wind_speed
+    - risk_category
+  related:
+  - IBC 2015 1609.3
+- section: '26.6'
+  title: Wind directionality factor
+  summary: Factor Kd for the shape and type of structure.
+- section: '26.7'
+  title: Exposure
+  summary: Surface roughness around the site sets the exposure category B, C or D.
+  key_values:
+    categories:
+    - B
+    - C
+    - D
+    fact_topics:
+    - wind_exposure
+  related:
+  - IBC 2015 1609.4
+- section: '26.8'
+  title: Topographic effects
+  summary: Factor Kzt raises wind pressure on hills, ridges and escarpments.
+- section: '27'
+  title: 'Wind on buildings: directional procedure'
+  summary: MWFRS wind loads on buildings by the directional procedure (all heights).
+- section: '28'
+  title: 'Wind on buildings: envelope procedure'
+  summary: MWFRS wind loads for low-rise buildings by the envelope procedure.
+- section: '29'
+  title: Wind on appurtenances and other structures
+  summary: Wind loads on rooftop structures, signs, walls and other non-building structures.
+- section: '30'
+  title: 'Wind: components and cladding'
+  summary: Wind pressures on cladding, roof coverings and other components.

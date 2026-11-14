@@ -38,7 +38,7 @@ reviewer corrections applied (sheets and facts):
   `ctx.statements(kind=…)`, `ctx.sections(document_id)`. All return plain dicts (every column, plus `page` as the page
   number, `file_name`), never database rows, in a fixed order (upload order, page, id). `ctx.tables()` is not built yet;
 - `ctx.version`: `{id, number, status}`;
-- `ctx.code(code, edition, section)`: code library lookups (raises until T2.6);
+- `ctx.code(code, edition, section)` (T2.6): one entry of the code library, `{code, edition, section, title, summary, key_values, related, source_note}`, or `None` when we hold none (never raises). `code` is `IBC`, `CBC`, `ASCE7` or `IRC`; `edition` `"2021"` or `"7-16"`; `section` as numbered (`"1613.2.5"`, `"Table 1.5-2"`). Entries hold section numbers, titles, our own short summaries and key values that are facts (thresholds, table references, formulas); **no code text** (P11), so an agent cites the section and compares the values, it never quotes the code. `ctx.code_search(code, edition, prefix=None)` lists a chapter in section order (`ctx.code_search("IBC", "2021", "1613")`). Pick the edition from the drawing's stated code with `codelib.parse_edition("2019 CBC")` -> `("CBC", "2019")` (`None` when unclear), then `codelib.adopted_asce7(code, edition)` for the ASCE 7 edition it adopts; `codelib.entry_for(session, code, edition, section)` falls back from a state code to the model code it is based on. A CBC entry's first `related` ref is that IBC section; section numbers differ between editions (e.g. seismic design category is 1613.2.5 in IBC 2018 and 2021 and 1613.3.5 in the 2015 numbering behind CBC 2016), so always look up by the edition in force. `key_values.fact_topics` names the fact topics (`fact_topics.yaml`) a section's values should be compared with;
 - `ctx.previous()`: the previous version's context, for agents that compare versions;
 - `ctx.llm`: the Gemini adapter (logged, rate-limited, cached). Only LLM agents use it. `None` until the first LLM agent.
 - Reviewer corrections (T0.11) are applied to `sheets` and `facts` rows: the dict holds the corrected values and
@@ -99,7 +99,7 @@ agents, plus new ones.
 | `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9; read during extraction as `signature` regions, read not verified) | `seals.ts`, `signatures.py` (**built, T0.7**) | structural |
 | `report_citations` | Reports cited by the drawings but not submitted; cited number/date differs | reports step | geotech |
 | `drawings_vs_reports` | Design values on drawings vs the latest geotech report (match, older report, differs, drawing only) | `fact_read.compare` | geotech |
-| `code_structural` | IBC 16–18 and ASCE 7 values and requirements (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
+| `code_structural` | IBC 16–18 and ASCE 7 values and requirements (library entries exist since T2.6: 1603.1.5 earthquake data, 1613.2.x, 1704.3, 1705.x, 1803.x, 1806.2, 1809.7; ASCE 7 11.4, 11.6, 11.8, 12.8.1.1, 20, 26) (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
 | `code_residential` | IRC chapters 3–5: foundation and design-criteria checks for houses | new | structural |
 | `house_foundation` | House foundation design values (PVR, edge/centre lift, bearing, beam/pier sizes) vs the soils report | new fact topics + compare | geotech |
 

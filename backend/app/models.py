@@ -621,3 +621,22 @@ class PlatformEvent(Base):
     ip: Mapped[str | None] = mapped_column(String(45))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (Index("ix_platform_events_created", "created_at"), Index("ix_platform_events_actor", "actor_user_id"))
+
+
+class CodeSection(Base):
+    """One building-code section in the code library (T2.6, decision P11): the number, the title, our own short summary and key
+    values that are facts (thresholds, table references). No code text. A global reference table: no jurisdiction, no row-level
+    security; the app role can only SELECT it, the loader (`scripts/load_code_library.py`) writes it as the owner. `edition` is
+    "2021" for IBC, CBC and IRC and "7-16" for ASCE 7. `related` holds refs as "<CODE> <edition> <section>"."""
+    __tablename__ = "code_sections"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(10))                    # IBC | CBC | ASCE7 | IRC
+    edition: Mapped[str] = mapped_column(String(10))
+    section: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(200))
+    summary: Mapped[str] = mapped_column(String(400))
+    key_values: Mapped[dict] = mapped_column(JSONB, default=dict)
+    related: Mapped[list] = mapped_column(JSONB, default=list)
+    source_note: Mapped[str] = mapped_column(String(400))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("ux_code_sections_ref", "code", "edition", "section", unique=True),)

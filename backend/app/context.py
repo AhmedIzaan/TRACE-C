@@ -7,7 +7,7 @@ Reviewer corrections (T0.11, `corrections.py`) are applied to sheets and facts: 
 `Context(session, version_id, apply_corrections=False)` gives the extraction as it was read."""
 from sqlalchemy import select
 
-from . import corrections, slots
+from . import codelib, corrections, slots
 from .models import Correction, Document, Fact, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version
 
 PAGE_NUMBERS = {"page_id": "page", "to_page_id": "to_page", "last_page_id": "last_page"}
@@ -125,4 +125,12 @@ class Context:
         return Context(self.session, found.id) if found else None
 
     def code(self, code, edition, section):
-        raise NotImplementedError("The code library arrives with T2.6.")
+        """The code library entry `{code, edition, section, title, summary, key_values, related, source_note}`, or None when we hold none
+        (T2.6; `code` is IBC, CBC, ASCE7 or IRC; `edition` "2021" or "7-16"; `section` as numbered, e.g. "1613.2.5"). No code text: only our
+        summaries and key values. `codelib.parse_edition` / `adopted_asce7` / `entry_for` map a stated edition to the entry."""
+        return codelib.get(self.session, code, edition, section)
+
+    def code_search(self, code, edition, prefix=None):
+        """The library's entries of one edition whose section number starts with `prefix` (all of it when None), in section order:
+        `ctx.code_search("IBC", "2021", "1613")` is the earthquake loads section and its parts."""
+        return codelib.search(self.session, code, edition, prefix)

@@ -31,8 +31,8 @@ from app.models import Job, Project, SubmittedFile, Tenant, Version  # noqa: E40
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
 # Platform tables: not tenant-secured (outbox has a nullable jurisdiction_id for reporting only, see test27; users, sessions and
-# auth_tokens are accounts, see test28; platform_events is the platform audit log, see test32).
-GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens", "platform_events", "user_mfa", "mfa_recovery_codes"}      # memberships are per county (tenant)
+# auth_tokens are accounts, see test28; platform_events is the platform audit log, see test32; code_sections is the code library, global reference data the app role can only read, see test38).
+GLOBAL = {"jurisdictions", "alembic_version", "outbox", "users", "sessions", "auth_tokens", "platform_events", "user_mfa", "mfa_recovery_codes", "code_sections"}      # memberships are per county (tenant)
 TENANT = sorted(m.local_table.name for m in Base.registry.mappers if issubclass(m.class_, Tenant))
 checks = []
 
@@ -81,6 +81,8 @@ def catalog():
     writes = scalar(owner, "select has_table_privilege('fyp_app','jurisdictions','INSERT') or has_table_privilege('fyp_app','jurisdictions','UPDATE') "
                            "or has_table_privilege('fyp_app','jurisdictions','DELETE')")
     check(not writes and scalar(owner, "select has_table_privilege('fyp_app','jurisdictions','SELECT')"), "fyp_app can read jurisdictions but not write it")
+    check(scalar(owner, "select has_table_privilege('fyp_app','code_sections','SELECT')") and not scalar(owner, "select has_table_privilege('fyp_app','code_sections','INSERT') or has_table_privilege('fyp_app','code_sections','UPDATE') or has_table_privilege('fyp_app','code_sections','DELETE')"),
+          "fyp_app can read the code library (global, no jurisdiction_id) but not write it")
     check(scalar(owner, "select count(*) from jurisdictions where slug='demo'") == 1, "the demo jurisdiction exists")
     check(scalar(owner, "select count(*) from projects where jurisdiction_id is null") == 0, "no project without a jurisdiction")
 
