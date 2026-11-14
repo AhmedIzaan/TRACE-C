@@ -93,6 +93,7 @@ class ProjectOut(ProjectIn):
     permit_type_id: str | None = None          # the permit type and published config version the application pinned (T2.1); null if none
     config_version_id: str | None = None
     record_number: str | None = None           # the county's number for it (T2.7), given when a permit type is pinned
+    state: str = "in_review"                   # draft | in_review (T3.3; T3.6 adds the rest)
     created_at: datetime
 
 

@@ -924,11 +924,20 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   See T3.1 Outcome for checks.
 
 ### T3.3 Application wizard and drafts
-- Status: todo
+- Status: done
 - Goal: a step-by-step wizard from the form schema; auto-saved drafts; review page.
 - Starting decisions: D2, D7.
 - Explore first: Steps vs one long page (GovWell uses one page plus review).
 - Depends on: T2.2, T3.2
+- Outcome (2026-11-15): steps, one per form section, then a review (a long form on a phone is easier in steps; the review gives the
+  one-page view). `projects.state` (`draft` | `in_review`; existing rows `in_review`), `updated_at`, `draft_step` (migration `b5f9c2d84e17`).
+  `backend/app/applications.py`: `/portal/{county}/applications` start (pinned to the published version, 20 a day per user), read, PATCH
+  autosave (merges, saves even with errors and returns them), DELETE (drafts only), `GET /portal/applications` across counties. Owner only;
+  someone else's is 404. Drafts are hidden from staff, support and outside reviewers (`authz.can`, `project_filter`) and cannot be extracted.
+  UI: `/[county]/apply/[key]` starts a draft or offers to continue one; `/[county]/applications/[id]/edit` is the wizard (Carbon vertical
+  progress, a step count on phones, autosave 0.8 s after typing with a Saved/Not saved status, problems shown on visited steps, review with
+  Edit links and the documents list; Submit is disabled until T3.6); "Your applications" on the county page. Checks: test41 (33), test29,
+  test30; tsc, build, a headless run at 1400px and 390px.
 
 ### T3.4 Uploads
 - Status: todo

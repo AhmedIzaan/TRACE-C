@@ -72,7 +72,12 @@ class Project(Tenant, Base):
     # The county's own number for the application (T2.7, D8), e.g. BLD-2026-00007: given when a permit type is pinned, by the county's numbering
     # format; unique in the county. Null for applications without a pinned permit type.
     record_number: Mapped[str | None] = mapped_column(String(40))
+    # Where the application is (ARCHITECTURE §5; T3.3): `draft` (the applicant is filling it in: county staff and agents do not see it) or
+    # `in_review`. T3.6 adds the other states.
+    state: Mapped[str] = mapped_column(String(20), default="in_review", index=True)
+    draft_step: Mapped[int | None] = mapped_column(Integer)          # the wizard step a draft was left on
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
     files: Mapped[list["SubmittedFile"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="SubmittedFile.uploaded_at")
     jobs: Mapped[list["Job"]] = relationship(back_populates="project", cascade="all, delete-orphan", order_by="Job.created_at")
     __table_args__ = (Index("ix_projects_record_number", "jurisdiction_id", "record_number", unique=True, postgresql_where="record_number IS NOT NULL"),)

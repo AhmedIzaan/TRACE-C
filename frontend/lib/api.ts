@@ -26,7 +26,7 @@ export function setActiveCounty(county: ActiveCounty | null) { active = county; 
 export const activeCounty = () => active;
 /** `path` for the county's own configuration and settings routes; a root's go through the platform router. */
 const cfg = (path: string) => (active?.root ? `/platform/counties/${active.id}${path}` : path);
-const NO_COUNTY = ["/auth/", "/public/", "/me/counties", "/platform/"];
+const NO_COUNTY = ["/auth/", "/public/", "/me/counties", "/platform/", "/portal/"];
 
 export type Level = "blocked" | "warning" | "info";
 export type Check = { level: Level; code: string; message: string; pages?: number[] };
@@ -294,6 +294,16 @@ export type AdoptedOn = {
   date: string; version: number | null;
   codes: { code: string; edition: string; effective_from: string; effective_to: string | null; amendments_note: string; amendments_url: string | null; seeded: boolean }[];
 };
+/** An applicant's application on the portal (T3.3; backend/app/applications.py). Only `draft` and `in_review` exist until T3.6. */
+export type ApplicationState = "draft" | "in_review";
+export type ApplicationSummary = {
+  id: string; state: ApplicationState; name: string; permit_type: string | null; county: { slug: string; name: string };
+  record_number: string | null; created_at: string; updated_at: string | null;
+};
+export type Application = Omit<ApplicationSummary, "permit_type"> & {
+  permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
+  form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[];
+};
 export type NumberPreview = { number: string; format: string; prefix: string; next: number; permit_type: string | null };
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -311,6 +321,13 @@ export const api = {
   publicCounty: (slug: string) => call<PublicCounty>(`/public/counties/${slug}`),
   publicPermitTypes: (slug: string) => call<PublicPermitType[]>(`/public/counties/${slug}/permit-types`),
   publicPermitType: (slug: string, key: string) => call<PublicPermitType>(`/public/counties/${slug}/permit-types/${key}`),
+  myApplications: () => call<ApplicationSummary[]>("/portal/applications"),
+  startApplication: (slug: string, permitType: string) => call<Application>(`/portal/${slug}/applications`, json({ permit_type: permitType })),
+  application: (slug: string, id: string) => call<Application>(`/portal/${slug}/applications/${id}`),
+  /** Autosave: `answers` merges into the saved ones (null removes a field); saved even with errors, which come back. */
+  saveApplication: (slug: string, id: string, body: { answers?: Record<string, unknown>; step?: number }) =>
+    call<Application>(`/portal/${slug}/applications/${id}`, { ...json(body), method: "PATCH" }),
+  deleteApplication: (slug: string, id: string) => call<void>(`/portal/${slug}/applications/${id}`, { method: "DELETE" }),
   /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
   publicLogoUrl: (slug: string, sha: string) => `${API}/public/counties/${slug}/logo?v=${sha.slice(0, 12)}`,
   resetPassword: (token: string, password: string) => authCall<{ ok: true }>("/auth/password/reset", json({ token, password })),

@@ -34,7 +34,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
-from app import activity, auth, config, jobs, outbox, platform_root  # noqa: E402
+from app import applications, activity, auth, config, jobs, outbox, platform_root  # noqa: E402
 from app import main as app_main  # noqa: E402
 from app.db import Session, use_jurisdiction  # noqa: E402
 from app.main import app  # noqa: E402
@@ -81,6 +81,7 @@ NO_ACTIVITY = {
     **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; the events go to the platform "
                                   "audit log `platform_events` (T1.4; test32 checks each one)"
        for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},
+    ("PATCH", "/portal/{county}/applications/{project_id}"): "a draft's autosave: one row per pause in typing would bury the log; the answers are logged at submit (T3.6)",
     **{("POST", "/platform/counties"): "the platform root's own writes go to the platform audit log (jurisdiction.created; test32); "
                                        "the county has no activity yet",
        ("PATCH", "/platform/counties/{county_id}"): "platform audit log: jurisdiction.updated (test32)",
@@ -197,6 +198,12 @@ def steps(w):
     def member_id():
         return scalar("select m.id from memberships m join users u on u.id = m.user_id where u.email = :e and m.ended_at is null", e=invitee)
 
+    def start_draft(client):
+        reply = client.post(f"/portal/{w.slug['a']}/applications", json={"permit_type": "house"})
+        assert reply.status_code == 201, reply.text[:200]
+        state["draft"] = reply.json()["id"]
+        return reply
+
     def invite(client):
         reply = client.post("/members/invitations", json={"email": invitee, "role": "reviewer"})
         assert reply.status_code == 201, reply.text
@@ -270,12 +277,14 @@ def steps(w):
         ("POST", "/settings/logo"): (settings_logo, "settings.saved"),
         ("POST", "/support/grants"): (grant, "support.granted"),
         ("POST", "/support/grants/{grant_id}/revoke"): (lambda client: call("POST", f"/support/grants/{state['grant']}/revoke", 200)(client), "support.revoked"),
+        ("POST", "/portal/{county}/applications"): (start_draft, "application.draft_created"),
+        ("DELETE", "/portal/{county}/applications/{project_id}"): (lambda client: call("DELETE", f"/portal/{w.slug['a']}/applications/{state['draft']}", 204)(client), "application.draft_deleted"),
     }
 
 
 def unsafe_routes():
     own = [r for r in app.routes if isinstance(r, APIRoute)]
-    seen = {(m, r.path) for r in own + [r for r in auth.router.routes + platform_root.router.routes if isinstance(r, APIRoute)]
+    seen = {(m, r.path) for r in own + [r for r in auth.router.routes + platform_root.router.routes + applications.router.routes if isinstance(r, APIRoute)]
             for m in r.methods if m in ("POST", "PUT", "PATCH", "DELETE")}
     return sorted(seen)
 
@@ -289,7 +298,7 @@ def every_route(w):
     stale = [r for r in list(plan) + list(NO_ACTIVITY) if r not in routes]
     check(not stale, f"no entry here is for a route that does not exist ({stale})")
     check(not (set(plan) & set(NO_ACTIVITY)), "no route is both tested and allow-listed")
-    check(all(NO_ACTIVITY.values()) and all(k[1].startswith(("/auth/", "/platform/")) or k[1].endswith("validate-answers") for k in NO_ACTIVITY),
+    check(all(NO_ACTIVITY.values()) and all(k[1].startswith(("/auth/", "/platform/")) or k[1].endswith("validate-answers") or k == ("PATCH", "/portal/{county}/applications/{project_id}") for k in NO_ACTIVITY),
           "the allow-list holds only /auth/* and /platform/* routes (they write the platform audit log, test32) and the read-only validate-answers checks, each with a reason")
     admin = w.u["county_admin"]
     for route, (go, event) in plan.items():

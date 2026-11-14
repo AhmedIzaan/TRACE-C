@@ -131,6 +131,8 @@ draft → submitted → processing → intake ─┬→ returned (→ draft)
 any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 ```
 - The state decides "whose turn": the applicant in draft, returned and corrections_sent; staff otherwise.
+- Built so far (T3.3): `projects.state` is `draft` or `in_review`. A draft is the applicant's only: staff, support, outside reviewers and
+  agents do not see it and it cannot be extracted (`authz.can`, `authz.project_filter`, `main.extract`). T3.6 adds the other states.
 - `processing` = extraction for the new version. A workflow run starts only when extraction is finished.
 
 ## 6. Versions, rounds and carry-over
@@ -573,8 +575,9 @@ What a county sets about itself (B3: core set + email templates, due days, numbe
 - **The county comes from the address or from the user's roles, never from the build** (T3.1; K2: one Next.js app, B2: a path per county).
   Route groups under `frontend/app/` (all URLs are as before except the county pages):
   - `[county]/…` (public portal, applicants): `/<county>` landing page (no login), `/<county>/login` (log in, create account, forgot
-    password), `/<county>/apply/<permit type>` (where Start leads; checks the session and sends a visitor to `/<county>/login?next=…`; the wizard
-    is T3.3). Later: my applications, the application page.
+    password), `/<county>/apply/<permit type>` (where Start leads; checks the session and sends a visitor to `/<county>/login?next=…`; then
+    starts a draft or offers to continue one), `/<county>/applications/<id>/edit` (the wizard: a step per form section, then a review;
+    autosaved, T3.3). The county page lists the user's applications there. Later: the application page.
   - `(staff)/…` (the review workspace, URLs unchanged): `/` (projects), `/projects/…`, `/members`, `/settings/permit-types`,
     `/settings/county`, `/platform`, `/mfa`. The county is the user's active county: `GET /me/counties` lists the counties where the user has a
     role (a root: every county, with whether a support grant is active); one is the active one (remembered in this browser), a switcher shows in

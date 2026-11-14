@@ -2,7 +2,7 @@
 and the extracted map (pages, text blocks, search). Extraction reads take `?version=n`; the default is the newest
 frozen (extracted) version.
 
-Every route except /health, /auth/*, /platform/*, /public/* and /me/counties (app/portal.py) needs a login (cookie `session`), a county (`X-Jurisdiction` header) in
+Every route except /health, /auth/*, /platform/*, /public/*, /me/counties (app/portal.py) and /portal/* (app/applications.py) needs a login (cookie `session`), a county (`X-Jurisdiction` header) in
 which the user has a role, and `need("<action>")`, the call to `authz.can` (app/authz.py). /platform/* is the platform root's
 (`need_root()`, app/platform_root.py)."""
 import re
@@ -17,7 +17,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -55,6 +55,7 @@ county_settings.register(platform_root.router, "/counties/{county_id}", permit_c
 app.include_router(auth.router)
 app.include_router(platform_root.router)
 app.include_router(portal.router)          # /public/* (no login) and /me/counties (login, no county): app/portal.py
+app.include_router(applications.router)    # /portal/*: the applicant's own drafts (login, no county role; owner only): app/applications.py
 
 
 def _session_user(token):
@@ -388,6 +389,8 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(n
     """Queue extraction of the newest version, which freezes it. `steps` (repeatable) reruns only those steps;
     their inputs must exist."""
     project = get_project(session, project_id)
+    if project.state == "draft":
+        raise HTTPException(409, "This application is still a draft: it is extracted after it is submitted.")
     version = newest_version(session, project_id)
     result = report(project, version_files(session, version), slots.slots_for(session, project))
     if not result.can_extract:

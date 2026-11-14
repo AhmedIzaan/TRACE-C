@@ -34,7 +34,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
-from app import auth, authz, config, platform_root, portal  # noqa: E402
+from app import applications, auth, authz, config, platform_root, portal  # noqa: E402
 from app.db import Session, use_jurisdiction  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Correction, Document, Finding, Job, Page, SubmittedFile, Version  # noqa: E402
@@ -363,12 +363,14 @@ def authz_actions(route):
 def every_route(w):
     print("every route")
     own = [r for r in app.routes if isinstance(r, APIRoute)]
-    others = [r for r in app.routes if not isinstance(r, APIRoute) and getattr(r, "original_router", None) not in (auth.router, platform_root.router, portal.router)
+    others = [r for r in app.routes if not isinstance(r, APIRoute) and getattr(r, "original_router", None) not in (auth.router, platform_root.router, portal.router, applications.router)
               and type(r).__name__ == "_IncludedRouter"]
     check(not others, "the only routers included in the app are /auth, /platform and the portal's (any other would have to be checked here)")
     portal_paths = {r.path for r in portal.router.routes if isinstance(r, APIRoute)}
     check(portal_paths and all(p.startswith("/public/") or p == "/me/counties" for p in portal_paths),
           "the portal router holds only /public/* (no login, read only: test40) and /me/counties (login, test40)")
+    draft_paths = {r.path for r in applications.router.routes if isinstance(r, APIRoute)}
+    check(draft_paths and all(p.startswith("/portal/") for p in draft_paths), "the drafts router holds only /portal/* (owner only: test41)")
     platform_routes = [r for r in platform_root.router.routes if isinstance(r, APIRoute)]
     open_routes = [r for r in own if r.path == "/health"] + [r for r in auth.router.routes if isinstance(r, APIRoute)]
     guarded = [r for r in own if r not in open_routes]

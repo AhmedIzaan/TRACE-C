@@ -64,6 +64,8 @@ def can(who: Access, action: str, project: Project | None = None) -> bool:
         return False
     if project is None:
         return True
+    if project.state == "draft" and who.role != "applicant":
+        return False            # a draft is the applicant's until it is submitted: county staff, support and agents do not see it (T3.3)
     if who.role == "outside_reviewer":
         return project.id in (who.limits.get("applications") or [])
     if who.role == "applicant":
@@ -72,13 +74,13 @@ def can(who: Access, action: str, project: Project | None = None) -> bool:
 
 
 def project_filter(who: Access):
-    """A criterion on `Project` for the projects `who` may see, or None for all of the jurisdiction's."""
+    """A criterion on `Project` for the projects `who` may see. Applicants' drafts are never in staff lists (T3.3)."""
     if who.role == "outside_reviewer":
-        return Project.id.in_(who.limits.get("applications") or [])
+        return Project.id.in_(who.limits.get("applications") or []) & (Project.state != "draft")
     if who.role == "applicant":
         return Project.owner_user_id == who.user.id
     if who.role in STAFF or who.role == "support":
-        return None
+        return Project.state != "draft"
     return false()
 
 

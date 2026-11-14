@@ -4,14 +4,17 @@ import { ArrowRight } from "@carbon/icons-react";
 import Link from "next/link";
 import Needs from "@/components/Needs";
 import { usePortal } from "@/components/PortalShell";
-import { Empty, LoadError, Skeleton } from "@/components/ui";
+import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
 import { api } from "@/lib/api";
+import { fmtDateTime } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
 /** A county's public page (T3.1): who it is, how to reach it, and the permits it takes with what each one needs. No login to browse. */
 export default function County() {
-  const { slug, county } = usePortal();
+  const { slug, county, me } = usePortal();
   const types = useApi(`public-types:${slug}`, () => api.publicPermitTypes(slug));
+  const mine = useApi(me ? `my-applications:${me.id}` : null, () => api.myApplications());
+  const here = (mine.data ?? []).filter((a) => a.county.slug === slug);
   const b = county.branding;
   const contact = [
     b.contact_email && { label: "Email", value: <a href={`mailto:${b.contact_email}`}>{b.contact_email}</a> },
@@ -30,6 +33,25 @@ export default function County() {
           </dl>
         )}
       </header>
+
+      {here.length > 0 && (
+        <section aria-labelledby="mine-title">
+          <h2 id="mine-title" className="section__title">Your applications</h2>
+          <ul className="applist" style={{ marginTop: 16 }}>
+            {here.map((a) => (
+              <li key={a.id} className="applist__item">
+                <div className="applist__text">
+                  <span className="applist__name">{a.name}</span>
+                  <span className="applist__meta">{a.permit_type}{a.record_number ? ` · ${a.record_number}` : ""} · last saved {fmtDateTime(a.updated_at ?? a.created_at)}</span>
+                </div>
+                {a.state === "draft"
+                  ? <Link href={`/${slug}/applications/${a.id}/edit`} className="btn btn--tertiary">Continue <ArrowRight size={16} aria-hidden /></Link>
+                  : <Tag tone="blue">Submitted</Tag>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="types-title">
         <h2 id="types-title" className="section__title">Permit types</h2>
