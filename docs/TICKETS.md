@@ -956,7 +956,7 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   Checks: test42 (26), test41, test30, test29, e2e wizard with a 120 MB file at desktop and 390 px.
 
 ### T3.5 Contacts
-- Status: todo
+- Status: dropped (2026-11-15). C9 decided: only the submitting user. Status emails go to the applicant's account email.
 - Goal: contacts with roles on each application; contacts get emails.
 - Starting decisions: P8, C9.
 - Depends on: T3.3

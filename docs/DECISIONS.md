@@ -131,7 +131,7 @@ Rules that follow from this:
 | C6 | Second factor for staff | ⬜ |  |
 | C7 | How sessions are kept | ⬜ |  |
 | C8 | Invitations | ⬜ |  |
-| C9 | People on an application | ⬜ |  |
+| C9 | People on an application | ✅ | Only the submitting user |
 | C10 | Checking engineer licences | ⬜ |  |
 | C11 | Our staff's access to county data | ⬜ |  |
 | **D** | **Input layer (application and intake)** | | |
@@ -595,7 +595,7 @@ Rules that follow from this:
   - **The county admin invites staff by email; applicants sign up themselves.** *(Recommended)*
   - Anyone signs up and the admin approves.
 
-**C9. ⬜ People on an application**
+**C9. ✅ People on an application** (decided: only the submitting user; T3.5 dropped)
 - What it is: an application involves an owner, an applicant, an engineer of record, an architect and a contractor,
   not always the same person.
 - Context: Owners often must authorise applications. The engineer of record answers structural comments.
