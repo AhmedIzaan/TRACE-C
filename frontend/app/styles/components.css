@@ -502,3 +502,42 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
   .applist__item .btn { justify-content: space-between; }
   .resume__new { width: 100%; justify-content: center; }
 }
+
+/* ---------- Applicant: documents step (T3.4) ---------- */
+.uploads { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+.uploads__slot { display: grid; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--hairline); transition: background var(--t-fast) var(--ease-out); }
+.uploads__slot.is-over { background: var(--surface-1); outline: 2px dashed var(--primary); outline-offset: -2px; }
+.uploads__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.uploads__text { display: grid; gap: 2px; min-width: 0; }
+.uploads__label { font-weight: 600; overflow-wrap: anywhere; }
+.uploads__head .tag { flex: none; margin-top: 2px; }
+.uploads__add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.uploads__files { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.upfile { background: var(--surface-1); padding: 0 0 0 12px; }
+.upfile__row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto 40px; align-items: center; gap: 12px; min-height: 48px; }
+.upfile__doc { fill: var(--ink-muted); }
+.upfile__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upfile__meta { color: var(--ink-muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.upfile__state { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.upfile--green .upfile__state svg { fill: var(--green); }
+.upfile--yellow .upfile__state svg { fill: var(--yellow-icon); }
+.upfile--red .upfile__state { color: var(--red-ink); }
+.upfile--red .upfile__state svg { fill: var(--red); }
+.upfile--blue .upfile__state svg { fill: var(--primary); }
+.upfile__remove { width: 40px; height: 48px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: var(--ink); }
+.upfile__remove:hover { background: var(--hairline); }
+.upfile__remove:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.upfile__notes { margin: 0; padding: 0 12px 12px 28px; font-size: 14px; color: var(--ink-muted); display: grid; gap: 2px; }
+.upfile--red .upfile__notes { color: var(--red-ink); list-style: none; padding-left: 28px; }
+.upfile__bar { height: 4px; margin: 0 12px 12px 28px; background: var(--hairline); overflow: hidden; }
+.upfile__bar span { display: block; height: 100%; background: var(--primary); transform-origin: left; transition: transform 160ms var(--ease-out); }
+.form-error { margin: 0; font-size: 14px; color: var(--red-ink); }
+.spin { animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .upfile__bar span { transition: none; } }
+@media (max-width: 640px) {
+  .upfile__row { grid-template-columns: 16px minmax(0, 1fr) 40px; grid-template-areas: "doc name x" ". meta x" ". state x"; row-gap: 2px; padding: 10px 0; }
+  .upfile__doc { grid-area: doc; } .upfile__name { grid-area: name; white-space: normal; overflow-wrap: anywhere; }
+  .upfile__meta { grid-area: meta; } .upfile__state { grid-area: state; } .upfile__remove { grid-area: x; align-self: start; height: 40px; }
+  .uploads__add .btn { width: 100%; justify-content: center; }
+}

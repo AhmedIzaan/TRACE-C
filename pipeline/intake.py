@@ -162,6 +162,8 @@ def project_checks(files, slots):
             out.append(check(slot["if_missing"], f"missing_{slot['key']}", f"Required document missing: {slot['label']}."))
     seen = {}
     for f in files:
+        if not f["sha256"]:
+            continue                       # still uploading (T3.4): not hashed yet
         if f["sha256"] in seen:
             out.append(check("warning", "duplicate_file", f"\"{f['name']}\" is the same file as \"{seen[f['sha256']]}\"."))
         seen.setdefault(f["sha256"], f["name"])

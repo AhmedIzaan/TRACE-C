@@ -36,7 +36,7 @@ export type Box = number[];
 
 export type SubmittedFile = {
   id: string; slot: string; note: string | null; name: string; sha256: string; size: number;
-  pages: number | null; status: "checking" | "ok" | "warnings" | "blocked"; checks: Check[];
+  pages: number | null; status: "uploading" | "checking" | "ok" | "warnings" | "blocked"; checks: Check[];
   info: { disciplines?: Record<string, number>; bookmarks?: number }; uploaded_at: string;
 };
 
@@ -302,8 +302,9 @@ export type ApplicationSummary = {
 };
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
   permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
-  form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[];
+  form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[]; files: SubmittedFile[];
 };
+export type UploadTicket = { file: SubmittedFile; url: string; headers: Record<string, string>; expires_in: number };
 export type NumberPreview = { number: string; format: string; prefix: string; next: number; permit_type: string | null };
 
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -327,6 +328,11 @@ export const api = {
   /** Autosave: `answers` merges into the saved ones (null removes a field); saved even with errors, which come back. */
   saveApplication: (slug: string, id: string, body: { answers?: Record<string, unknown>; step?: number }) =>
     call<Application>(`/portal/${slug}/applications/${id}`, { ...json(body), method: "PATCH" }),
+  /** A direct upload (T3.4): a signed URL to PUT the file to storage, then `completeUpload`. Portal pages name the county themselves. */
+  startUpload: (slug: string, projectId: string, body: { slot: string; name: string; size: number }) =>
+    call<UploadTicket>(`/projects/${projectId}/uploads`, { ...json(body), headers: { "Content-Type": "application/json", "X-Jurisdiction": slug } }),
+  completeUpload: (slug: string, fileId: string) => call<SubmittedFile>(`/files/${fileId}/complete`, { method: "POST", headers: { "X-Jurisdiction": slug } }),
+  removeFile: (slug: string, fileId: string) => call<void>(`/files/${fileId}`, { method: "DELETE", headers: { "X-Jurisdiction": slug } }),
   deleteApplication: (slug: string, id: string) => call<void>(`/portal/${slug}/applications/${id}`, { method: "DELETE" }),
   /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
   publicLogoUrl: (slug: string, sha: string) => `${API}/public/counties/${slug}/logo?v=${sha.slice(0, 12)}`,

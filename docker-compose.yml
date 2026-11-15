@@ -12,9 +12,10 @@ services:
   storage:
     # S3-compatible object storage (SeaweedFS; MinIO images are no longer published). Any S3 store works.
     image: chrislusf/seaweedfs:latest
-    command: server -dir=/data -s3 -s3.port=8333
+    # Signed requests only (T3.4: browsers upload straight to it with signed URLs). The dev keys are the ones in backend/dev.env.
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     ports: ["8333:8333"]
-    volumes: [objects:/data]
+    volumes: [objects:/data, ./config/storage/s3.dev.json:/etc/seaweedfs/s3.json:ro]
   api:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /code/backend/app --reload-dir /code/pipeline"

@@ -198,6 +198,19 @@ def steps(w):
     def member_id():
         return scalar("select m.id from memberships m join users u on u.id = m.user_id where u.email = :e and m.ended_at is null", e=invitee)
 
+    def start_upload(client):
+        reply = client.post(f"/projects/{p['files']}/uploads", json={"slot": "drawings", "name": "direct.pdf", "size": 9})
+        assert reply.status_code == 201, reply.text[:200]
+        state["upload"] = reply.json()["file"]["id"]
+        return reply
+
+    def complete_upload(client):
+        from app import storage
+        storage.put(storage.incoming_key(state["upload"]), b"not a pdf")
+        reply = client.post(f"/files/{state['upload']}/complete")
+        assert reply.status_code == 200, reply.text[:200]
+        return reply
+
     def start_draft(client):
         reply = client.post(f"/portal/{w.slug['a']}/applications", json={"permit_type": "house"})
         assert reply.status_code == 201, reply.text[:200]
@@ -256,6 +269,8 @@ def steps(w):
         ("POST", "/projects/{project_id}/versions"): (call("POST", f"/projects/{p['versions']}/versions", 201), "version.created"),
         ("POST", "/projects/{project_id}/files"): (call("POST", f"/projects/{p['files']}/files", 201, data={"slot": "drawings"},
                                                         files={"file": ("x.txt", b"not a pdf", "text/plain")}), "file.uploaded"),
+        ("POST", "/projects/{project_id}/uploads"): (start_upload, "file.upload_started"),
+        ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
         ("POST", "/projects/{project_id}/corrections"): (call("POST", f"/projects/{p['corr']}/corrections", 201, json={

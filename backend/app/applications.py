@@ -7,7 +7,8 @@ published configuration when it was started (F8). County staff, support and agen
 - `POST /portal/{county}/applications` `{permit_type}`: start a draft (version 1 is created for its files, T3.4). At most
   `DRAFTS_PER_DAY` a day per user.
 - `GET /portal/applications`: the caller's applications in every county, newest change first.
-- `GET /portal/{county}/applications/{id}`: one, with its form, its answers, the problems with them, and its document slots.
+- `GET /portal/{county}/applications/{id}`: one, with its form, its answers, the problems with them, its document slots and the files
+  of its newest version (uploads: `POST /projects/{id}/uploads` and `/files/{id}/complete`, T3.4; an applicant may use them on its own).
 - `PATCH /portal/{county}/applications/{id}` `{answers?, step?}`: autosave. `answers` is merged into the saved ones (a `null` value
   removes the field); the result is saved even when it has problems, which come back as `errors` ([{path, message}],
   `formschema.validate` on the pinned form, the same rules as the browser). Drafts only (409 otherwise).
@@ -22,11 +23,12 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
-from . import activity, auth, authz, formschema, permit_config, slots
+from . import activity, auth, authz, formschema, permit_config, slots, storage
 from .db import Session, jurisdiction_id_for, use_jurisdiction
-from .models import ConfigVersion, Jurisdiction, PermitType, Project, Version
+from .models import ConfigVersion, Jurisdiction, PermitType, Project, SubmittedFile, Version
+from .schemas import FileOut
 from .portal import SLUG
 
 log = logging.getLogger("applications")
@@ -96,6 +98,8 @@ def _out(session, project):
     version = session.get(ConfigVersion, project.config_version_id) if project.config_version_id else None
     county = session.get(Jurisdiction, project.jurisdiction_id)
     answers = project.answers or {}
+    newest = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc())).first()
+    files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == newest.id).order_by(SubmittedFile.uploaded_at)).all() if newest else []
     return {"id": project.id, "state": project.state, "name": project.name,
             "county": {"slug": county.slug, "name": county.name},
             "permit_type": {"key": pt.key, "name": pt.name} if pt else None, "config_version": version.number if version else None,
@@ -103,6 +107,7 @@ def _out(session, project):
             "form": content["form"], "answers": answers,
             "errors": formschema.validate(content["form"], answers) if project.config_version_id else [],
             "slots": slots.slots_for(session, project),
+            "files": [FileOut.model_validate(f).model_dump(mode="json") for f in files],
             "created_at": project.created_at, "updated_at": project.updated_at}
 
 
@@ -177,6 +182,17 @@ def save(county: str, project_id: str, body: SaveIn, user=Depends(_user)):
         return _out(session, project)
 
 
+def _drop_object(session, file):
+    """Delete a file's stored bytes and previews unless another file (any county) has the same content (as `main.delete_file`)."""
+    if not file.object_key:
+        return
+    if file.object_key.startswith("incoming/"):
+        storage.delete(file.object_key)
+    elif not session.scalar(select(func.file_hash_in_use(file.sha256, file.id))):
+        storage.delete(file.object_key)
+        storage.delete_prefix(f"previews/{file.sha256}/")
+
+
 @router.delete("/portal/{county}/applications/{project_id}", status_code=204)
 def delete(county: str, project_id: str, user=Depends(_user)):
     county_id = _county(county)
@@ -186,6 +202,9 @@ def delete(county: str, project_id: str, user=Depends(_user)):
             raise HTTPException(409, "Only a draft can be deleted.")
         activity.record(session, _who(user, county_id), "application.draft_deleted", project_id=project.id, target=("project", project.id),
                         payload={"permit_type": project.permit_type})
+        for file in session.scalars(select(SubmittedFile).where(SubmittedFile.project_id == project.id)).all():
+            _drop_object(session, file)
+            session.delete(file)
         for version in session.scalars(select(Version).where(Version.project_id == project.id)).all():
             session.delete(version)
         session.delete(project)

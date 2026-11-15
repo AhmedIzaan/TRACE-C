@@ -9,6 +9,12 @@ S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "fypadmin123")
 S3_BUCKET = os.environ.get("S3_BUCKET", "submissions")
 CORS_ORIGINS = [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o]
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "250"))
+# Direct uploads (T3.4): the browser sends a file straight to storage with a signed URL. The URL is signed for the address the BROWSER
+# reaches storage at (inside compose the API reaches it at S3_ENDPOINT, which a browser cannot). Valid UPLOAD_URL_SECONDS; an upload
+# never finished is removed after UPLOAD_ABANDON_HOURS.
+S3_PUBLIC_ENDPOINT = os.environ.get("S3_PUBLIC_ENDPOINT", S3_ENDPOINT)
+UPLOAD_URL_SECONDS = int(os.environ.get("UPLOAD_URL_SECONDS", "3600"))
+UPLOAD_ABANDON_HOURS = int(os.environ.get("UPLOAD_ABANDON_HOURS", "24"))
 # Gemini requests per minute, shared by all workers (0 = no limit). Set to the tier limit once it is known.
 GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "60"))
 # Owner connection, used by alembic only (the app connects as the non-owner role in DATABASE_URL, so row-level security applies).

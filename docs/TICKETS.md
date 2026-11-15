@@ -940,12 +940,20 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   test30; tsc, build, a headless run at 1400px and 390px.
 
 ### T3.4 Uploads
-- Status: todo
+- Status: done
 - Goal: upload per slot straight to storage (signed URLs), for large PDFs; progress; replace or remove.
 - Starting decisions: D5, K6, T0.3. No virus scan yet (D11).
 - Explore first: Resumable uploads for 100+ MB? Page and size limits.
 - Done when: a 120 MB set uploads reliably.
 - Depends on: T3.3
+- Outcome (2026-11-15): `POST /projects/{id}/uploads` gives a signed PUT URL (1 h) and a file row `uploading` at `incoming/<id>`;
+  the browser PUTs the file with progress (XHR), then `POST /files/{id}/complete` (409 if the bytes are missing or the size
+  differs) queues the intake job. The worker hashes it, checks it, files it under `files/<sha256>` and deletes the incoming copy;
+  a blocked file's bytes are deleted. Abandoned uploads (24 h) are purged by the scheduler. Storage now refuses unsigned requests
+  (`config/storage/s3.dev.json`, dev keys only). Resumable: not needed now; one PUT up to the size limit, retry by resending
+  (a 120 MB set took about 1 s locally, 5 s from the browser). S3 multipart later if real users on slow links need it.
+  UI: a Documents step in the application form, one row per slot, add, replace, remove, drop, state per file.
+  Checks: test42 (26), test41, test30, test29, e2e wizard with a 120 MB file at desktop and 390 px.
 
 ### T3.5 Contacts
 - Status: todo

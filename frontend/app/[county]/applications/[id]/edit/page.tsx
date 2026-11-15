@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
+import SlotUploads from "@/components/SlotUploads";
 import { usePortal } from "@/components/PortalShell";
-import { Empty, LoadError, Notice, Skeleton, Tag } from "@/components/ui";
-import { api, type Application } from "@/lib/api";
+import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
+import { api, type Application, type ProjectSlot, type SubmittedFile } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { layout, resolve, validate, type Answers, type FormDef, type FormError, type Section } from "@/lib/forms";
 
@@ -65,7 +66,23 @@ export default function EditApplication() {
   }, [me, load, router, slug, id]);
 
   const sections = useMemo(() => (app ? layout(app.form) : []), [app]);
-  const reviewStep = sections.length;
+  const docsStep = sections.length;
+  const reviewStep = sections.length + 1;
+  const missing = app ? missingDocs(app.slots, app.files) : [];
+
+  // Files and slots change without touching the answers: refresh only them; while the server checks a file, look again every 2 s.
+  const refresh = useCallback(async () => {
+    try {
+      const found = await api.application(slug, id);
+      setApp((a) => (a ? { ...a, files: found.files, slots: found.slots } : found));
+    } catch { /* the next look tries again */ }
+  }, [slug, id]);
+  const checking = !!app?.files.some((f) => f.status === "checking");
+  useEffect(() => {
+    if (!checking) return;
+    const t = setInterval(refresh, 2000);
+    return () => clearInterval(t);
+  }, [checking, refresh]);
   const errors: FormError[] = useMemo(() => {
     if (!app) return [];
     try { return validate(app.form, answers); } catch { return app.errors; }
@@ -155,10 +172,10 @@ export default function EditApplication() {
     );
   }
 
-  const titleOf = (i: number) => (i === reviewStep ? "Review" : sections[i]?.title || "More details");
+  const titleOf = (i: number) => (i === reviewStep ? "Review" : i === docsStep ? "Documents" : sections[i]?.title || "More details");
   const status = save.state === "saving" ? "Saving…" : save.state === "failed" ? "Not saved" : save.at ? `Saved ${fmtDateTime(save.at)}` : "";
   const onReview = step >= reviewStep;
-  const current = sections[Math.min(step, reviewStep - 1)];
+  const current = step < docsStep ? sections[step] : undefined;
 
   return (
     <div className="portal wizard-page enter">
@@ -180,8 +197,8 @@ export default function EditApplication() {
         <nav aria-label="Application steps" className="steps">
           <p className="steps__count">Step {Math.min(step, reviewStep) + 1} of {reviewStep + 1}: {titleOf(Math.min(step, reviewStep))}</p>
           <ol className="steps__list">
-            {[...sections.map((_, i) => i), reviewStep].map((i) => {
-              const problems = i < reviewStep ? problemsAt(i).length : 0;
+            {[...sections.map((_, i) => i), docsStep, reviewStep].map((i) => {
+              const problems = i < docsStep ? problemsAt(i).length : i === docsStep ? missing.length : 0;
               const visited = i <= reached && i !== step;
               const Icon = i === step ? Incomplete : visited && problems ? WarningAltFilled : visited ? CheckmarkOutline : CircleDash;
               const word = i === step ? "current" : visited && problems ? `${problems} to fix` : visited ? "done" : "not started";
@@ -201,19 +218,24 @@ export default function EditApplication() {
         <div className="wizard__body">
           <h2 ref={heading} tabIndex={-1} className="wizard__title">{titleOf(Math.min(step, reviewStep))}</h2>
           {onReview ? (
-            <Review app={app} answers={answers} sections={sections} errors={errors} stepOf={stepOf} onEdit={go} />
+            <Review app={app} answers={answers} sections={sections} errors={errors} stepOf={stepOf} onEdit={go} docsStep={docsStep} missing={missing} />
+          ) : step === docsStep ? (
+            <>
+              <p className="page-sub">Upload each document as a PDF. Large drawing sets are fine; keep this page open until each file shows its state.</p>
+              <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={refresh} />
+            </>
           ) : current ? (
             <FormRenderer form={only(app.form, { ...current, title: "" })} answers={answers} onChange={change}
               errors={step < reached ? problemsAt(step) : []} prefix="app" />
           ) : null}
           <div className="wizard__actions">
             {step > 0 && <button type="button" className="btn btn--ghost" onClick={() => go(step - 1)}><ArrowLeft size={16} aria-hidden /> Back</button>}
-            {!onReview && <button type="button" className="btn btn--primary wizard__next" onClick={() => go(step + 1)}>{step + 1 === reviewStep ? "Review answers" : "Save and continue"} <ArrowRight size={16} aria-hidden /></button>}
+            {!onReview && <button type="button" className="btn btn--primary wizard__next" onClick={() => go(step + 1)}>{step + 1 === reviewStep ? "Review application" : "Save and continue"} <ArrowRight size={16} aria-hidden /></button>}
             {onReview && (
               <button type="button" className="btn btn--primary wizard__next" disabled aria-describedby="submit-later">Submit application</button>
             )}
           </div>
-          {onReview && <p id="submit-later" className="helper">Uploading documents and submitting arrive in the next release. Your draft is kept until then.</p>}
+          {onReview && <p id="submit-later" className="helper">Submitting arrives in the next release. Your draft and its documents are kept until then.</p>}
           <div className="wizard__danger">
             <button type="button" className="link-btn link-btn--danger" onClick={remove} disabled={deleting}>{deleting ? "Deleting…" : "Delete this application"}</button>
           </div>
@@ -232,24 +254,35 @@ function show(v: unknown): string {
 }
 
 /** Every answer by section with a link back to its step, the problems still open, and the documents this application will need. */
-function Review({ app, answers, sections, errors, stepOf, onEdit }: {
+/** Required slots with no usable file (a blocked file does not count). */
+function missingDocs(slots: ProjectSlot[], files: SubmittedFile[]): ProjectSlot[] {
+  return slots.filter((s) => s.required && !files.some((f) => f.slot === s.key && f.status !== "blocked" && f.status !== "uploading"));
+}
+
+const FILE_WORD: Record<SubmittedFile["status"], string> = { uploading: "not finished", checking: "being checked", ok: "ready", warnings: "ready, with notes", blocked: "cannot be used" };
+
+function Review({ app, answers, sections, errors, stepOf, onEdit, docsStep, missing }: {
   app: Application; answers: Answers; sections: Section[]; errors: FormError[]; stepOf: (path: string) => number; onEdit: (step: number) => void;
+  docsStep: number; missing: ProjectSlot[];
 }) {
   const props = app.form.schema.properties;
   const visible = (() => { try { return resolve(app.form, answers).visible; } catch { return answers; } })();
   const labelOf = (path: string) => { const [a, b] = path.split("/"); return (b ? props[a]?.properties?.[b]?.title : props[a]?.title) ?? path; };
   return (
     <div className="review">
-      {errors.length > 0 ? (
-        <Notice tone="yellow" title={errors.length === 1 ? "1 answer needs attention" : `${errors.length} answers need attention`}>
+      {errors.length + missing.length > 0 ? (
+        <Notice tone="yellow" title={errors.length + missing.length === 1 ? "1 item needs attention" : `${errors.length + missing.length} items need attention`}>
           <ul className="review__problems">
             {errors.map((e, i) => (
               <li key={i}><button type="button" className="link-btn" onClick={() => onEdit(stepOf(e.path))}>{labelOf(e.path)}</button>: {e.message}</li>
             ))}
+            {missing.map((s) => (
+              <li key={s.key}><button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>{s.label}</button>: this document is required.</li>
+            ))}
           </ul>
         </Notice>
       ) : (
-        <Notice tone="green" title="Every answer is complete" />
+        <Notice tone="green" title="Every answer and required document is in" />
       )}
       {sections.map((s, i) => {
         const rows = s.fields.filter((f) => visible[f] !== undefined);
@@ -268,18 +301,21 @@ function Review({ app, answers, sections, errors, stepOf, onEdit }: {
         );
       })}
       <section className="review__section" aria-labelledby="rv-docs">
-        <h3 id="rv-docs" className="review__title">Documents you will upload</h3>
-        <ul className="needs">
-          {app.slots.map((s) => (
-            <li key={s.key} className="needs__item">
-              <div className="needs__text">
-                <span className="needs__label">{s.label}</span>
-                {s.reason && <span className="needs__why">{s.reason}</span>}
+        <div className="review__head">
+          <h3 id="rv-docs" className="review__title">Documents</h3>
+          <button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>Edit<span className="sr-only"> documents</span></button>
+        </div>
+        <dl className="review__list">
+          {app.slots.map((s) => {
+            const mine = app.files.filter((f) => f.slot === s.key);
+            return (
+              <div key={s.key}>
+                <dt>{s.label}{s.required ? "" : " (optional)"}</dt>
+                <dd>{mine.length ? mine.map((f) => `${f.name} (${FILE_WORD[f.status]})`).join(", ") : s.required ? "Not uploaded yet" : "None"}</dd>
               </div>
-              <Tag tone={s.required ? "blue" : "gray"}>{s.required ? "Required" : "Optional"}</Tag>
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </dl>
       </section>
     </div>
   );

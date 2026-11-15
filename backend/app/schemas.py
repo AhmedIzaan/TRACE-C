@@ -62,6 +62,22 @@ class FileOut(BaseModel):
     uploaded_at: datetime
 
 
+class UploadIn(BaseModel):
+    """A direct upload (T3.4): the slot and the file the browser is about to send to storage."""
+    slot: str
+    name: str = Field(min_length=1, max_length=255)
+    size: int = Field(gt=0)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class UploadTicket(BaseModel):
+    """Where to send the bytes: PUT `url` with the `headers`, then POST /files/{file.id}/complete."""
+    file: FileOut
+    url: str
+    headers: dict
+    expires_in: int
+
+
 class VersionOut(BaseModel):
     id: str
     number: int

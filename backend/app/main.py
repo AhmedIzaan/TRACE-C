@@ -23,7 +23,7 @@ from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
-                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, VersionOut)
+                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
 
 app = FastAPI(title="Plan review platform")
 
@@ -200,7 +200,7 @@ def open_version(session, project_id):
 def report(project, files, project_slots):
     checks = intake.project_checks([{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files], project_slots)
     levels = {f.status for f in files} | {c["level"] for c in checks}
-    status = ("checking" if "checking" in levels else "blocked" if "blocked" in levels
+    status = ("checking" if levels & {"checking", "uploading"} else "blocked" if "blocked" in levels
               else "warnings" if levels & {"warning", "warnings"} else "ok")
     can = status == "ok" or (status == "warnings" and project.warnings_accepted)
     return IntakeReport(status=status, can_extract=can, project_checks=checks,
@@ -328,12 +328,7 @@ async def upload(project_id: str, slot: str = Form(...), note: str | None = Form
                  file: UploadFile = File(...), who=Depends(need("file.upload")), session=Depends(get_session)):
     project = get_project(session, project_id)
     version = open_version(session, project_id)
-    mine = slots.slots_for(session, project)
-    chosen = slots.find(mine, slot)
-    if chosen is None:
-        raise HTTPException(422, f"Unknown slot {slot!r} for this application; use one of: {', '.join(s['key'] for s in mine)}")
-    if not chosen["multiple"] and any(f.slot == slot and f.status != "blocked" for f in version_files(session, version)):
-        raise HTTPException(409, f"{chosen['label']} takes one file. Remove the earlier one before uploading another.")
+    _slot_for_upload(session, project, version, slot)
     data = await file.read()
     doc, digest, checks = intake.open_upload(data, file.filename or "upload", config.MAX_UPLOAD_MB)
     blocked = intake.status(checks) == "blocked"
@@ -357,6 +352,67 @@ async def upload(project_id: str, slot: str = Form(...), note: str | None = Form
     return row
 
 
+def _slot_for_upload(session, project, version, slot):
+    mine = slots.slots_for(session, project)
+    chosen = slots.find(mine, slot)
+    if chosen is None:
+        raise HTTPException(422, f"Unknown slot {slot!r} for this application; use one of: {', '.join(s['key'] for s in mine)}")
+    if not chosen["multiple"] and any(f.slot == slot and f.status != "blocked" for f in version_files(session, version)):
+        raise HTTPException(409, f"{chosen['label']} takes one file. Remove the earlier one before uploading another.")
+    return chosen
+
+
+@app.post("/projects/{project_id}/uploads", response_model=UploadTicket, status_code=201)
+def start_upload(project_id: str, body: UploadIn, who=Depends(need("file.upload")), session=Depends(get_session)):
+    """A direct upload (T3.4), for large files: the browser sends the bytes straight to storage with the signed URL returned here, then
+    calls POST /files/{id}/complete. The file is listed as `uploading` until then. The size the browser states is checked against the limit
+    now and against the stored object at completion."""
+    project = get_project(session, project_id)
+    version = open_version(session, project_id)
+    _slot_for_upload(session, project, version, body.slot)
+    if body.size > config.MAX_UPLOAD_MB * 1_000_000:
+        raise HTTPException(413, f"The file is {body.size / 1e6:.0f} MB; the limit is {config.MAX_UPLOAD_MB} MB.")
+    row = SubmittedFile(project_id=project.id, version_id=version.id, slot=body.slot, note=body.note, name=body.name, sha256="",
+                        size=body.size, checks=[], status="uploading")
+    session.add(row)
+    session.flush()
+    row.object_key = storage.incoming_key(row.id)
+    project.warnings_accepted = False
+    activity.record(session, who, "file.upload_started", project_id=project.id, version_id=version.id, target=("file", row.id),
+                    payload={"slot": body.slot, "name": activity.clip(row.name), "size": row.size, "version": version.number})
+    session.commit()
+    session.refresh(row)
+    return UploadTicket(file=FileOut.model_validate(row), url=storage.upload_url(row.object_key), headers={"Content-Type": "application/pdf"},
+                        expires_in=config.UPLOAD_URL_SECONDS)
+
+
+@app.post("/files/{file_id}/complete", response_model=FileOut)
+def complete_upload(file_id: str, who=Depends(need("file.upload")), session=Depends(get_session)):
+    """The browser has sent the bytes: check they are all there and queue the checks (the worker hashes the file, runs the intake checks
+    and files it under its content). 409 when nothing or a different size arrived; the browser can send again with a new URL from
+    the same URL again while it is valid, or remove the file and start over."""
+    row = session.get(SubmittedFile, file_id)
+    if row.status != "uploading":
+        raise HTTPException(409, "This upload is already complete.")
+    version = session.get(Version, row.version_id)
+    if version.status == "frozen":
+        raise HTTPException(409, "This version was frozen while the file was uploading. Upload it to the new version.")
+    stored = storage.size_of(row.object_key)
+    if stored is None:
+        raise HTTPException(409, "The file has not arrived. Send it again.")
+    if stored != row.size:
+        raise HTTPException(409, f"Only {stored / 1e6:.1f} of {row.size / 1e6:.1f} MB arrived. Send it again.")
+    row.status = "checking"
+    job = Job(project_id=row.project_id, version_id=row.version_id, file_id=row.id, kind="intake")
+    session.add(job)
+    activity.record(session, who, "file.uploaded", project_id=row.project_id, version_id=row.version_id, target=("file", row.id),
+                    payload={"slot": row.slot, "name": activity.clip(row.name), "size": row.size, "version": version.number, "blocked": False, "direct": True})
+    session.commit()
+    jobs.enqueue(job)
+    session.refresh(row)
+    return row
+
+
 @app.delete("/files/{file_id}", status_code=204)
 def delete_file(file_id: str, who=Depends(need("file.delete")), session=Depends(get_session)):
     row = session.get(SubmittedFile, file_id)
@@ -365,7 +421,9 @@ def delete_file(file_id: str, who=Depends(need("file.delete")), session=Depends(
     version = session.get(Version, row.version_id)
     if version.status == "frozen":
         raise HTTPException(409, "This file belongs to a frozen version and cannot be deleted.")
-    if row.object_key:
+    if row.object_key and row.object_key.startswith("incoming/"):
+        storage.delete(row.object_key)          # a direct upload not yet checked: only its own object exists
+    elif row.object_key:
         # The object and its previews are shared by every file with the same bytes, in any jurisdiction (this one
         # question is answered across jurisdictions by a database function; row security hides other counties' files).
         shared = session.scalar(select(func.file_hash_in_use(row.sha256, row.id)))

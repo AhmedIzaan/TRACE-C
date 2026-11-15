@@ -65,7 +65,22 @@ def run_intake(job_id, jurisdiction_id):
     def body(session, job):
         file = session.get(SubmittedFile, job.file_id)
         _update(session, job, step="Reading file")
-        doc, _, _ = intake.open_upload(storage.get(file.object_key), file.name, config.MAX_UPLOAD_MB)
+        data = storage.get(file.object_key)
+        doc, digest, first = intake.open_upload(data, file.name, config.MAX_UPLOAD_MB)
+        if file.object_key.startswith("incoming/"):
+            # A direct upload (T3.4): the cheap checks run here, not in the request; then it is filed under its content like any upload.
+            incoming, file.sha256, file.size = file.object_key, digest, len(data)
+            if intake.status(first) == "blocked":
+                file.checks, file.status, file.object_key = first, "blocked", None
+                storage.delete(incoming)
+                session.commit()
+                return
+            key = storage.file_key(digest)
+            if not storage.exists(key):
+                storage.copy(incoming, key)
+            file.object_key = key
+            session.commit()
+            storage.delete(incoming)
         _update(session, job, step="Checking pages", progress=0.3)
         info = intake.profile(doc)
         slot = slots.find(slots.slots_for(session, session.get(Project, file.project_id)), file.slot)
