@@ -45,7 +45,7 @@ Rules:
 | Worker | RQ on Redis | Short machine steps: extraction steps, agent runs, PDF jobs, outbox sending |
 | Scheduler | Own loop, compose service `scheduler` (`backend/app/scheduler.py`) | Every 30 s runs its task list. Built (T1.5): enqueues `send_outbox`. Later: timeouts, due dates, stuck steps. Backups have their own service |
 | Database | Postgres 17 | All state, including workflow state; row-level security per county |
-| Files | S3-compatible (SeaweedFS in dev) | Keyed by content hash; signed upload URLs |
+| Files | S3-compatible (SeaweedFS in dev, signed requests only) | Keyed by content hash; browsers PUT to a signed URL at `incoming/<file id>`, the intake job moves it to `files/<sha256>` (T3.4) |
 | AI | Gemini through `pipeline/gemini.py` adapter | Cache keyed on prompt + data; every call logged |
 | Frontend | Next.js + IBM Carbon (`frontend/`) | Portal and staff areas in one app |
 | Engine | `pipeline/` | Extraction steps and agents; pure Python, no web code |
@@ -230,7 +230,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     the app's routes with an unsafe method, calls each as a county admin and fails if one writes no activity (or has no
     entry in its test), unless the route is in a short allow-list with a reason (today only `/auth/*`).
   - **Events** (`<thing>.<past tense>`): `project.created`, `project.updated` (field names; `warnings_accepted` value),
-    `version.created`, `file.uploaded`, `file.deleted`, `extraction.requested` (by a user), `extraction.started`,
+    `version.created`, `file.upload_started`, `file.uploaded` (payload `direct: true` for signed uploads), `file.deleted`, `extraction.requested` (by a user), `extraction.started`,
     `extraction.finished`, `extraction.failed`, `intake.finished`, `intake.failed`, `agents.run` (by the system, from the
     worker), `correction.created`, `correction.withdrawn`. `permit_type.created`, `permit_type.updated`, `config.draft_saved`, `config.draft_discarded`, `config.published` (T2.1; about a permit type or a version, so no project; the payload has the key, version number and a 12-character hash prefix, never the content). `member.invited` (also a resend, `resent: true`, or a replacing invitation, `replaced: true`),
     `member.invite_revoked`, `member.joined` (the joiner is the actor), `member.role_changed`, `member.ended` (T1.6; about a person, so
