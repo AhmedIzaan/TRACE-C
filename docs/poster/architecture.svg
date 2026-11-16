@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1800" width="1400" height="1800" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#525252"/></marker><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#161616"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f62fe"/></marker></defs>
+<rect width="1400" height="1800" fill="#ffffff"/>
+<text x="40" y="54" font-size="30" font-weight="600" fill="#161616" text-anchor="start">TRACE-C system architecture</text>
+<text x="40" y="84" font-size="16" font-weight="400" fill="#525252" text-anchor="start">AI-assisted plan review for US county building departments. The AI suggests; county staff decide.</text>
+<rect x="250" y="120" width="1040" height="230" fill="#edf5ff"/>
+<rect x="250" y="120" width="6" height="230" fill="#0f62fe"/>
+<text x="274" y="154" font-size="19" font-weight="600" fill="#161616" text-anchor="start">1   Input: county applicant portal</text>
+<text x="274" y="178" font-size="14" font-weight="400" fill="#525252" text-anchor="start">Applicants apply online; documents are checked before anything is read</text>
+<rect x="274" y="202" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="288" y="232" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Application form</text>
+<text x="288" y="258" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">The county's own form,</text>
+<text x="288" y="278" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">saves as you type</text>
+<rect x="530" y="202" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="544" y="232" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Document uploads</text>
+<text x="544" y="258" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Large PDFs go straight</text>
+<text x="544" y="278" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">to storage, per slot</text>
+<line x1="500" y1="264" x2="526" y2="264" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="787" y="202" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="801" y="232" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Intake checks</text>
+<text x="801" y="258" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Text layer, sheet size,</text>
+<text x="801" y="278" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">bookmarks, seals</text>
+<line x1="757" y1="264" x2="782" y2="264" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="1044" y="202" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="1058" y="232" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Certify and submit</text>
+<text x="1058" y="258" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Typed signature,</text>
+<text x="1058" y="278" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">record number issued</text>
+<line x1="1014" y1="264" x2="1038" y2="264" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="250" y="400" width="1040" height="420" fill="#f2f4f8"/>
+<rect x="250" y="400" width="6" height="420" fill="#0f62fe"/>
+<text x="274" y="434" font-size="19" font-weight="600" fill="#161616" text-anchor="start">2   Extraction: a fixed stage on every submission</text>
+<text x="274" y="458" font-size="14" font-weight="400" fill="#525252" text-anchor="start">Rules read what they can; Gemini reads drawings and values; rules check every Gemini answer against the page</text>
+<rect x="274" y="482" width="171" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="288" y="512" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Pages and OCR</text>
+<text x="288" y="538" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">PyMuPDF text,</text>
+<text x="288" y="558" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Tesseract OCR (rules)</text>
+<rect x="479" y="482" width="171" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="493" y="512" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Document types</text>
+<text x="493" y="538" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Drawings, geotech,</text>
+<text x="493" y="558" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">calculations (rules)</text>
+<line x1="449" y1="544" x2="474" y2="544" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="684" y="482" width="171" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="698" y="512" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Drawing sheets</text>
+<text x="698" y="538" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Gemini reads each sheet;</text>
+<text x="698" y="558" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">rules check it</text>
+<line x1="654" y1="544" x2="679" y2="544" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="890" y="482" width="171" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="904" y="512" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Report sections</text>
+<text x="904" y="538" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Outline and cited</text>
+<text x="904" y="558" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">reports (rules)</text>
+<line x1="860" y1="544" x2="885" y2="544" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="1095" y="482" width="171" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="1109" y="512" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Facts</text>
+<text x="1109" y="538" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Gemini reads values;</text>
+<text x="1109" y="558" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">each found in source</text>
+<line x1="1065" y1="544" x2="1090" y2="544" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<line x1="770" y1="610" x2="770" y2="652" stroke="#161616" stroke-width="2" marker-end="url(#k)"/>
+<text x="274" y="668" font-size="15" font-weight="600" fill="#0f62fe" text-anchor="start">Stored for the agents (PostgreSQL and object storage)</text>
+<rect x="274" y="682" width="171" height="116" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="288" y="712" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Evidence</text>
+<text x="288" y="738" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Text and regions with</text>
+<text x="288" y="758" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">boxes, page images</text>
+<rect x="479" y="682" width="171" height="116" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="493" y="712" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Structure</text>
+<text x="493" y="738" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Sheets, views, notes,</text>
+<text x="493" y="758" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">refs, sections</text>
+<rect x="684" y="682" width="171" height="116" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="698" y="712" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Tree index</text>
+<text x="698" y="738" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">PageIndex-style map</text>
+<text x="698" y="758" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">with summaries</text>
+<rect x="890" y="682" width="171" height="116" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="904" y="712" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Facts</text>
+<text x="904" y="738" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Values traced to</text>
+<text x="904" y="758" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">page, box and quote</text>
+<rect x="1095" y="682" width="171" height="116" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="1109" y="712" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Version changes</text>
+<text x="1109" y="738" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">What changed since</text>
+<text x="1109" y="758" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">the last version</text>
+<rect x="250" y="870" width="1040" height="410" fill="#edf5ff"/>
+<rect x="250" y="870" width="6" height="410" fill="#0f62fe"/>
+<text x="274" y="904" font-size="19" font-weight="600" fill="#161616" text-anchor="start">3   Agent workflow: set up per county</text>
+<text x="274" y="928" font-size="14" font-weight="400" fill="#525252" text-anchor="start">Each county arranges its own agents and the points where people step in</text>
+<rect x="274" y="952" width="308" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="288" y="982" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Workflow builder</text>
+<text x="288" y="1008" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">County admins arrange</text>
+<text x="288" y="1028" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">agents and people (React Flow)</text>
+<rect x="616" y="952" width="308" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="630" y="982" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Workflow runner</text>
+<text x="630" y="1008" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Runs the steps, waits</text>
+<text x="630" y="1028" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">for reviewers, resumes</text>
+<line x1="586" y1="1014" x2="611" y2="1014" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="958" y="952" width="308" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="972" y="982" font-size="16" font-weight="600" fill="#161616" text-anchor="start">AI review agents</text>
+<text x="972" y="1008" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">LangGraph + Gemini;</text>
+<text x="972" y="1028" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">drawings, geotech, calcs, codes</text>
+<line x1="928" y1="1014" x2="953" y2="1014" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<line x1="1116" y1="1080" x2="1116" y2="1118" stroke="#161616" stroke-width="2" marker-end="url(#k)"/>
+<text x="274" y="1134" font-size="15" font-weight="600" fill="#0f62fe" text-anchor="start">How each agent works</text>
+<rect x="274" y="1148" width="222" height="108" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="288" y="1178" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Find where to look</text>
+<text x="288" y="1204" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Through the tree</text>
+<text x="288" y="1224" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">index and facts</text>
+<rect x="530" y="1148" width="222" height="108" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="544" y="1178" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Re-read the region</text>
+<text x="544" y="1204" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">The crop at high</text>
+<text x="544" y="1224" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">resolution, with Gemini</text>
+<line x1="500" y1="1202" x2="526" y2="1202" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="787" y="1148" width="222" height="108" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="801" y="1178" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Check</text>
+<text x="801" y="1204" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Against the report, calcs</text>
+<text x="801" y="1224" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">and the code library</text>
+<line x1="757" y1="1202" x2="782" y2="1202" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="1044" y="1148" width="222" height="108" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="1058" y="1178" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Write a finding</text>
+<text x="1058" y="1204" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">With evidence, code</text>
+<text x="1058" y="1224" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">section and reasoning</text>
+<line x1="1014" y1="1202" x2="1038" y2="1202" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="250" y="1320" width="1040" height="230" fill="#f2f4f8"/>
+<rect x="250" y="1320" width="6" height="230" fill="#0f62fe"/>
+<text x="274" y="1354" font-size="19" font-weight="600" fill="#161616" text-anchor="start">4   Review: county staff decide</text>
+<text x="274" y="1378" font-size="14" font-weight="400" fill="#525252" text-anchor="start">Every finding is confirmed, edited or dismissed by a person; fixed issues close on resubmission</text>
+<rect x="274" y="1402" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="288" y="1432" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Findings with evidence</text>
+<text x="288" y="1458" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Boxed on the sheet,</text>
+<text x="288" y="1478" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">quote, code section</text>
+<rect x="530" y="1402" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="544" y="1432" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Reviewer decisions</text>
+<text x="544" y="1458" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Confirm, edit or</text>
+<text x="544" y="1478" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">dismiss each finding</text>
+<line x1="500" y1="1464" x2="526" y2="1464" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="787" y="1402" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="801" y="1432" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Corrections letter</text>
+<text x="801" y="1458" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Built from confirmed</text>
+<text x="801" y="1478" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">findings, sent out</text>
+<line x1="757" y1="1464" x2="782" y2="1464" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<rect x="1044" y="1402" width="222" height="124" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="1058" y="1432" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Approval</text>
+<text x="1058" y="1458" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">The county issues</text>
+<text x="1058" y="1478" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">its decision</text>
+<line x1="1014" y1="1464" x2="1038" y2="1464" stroke="#525252" stroke-width="2.0" marker-end="url(#a)"/>
+<line x1="770" y1="353" x2="770" y2="397" stroke="#161616" stroke-width="2.5" marker-end="url(#k)"/>
+<line x1="770" y1="823" x2="770" y2="867" stroke="#161616" stroke-width="2.5" marker-end="url(#k)"/>
+<line x1="770" y1="1283" x2="770" y2="1317" stroke="#161616" stroke-width="2.5" marker-end="url(#k)"/>
+<path d="M 898 1526 V 1542 H 1338 V 264 H 1268" fill="none" stroke="#0f62fe" stroke-width="2.5" marker-end="url(#b)"/>
+<text transform="translate(1362,780.0) rotate(-90)" font-size="15" font-weight="600" fill="#0f62fe" text-anchor="middle">Resubmission: a new version, compared with the last</text>
+<rect x="250" y="1610" width="1040" height="150" fill="#ffffff" stroke="#161616" stroke-width="1.5"/>
+<text x="274" y="1644" font-size="19" font-weight="600" fill="#161616" text-anchor="start">Platform foundation (under every layer)</text>
+<text x="274" y="1692" font-size="15.5" font-weight="600" fill="#161616" text-anchor="start">PostgreSQL</text>
+<text x="274" y="1716" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">each county's data</text>
+<text x="274" y="1736" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">kept apart</text>
+<text x="439" y="1692" font-size="15.5" font-weight="600" fill="#161616" text-anchor="start">Object storage</text>
+<text x="439" y="1716" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">PDFs and</text>
+<text x="439" y="1736" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">page images</text>
+<text x="605" y="1692" font-size="15.5" font-weight="600" fill="#161616" text-anchor="start">Job queue</text>
+<text x="605" y="1716" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">Redis and</text>
+<text x="605" y="1736" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">background workers</text>
+<text x="770" y="1692" font-size="15.5" font-weight="600" fill="#161616" text-anchor="start">Security</text>
+<text x="770" y="1716" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">roles, MFA,</text>
+<text x="770" y="1736" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">activity log, backups</text>
+<text x="935" y="1692" font-size="15.5" font-weight="600" fill="#161616" text-anchor="start">Code library</text>
+<text x="935" y="1716" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">section numbers and</text>
+<text x="935" y="1736" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">our own summaries</text>
+<text x="1101" y="1692" font-size="15.5" font-weight="600" fill="#161616" text-anchor="start">Usage and emails</text>
+<text x="1101" y="1716" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">AI cost per county,</text>
+<text x="1101" y="1736" font-size="13.5" font-weight="400" fill="#525252" text-anchor="start">status emails</text>
+<text x="40" y="150" font-size="13" font-weight="600" fill="#525252" text-anchor="start">PEOPLE</text>
+<circle cx="58" cy="250" r="10" fill="none" stroke="#161616" stroke-width="2"/>
+<path d="M 40 280 Q 58 258 76 280" fill="none" stroke="#161616" stroke-width="2"/>
+<text x="92" y="258" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Applicant</text>
+<text x="92" y="280" font-size="13" font-weight="400" fill="#525252" text-anchor="start">applies, resubmits</text>
+<circle cx="58" cy="1000" r="10" fill="none" stroke="#161616" stroke-width="2"/>
+<path d="M 40 1030 Q 58 1008 76 1030" fill="none" stroke="#161616" stroke-width="2"/>
+<text x="92" y="1008" font-size="16" font-weight="600" fill="#161616" text-anchor="start">County admin</text>
+<text x="92" y="1030" font-size="13" font-weight="400" fill="#525252" text-anchor="start">sets up the county</text>
+<circle cx="58" cy="1450" r="10" fill="none" stroke="#161616" stroke-width="2"/>
+<path d="M 40 1480 Q 58 1458 76 1480" fill="none" stroke="#161616" stroke-width="2"/>
+<text x="92" y="1458" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Reviewers</text>
+<text x="92" y="1480" font-size="13" font-weight="400" fill="#525252" text-anchor="start">staff and outside</text>
+<circle cx="58" cy="1676" r="10" fill="none" stroke="#161616" stroke-width="2"/>
+<path d="M 40 1706 Q 58 1684 76 1706" fill="none" stroke="#161616" stroke-width="2"/>
+<text x="92" y="1684" font-size="16" font-weight="600" fill="#161616" text-anchor="start">Platform admin</text>
+<text x="92" y="1706" font-size="13" font-weight="400" fill="#525252" text-anchor="start">creates counties</text>
+<line x1="214" y1="264" x2="268" y2="264" stroke="#8d8d8d" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="214" y1="1014" x2="268" y2="1014" stroke="#8d8d8d" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="214" y1="1464" x2="268" y2="1464" stroke="#8d8d8d" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
