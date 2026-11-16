@@ -946,6 +946,8 @@ Rules that follow from this:
   - Temporal: durable workflows, strong retries; one more service to run and learn.
   - Prefect / Airflow: built for data pipelines, not human waits.
 - Why: our workflows are small graphs (tens of steps). If retries and timers grow complex, move to Temporal.
+- Added 2026-11-15: LangGraph (in the early plan, left out of these options by mistake) is used **inside each AI agent**
+  for its reasoning loop (read, look, decide, flag, with tool calls). The runner above runs the county workflow and the human waits.
 
 **F7. ⬜ What agents may do (agent design)**
 - Context: Drawings and reports contain text that could be read as instructions to the AI (prompt injection).
