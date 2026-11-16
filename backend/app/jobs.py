@@ -12,7 +12,7 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import activity, config, slots, storage
+from . import activity, config, slots, states, storage
 from .context import Context
 from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -51,6 +51,9 @@ def _run(job_id, jurisdiction_id, body):
                 log("intake.finished", status=session.get(SubmittedFile, job.file_id).status)
             else:
                 log("extraction.finished", steps=job.steps, gemini_calls=job.gemini_calls)
+                project = session.get(Project, job.project_id)
+                if project.state == "processing":        # a submitted application is ready for staff (T3.6)
+                    states.move(session, None, project, "intake")
             _update(session, job, status="done", progress=1.0, step=None, finished_at=now())
         except Exception as error:
             session.rollback()

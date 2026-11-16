@@ -294,8 +294,15 @@ export type AdoptedOn = {
   date: string; version: number | null;
   codes: { code: string; edition: string; effective_from: string; effective_to: string | null; amendments_note: string; amendments_url: string | null; seeded: boolean }[];
 };
-/** An applicant's application on the portal (T3.3; backend/app/applications.py). Only `draft` and `in_review` exist until T3.6. */
-export type ApplicationState = "draft" | "in_review";
+/** An applicant's application on the portal (T3.3; backend/app/applications.py). States: backend/app/states.py (T3.6). */
+export type ApplicationState = "draft" | "submitted" | "processing" | "intake" | "in_review" | "corrections_sent" | "resubmitted"
+  | "approved" | "returned" | "withdrawn" | "expired";
+/** Each state in the applicant's words. */
+export const STATE_WORD: Record<ApplicationState, string> = {
+  draft: "Draft", submitted: "Submitted", processing: "Submitted", intake: "Being checked", in_review: "In review",
+  corrections_sent: "Corrections requested", resubmitted: "Resubmitted", approved: "Approved", returned: "Returned",
+  withdrawn: "Withdrawn", expired: "Expired",
+};
 export type ApplicationSummary = {
   id: string; state: ApplicationState; name: string; permit_type: string | null; county: { slug: string; name: string };
   record_number: string | null; created_at: string; updated_at: string | null;
@@ -303,6 +310,8 @@ export type ApplicationSummary = {
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
   permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
   form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[]; files: SubmittedFile[];
+  /** What the applicant certifies on submit (D10), and when it was submitted. */
+  statement: string; submitted_at: string | null;
 };
 export type UploadTicket = { file: SubmittedFile; url: string; headers: Record<string, string>; expires_in: number };
 export type NumberPreview = { number: string; format: string; prefix: string; next: number; permit_type: string | null };
@@ -333,6 +342,8 @@ export const api = {
     call<UploadTicket>(`/projects/${projectId}/uploads`, { ...json(body), headers: { "Content-Type": "application/json", "X-Jurisdiction": slug } }),
   completeUpload: (slug: string, fileId: string) => call<SubmittedFile>(`/files/${fileId}/complete`, { method: "POST", headers: { "X-Jurisdiction": slug } }),
   removeFile: (slug: string, fileId: string) => call<void>(`/files/${fileId}`, { method: "DELETE", headers: { "X-Jurisdiction": slug } }),
+  submitApplication: (slug: string, id: string, body: { certify: boolean; name: string }) =>
+    call<Application>(`/portal/${slug}/applications/${id}/submit`, json(body)),
   deleteApplication: (slug: string, id: string) => call<void>(`/portal/${slug}/applications/${id}`, { method: "DELETE" }),
   /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
   publicLogoUrl: (slug: string, sha: string) => `${API}/public/counties/${slug}/logo?v=${sha.slice(0, 12)}`,

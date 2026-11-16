@@ -5,7 +5,7 @@ import Link from "next/link";
 import Needs from "@/components/Needs";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, STATE_WORD } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
@@ -42,11 +42,11 @@ export default function County() {
               <li key={a.id} className="applist__item">
                 <div className="applist__text">
                   <span className="applist__name">{a.name}</span>
-                  <span className="applist__meta">{a.permit_type}{a.record_number ? ` · ${a.record_number}` : ""} · last saved {fmtDateTime(a.updated_at ?? a.created_at)}</span>
+                  <span className="applist__meta">{a.permit_type}{a.record_number ? ` · ${a.record_number}` : ""} · {a.state === "draft" ? "last saved" : "updated"} {fmtDateTime(a.updated_at ?? a.created_at)}</span>
                 </div>
                 {a.state === "draft"
                   ? <Link href={`/${slug}/applications/${a.id}/edit`} className="btn btn--tertiary">Continue <ArrowRight size={16} aria-hidden /></Link>
-                  : <Tag tone="blue">Submitted</Tag>}
+                  : <Tag tone={a.state === "approved" ? "green" : a.state === "corrections_sent" || a.state === "returned" ? "yellow" : "blue"}>{STATE_WORD[a.state]}</Tag>}
               </li>
             ))}
           </ul>

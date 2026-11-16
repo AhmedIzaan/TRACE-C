@@ -13,11 +13,18 @@ published configuration when it was started (F8). County staff, support and agen
   removes the field); the result is saved even when it has problems, which come back as `errors` ([{path, message}],
   `formschema.validate` on the pinned form, the same rules as the browser). Drafts only (409 otherwise).
 - `DELETE /portal/{county}/applications/{id}`: drafts only.
+- `POST /portal/{county}/applications/{id}/submit` `{certify, name}` (T3.6): the applicant certifies (D10: the statement, typed name,
+  time and IP are stored), and the draft gets its record number (D8, the county's format), is frozen as version 1 and moves
+  draft → submitted → processing (`app.states`); extraction is queued and the worker moves it to intake when done. Refused while
+  answers have problems or required documents are missing (422 with `errors` and `missing`), while a file is still uploading or
+  being checked (409), or while a file cannot be used (409: remove it). A file with notes does not stop it; staff see the notes.
 Someone else's application, or one in another county, is the same 404 as one that does not exist.
 
-Activity: `application.draft_created` and `application.draft_deleted`. Autosaves write none (one row per keystroke pause would bury
+Activity: `application.draft_created`, `application.draft_deleted`, `application.submitted` (record number, and a hash of the
+answers, which can no longer change) and `application.state_changed`. Autosaves write none (one row per keystroke pause would bury
 the log); the answers are logged when the application is submitted (T3.6).
 """
+import hashlib
 import json
 import logging
 
@@ -25,9 +32,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, auth, authz, formschema, permit_config, slots, storage
+from . import activity, auth, authz, county_settings, formschema, jobs, permit_config, slots, states, storage
 from .db import Session, jurisdiction_id_for, use_jurisdiction
-from .models import ConfigVersion, Jurisdiction, PermitType, Project, SubmittedFile, Version
+from .models import ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
 from .portal import SLUG
 
@@ -43,6 +50,16 @@ COPIED = ("name", "address", "parcel", "scope")
 
 class StartIn(BaseModel):
     permit_type: str = Field(min_length=1, max_length=100)
+
+
+# What the applicant certifies (D10). Stored word for word with each submission, so a later change of wording does not alter old ones.
+STATEMENT = ("I certify that the information in this application and its documents is true and complete to the best of my knowledge, "
+             "and that I am the owner or am authorised by the owner to apply.")
+
+
+class SubmitIn(BaseModel):
+    certify: bool
+    name: str = Field(min_length=1, max_length=200)
 
 
 class SaveIn(BaseModel):
@@ -108,6 +125,7 @@ def _out(session, project):
             "errors": formschema.validate(content["form"], answers) if project.config_version_id else [],
             "slots": slots.slots_for(session, project),
             "files": [FileOut.model_validate(f).model_dump(mode="json") for f in files],
+            "statement": STATEMENT, "submitted_at": project.submitted_at,
             "created_at": project.created_at, "updated_at": project.updated_at}
 
 
@@ -209,3 +227,48 @@ def delete(county: str, project_id: str, user=Depends(_user)):
             session.delete(version)
         session.delete(project)
         session.commit()
+
+
+@router.post("/portal/{county}/applications/{project_id}/submit")
+def submit(county: str, project_id: str, body: SubmitIn, request: Request, user=Depends(_user)):
+    county_id = _county(county)
+    with use_jurisdiction(county_id), Session() as session:
+        project = session.scalar(select(Project).where(Project.id == project_id).with_for_update())     # one submit at a time
+        if project is None or project.owner_user_id != user.id:
+            raise HTTPException(404, "Not found")
+        if project.state != "draft":
+            raise HTTPException(409, "This application has already been submitted.")
+        name = body.name.strip()
+        if not body.certify or not name:
+            raise HTTPException(422, "Tick the certification and type your full name.")
+        content = slots.content_of(session, project)
+        errors = formschema.validate(content["form"], project.answers or {})
+        version = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc())).first()
+        files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version.id)).all()
+        missing = [s["key"] for s in slots.slots_for(session, project)
+                   if s["required"] and not any(f.slot == s["key"] and f.status in ("ok", "warnings") for f in files)]
+        if errors or missing:
+            raise HTTPException(422, {"message": "Some answers or required documents are missing.", "errors": errors, "missing": missing})
+        if any(f.status in ("uploading", "checking") for f in files):
+            raise HTTPException(409, "A document is still uploading or being checked. Wait until each one shows its state.")
+        if any(f.status == "blocked" for f in files):
+            raise HTTPException(409, "A document cannot be used. Remove it or replace it, then submit.")
+        who = _who(user, county_id)
+        if not project.record_number:
+            project.record_number = county_settings.next_record_number(session, county_id, session.get(PermitType, project.permit_type_id))
+        project.submitted_at = now()
+        project.certification = {"statement": STATEMENT, "name": name[:200], "user_id": user.id, "email": user.email,
+                                  "at": project.submitted_at.isoformat(), "ip": auth.client_ip(request)}
+        states.move(session, who, project, "submitted")
+        activity.record(session, who, "application.submitted", project_id=project.id, version_id=version.id, target=("project", project.id),
+                        payload={"record_number": project.record_number, "version": version.number, "answers_sha256": hashlib.sha256(json.dumps(project.answers or {}, sort_keys=True, default=str).encode()).hexdigest(),
+                                 "files": len(files), "certified_by": activity.clip(name)})
+        version.status, version.frozen_at = "frozen", now()
+        job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=[])
+        session.add(job)
+        session.flush()
+        states.move(session, None, project, "processing", job=job.id)
+        session.commit()
+        jobs.enqueue(job)
+        session.refresh(project)
+        return _out(session, project)

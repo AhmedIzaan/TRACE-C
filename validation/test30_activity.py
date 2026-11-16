@@ -34,6 +34,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
+import formfill  # noqa: E402
 from app import applications, activity, auth, config, jobs, outbox, platform_root  # noqa: E402
 from app import main as app_main  # noqa: E402
 from app.db import Session, use_jurisdiction  # noqa: E402
@@ -217,6 +218,19 @@ def steps(w):
         state["draft"] = reply.json()["id"]
         return reply
 
+    def submit_draft(client):
+        """A complete draft (answers from its schema; a checked file in each required slot, written directly: no worker here), submitted."""
+        body = client.post(f"/portal/{w.slug['a']}/applications", json={"permit_type": "house"}).json()
+        body = client.patch(f"/portal/{w.slug['a']}/applications/{body['id']}", json={"answers": formfill.answers(body["form"])}).json()
+        with owner.begin() as c:
+            version = c.execute(text("select id from versions where project_id = :p"), {"p": body["id"]}).scalar()
+            for s in body["slots"]:
+                if s["required"]:
+                    c.execute(text("insert into files (id, project_id, version_id, jurisdiction_id, slot, name, sha256, size, status, checks, info, uploaded_at) "
+                                   "values (gen_random_uuid()::text, :p, :v, :j, :s, 'set.pdf', repeat('a', 64), 1, 'ok', '[]', '{}', now())"),
+                              {"p": body["id"], "v": version, "j": w.id["a"], "s": s["key"]})
+        return call("POST", f"/portal/{w.slug['a']}/applications/{body['id']}/submit", 200, json={"certify": True, "name": "Test Applicant"})(client)
+
     def invite(client):
         reply = client.post("/members/invitations", json={"email": invitee, "role": "reviewer"})
         assert reply.status_code == 201, reply.text
@@ -293,6 +307,7 @@ def steps(w):
         ("POST", "/support/grants"): (grant, "support.granted"),
         ("POST", "/support/grants/{grant_id}/revoke"): (lambda client: call("POST", f"/support/grants/{state['grant']}/revoke", 200)(client), "support.revoked"),
         ("POST", "/portal/{county}/applications"): (start_draft, "application.draft_created"),
+        ("POST", "/portal/{county}/applications/{project_id}/submit"): (submit_draft, "application.submitted"),
         ("DELETE", "/portal/{county}/applications/{project_id}"): (lambda client: call("DELETE", f"/portal/{w.slug['a']}/applications/{state['draft']}", 204)(client), "application.draft_deleted"),
     }
 

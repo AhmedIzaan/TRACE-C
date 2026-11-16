@@ -541,3 +541,14 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
   .upfile__meta { grid-area: meta; } .upfile__state { grid-area: state; } .upfile__remove { grid-area: x; align-self: start; height: 40px; }
   .uploads__add .btn { width: 100%; justify-content: center; }
 }
+
+/* ---------- Applicant: certify and submit; submitted (T3.6) ---------- */
+.certify { display: grid; gap: 20px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--hairline); }
+.certify .check__label { max-width: 64ch; }
+.certify__name { max-width: 400px; }
+.certify__go { justify-self: start; }
+.submitted { display: grid; gap: 16px; padding: 32px 0; }
+.submitted__icon { fill: var(--green); }
+.submitted__number { margin: 0; font-size: 20px; }
+.submitted__number strong { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.16px; }
+@media (max-width: 640px) { .certify__go { justify-self: stretch; justify-content: center; } }

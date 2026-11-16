@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CheckmarkOutline, CircleDash, Incomplete, WarningAltFilled } from "@carbon/icons-react";
+import { ArrowLeft, ArrowRight, CheckmarkFilled, CheckmarkOutline, CircleDash, Incomplete, WarningAltFilled } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +40,10 @@ export default function EditApplication() {
   const [reached, setReached] = useState(0);
   const [save, setSave] = useState<Save>({ state: "idle" });
   const [deleting, setDeleting] = useState(false);
+  const [certify, setCertify] = useState(false);
+  const [signer, setSigner] = useState("");
+  const [sending, setSending] = useState(false);
+  const [refused, setRefused] = useState("");
   const saved = useRef<Answers>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -132,6 +136,23 @@ export default function EditApplication() {
     requestAnimationFrame(() => heading.current?.focus());
   }
 
+  async function submit() {
+    if (!app) return;
+    setSending(true);
+    setRefused("");
+    try {
+      await flush(answers);
+      const reply = await api.submitApplication(slug, app.id, { certify, name: signer });
+      setApp(reply);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setRefused((e as Error).message);
+      refresh();
+    } finally {
+      setSending(false);
+    }
+  }
+
   async function remove() {
     if (!app || !window.confirm("Delete this application? Your answers will be lost.")) return;
     setDeleting(true);
@@ -167,7 +188,17 @@ export default function EditApplication() {
     return (
       <div className="portal portal--narrow enter">
         {back}
-        <Notice tone="blue" title="This application has been submitted">It can no longer be changed here.</Notice>
+        <div className="submitted">
+          <CheckmarkFilled size={32} aria-hidden className="submitted__icon" />
+          <h1 className="page-title">Application submitted</h1>
+          {app.record_number && <p className="submitted__number">Record number <strong>{app.record_number}</strong></p>}
+          <p className="page-sub">
+            {app.permit_type?.name ?? "Your application"} was submitted{app.submitted_at ? ` on ${fmtDateTime(app.submitted_at)}` : ""}. The county
+            checks the documents first, then a reviewer is assigned. Keep the record number for anything you send the county.
+          </p>
+          <p className="helper">It can no longer be changed here. If the county needs changes, it will ask for them.</p>
+          <Link href={`/${slug}`} className="btn btn--tertiary" style={{ justifySelf: "start" }}><ArrowLeft size={16} aria-hidden /> Back to {app.county.name}</Link>
+        </div>
       </div>
     );
   }
@@ -175,6 +206,12 @@ export default function EditApplication() {
   const titleOf = (i: number) => (i === reviewStep ? "Review" : i === docsStep ? "Documents" : sections[i]?.title || "More details");
   const status = save.state === "saving" ? "Saving…" : save.state === "failed" ? "Not saved" : save.at ? `Saved ${fmtDateTime(save.at)}` : "";
   const onReview = step >= reviewStep;
+  const pending = app.files.some((f) => f.status === "uploading" || f.status === "checking");
+  const unusable = app.files.some((f) => f.status === "blocked");
+  const ready = errors.length === 0 && missing.length === 0 && !pending && !unusable;
+  const blocker = errors.length || missing.length ? "Fix the items listed above first."
+    : pending ? "Wait until every document shows its state."
+    : unusable ? "Remove or replace the documents that cannot be used." : "";
   const current = step < docsStep ? sections[step] : undefined;
 
   return (
@@ -231,11 +268,28 @@ export default function EditApplication() {
           <div className="wizard__actions">
             {step > 0 && <button type="button" className="btn btn--ghost" onClick={() => go(step - 1)}><ArrowLeft size={16} aria-hidden /> Back</button>}
             {!onReview && <button type="button" className="btn btn--primary wizard__next" onClick={() => go(step + 1)}>{step + 1 === reviewStep ? "Review application" : "Save and continue"} <ArrowRight size={16} aria-hidden /></button>}
-            {onReview && (
-              <button type="button" className="btn btn--primary wizard__next" disabled aria-describedby="submit-later">Submit application</button>
-            )}
           </div>
-          {onReview && <p id="submit-later" className="helper">Submitting arrives in the next release. Your draft and its documents are kept until then.</p>}
+          {onReview && (
+            <section className="certify" aria-labelledby="certify-title">
+              <h3 id="certify-title" className="review__title">Certify and submit</h3>
+              <label className="check">
+                <input type="checkbox" checked={certify} onChange={(e) => setCertify(e.target.checked)} disabled={!ready || sending} />
+                <span className="check__box" aria-hidden><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.4 6.6 11.5 12.5 4.8" /></svg></span>
+                <span className="check__label">{app.statement}</span>
+              </label>
+              <div className="field certify__name">
+                <label className="field__label" htmlFor="signer">Your full name</label>
+                <input id="signer" className="input" autoComplete="name" value={signer} onChange={(e) => setSigner(e.target.value)} disabled={!ready || sending} />
+                <span className="helper">Typing your name signs the application. The time and your network address are recorded with it.</span>
+              </div>
+              {refused && <Notice tone="red" title="The application was not submitted">{refused}</Notice>}
+              {!ready && <p id="submit-blocker" className="helper">{blocker}</p>}
+              <button type="button" className="btn btn--primary certify__go" onClick={submit}
+                disabled={!ready || !certify || !signer.trim() || sending} aria-describedby={!ready ? "submit-blocker" : undefined}>
+                {sending ? "Submitting…" : "Submit application"}
+              </button>
+            </section>
+          )}
           <div className="wizard__danger">
             <button type="button" className="link-btn link-btn--danger" onClick={remove} disabled={deleting}>{deleting ? "Deleting…" : "Delete this application"}</button>
           </div>

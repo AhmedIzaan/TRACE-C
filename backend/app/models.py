@@ -72,9 +72,11 @@ class Project(Tenant, Base):
     # The county's own number for the application (T2.7, D8), e.g. BLD-2026-00007: given when a permit type is pinned, by the county's numbering
     # format; unique in the county. Null for applications without a pinned permit type.
     record_number: Mapped[str | None] = mapped_column(String(40))
-    # Where the application is (ARCHITECTURE §5; T3.3): `draft` (the applicant is filling it in: county staff and agents do not see it) or
-    # `in_review`. T3.6 adds the other states.
+    # Where the application is (ARCHITECTURE §5; `app.states`): `draft` (the applicant is filling it in: county staff and agents do not
+    # see it), then submitted, processing, intake… Applications made by staff start `in_review`.
     state: Mapped[str] = mapped_column(String(20), default="in_review", index=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    certification: Mapped[dict | None] = mapped_column(JSONB)        # D10: {statement, name, user_id, email, at, ip}
     draft_step: Mapped[int | None] = mapped_column(Integer)          # the wizard step a draft was left on
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
