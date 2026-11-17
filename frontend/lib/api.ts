@@ -332,7 +332,9 @@ export type StepState = "pending" | "queued" | "running" | "waiting" | "done" | 
 export type WorkflowStep = {
   id: string; node_id: string; kind: "agent" | "human"; agent: string | null; title: string; queue: string | null; status: StepState; attempts: number;
   error: string | null; result: { findings?: number }; after: string[]; started_at: string | null; finished_at: string | null;
+  assignee_user_id: string | null; assignee_name: string | null;
 };
+export type QueueRow = { queue: string; open: boolean; open_tasks: number; members: { user_id: string; name: string; email: string; role: string }[] };
 export type WorkflowRun = { id: string; template: string; name: string | null; status: "running" | "done" | "failed" | "cancelled"; created_at: string; finished_at: string | null; steps: WorkflowStep[] };
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
   permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
@@ -450,6 +452,11 @@ export const api = {
   returnIntake: (id: string, message: string) => call<Project>(`/projects/${id}/intake/return`, json({ message })),
   /** The review workflow (T5.1): the newest run (null before one started), run again, finish a person's step, retry a failed one. */
   workflow: (id: string) => call<WorkflowRun | null>(`/projects/${id}/workflow`),
+  /** Tasks and queues (T5.2): pick up, put back, assign (a lead), and who is in each queue. */
+  claimTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/claim`, { method: "POST" }),
+  releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
+  assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
+  queues: () => call<QueueRow[]>("/queues"),
   runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
   completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
   retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),

@@ -2,7 +2,7 @@
 
 import { CheckmarkFilled, CircleDash, ErrorFilled, InProgress, Renew, UserAvatar } from "@carbon/icons-react";
 import { useEffect, useState } from "react";
-import { api, type StepState, type WorkflowRun } from "@/lib/api";
+import { api, type StepState, type WorkflowRun, type WorkflowStep } from "@/lib/api";
 import { useCounty } from "@/lib/county";
 import { fmtDateTime } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
@@ -13,11 +13,33 @@ const TONE: Record<StepState, "gray" | "blue" | "green" | "red" | "yellow"> = { 
 const ICON = { done: CheckmarkFilled, failed: ErrorFilled, running: InProgress, queued: InProgress, waiting: UserAvatar, pending: CircleDash, skipped: CircleDash } as const;
 const RUN_WORD = { running: "Running", done: "Finished", failed: "Stopped: a step failed", cancelled: "Cancelled" } as const;
 
+/** A waiting person's step as a task (T5.2): who has it, and pick up / put back / assign / mark done. */
+function Task({ step, busy, lead, members, act, done }: {
+  step: WorkflowStep; busy: boolean; lead: boolean; members: { user_id: string; name: string }[]; act: (fn: () => Promise<unknown>) => void; done: () => void;
+}) {
+  return (
+    <div className="wf__task">
+      <span className="helper">{step.assignee_name ? `With ${step.assignee_name}` : "Nobody has it yet"}</span>
+      {!step.assignee_user_id && <button className="btn btn--tertiary btn--sm" disabled={busy} onClick={() => act(() => api.claimTask(step.id))}>Take it</button>}
+      {step.assignee_user_id && <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => act(() => api.releaseTask(step.id))}>Put back</button>}
+      {lead && members.length > 0 && (
+        <select className="select wf__assign" aria-label="Assign to" value="" disabled={busy} onChange={(e) => e.target.value && act(() => api.assignTask(step.id, e.target.value))}>
+          <option value="">Assign to…</option>
+          {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
+        </select>
+      )}
+      <button className="btn btn--primary btn--sm" disabled={busy} onClick={done}>Mark done</button>
+    </div>
+  );
+}
+
 /** The review workflow of one application (T5.1): each step with its state, the person's step to mark done, a failed step to retry, and run again. */
 export default function WorkflowPanel({ projectId, state }: { projectId: string; state?: string }) {
   const { active } = useCounty();
   const access = useApi(active ? `access:${active.slug}` : null, api.access);
   const can = !!access.data?.actions.includes("workflow.run");
+  const lead = !!access.data?.actions.includes("task.assign");
+  const queues = useApi("queues", api.queues);
   const run = useApi<WorkflowRun | null>(`p:${projectId}:workflow`, () => api.workflow(projectId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -75,7 +97,10 @@ export default function WorkflowPanel({ projectId, state }: { projectId: string;
                     {s.error && s.status === "failed" && <span className="applist__meta wf__error">{s.error}</span>}
                   </div>
                   <Tag tone={TONE[s.status]} icon={Icon}>{WORD[s.status]}</Tag>
-                  {can && s.status === "waiting" && <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => act(() => api.completeStep(projectId, s.id))}>Mark done</button>}
+                  {s.kind === "human" && s.status === "waiting" && (
+                    <Task step={s} busy={busy} lead={lead} members={queues.data?.find((q) => q.queue === s.queue)?.members ?? []} act={act}
+                      done={() => act(() => api.completeStep(projectId, s.id))} />
+                  )}
                   {can && s.status === "failed" && <button className="btn btn--tertiary btn--sm" disabled={busy} onClick={() => act(() => api.retryStep(projectId, s.id))}>Try again <Renew size={16} aria-hidden /></button>}
                 </li>
               );

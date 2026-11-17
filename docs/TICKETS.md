@@ -1088,10 +1088,21 @@ Done when: Oaks runs through a template to reviewer tasks.
   tables), test29 (91), test30 (139, five new routes), test46, test19; tsc; a browser run with the real worker (six checks done, person's step, finished).
 
 ### T5.2 Human tasks and queues
-- Status: todo
+- Status: done
 - Goal: human steps create tasks in discipline queues; queue membership; lead assigns or reviewers pick.
 - Starting decisions: F4, I12, I13.
 - Depends on: T5.1, T1.3
+- Outcome (2026-11-18): `app/tasks.py`; a task is a waiting human step (`step_runs`) in a discipline queue (the queue named by the template's human
+  node). Tables: `queue_members` (migration `f2b8d4a60e91`; county table, row-level security) and `step_runs.assignee_user_id`, `assigned_at`.
+  A queue with no members is open to all county staff (a county that has not set queues up still works); with members it is closed to others.
+  Reviewer: `claim` (members only, once, 409 if someone has it), `release` own. Lead or admin: `assign` (only staff in the queue), `release` any,
+  set queue members (`PUT /queues/{queue}/members`; staff only; known queues only). Completing: the assignee, a lead or admin, or a member of
+  the queue while it is unassigned (which takes it); otherwise 403. `GET /tasks` (filters mine, queue, unassigned; a lead sees every queue, others
+  the queues they can take work from), `GET /queues` (members, open task count). Actions: `task.read`, `task.claim` (all staff), `task.assign`,
+  `queue.manage` (county admin and review lead). Log: task.claimed, assigned, released, queue.members_changed. UI: the workflow panel shows who has a
+  task with Take it, Put back, Assign to… (leads) and Mark done; the queue screen is T5.5 and the queue members screen is T5.3. I13 (two people on one
+  application): each works on their own task; the version check on edits comes with comments (step 6). Checks: test48 (34), test29 (91), test30 (147),
+  test26 (28 tenant tables), test47; tsc.
 
 ### T5.3 Templates and template settings
 - Status: todo

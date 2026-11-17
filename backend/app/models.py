@@ -406,6 +406,8 @@ class StepRun(Tenant, Base):
     agent: Mapped[str | None] = mapped_column(String(60))
     title: Mapped[str | None] = mapped_column(String(200))
     queue: Mapped[str | None] = mapped_column(String(60))                   # a human step's discipline queue (T5.2)
+    assignee_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)    # who has this task (T5.2)
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(10), default="pending")      # pending | queued | running | waiting | done | failed | skipped
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     result: Mapped[dict] = mapped_column(JSONB, default=dict)
@@ -414,6 +416,16 @@ class StepRun(Tenant, Base):
     queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class QueueMember(Tenant, Base):
+    """A member of a discipline queue (T5.2, F4). A queue with no members is open to all county staff."""
+    __tablename__ = "queue_members"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    queue: Mapped[str] = mapped_column(String(60))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    __table_args__ = (Index("uq_queue_members", "jurisdiction_id", "queue", "user_id", unique=True),)
 
 
 class Correction(Tenant, Base):

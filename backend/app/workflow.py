@@ -245,7 +245,7 @@ def describe(run):
     return {"id": run.id, "template": run.template_key, "name": run.graph.get("name"), "status": run.status, "version_id": run.version_id,
             "created_at": run.created_at, "finished_at": run.finished_at,
             "steps": [{"id": s.id, "node_id": s.node_id, "kind": s.kind, "agent": s.agent, "title": s.title, "queue": s.queue, "status": s.status,
-                       "attempts": s.attempts, "error": s.error, "result": s.result, "after": before.get(s.node_id, []),
+                       "attempts": s.attempts, "error": s.error, "result": s.result, "after": before.get(s.node_id, []), "assignee_user_id": s.assignee_user_id,
                        "started_at": s.started_at, "finished_at": s.finished_at} for s in run.steps]}
 
 

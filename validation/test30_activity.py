@@ -295,6 +295,24 @@ def steps(w):
             failed = c.execute(text("select id from step_runs where run_id = :r and node_id = 'seals'"), {"r": run}).scalar()
         return call("POST", f"/projects/{p['wf']}/workflow/steps/{failed}/retry", 200)(client)
 
+    def task_ready(client):      # a waiting human step on `wf`; returns its id (the project's run is restarted)
+        client.post(f"/projects/{p['wf']}/workflow/run", json={})
+        with owner.begin() as c:
+            c.execute(text("update step_runs set status = 'done' where kind = 'agent' and run_id in (select id from workflow_runs where project_id = :p and status = 'running')"), {"p": p["wf"]})
+            c.execute(text("update step_runs set status = 'waiting', assignee_user_id = null, started_at = now() where kind = 'human' and run_id in (select id from workflow_runs where project_id = :p and status = 'running')"), {"p": p["wf"]})
+            return c.execute(text("select s.id from step_runs s join workflow_runs r on r.id = s.run_id where r.project_id = :p and r.status = 'running' and s.kind = 'human'"), {"p": p["wf"]}).scalar()
+
+    def t_claim(client):
+        return call("POST", f"/tasks/{task_ready(client)}/claim", 200)(client)
+
+    def t_release(client):
+        task = task_ready(client)
+        client.post(f"/tasks/{task}/claim")
+        return call("POST", f"/tasks/{task}/release", 200)(client)
+
+    def t_assign(client):
+        return call("POST", f"/tasks/{task_ready(client)}/assign", 200, json={"user_id": w.u["reviewer"].id})(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -309,6 +327,10 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/tasks/{task_id}/claim"): (t_claim, "task.claimed"),
+        ("POST", "/tasks/{task_id}/release"): (t_release, "task.released"),
+        ("POST", "/tasks/{task_id}/assign"): (t_assign, "task.assigned"),
+        ("PUT", "/queues/{queue}/members"): (call("PUT", "/queues/reviewer/members", 200, json={"user_ids": [w.u["reviewer"].id]}), "queue.members_changed"),
         ("POST", "/projects/{project_id}/intake/accept"): (call("POST", f"/projects/{p['intake_a']}/intake/accept", 200), "application.state_changed"),
         ("POST", "/projects/{project_id}/intake/return"): (call("POST", f"/projects/{p['intake_b']}/intake/return", 200, json={"message": "fix the soils report"}), "application.state_changed"),
         ("POST", "/projects/{project_id}/workflow/run"): (call("POST", f"/projects/{p['wf']}/workflow/run", 201, json={}), "workflow.started"),
@@ -365,7 +387,7 @@ def every_route(w):
         mine = [r for r in new if r["event"] == event]
         check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
         row = mine[0]
-        if event.startswith(("member.", "support.", "permit_type.", "config.", "settings.")):     # about a person or a grant, not an application; a joiner is its own actor
+        if event.startswith(("member.", "support.", "permit_type.", "config.", "settings.", "queue.")):     # about a person or a grant, not an application; a joiner is its own actor
             actor = scalar("select id from users where email = :e", e=w.invitee) if event == "member.joined" else admin.id
             check(row["actor_kind"] == "user" and row["actor_user_id"] == actor and row["project_id"] is None and row["target_type"] and row["target_id"],
                   f"  {event}: actor is {'the joiner' if event == 'member.joined' else 'the admin'}, names a {row['target_type']} ({row['payload']})")

@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, platform_root, portal, progress, slots, states, storage, support, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, platform_root, portal, progress, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Human tasks and discipline queues (T5.2; app/tasks.py): task.read, task.claim, task.assign, queue.manage.
+tasks.register(app, need, get_session)
 # The county's permit types and configuration versions (T2.1; app/permit_config.py): config.read / config.manage.
 permit_config.register(app, "", permit_config.county_ctx(need, get_session))
 # The county's settings (T2.7; app/county_settings.py): settings.read / settings.manage.
@@ -829,12 +831,21 @@ class RunIn(BaseModel):
     template: str = "one_reviewer"
 
 
+def _shown(session, run):
+    """A run as the API shows it, with the names of the people who have its tasks."""
+    out = workflow.describe(run)
+    people = tasks.staff_ids(session)
+    for step in out["steps"]:
+        step["assignee_name"] = people[step["assignee_user_id"]][0] if step["assignee_user_id"] in people else None
+    return out
+
+
 @app.get("/projects/{project_id}/workflow")
 def read_workflow(project_id: str, who=Depends(need("workflow.read")), session=Depends(get_session)):
     """The application's newest workflow run with each step's state (T5.1), or null before one started."""
     get_project(session, project_id)
     run = workflow.latest(session, project_id)
-    return workflow.describe(run) if run else None
+    return _shown(session, run) if run else None
 
 
 @app.post("/projects/{project_id}/workflow/run", status_code=201)
@@ -846,7 +857,7 @@ def run_workflow(project_id: str, body: RunIn, who=Depends(need("workflow.run"))
     run, queued = workflow.start(session, who, project, newest_version(session, project_id).id, body.template, replace=True)
     session.commit()
     workflow.dispatch(who.jurisdiction_id, queued)
-    return workflow.describe(run)
+    return _shown(session, run)
 
 
 def _step(session, project_id, step_id):
@@ -861,11 +872,16 @@ def _step(session, project_id, step_id):
 def complete_step(project_id: str, step_id: str, who=Depends(need("workflow.run")), session=Depends(get_session)):
     """A person finishes a human step (T5.1); the steps after it start."""
     step, run = _step(session, project_id, step_id)
+    if step.kind == "human" and step.status == "waiting":
+        if not tasks.may_complete(session, who, step):
+            raise HTTPException(403, "This task belongs to someone else or to a queue you are not in.")
+        if not step.assignee_user_id and who.role in tasks.STAFF:           # finishing an open task takes it
+            step.assignee_user_id, step.assigned_at = who.user.id, now()
     queued = workflow.complete_human(session, who, step)
     session.commit()
     workflow.dispatch(who.jurisdiction_id, queued)
     session.refresh(run)
-    return workflow.describe(run)
+    return _shown(session, run)
 
 
 @app.post("/projects/{project_id}/workflow/steps/{step_id}/retry")
@@ -876,7 +892,7 @@ def retry_step(project_id: str, step_id: str, who=Depends(need("workflow.run")),
     session.commit()
     workflow.dispatch(who.jurisdiction_id, queued)
     session.refresh(run)
-    return workflow.describe(run)
+    return _shown(session, run)
 
 
 @app.get("/projects/{project_id}/progress")

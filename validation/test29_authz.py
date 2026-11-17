@@ -57,10 +57,10 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage"},
-    "review_lead": STAFF,
+    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage"},
+    "review_lead": STAFF | {"task.assign", "queue.manage"},
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
                          "correction.read", "code.read"},
@@ -204,6 +204,10 @@ def cases(w):
         "intake.decide": ("post", f"/projects/{p}/intake/return", {"json": {"message": "x"}}),     # allowed roles get 409: the application is not at intake
         "workflow.read": ("get", f"/projects/{p}/workflow", {}),
         "workflow.run": ("post", f"/projects/{p}/workflow/steps/none/complete", {}),      # allowed roles get the endpoint's own 404 (no such step)
+        "task.read": ("get", "/tasks", {}),
+        "task.claim": ("post", "/tasks/none/claim", {}),                  # allowed roles get the endpoint's own 404 (no such task)
+        "task.assign": ("post", "/tasks/none/assign", {"json": {"user_id": "x"}}),
+        "queue.manage": ("put", "/queues/reviewer/members", {"json": {"user_ids": []}}),    # allowed roles: 200 (an empty set on an open queue)
         "access.read": ("get", "/me/access", {}),
         "member.manage": ("get", "/members", {}),
         "support.manage": ("get", "/support/grants", {}),
