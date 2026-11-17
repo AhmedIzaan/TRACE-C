@@ -6,10 +6,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tabs, Tag } from "@/components/ui";
-import { api, STATE_WORD, type AppEvent, type Application } from "@/lib/api";
+import { api, STATE_WORD, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
 import { eventWords, turnWords } from "@/lib/applicant";
 import { fmtBytes, fmtDateTime, plural } from "@/lib/format";
 import { layout, resolve } from "@/lib/forms";
+import { useLive } from "@/lib/live";
 import { useApi } from "@/lib/useApi";
 
 type Tab = "details" | "files" | "activity";
@@ -31,6 +32,13 @@ export default function ApplicationPage() {
   const app = useApi<Application>(`application:${id}`, () => api.application(slug, id));
   const history = useApi<AppEvent[]>(tab === "activity" ? `history:${id}` : null, () => api.applicationHistory(slug, id));
   const a = app.data;
+  // While the system works on it (just submitted), the server tells us how far it is and when it moves on (T4.1).
+  const [live, setLive] = useState<ApplicantProgress | null>(null);
+  const working = a?.state === "submitted" || a?.state === "processing";
+  const { reload } = app;
+  useLive<ApplicantProgress>(working ? api.applicantProgressUrl(slug, id) : null, {
+    onEvent: (p) => { setLive(p); if (p.state !== a?.state) reload(); }, onEnd: () => { reload(); }, onTick: () => { reload(); },
+  });
   useEffect(() => { if (a?.state === "draft") router.replace(`/${slug}/applications/${id}/edit`); }, [a?.state, slug, id, router]);
   useEffect(() => { document.title = a ? `${a.record_number ?? a.name} · ${county.branding.display_name || county.name}` : "Application"; }, [a, county]);
 
@@ -50,6 +58,18 @@ export default function ApplicationPage() {
           {a.submitted_at && <span>Submitted {fmtDateTime(a.submitted_at)}</span>}
         </p>
         <div className="apphead__state"><Tag tone={tone}>{STATE_WORD[a.state]}</Tag><span className="helper">{turnWords(a.state, a.turn)}</span></div>
+        {working && (
+          <div className="apphead__live" aria-live="polite">
+            {live?.failed
+              ? <span className="helper">Something went wrong while checking your documents. Please contact the county and give them your record number.</span>
+              : <>
+                  <span className="helper">Checking your documents{live?.progress != null ? `: ${Math.round(live.progress * 100)}%` : "…"}</span>
+                  <div className="progress" role="progressbar" aria-label="Checking your documents" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((live?.progress ?? 0) * 100)}>
+                    <i style={{ transform: `scaleX(${live?.progress ?? 0})` }} />
+                  </div>
+                </>}
+          </div>
+        )}
       </header>
 
       <Tabs label="Application" value={tab} onChange={setTab} options={[

@@ -10,14 +10,14 @@ import re
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, progress, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -786,6 +786,15 @@ def read_job(job_id: str, who=Depends(need("job.read")), session=Depends(get_ses
     if job is None:
         raise HTTPException(404, "Job not found")
     return job
+
+
+@app.get("/projects/{project_id}/progress")
+def project_progress(project_id: str, who=Depends(need("job.read"))):
+    """Live progress of the application's jobs as server-sent events (T4.1, K8). Ends when nothing is running.
+    No database session is held open for the length of the stream: each check opens its own."""
+    with Session() as session:
+        get_project(session, project_id)
+    return StreamingResponse(progress.stream(who.jurisdiction_id, project_id, progress.staff), media_type="text/event-stream", headers=progress.HEADERS)
 
 
 @app.get("/projects/{project_id}/activity", response_model=ActivityPage)

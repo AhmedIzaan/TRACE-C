@@ -1012,12 +1012,21 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
 Done when: the accept/return loop works on Oaks and a house set.
 
 ### T4.1 Processing and live progress
-- Status: todo
+- Status: done
 - Goal: submit triggers extraction for the version; progress shows live through server-sent events; the state moves
   to intake when done.
 - Starting decisions: E3, E7, E8, K8.
 - Explore first: SSE through Next.js and FastAPI; reconnects.
 - Depends on: T3.6, T0.4, T1.5
+- Outcome (2026-11-18): submit already queued extraction and the worker moved processing → intake (T3.6). New: `app/progress.py`, server-sent
+  events, one stream per application: `GET /projects/{id}/progress` (staff: every job with step and progress) and
+  `GET /portal/{county}/applications/{id}/progress` (applicant: state and a percentage, no step names, no error text). A connection starts
+  with the current state, sends only changes, sends a keep-alive every 15 quiet seconds, ends with `event: end` when nothing runs
+  (or after 30 min), and holds no database session between checks. The browser streams direct to the API (cookies; `?jurisdiction=`
+  names the county because a stream cannot send headers; Next.js is not in the path). `lib/live.ts` reconnects by itself and falls back
+  to 2 s polling if the stream cannot open. The staff screens use it instead of the 1.5 s poll; the applicant's application page shows
+  "Checking your documents: n%" and flips to "Being checked" with no reload. Not built: the retry button and partial results screen
+  (E7) and alerts (L4). Checks: test45 (16), test29, test43; tsc; a browser run (stream seen in the API log, bar 0 → 40 % → intake).
 
 ### T4.2 Intake screen
 - Status: todo

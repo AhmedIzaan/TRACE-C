@@ -316,6 +316,9 @@ export type AppEvent = {
   id: string; event: string; at: string; by: "you" | "county";
   detail: { to?: ApplicationState; from?: ApplicationState; record_number?: string; version?: number; name?: string; slot?: string };
 };
+/** One snapshot from the progress stream (T4.1): the applicant's line, and the staff's list of jobs. */
+export type ApplicantProgress = { state: ApplicationState | null; progress: number | null; failed: boolean; done: boolean };
+export type StaffProgress = { state: string | null; busy: boolean; done: boolean; jobs: { id: string; kind: string; status: string; step: string | null; progress: number; error: string | null }[] };
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
   permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
   form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[]; files: SubmittedFile[];
@@ -356,6 +359,9 @@ export const api = {
     call<Application>(`/portal/${slug}/applications/${id}/submit`, json(body)),
   deleteApplication: (slug: string, id: string) => call<void>(`/portal/${slug}/applications/${id}`, { method: "DELETE" }),
   /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
+  /** Server-sent-event streams (T4.1). A stream cannot send the county header, so it goes in the query. */
+  progressUrl: (projectId: string) => `${API}/projects/${projectId}/progress?jurisdiction=${active?.slug ?? ""}`,
+  applicantProgressUrl: (slug: string, id: string) => `${API}/portal/${slug}/applications/${id}/progress`,
   publicLogoUrl: (slug: string, sha: string) => `${API}/public/counties/${slug}/logo?v=${sha.slice(0, 12)}`,
   resetPassword: (token: string, password: string) => authCall<{ ok: true }>("/auth/password/reset", json({ token, password })),
   verifyEmail: (token: string) => authCall<{ ok: true }>("/auth/verify", json({ token })),

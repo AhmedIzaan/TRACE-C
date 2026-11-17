@@ -562,3 +562,4 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .timeline__item { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
 .timeline__when { color: var(--ink-muted); font-size: 14px; white-space: nowrap; }
 @media (max-width: 600px) { .timeline__item { flex-direction: column; gap: 2px; } .timeline__when { white-space: normal; } }
+.apphead__live { display: grid; gap: 6px; max-width: 420px; }

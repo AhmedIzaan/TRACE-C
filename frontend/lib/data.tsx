@@ -7,6 +7,7 @@ import {
 import { buildFindings, comparedTopics, Finding, findingAt, sealExpiryAt } from "./findings";
 import { sheetFlags } from "./flags";
 import { useChecked } from "./checked";
+import { useLive } from "./live";
 import { invalidate, Resource, useApi } from "./useApi";
 
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -124,14 +125,11 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   const busy = !!project.data && (project.data.intake.status === "checking" ||
     jobs.some((j) => j.status === "queued" || j.status === "running"));
 
-  // While a job runs, poll the project; when it finishes, refresh everything it may have changed.
+  // While a job runs, the server tells us when something changes (server-sent events; it falls back to polling if the stream cannot open);
+  // when it finishes, refresh everything it may have changed.
   const wasBusy = useRef(false);
   const reloadProject = project.reload;
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => reloadProject(), 1500);
-    return () => clearInterval(timer);
-  }, [busy, reloadProject]);
+  useLive(busy ? api.progressUrl(id) : null, { onEvent: () => { reloadProject(); }, onEnd: () => { reloadProject(); }, onTick: () => { reloadProject(); } });
   useEffect(() => {
     if (wasBusy.current && !busy) invalidate(`p:${id}:`);
     wasBusy.current = busy;

@@ -29,10 +29,11 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, auth, authz, county_settings, formschema, jobs, permit_config, slots, states, storage
+from . import activity, auth, authz, county_settings, formschema, jobs, permit_config, progress, slots, states, storage
 from .db import Session, jurisdiction_id_for, use_jurisdiction
 from .models import Activity, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
@@ -226,6 +227,15 @@ def history(county: str, project_id: str, user=Depends(_user)):
             out.append({"id": a.id, "event": a.event, "at": a.created_at, "by": "you" if a.actor_kind == "user" else "county",
                         "detail": {k: p[k] for k in ("to", "from", "record_number", "version", "name", "slot") if k in p}})
         return out
+
+
+@router.get("/portal/{county}/applications/{project_id}/progress")
+def live(county: str, project_id: str, user=Depends(_user)):
+    """Where the application is while the system works on it, as server-sent events (T4.1). Ends when a person has the move."""
+    county_id = _county(county)
+    with use_jurisdiction(county_id), Session() as session:
+        _own(session, user, project_id)
+    return StreamingResponse(progress.stream(county_id, project_id, progress.applicant), media_type="text/event-stream", headers=progress.HEADERS)
 
 
 @router.patch("/portal/{county}/applications/{project_id}")
