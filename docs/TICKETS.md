@@ -1231,10 +1231,21 @@ Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approv
 - Depends on: T6.5
 
 ### T7.2 Applicant answers and resubmittal
-- Status: todo
+- Status: done
 - Goal: the applicant sees comments, can answer each one (optional box), uploads changed files, and submits v2.
 - Starting decisions: I6 (discuss; decide here), I7.
 - Depends on: T6.5, T3.4
+- Decision (2026-11-18, taking the recommendation, I6): the applicant answers each comment in an optional box; the answer is stored with the comment and staff read it in the next round; the
+  applicant sends a corrected set (answers alone, or a changed file, or both) certified again.
+- Outcome (2026-11-18): while it is the applicant's turn (corrections_sent after a release, or returned at intake): `POST /portal/{county}/applications/{id}/corrections/start` makes version n+1,
+  open, with copies of the last version's files (same stored objects, `app/versioning.py`, shared with `POST /projects/{id}/versions`); the version staff reviewed stays as it was. `PUT .../comments/{comment_id}/answer`
+  (table `comment_answers`, migration `f9b1d3e57a2c`): one optional answer per released comment, editable, empty removes it; staff see it in `GET /projects/{id}/comments` as `answer`. `POST .../resubmit` (certify + typed name, D10):
+  needs a changed file or an answer (422 otherwise), runs the same checks as the first submit (`_check_ready`: answers valid, required documents, nothing uploading or blocked), freezes version n+1, makes the application
+  a resubmittal (cycle n+1), logs `application.resubmitted` (version, whether files changed, how many answers, who certified), queues extraction and moves resubmitted → processing; the worker moves it to intake
+  and staff accept it into review: round n+1 on version n+1, a new workflow run, comments allowed again, release again (test54 runs the whole second round, and a return at intake going the same way). The applicant's
+  comment list now carries each comment's `id` and her `answer`. UI: a **Your response** tab (Start my corrections; the comments with an answer box that saves when you leave it, and Send waits for pending saves; the document
+  uploads for the new version; certify and send); it opens by default when it is her turn. Checks: test54 (42), test53 (26), test30 (165), test26 (33 tenant tables), test29, test43; tsc; a browser run (start, answer, send).
+  The browser run let the real worker extract the test PDF: 3 real Gemini calls (facts step, about 2.6k tokens); saved as a memory to stop the workers before UI runs that submit.
 
 ### T7.3 Version compare
 - Status: todo

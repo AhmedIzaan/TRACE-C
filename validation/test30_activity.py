@@ -237,7 +237,42 @@ def steps(w):
                     c.execute(text("insert into files (id, project_id, version_id, jurisdiction_id, slot, name, sha256, size, status, checks, info, uploaded_at) "
                                    "values (gen_random_uuid()::text, :p, :v, :j, :s, 'set.pdf', repeat('a', 64), 1, 'ok', '[]', '{}', now())"),
                               {"p": body["id"], "v": version, "j": w.id["a"], "s": s["key"]})
-        return call("POST", f"/portal/{w.slug['a']}/applications/{body['id']}/submit", 200, json={"certify": True, "name": "Test Applicant"})(client)
+        with Fake():
+            return call("POST", f"/portal/{w.slug['a']}/applications/{body['id']}/submit", 200, json={"certify": True, "name": "Test Applicant"})(client)
+
+    def corrections_world(client):
+        """An application of the client's whose county sent a comment (T7.2): complete files, a frozen version, a released comment, state corrections_sent."""
+        if "corr_app" in state:
+            return state["corr_app"], state["corr_comment"]
+        body = client.post(f"/portal/{w.slug['a']}/applications", json={"permit_type": "house"}).json()
+        body = client.patch(f"/portal/{w.slug['a']}/applications/{body['id']}", json={"answers": formfill.answers(body["form"])}).json()
+        with owner.begin() as c:
+            version = c.execute(text("select id from versions where project_id = :p"), {"p": body["id"]}).scalar()
+            for s in body["slots"]:
+                if s["required"]:
+                    c.execute(text("insert into files (id, project_id, version_id, jurisdiction_id, slot, name, sha256, size, status, checks, info, uploaded_at) "
+                                   "values (gen_random_uuid()::text, :p, :v, :j, :s, 'set.pdf', repeat('a', 64), 1, 'ok', '[]', '{}', now())"),
+                              {"p": body["id"], "v": version, "j": w.id["a"], "s": s["key"]})
+            comment = str(uuid.uuid4())
+            c.execute(text("update versions set status = 'frozen', frozen_at = now() where id = :v"), {"v": version})
+            c.execute(text("update projects set state = 'corrections_sent', record_number = 'ACT-1' where id = :p"), {"p": body["id"]})
+            c.execute(text("insert into comments (id, jurisdiction_id, project_id, version_id, round, kind, body, author_id, released_at) "
+                           "values (:c, :j, :p, :v, 1, 'comment', 'fix it', :a, now())"), {"c": comment, "j": w.id["a"], "p": body["id"], "v": version, "a": w.u["reviewer"].id})
+        state["corr_app"], state["corr_comment"] = body["id"], comment
+        return body["id"], comment
+
+    def c_start(client):
+        pid, _ = corrections_world(client)
+        return call("POST", f"/portal/{w.slug['a']}/applications/{pid}/corrections/start", 200)(client)
+
+    def c_answer(client):
+        pid, comment = corrections_world(client)
+        return call("PUT", f"/portal/{w.slug['a']}/applications/{pid}/comments/{comment}/answer", 200, json={"body": "done"})(client)
+
+    def c_resubmit(client):
+        pid, _ = corrections_world(client)
+        with Fake():      # the extraction job it queues is not sent to the real worker (its own activity would land in the refused-requests window below)
+            return call("POST", f"/portal/{w.slug['a']}/applications/{pid}/resubmit", 200, json={"certify": True, "name": "Test Applicant"})(client)
 
     def invite(client):
         reply = client.post("/members/invitations", json={"email": invitee, "role": "reviewer"})
@@ -385,6 +420,9 @@ def steps(w):
         ("POST", "/portal/{county}/applications"): (start_draft, "application.draft_created"),
         ("POST", "/portal/{county}/applications/{project_id}/submit"): (submit_draft, "application.submitted"),
         ("DELETE", "/portal/{county}/applications/{project_id}"): (lambda client: call("DELETE", f"/portal/{w.slug['a']}/applications/{state['draft']}", 204)(client), "application.draft_deleted"),
+        ("POST", "/portal/{county}/applications/{project_id}/corrections/start"): (c_start, "version.created"),
+        ("PUT", "/portal/{county}/applications/{project_id}/comments/{comment_id}/answer"): (c_answer, "comment.answered"),
+        ("POST", "/portal/{county}/applications/{project_id}/resubmit"): (c_resubmit, "application.resubmitted"),
     }
 
 
@@ -421,7 +459,13 @@ def every_route(w):
             continue
         check(row["actor_kind"] == "user" and row["actor_user_id"] == admin.id and row["project_id"] is not None and row["target_type"] and row["target_id"],
               f"  {event}: actor is the admin, names the project and a target ({row['target_type']})")
-    # a refused request leaves no row
+    # a refused request leaves no row (first let the real worker finish the file checks the steps above queued: their activity lands whenever it is done)
+    import time
+    for _ in range(90):
+        if not scalar("select count(*) from jobs where jurisdiction_id = :j and status in ('queued', 'running')", j=w.id["a"]):
+            break
+        time.sleep(1)
+    time.sleep(1)
     before = len(rows_for(w.id["a"]))
     check(w.admin.post(f"/projects/{w.p['files']}/versions").status_code == 409, "creating a version while the last is open: 409")
     check(w.admin.patch(f"/projects/{w.p['files']}", json={"nonsense": 1}).status_code == 422, "an unknown field: 422")
@@ -431,7 +475,8 @@ def every_route(w):
     check(w.admin.patch(f"/members/{mine}", json={"role": "reviewer"}).status_code == 409, "demoting the last county admin: 409")
     check(w.admin.post("/members/invitations", json={"email": "not-an-email", "role": "reviewer"}).status_code == 422, "an invalid invitation: 422")
     check(w.admin.delete("/members/invitations/nope").status_code == 404, "revoking an unknown invitation: 404")
-    check(len(rows_for(w.id["a"])) == before, "requests that fail write no activity")
+    after_rows = rows_for(w.id["a"])
+    check(len(after_rows) == before, "requests that fail write no activity (new: %s)" % [r["event"] for r in after_rows[before:]])
     # what the events say
     up = next(r for r in rows_for(w.id["a"], event="file.uploaded") if r["project_id"] == w.p["files"])
     check(up["payload"]["slot"] == "drawings" and up["payload"]["name"] == "x.txt" and up["payload"]["blocked"] is True and up["payload"]["version"] == 1,

@@ -421,6 +421,18 @@ class StepRun(Tenant, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class CommentAnswer(Tenant, Base):
+    """What the applicant wrote back to one released comment (T7.2, I6): optional, one per comment, editable until they resubmit."""
+    __tablename__ = "comment_answers"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    comment_id: Mapped[str] = mapped_column(ForeignKey("comments.id", ondelete="CASCADE"), unique=True)
+    body: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Round(Tenant, Base):
     """A released review round (T6.5): which version it reviewed, who released it, when, and how many comments went to the applicant. Once per round."""
     __tablename__ = "rounds"

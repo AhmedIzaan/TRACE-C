@@ -19,7 +19,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from . import activity, decisions
-from .models import Comment, CommentRevision, Finding, Project, User, Version, now
+from .models import Comment, CommentAnswer, CommentRevision, Finding, Project, User, Version, now
 
 LEADS = ("county_admin", "review_lead")
 MAX_BODY = 2000
@@ -136,7 +136,8 @@ def register(app, need, get_session):
             query = query.where(Comment.kind == kind)
         rows = session.scalars(query.order_by(Comment.created_at, Comment.id)).all()
         names = _names(session, rows)
-        return [shown(c, names) for c in rows]
+        answers = {a.comment_id: a for a in session.scalars(select(CommentAnswer).where(CommentAnswer.project_id == project_id)).all()}
+        return [{**shown(c, names), "answer": ({"body": answers[c.id].body, "at": answers[c.id].updated_at} if c.id in answers else None)} for c in rows]
 
     @app.post("/projects/{project_id}/comments", status_code=201)
     def add_comment(project_id: str, body: CommentIn, who=Depends(need("comment.write")), session=Depends(get_session)):

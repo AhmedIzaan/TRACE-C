@@ -585,3 +585,9 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .cm__item { align-items: flex-start; }
 .cm__body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cm__actions { display: flex; gap: 4px; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------- Applicant: responding to the county (T7.2) ---------- */
+.respond { display: grid; gap: 32px; }
+.respond__list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 24px; }
+.respond__item { display: grid; gap: 8px; padding-bottom: 24px; border-bottom: 1px solid var(--hairline); }
+.respond__said { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }

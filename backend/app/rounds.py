@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from . import activity, notify, states, workflow
-from .models import Comment, Page, Project, Round, Sheet, StepRun, SubmittedFile, Version, WorkflowRun, now
+from .models import Comment, CommentAnswer, Page, Project, Round, Sheet, StepRun, SubmittedFile, Version, WorkflowRun, now
 
 
 class ReleaseIn(BaseModel):
@@ -78,7 +78,8 @@ def for_applicant(session, project):
     """The comments the applicant may read: released ones only, newest round last. No author, no ids, no internal notes."""
     rows = session.scalars(select(Comment).where(Comment.project_id == project.id, Comment.kind == "comment", Comment.released_at.is_not(None),
                                                  Comment.deleted_at.is_(None)).order_by(Comment.round, Comment.created_at, Comment.id)).all()
-    return [{"round": c.round, "body": c.body, "where": _where(session, c.evidence),
+    answers = {a.comment_id: a for a in session.scalars(select(CommentAnswer).where(CommentAnswer.project_id == project.id)).all()}
+    return [{"id": c.id, "round": c.round, "body": c.body, "answer": answers[c.id].body if c.id in answers else None, "where": _where(session, c.evidence),
              "quote": next((e.get("quote") for e in c.evidence or [] if e.get("quote")), None),
              "code": " ".join(filter(None, [(c.code_ref or {}).get(k) for k in ("code", "edition", "section")])) or None,
              "sent_at": c.released_at} for c in rows]

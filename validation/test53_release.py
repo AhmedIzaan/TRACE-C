@@ -88,7 +88,7 @@ def main():
         got = mine().json()
         check([g["body"] for g in got] == ["Add the drawing scale to the foundation plan.", "The soils report is missing its last page."], "she reads the two comments, in order")
         check(got[0]["code"] == "IBC 2021 1809.4" and got[1]["code"] is None, "with the code section where there is one")
-        check(all(set(g) == {"round", "body", "where", "quote", "code", "sent_at"} for g in got), "and nothing else: no author, no ids")
+        check(all(set(g) == {"id", "round", "body", "answer", "where", "quote", "code", "sent_at"} for g in got), "and nothing else: no author, no ids")
         raw = mine().text
         check("Engineer is slow" not in raw and "Withdrawn before" not in raw and note["id"] not in raw, "no note, no withdrawn comment")
         check(bob.get(f"/portal/{w.slug}/applications/{pid}/comments").status_code == 404, "another account: 404")

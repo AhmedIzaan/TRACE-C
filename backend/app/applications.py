@@ -33,9 +33,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, auth, authz, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage
+from . import activity, auth, authz, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
 from .db import Session, jurisdiction_id_for, use_jurisdiction
-from .models import Activity, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
+from .models import Activity, Comment, CommentAnswer, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
 from .portal import SLUG
 
@@ -218,7 +218,7 @@ def read(county: str, project_id: str, user=Depends(_user)):
 
 
 # What an applicant may see of the activity log: their own application's steps, in words the screen turns into sentences.
-SEE = ("application.draft_created", "application.claimed", "application.submitted", "application.state_changed", "file.uploaded", "file.deleted")
+SEE = ("application.draft_created", "application.claimed", "application.resubmitted", "application.submitted", "application.state_changed", "file.uploaded", "file.deleted")
 
 
 @router.get("/portal/{county}/applications/{project_id}/activity")
@@ -252,6 +252,103 @@ def comments_for_me(county: str, project_id: str, user=Depends(_user)):
     """What the county has told the applicant: the comments of released rounds, with where and the code section. Nothing before release; never internal notes (T6.5)."""
     with use_jurisdiction(_county(county)), Session() as session:
         return rounds.for_applicant(session, _own(session, user, project_id))
+
+
+RESPONDING = ("corrections_sent", "returned")      # the applicant's turn after the county's comments or a return at intake
+
+
+class AnswerIn(BaseModel):
+    body: str = Field(max_length=2000)
+
+
+@router.post("/portal/{county}/applications/{project_id}/corrections/start")
+def start_corrections(county: str, project_id: str, user=Depends(_user)):
+    """The applicant begins their corrections (T7.2): a new open version with copies of the last one's files, to change. Once; asking again returns it."""
+    county_id = _county(county)
+    with use_jurisdiction(county_id), Session() as session:
+        project = _own(session, user, project_id)
+        if project.state not in RESPONDING:
+            raise HTTPException(409, "There is nothing to correct on this application now.")
+        newest = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc())).first()
+        if newest.status == "frozen":
+            versioning.next_version(session, _who(user, county_id), project.id)
+            session.commit()
+        return _out(session, project)
+
+
+@router.put("/portal/{county}/applications/{project_id}/comments/{comment_id}/answer")
+def answer_comment(county: str, project_id: str, comment_id: str, body: AnswerIn, user=Depends(_user)):
+    """The applicant's answer to one released comment (optional; empty removes it). Allowed while it is their turn, until they resubmit."""
+    county_id = _county(county)
+    with use_jurisdiction(county_id), Session() as session:
+        project = _own(session, user, project_id)
+        if project.state not in RESPONDING:
+            raise HTTPException(409, "You can answer the county's comments while the application is waiting for you.")
+        c = session.get(Comment, comment_id)
+        if c is None or c.project_id != project.id or c.kind != "comment" or c.released_at is None or c.deleted_at is not None:
+            raise HTTPException(404, "Not found")
+        text_in = body.body.strip()
+        row = session.scalar(select(CommentAnswer).where(CommentAnswer.comment_id == c.id))
+        if not text_in:
+            if row is not None:
+                session.delete(row)
+                activity.record(session, _who(user, county_id), "comment.answer_removed", project_id=project.id, target=("comment", c.id), payload={})
+            session.commit()
+            return {"body": None}
+        if row is None:
+            session.add(CommentAnswer(project_id=project.id, comment_id=c.id, body=text_in, author_id=user.id))
+        else:
+            row.body, row.updated_at = text_in, now()
+        activity.record(session, _who(user, county_id), "comment.answered", project_id=project.id, target=("comment", c.id), payload={"length": len(text_in)})
+        session.commit()
+        return {"body": text_in}
+
+
+@router.post("/portal/{county}/applications/{project_id}/resubmit")
+def resubmit(county: str, project_id: str, body: SubmitIn, request: Request, user=Depends(_user)):
+    """The applicant sends their corrected set (T7.2): certified again, version n+1 frozen, extraction queued, the state moves to processing. Needs a changed
+    file or an answer, and the same checks as the first submit."""
+    county_id = _county(county)
+    with use_jurisdiction(county_id), Session() as session:
+        project = session.scalar(select(Project).where(Project.id == project_id).with_for_update())
+        if project is None or project.owner_user_id != user.id:
+            raise HTTPException(404, "Not found")
+        if project.state not in RESPONDING:
+            raise HTTPException(409, "There is nothing to resubmit on this application now.")
+        name = body.name.strip()
+        if not body.certify or not name:
+            raise HTTPException(422, "Tick the certification and type your full name.")
+        versions = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc()).limit(2)).all()
+        version, previous = versions[0], (versions[1] if len(versions) > 1 else None)
+        if version.status != "open" or previous is None:
+            raise HTTPException(409, "Start your corrections first.")
+        files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version.id)).all()
+        before = {(f.slot, f.sha256) for f in session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == previous.id)).all()}
+        changed = {(f.slot, f.sha256) for f in files if f.status in ("ok", "warnings", "checking", "uploading")} != before
+        answered = session.scalar(select(func.count()).select_from(CommentAnswer).join(Comment, Comment.id == CommentAnswer.comment_id)
+                                  .where(CommentAnswer.project_id == project.id, Comment.round == previous.number)) or 0
+        if not changed and not answered:
+            raise HTTPException(422, "Change a file or answer a comment before you send the corrections.")
+        _check_ready(session, project, files)
+        who = _who(user, county_id)
+        project.submitted_at = now()
+        project.certification = {"statement": STATEMENT, "name": name[:200], "user_id": user.id, "email": user.email, "at": project.submitted_at.isoformat(),
+                                 "ip": auth.client_ip(request), "version": version.number}
+        project.submission_type, project.cycle = "resubmittal", version.number
+        states.move(session, who, project, "resubmitted", version=version.number)
+        activity.record(session, who, "application.resubmitted", project_id=project.id, version_id=version.id, target=("project", project.id),
+                        payload={"record_number": project.record_number, "version": version.number, "files_changed": changed, "answers": answered,
+                                 "certified_by": activity.clip(name)})
+        version.status, version.frozen_at = "frozen", now()
+        job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=[])
+        session.add(job)
+        session.flush()
+        states.move(session, None, project, "processing", job=job.id)
+        notify.applicant(session, project, "application_submitted")
+        session.commit()
+        jobs.enqueue(job)
+        session.refresh(project)
+        return _out(session, project)
 
 
 @router.patch("/portal/{county}/applications/{project_id}")
@@ -306,6 +403,21 @@ def delete(county: str, project_id: str, user=Depends(_user)):
         session.commit()
 
 
+def _check_ready(session, project, files):
+    """The same checks before every submit and resubmit: the answers are valid, every required document has a usable file, nothing is still uploading or
+    being checked, nothing is blocked. Raises 422 or 409 with the reason."""
+    content = slots.content_of(session, project)
+    errors = formschema.validate(content["form"], project.answers or {})
+    missing = [s["key"] for s in slots.slots_for(session, project)
+               if s["required"] and not any(f.slot == s["key"] and f.status in ("ok", "warnings") for f in files)]
+    if errors or missing:
+        raise HTTPException(422, {"message": "Some answers or required documents are missing.", "errors": errors, "missing": missing})
+    if any(f.status in ("uploading", "checking") for f in files):
+        raise HTTPException(409, "A document is still uploading or being checked. Wait until each one shows its state.")
+    if any(f.status == "blocked" for f in files):
+        raise HTTPException(409, "A document cannot be used. Remove it or replace it, then submit.")
+
+
 @router.post("/portal/{county}/applications/{project_id}/submit")
 def submit(county: str, project_id: str, body: SubmitIn, request: Request, user=Depends(_user)):
     county_id = _county(county)
@@ -318,18 +430,9 @@ def submit(county: str, project_id: str, body: SubmitIn, request: Request, user=
         name = body.name.strip()
         if not body.certify or not name:
             raise HTTPException(422, "Tick the certification and type your full name.")
-        content = slots.content_of(session, project)
-        errors = formschema.validate(content["form"], project.answers or {})
         version = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc())).first()
         files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version.id)).all()
-        missing = [s["key"] for s in slots.slots_for(session, project)
-                   if s["required"] and not any(f.slot == s["key"] and f.status in ("ok", "warnings") for f in files)]
-        if errors or missing:
-            raise HTTPException(422, {"message": "Some answers or required documents are missing.", "errors": errors, "missing": missing})
-        if any(f.status in ("uploading", "checking") for f in files):
-            raise HTTPException(409, "A document is still uploading or being checked. Wait until each one shows its state.")
-        if any(f.status == "blocked" for f in files):
-            raise HTTPException(409, "A document cannot be used. Remove it or replace it, then submit.")
+        _check_ready(session, project, files)
         who = _who(user, county_id)
         if not project.record_number:
             project.record_number = county_settings.next_record_number(session, county_id, session.get(PermitType, project.permit_type_id))

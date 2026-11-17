@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -307,22 +307,10 @@ def list_versions(project_id: str, who=Depends(need("version.read")), session=De
 def create_version(project_id: str, who=Depends(need("version.create")), session=Depends(get_session)):
     """Version n+1, open, with copies of the files of version n (same stored objects: unchanged files cost nothing)."""
     get_project(session, project_id)
-    last = newest_version(session, project_id)
-    if last.status == "open":
-        raise HTTPException(409, f"Version {last.number} is still open; change its files or extract it first.")
-    version = Version(project_id=project_id, number=last.number + 1)
-    session.add(version)
-    session.flush()
-    files = version_files(session, last)
-    for f in files:
-        session.add(SubmittedFile(project_id=project_id, version_id=version.id, slot=f.slot, note=f.note, name=f.name,
-                                  object_key=f.object_key, sha256=f.sha256, size=f.size, pages=f.pages, status=f.status,
-                                  checks=f.checks, info=f.info, uploaded_at=f.uploaded_at))
-    activity.record(session, who, "version.created", project_id=project_id, version_id=version.id, target=("version", version.id),
-                    payload={"number": version.number, "files_copied": len(files)})
+    version, copied = versioning.next_version(session, who, project_id)
     session.commit()
     return VersionOut(id=version.id, number=version.number, status=version.status, created_at=version.created_at,
-                      frozen_at=None, files=len(files))
+                      frozen_at=None, files=copied)
 
 
 @app.get("/projects/{project_id}/slots", response_model=list[SlotOut])
