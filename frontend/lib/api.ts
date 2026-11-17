@@ -350,6 +350,15 @@ export type CommentRow = {
   carried_from?: string | null; may_be_resolved?: boolean; resolved_at?: string | null; answer?: { body: string; at: string } | null;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
+/** What changed between two versions (T7.3). */
+export type VersionRow = { id: string; number: number; status: "open" | "frozen"; created_at: string; frozen_at: string | null; files: number };
+export type ChangeStatus = "unchanged" | "changed" | "added" | "removed";
+export type VersionDiff = {
+  from: number; to: number; sheets_ready: boolean;
+  files: { slot: string; name: string; status: ChangeStatus; pages_from: number | null; pages_to: number | null }[];
+  sheets: { key: string; status: ChangeStatus; title: string | null; page_id_from?: string; page_id_to?: string; moved?: string[]; words_added?: number; words_removed?: number }[];
+  summary: { files: Record<ChangeStatus, number>; sheets: Record<ChangeStatus, number> };
+};
 /** What releasing the round would do (T6.5), and what the applicant reads once it is released. */
 export type RoundInfo = { round: number; ready: number; open_steps: string[]; released: boolean; can_release: boolean };
 export type AppComment = { id: string; answer: string | null; round: number; body: string; where: string | null; quote: string | null; code: string | null; sent_at: string };
@@ -482,6 +491,8 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  versions: (id: string) => call<VersionRow[]>(`/projects/${id}/versions`),
+  compareVersions: (id: string, from: number, to: number) => call<VersionDiff>(`/projects/${id}/versions/compare?from=${from}&to=${to}`),
   roundInfo: (id: string) => call<RoundInfo>(`/projects/${id}/rounds/open`),
   releaseRound: (id: string, force = false) => call<{ round: number; comments: number; released_at: string }>(`/projects/${id}/rounds/release`, json({ force })),
   /** The applicant's corrections (T7.2): start (version n+1, a copy of the files), answer a comment, send the corrected set. */

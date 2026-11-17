@@ -1248,10 +1248,15 @@ Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approv
   The browser run let the real worker extract the test PDF: 3 real Gemini calls (facts step, about 2.6k tokens); saved as a memory to stop the workers before UI runs that submit.
 
 ### T7.3 Version compare
-- Status: todo
+- Status: done
 - Goal: changed, added and removed sheets between versions (by sheet number and file hash).
 - Starting decisions: I7.
 - Depends on: T0.4, T7.2
+- Outcome (2026-11-18): `app/version_compare.py`, `GET /projects/{id}/versions/compare?from=1&to=2` (action `extraction.read`: county staff, support, outside reviewers; not the applicant). **Files** by slot and
+  name: unchanged (same content hash), changed, added, removed (a blocked file is left out). **Sheets** by sheet number (case ignored; a sheet with no number by file name and page): unchanged when the page text is the same
+  ignoring case and spacing, changed with what moved (title, revision, date) and how many words came and went, added, removed; each carries the page ids to open. A version whose sheets have not been read yet still compares
+  its files (`sheets_ready` false). Same version twice 422, missing version 404. UI: a **Versions** page (in the side nav once the application has a second version): two pickers, a files list and a sheets list, changed
+  first, with Open on the sheet. Not a finding: it points the reviewer at what to look at again. Checks: test56 (16), test29, test26; tsc.
 
 ### T7.4 Carry-over
 - Status: done

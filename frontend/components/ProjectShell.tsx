@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Catalog, Chat, Checkmark, Compare, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
+  ArrowLeft, Catalog, Chat, Checkmark, Compare, Version, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
 } from "@carbon/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -32,6 +32,7 @@ function SideNav() {
     { href: `${base}/notes`, label: "Notes", icon: Notebook, todo: count(notes.data, noteNeedsCheck, (n) => `note:${n.id}`) },
     { href: `${base}/reports`, label: "Reports", icon: Catalog },
     { href: `${base}/values`, label: "Design values", icon: Table, todo: count(facts.data?.filter((f) => drawingDoc.has(f.document_id)), factNeedsCheck, (f) => f.id) },
+    ...((project.data?.cycle ?? 1) > 1 ? [{ href: `${base}/versions`, label: "Versions", icon: Version } as NavItem] : []),
     { href: `${base}/comments`, label: "Comments", icon: Chat },
     { href: `${base}/compare`, label: "Compare", icon: Compare, todo: count(compare.data, (r) => isCompareTodo(r.topic), (r) => `cmp:${r.topic}`) },
   ];
