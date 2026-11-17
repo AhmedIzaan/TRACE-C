@@ -1174,11 +1174,20 @@ Done when: one full round on Oaks.
   tsc; a browser run (edit, reopen, dismiss).
 
 ### T6.3 Comments and internal notes
-- Status: todo
+- Status: done
 - Goal: a comment from a finding with one click (code ref and evidence carried); hand-written comments; internal
   notes.
 - Starting decisions: I1, I11, H8.
 - Depends on: T6.2
+- Outcome (2026-11-18): `app/comments.py`; tables `comments` and `comment_revisions` (migration `d6f8b0c24e57`). A **comment** is for the applicant (sent when the round is released, T6.5); a **note** is
+  staff only. The database itself refuses a note that has a finding or a release date (`ck_comments_note_stays_internal`), and the applicant has no route to comments (test52 checks their
+  application, history and list never carry the text or the events). **From a finding** (I1, "Make comment" on the Findings page): the finding's wording (the person's edited wording when there is one),
+  its agent, fingerprint, code reference and evidence come along (H8: a code finding keeps its cited section); one per finding per round (409), a dismissed finding is refused. Hand-written comments and
+  notes need no finding. **Edits (I13)**: a save names the `row_version` it read; a stale save is 409 "Someone changed this comment" and overwrites nothing; only the author or a lead may edit or
+  withdraw, only before release; every wording is kept in `comment_revisions` (append-only, with who and when). `round` is the version number until T6.5 adds rounds. Routes: GET|POST
+  `/projects/{id}/comments`, PATCH|DELETE `/comments/{id}`, GET `/comments/{id}/revisions`; actions `comment.read` (staff, support), `comment.write` (staff). The log has comment.created, edited and
+  withdrawn, with lengths, never the text. UI: **Comments** in the project's side nav (write a comment or note; two lists; Edit with the conflict message, Withdraw, History, Show on the sheet) and
+  Make comment / Comment drafted on each finding. Checks: test52 (38), test29 (91), test30 (157), test26 (31 tenant tables); tsc; a browser run.
 
 ### T6.4 Markup on the viewer
 - Status: todo

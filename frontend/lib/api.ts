@@ -341,6 +341,13 @@ export type WorkflowStep = {
   error: string | null; result: { findings?: number }; after: string[]; started_at: string | null; finished_at: string | null;
   assignee_user_id: string | null; assignee_name: string | null; due_on: string | null; overdue: boolean;
 };
+/** A comment (for the applicant, sent with its round) or an internal note (staff only) on an application (T6.3). */
+export type CommentRow = {
+  id: string; kind: "comment" | "note"; body: string; round: number; finding_agent: string | null; finding_fingerprint: string | null;
+  code_ref: { code?: string; edition?: string; section?: string } | null; evidence: Evidence[]; author_id: string; author_name: string | null;
+  row_version: number; released_at: string | null; created_at: string; updated_at: string;
+};
+export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
 /** A task waiting for a person (T5.5): GET /tasks. */
 export type TaskRow = {
   id: string; title: string; queue: string | null; since: string | null; due_on: string | null; overdue: boolean; mine: boolean; can_claim: boolean;
@@ -470,6 +477,12 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  comments: (id: string) => call<CommentRow[]>(`/projects/${id}/comments`),
+  /** A comment or note; with `finding_id` it starts from that finding (its wording, code reference and evidence come along). */
+  addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
+  editComment: (commentId: string, body: string, baseVersion: number) => call<CommentRow>(`/comments/${commentId}`, { ...json({ body, base_version: baseVersion }), method: "PATCH" }),
+  withdrawComment: (commentId: string) => call<void>(`/comments/${commentId}`, { method: "DELETE" }),
+  commentRevisions: (commentId: string) => call<CommentRevision[]>(`/comments/${commentId}/revisions`),
   /** Confirm, edit (with the new sentence), dismiss (with a reason) or reopen a finding (T6.2). */
   decideFinding: (rowId: string, body: { decision: FindingDecision["decision"]; reason?: string; edited_sentence?: string }) =>
     call<FindingDecision>(`/findings/${rowId}/decision`, json(body)),

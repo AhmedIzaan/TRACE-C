@@ -579,3 +579,9 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 
 /* ---------- Review workflow tab (T5.3) ---------- */
 .wftab__queue { width: 200px; margin: 0; }
+
+/* ---------- Comments and notes (T6.3) ---------- */
+.cm__add { display: grid; gap: 12px; max-width: 640px; }
+.cm__item { align-items: flex-start; }
+.cm__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm__actions { display: flex; gap: 4px; flex: none; align-items: center; flex-wrap: wrap; justify-content: flex-end; }

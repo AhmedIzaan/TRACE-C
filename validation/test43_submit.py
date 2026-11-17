@@ -234,6 +234,7 @@ def cleanup(ids):
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
             c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
             c.execute(text("delete from finding_decisions where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("delete from comment_revisions where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from outbox where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from memberships where jurisdiction_id = :j"), {"j": j})
             c.execute(text("update projects set permit_type_id = null, config_version_id = null where jurisdiction_id = :j"), {"j": j})

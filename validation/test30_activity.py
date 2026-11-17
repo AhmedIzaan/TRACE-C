@@ -318,6 +318,18 @@ def steps(w):
     def t_assign(client):
         return call("POST", f"/tasks/{task_ready(client)}/assign", 200, json={"user_id": w.u["reviewer"].id})(client)
 
+    def new_note(client):
+        reply = client.post(f"/projects/{p['wf']}/comments", json={"kind": "note", "body": "an internal note"})
+        assert reply.status_code == 201, reply.text
+        return reply.json()
+
+    def c_edit(client):
+        note = new_note(client)
+        return call("PATCH", f"/comments/{note['id']}", 200, json={"body": "a changed note", "base_version": 1})(client)
+
+    def c_withdraw(client):
+        return call("DELETE", f"/comments/{new_note(client)['id']}", 204)(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -332,6 +344,9 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/projects/{project_id}/comments"): (lambda client: new_note(client), "comment.created"),
+        ("PATCH", "/comments/{comment_id}"): (c_edit, "comment.edited"),
+        ("DELETE", "/comments/{comment_id}"): (c_withdraw, "comment.withdrawn"),
         ("POST", "/tasks/{task_id}/claim"): (t_claim, "task.claimed"),
         ("POST", "/tasks/{task_id}/release"): (t_release, "task.released"),
         ("POST", "/tasks/{task_id}/assign"): (t_assign, "task.assigned"),
@@ -617,6 +632,7 @@ def cleanup(w_ids):
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
             c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
             c.execute(text("delete from finding_decisions where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("delete from comment_revisions where jurisdiction_id = :j"), {"j": j})
             for t in ("jurisdiction_settings", "record_counters"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",

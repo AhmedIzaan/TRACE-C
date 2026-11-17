@@ -66,7 +66,7 @@ def catalog():
     print("catalog")
     with_column = sorted(r[0] for r in rows(owner, "select table_name from information_schema.columns "
                                                     "where table_schema='public' and column_name='jurisdiction_id' and table_name <> 'outbox'"))
-    check(with_column == TENANT and len(TENANT) == 29, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
+    check(with_column == TENANT and len(TENANT) == 31, f"the {len(TENANT)} tenant tables of the models are exactly the tables with jurisdiction_id")
     every = {r[0] for r in rows(owner, "select tablename from pg_tables where schemaname='public'")}
     check(every - GLOBAL == set(with_column), f"every table except {sorted(GLOBAL)} has jurisdiction_id (none missed)")
     for table in with_column:

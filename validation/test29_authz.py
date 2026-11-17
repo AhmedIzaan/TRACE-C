@@ -57,7 +57,7 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write"}
 EXPECTED = {
     "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage"},
     "review_lead": STAFF | {"task.assign", "queue.manage"},
@@ -68,7 +68,7 @@ EXPECTED = {
                   "file.delete", "job.read"},
     # A platform root under a county's support grant (T1.4): everything to read, nothing to write, no member.manage, no support.manage.
     "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
-                "correction.read", "activity.read", "config.read", "code.read", "settings.read", "workflow.read"},
+                "correction.read", "activity.read", "config.read", "code.read", "settings.read", "workflow.read", "comment.read"},
 }
 ROLES = list(EXPECTED)
 DENIED_404 = ("Not found", "Unknown jurisdiction")
@@ -198,6 +198,8 @@ def cases(w):
         "extraction.read": ("get", f"/projects/{p}/pages", {}),
         "job.read": ("get", f"/jobs/{w.job}", {}),
         "finding.read": ("get", f"/projects/{p}/findings", {}),
+        "comment.read": ("get", f"/projects/{p}/comments", {}),
+        "comment.write": ("post", f"/projects/{p}/comments", {"json": {"kind": "note"}}),      # allowed roles get 422: nothing written
         "finding.decide": ("post", f"/findings/{w.finding}/decision", {"json": {"decision": "reopened"}}),     # allowed roles get 409: nobody has decided it yet
         "correction.read": ("get", f"/projects/{p}/corrections", {}),
         "correction.create": ("post", f"/projects/{p}/corrections", {"json": body}),
@@ -420,6 +422,10 @@ def cleanup(w_ids):
     authkit.remove_users(owner)
     with owner.begin() as c:
         c.execute(text("select set_config('app.purge_settings', 'on', true)"))
+        c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
+        for j in w_ids:
+            c.execute(text("delete from comment_revisions where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("delete from finding_decisions where jurisdiction_id = :j"), {"j": j})
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
             for t in ("jurisdiction_settings", "record_counters"):

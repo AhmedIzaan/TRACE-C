@@ -18,10 +18,10 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectNew, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
@@ -128,7 +128,7 @@ def get_session(_=Depends(access)):
 
 
 # The path parameter that names a thing, the table it is in. Each leads to its project, which `can` is asked about.
-RESOURCES = {"project_id": Project, "finding_id": Finding, "file_id": SubmittedFile, "page_id": Page, "document_id": Document,
+RESOURCES = {"project_id": Project, "finding_id": Finding, "comment_id": Comment, "file_id": SubmittedFile, "page_id": Page, "document_id": Document,
              "correction_id": Correction, "job_id": Job}
 
 
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Comments and internal notes (T6.3; app/comments.py): comment.read, comment.write.
+comments.register(app, need, get_session)
 # Decisions on findings (T6.2; app/decisions.py): finding.decide.
 decisions.register(app, need, get_session)
 # Human tasks and discipline queues (T5.2; app/tasks.py): task.read, task.claim, task.assign, queue.manage.

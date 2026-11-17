@@ -421,6 +421,40 @@ class StepRun(Tenant, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Comment(Tenant, Base):
+    """A comment (for the applicant, sent when the round is released) or an internal note (staff only, never sent) on an application (T6.3, I1, I11, I13).
+    From a finding it carries the finding's agent, fingerprint, code reference and evidence. `row_version` is the version check for edits; `released_at` is set when
+    the lead releases the round (T6.5); `deleted_at` withdraws it (before release only). Every wording is kept in `comment_revisions` (`app/comments.py`)."""
+    __tablename__ = "comments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"))
+    round: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(10))                            # comment | note
+    body: Mapped[str] = mapped_column(Text)
+    finding_agent: Mapped[str | None] = mapped_column(String(60))
+    finding_fingerprint: Mapped[str | None] = mapped_column(String(40))
+    code_ref: Mapped[dict | None] = mapped_column(JSONB)
+    evidence: Mapped[list] = mapped_column(JSONB, default=list)
+    author_id: Mapped[str] = mapped_column(String(36))
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class CommentRevision(Tenant, Base):
+    """One wording of a comment, with who and when (append-only; the first is the creation)."""
+    __tablename__ = "comment_revisions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    comment_id: Mapped[str] = mapped_column(String(36))
+    row_version: Mapped[int] = mapped_column(Integer)
+    body: Mapped[str] = mapped_column(Text)
+    edited_by: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class FindingDecision(Tenant, Base):
     """A person's decision on a finding (T6.2, F2, I10): confirmed, edited, dismissed or reopened, with who, when and why. Append-only (the app role has INSERT and
     SELECT; a trigger refuses the rest). The finding is named by agent and fingerprint, with no foreign keys, so a decision outlives a finding the agent rewrites.

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import {
-  api, Box, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
+  api, Box, CommentRow, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
 } from "./api";
 import { buildFindings, comparedTopics, Finding, findingAt, sealExpiryAt } from "./findings";
 import { sheetFlags } from "./flags";
@@ -66,6 +66,8 @@ type ProjectData = {
   /** Stored findings (the agents' output), shaped for the list. `findingsApi` is the request: loading, error, reload. */
   findings: Finding[];
   findingsApi: Resource<unknown>;
+  /** Comments and internal notes (T6.3); empty when the person may not read them. */
+  comments: Resource<CommentRow[]>;
   pages: Resource<PageRow[]>;
   sections: Resource<SectionRow[]>;
   steps: StepState[];
@@ -111,6 +113,7 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   const compare = useApi(`p:${id}:compare`, () => api.compare(id));
   const pages = useApi(`p:${id}:pages`, () => api.pages(id));
   const findingRows = useApi(`p:${id}:findings`, () => api.findings(id));
+  const comments = useApi<CommentRow[]>(`p:${id}:comments`, () => api.comments(id).catch(() => []));
 
   const reportIds = (documents.data ?? []).filter((d) => d.kind !== "drawing_set").map((d) => d.id);
   const sections = useApi<SectionRow[]>(
@@ -207,7 +210,7 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   }, [findings]);
 
   const value: ProjectData = {
-    id, project, documents, sheets, links, notes, regions, facts, compare, findings, findingsApi: findingRows, pages, sections,
+    id, project, documents, sheets, links, notes, regions, facts, compare, findings, findingsApi: findingRows, comments, pages, sections,
     steps: stepStates(jobs), busy, checked: checkedAll, toggleChecked: toggleAll,
     refresh: () => invalidate(`p:${id}:`),
     ...index, ...lookups,

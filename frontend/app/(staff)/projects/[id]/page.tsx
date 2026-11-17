@@ -18,12 +18,19 @@ import { rowKeys, TRIAGE_OPTIONS, useTriage } from "@/lib/rows";
 import { useViewer } from "@/lib/viewer";
 
 export default function FindingsPage() {
-  const { id, project, findings, findingsApi, steps, checked, toggleChecked } = useProjectData();
+  const { id, project, findings, findingsApi, comments, steps, checked, toggleChecked } = useProjectData();
   const viewer = useViewer();
   const [agent, setAgent] = useState<string>("all");
   const { active } = useCounty();
   const access = useApi(active ? `access:${active.slug}` : null, api.access);
   const canDecide = !!access.data?.actions.includes("finding.decide");
+  const canComment = !!access.data?.actions.includes("comment.write");
+  const commented = new Set((comments.data ?? []).filter((c) => c.finding_fingerprint).map((c) => `${c.finding_agent}:${c.finding_fingerprint}`));
+  const [making, setMaking] = useState("");
+  async function makeComment(f: Finding) {
+    setMaking(f.id);
+    try { await api.addComment(id, { finding_id: f.rowId }); await comments.reload(); } catch { /* the Comments page shows the reason on retry */ } finally { setMaking(""); }
+  }
   const [dialog, setDialog] = useState<{ f: Finding; kind: "edited" | "dismissed" } | null>(null);
 
   const ofKind = useMemo(() => findings.filter((f) => agent === "all" || f.agent === agent), [findings, agent]);
@@ -129,6 +136,9 @@ export default function FindingsPage() {
                                 <div className="rowflags" style={{ marginTop: 4 }}>
                                   <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "edited" }); }}>Edit wording</button>
                                   <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "dismissed" }); }}>Dismiss</button>
+                                  {canComment && f.decision?.decision !== "dismissed" && (commented.has(`${f.agent}:${f.id}`)
+                                    ? <Tag tone="green">Comment drafted</Tag>
+                                    : <button className="btn btn--tertiary btn--sm" disabled={making === f.id} onClick={(e) => { e.stopPropagation(); makeComment(f); }}>Make comment</button>)}
                                 </div>
                               )}
                               {f.also.length > 0 && (
