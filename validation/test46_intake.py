@@ -23,6 +23,8 @@ from sqlalchemy import text  # noqa: E402
 import test43_submit as t  # noqa: E402
 
 check = t.check
+from app import workflow  # noqa: E402
+workflow.dispatch = lambda jid, ids: None      # accepting starts a workflow run: its steps are not sent to the real queue here
 
 
 def submitted_at_intake(w, to_intake=True):

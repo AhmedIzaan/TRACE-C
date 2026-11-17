@@ -57,7 +57,7 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run"}
 EXPECTED = {
     "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage"},
     "review_lead": STAFF,
@@ -68,7 +68,7 @@ EXPECTED = {
                   "file.delete", "job.read"},
     # A platform root under a county's support grant (T1.4): everything to read, nothing to write, no member.manage, no support.manage.
     "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
-                "correction.read", "activity.read", "config.read", "code.read", "settings.read"},
+                "correction.read", "activity.read", "config.read", "code.read", "settings.read", "workflow.read"},
 }
 ROLES = list(EXPECTED)
 DENIED_404 = ("Not found", "Unknown jurisdiction")
@@ -202,6 +202,8 @@ def cases(w):
         "correction.withdraw": ("post", f"/corrections/{w.corr}/withdraw", {}),
         "activity.read": ("get", f"/projects/{p}/activity", {}),
         "intake.decide": ("post", f"/projects/{p}/intake/return", {"json": {"message": "x"}}),     # allowed roles get 409: the application is not at intake
+        "workflow.read": ("get", f"/projects/{p}/workflow", {}),
+        "workflow.run": ("post", f"/projects/{p}/workflow/steps/none/complete", {}),      # allowed roles get the endpoint's own 404 (no such step)
         "access.read": ("get", "/me/access", {}),
         "member.manage": ("get", "/members", {}),
         "support.manage": ("get", "/support/grants", {}),

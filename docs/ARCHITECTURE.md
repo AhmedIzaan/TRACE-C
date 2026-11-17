@@ -526,8 +526,8 @@ What a county sets about itself (B3: core set + email templates, due days, numbe
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.
   The phase 2 React Flow builder edits the same format.
-- **Starting a run:** a `workflow_run` is created when extraction for a version finishes.
-- **Machine steps** are enqueued to RQ and are safe to retry. They write findings and a `step_run` result.
+- **Starting a run (built, T5.1):** a `workflow_run` is created when staff accept a submission into review (extraction has finished by then), or by "run again" (the running run is cancelled). It keeps a snapshot of the template graph. One running run per version.
+- **Machine steps** (built) are enqueued to RQ (queue `workflow`) and are safe to retry: the job runs only if its step is `queued`, and an agent replaces its own findings for the version in one transaction. They write findings (stamped with `step_run_id`) and a `step_run` result. Three attempts, then `failed`; `workflow.recover_stale` (scheduler) re-queues a step whose worker died or whose job was lost.
 - **Human steps** create `tasks` in a discipline queue. Completing the task advances the run.
 - **The scheduler** handles timeouts, due dates and stuck steps. Built (T1.5): the `scheduler` service runs a loop every
   30 s over a task list (`TASKS` in `backend/app/scheduler.py`); today the only task enqueues `send_outbox`. New periodic

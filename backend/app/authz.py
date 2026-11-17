@@ -27,7 +27,7 @@ _REVIEWER = {
     "version.read", "version.create", "file.upload", "file.delete", "extract.run",
     "extraction.read", "job.read", "finding.read",
     "correction.read", "correction.create", "correction.withdraw", "activity.read",
-    "config.read", "code.read", "settings.read", "intake.decide",
+    "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run",
 }
 
 PERMISSIONS: dict[str, set[str]] = {
@@ -40,7 +40,7 @@ PERMISSIONS: dict[str, set[str]] = {
     # Platform staff under a county's support grant (C11): the county's data, read only. No writes, no member.manage, no
     # support.manage (it cannot extend or create its own grant).
     "support": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
-                "correction.read", "activity.read", "config.read", "code.read", "settings.read"},
+                "correction.read", "activity.read", "config.read", "code.read", "settings.read", "workflow.read"},
     # Their own application: the form, files and new versions. Not the extracted map, findings or corrections (the county
     # decides later what an applicant sees of the review), and not extraction (it costs money and freezes the version).
     "applicant": {"access.read", "slots.read", "project.list", "project.read", "project.update", "version.read", "version.create",

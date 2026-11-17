@@ -468,37 +468,45 @@ def step_facts(session, job, project, share):
     return summary
 
 
+def run_agent(session, project_id, version_id, agent_id, step_run_id=None):
+    """Run one registered agent on a version and store its findings (the same for the extraction job's agents step and a workflow step).
+    The agent's earlier findings for the version are replaced in one transaction, so running it again never duplicates a finding.
+    A finding without evidence is dropped (docs/AGENTS.md rule 3); two with one fingerprint become one.
+    Returns {"version", "findings", "dropped_no_evidence"}; an agent that raises propagates (the caller decides what a failure means)."""
+    agent = agents.REGISTRY[agent_id]()
+    found = agent.run(Context(session, version_id), {})
+    rows, dropped = {}, 0
+    for f in found:
+        if not f.evidence:
+            dropped += 1
+        elif f.fingerprint in rows:
+            rows[f.fingerprint].evidence += [e for e in f.evidence if e not in rows[f.fingerprint].evidence]
+        else:
+            rows[f.fingerprint] = f
+    session.execute(delete(Finding).where(Finding.version_id == version_id, Finding.agent == agent_id))
+    for fingerprint, f in rows.items():
+        session.add(Finding(project_id=project_id, version_id=version_id, agent=agent_id, agent_version=agent.version,
+                            kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
+                            evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info,
+                            step_run_id=step_run_id))
+    session.commit()
+    return {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
+
+
 def step_agents(session, job, project, share):
-    """Step 6: run every registered agent on the version and store its findings. An agent's earlier findings for
-    the version are replaced; an agent that fails keeps its old findings and is named under `errors`.
-    A finding without evidence is dropped (docs/AGENTS.md rule 3); two with one fingerprint become one."""
-    ctx = Context(session, job.version_id)
+    """Step 6: run every registered agent on the version and store its findings. An agent that fails keeps its old findings and is
+    named under `errors`."""
     summary = {"agents": {}, "findings": 0, "dropped_no_evidence": 0, "errors": {}}
-    for agent_id, cls in sorted(agents.REGISTRY.items()):
-        agent = cls()
+    for agent_id in sorted(agents.REGISTRY):
         try:
-            found = agent.run(ctx, {})
+            done = run_agent(session, project.id, job.version_id, agent_id)
         except Exception as error:
             session.rollback()
             summary["errors"][agent_id] = "".join(traceback.format_exception_only(error)).strip()
             continue
-        rows, dropped = {}, 0
-        for f in found:
-            if not f.evidence:
-                dropped += 1
-            elif f.fingerprint in rows:
-                rows[f.fingerprint].evidence += [e for e in f.evidence if e not in rows[f.fingerprint].evidence]
-            else:
-                rows[f.fingerprint] = f
-        session.execute(delete(Finding).where(Finding.version_id == job.version_id, Finding.agent == agent_id))
-        for fingerprint, f in rows.items():
-            session.add(Finding(project_id=project.id, version_id=job.version_id, agent=agent_id, agent_version=agent.version,
-                                kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
-                                evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info))
-        session.commit()
-        summary["agents"][agent_id] = {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
-        summary["findings"] += len(rows)
-        summary["dropped_no_evidence"] += dropped
+        summary["agents"][agent_id] = done
+        summary["findings"] += done["findings"]
+        summary["dropped_no_evidence"] += done["dropped_no_evidence"]
     activity.record(session, None, "agents.run", project_id=project.id, version_id=job.version_id, target=("job", job.id),
                     payload={"agents": {a: v["findings"] for a, v in summary["agents"].items()}, "findings": summary["findings"],
                              "failed_agents": sorted(summary["errors"])})

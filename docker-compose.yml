@@ -25,7 +25,7 @@ services:
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
   worker:
     build: {context: ., dockerfile: backend/Dockerfile}
-    command: rq worker --url redis://redis:6379/0 outbox intake extraction
+    command: rq worker --url redis://redis:6379/0 outbox intake extraction workflow
     # Two workers share the queues and the Gemini rate limit (GEMINI_RPM in backend/dev.env). No container_name, so replicas work.
     deploy: {replicas: 2}
     env_file: [backend/dev.env]

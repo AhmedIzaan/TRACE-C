@@ -18,10 +18,10 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, platform_root, portal, progress, slots, states, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, platform_root, portal, progress, slots, states, storage, support, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+from .models import (StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectNew, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
@@ -806,7 +806,9 @@ def accept_intake(project_id: str, who=Depends(need("intake.decide")), session=D
     project = _at_intake(session, who, project_id)
     states.move(session, who, project, "in_review", decision="accepted")
     notify.applicant(session, project, "application_accepted")
+    _, queued = workflow.start(session, who, project, newest_version(session, project_id).id)      # the review begins (F9)
     session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
     return project
 
 
@@ -821,6 +823,60 @@ def return_intake(project_id: str, body: ReturnIn, who=Depends(need("intake.deci
     notify.applicant(session, project, "application_returned", message=message)
     session.commit()
     return project
+
+
+class RunIn(BaseModel):
+    template: str = "one_reviewer"
+
+
+@app.get("/projects/{project_id}/workflow")
+def read_workflow(project_id: str, who=Depends(need("workflow.read")), session=Depends(get_session)):
+    """The application's newest workflow run with each step's state (T5.1), or null before one started."""
+    get_project(session, project_id)
+    run = workflow.latest(session, project_id)
+    return workflow.describe(run) if run else None
+
+
+@app.post("/projects/{project_id}/workflow/run", status_code=201)
+def run_workflow(project_id: str, body: RunIn, who=Depends(need("workflow.run")), session=Depends(get_session)):
+    """Run the workflow again on the newest version (F9). The running run, if any, is cancelled and the agents' findings are replaced."""
+    project = get_project(session, project_id)
+    if project.state != "in_review":
+        raise HTTPException(409, "A workflow runs while the application is in review.")
+    run, queued = workflow.start(session, who, project, newest_version(session, project_id).id, body.template, replace=True)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    return workflow.describe(run)
+
+
+def _step(session, project_id, step_id):
+    step = session.get(StepRun, step_id)
+    run = session.get(WorkflowRun, step.run_id) if step else None
+    if run is None or run.project_id != project_id:
+        raise HTTPException(404, "Step not found")
+    return step, run
+
+
+@app.post("/projects/{project_id}/workflow/steps/{step_id}/complete")
+def complete_step(project_id: str, step_id: str, who=Depends(need("workflow.run")), session=Depends(get_session)):
+    """A person finishes a human step (T5.1); the steps after it start."""
+    step, run = _step(session, project_id, step_id)
+    queued = workflow.complete_human(session, who, step)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    session.refresh(run)
+    return workflow.describe(run)
+
+
+@app.post("/projects/{project_id}/workflow/steps/{step_id}/retry")
+def retry_step(project_id: str, step_id: str, who=Depends(need("workflow.run")), session=Depends(get_session)):
+    """Try a failed step again."""
+    step, run = _step(session, project_id, step_id)
+    queued = workflow.retry(session, who, step)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    session.refresh(run)
+    return workflow.describe(run)
 
 
 @app.get("/projects/{project_id}/progress")

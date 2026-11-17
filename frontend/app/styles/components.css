@@ -570,3 +570,7 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .intake__decide { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--hairline); }
 .intake__return { display: grid; gap: 16px; max-width: 640px; }
 .intake__said { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- Review workflow (T5.1) ---------- */
+.wf__error { color: var(--red); overflow-wrap: anywhere; }
+.applist__item .btn { flex: none; }

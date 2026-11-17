@@ -327,6 +327,13 @@ export type AppEvent = {
 /** One snapshot from the progress stream (T4.1): the applicant's line, and the staff's list of jobs. */
 export type ApplicantProgress = { state: ApplicationState | null; progress: number | null; failed: boolean; done: boolean };
 export type StaffProgress = { state: string | null; busy: boolean; done: boolean; jobs: { id: string; kind: string; status: string; step: string | null; progress: number; error: string | null }[] };
+/** A workflow run on an application (T5.1; backend/app/workflow.py). */
+export type StepState = "pending" | "queued" | "running" | "waiting" | "done" | "failed" | "skipped";
+export type WorkflowStep = {
+  id: string; node_id: string; kind: "agent" | "human"; agent: string | null; title: string; queue: string | null; status: StepState; attempts: number;
+  error: string | null; result: { findings?: number }; after: string[]; started_at: string | null; finished_at: string | null;
+};
+export type WorkflowRun = { id: string; template: string; name: string | null; status: "running" | "done" | "failed" | "cancelled"; created_at: string; finished_at: string | null; steps: WorkflowStep[] };
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
   permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
   form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[]; files: SubmittedFile[];
@@ -441,6 +448,11 @@ export const api = {
   /** Intake (T4.2): staff accept a submission into review, or return it with a message the applicant sees. */
   acceptIntake: (id: string) => call<Project>(`/projects/${id}/intake/accept`, { method: "POST" }),
   returnIntake: (id: string, message: string) => call<Project>(`/projects/${id}/intake/return`, json({ message })),
+  /** The review workflow (T5.1): the newest run (null before one started), run again, finish a person's step, retry a failed one. */
+  workflow: (id: string) => call<WorkflowRun | null>(`/projects/${id}/workflow`),
+  runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
+  completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
+  retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),
   createProject: (form: ProjectForm) => call<ProjectDetail>("/projects", json(form)),
   updateProject: (id: string, fields: Partial<Project>) =>
     call<ProjectDetail>(`/projects/${id}`, { ...json(fields), method: "PATCH" }),

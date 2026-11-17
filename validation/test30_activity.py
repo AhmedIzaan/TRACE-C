@@ -37,6 +37,8 @@ import authkit  # noqa: E402
 import formfill  # noqa: E402
 from app import applications, activity, auth, config, jobs, outbox, platform_root  # noqa: E402
 from app import main as app_main  # noqa: E402
+from app import workflow  # noqa: E402
+workflow.dispatch = lambda jid, ids: None      # the runner's steps are not sent to the real queue here (T5.1)
 from app.db import Session, use_jurisdiction  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Correction, Document, Fact, Job, Page, Project, SubmittedFile, Version  # noqa: E402
@@ -126,13 +128,14 @@ def build(suffix):
     authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
     w.admin = w.u["county_admin"].client(w.slug["a"])
     make = lambda client, name: client.post("/projects", json={"name": name, "jurisdiction": "x"}).json()["id"]
-    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read")}
+    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read", "intake_a", "intake_b", "wf")}
     w.pb = make(w.u["b_admin"].client(w.slug["b"]), "act-B")
     authkit.add_membership(owner, w.u["outside_reviewer"], w.id["a"], "outside_reviewer",
                            {"applications": [w.p["read"]], "disciplines": ["structural"]})
     with owner.begin() as c:
         c.execute(text("update projects set owner_user_id = :u where id = :p"), {"u": w.u["applicant"].id, "p": w.p["read"]})
         c.execute(text("update versions set status = 'frozen', frozen_at = now() where project_id in (:a, :b)"), {"a": w.p["versions"], "b": w.p["corr"]})
+        c.execute(text("update projects set state = 'intake' where id in (:a, :b)"), {"a": w.p["intake_a"], "b": w.p["intake_b"]})
     with use_jurisdiction(w.id["a"]), Session() as s:
         # A frozen version with one file, page, document and fact: something to correct.
         v = s.query(Version).filter_by(project_id=w.p["corr"]).one()
@@ -273,6 +276,25 @@ def steps(w):
         reply = client.post("/permit-types/import", content=IMPORT_DOC)
         assert reply.status_code == 201, reply.text
 
+    def wf_ids(client):          # a run on the in_review project `wf`, its checks done and the person's step waiting (T5.1)
+        client.post(f"/projects/{p['wf']}/workflow/run", json={})
+        with owner.begin() as c:
+            c.execute(text("update step_runs set status = 'done' where kind = 'agent' and run_id in (select id from workflow_runs where project_id = :p and status = 'running')"), {"p": p["wf"]})
+            c.execute(text("update step_runs set status = 'waiting' where kind = 'human' and run_id in (select id from workflow_runs where project_id = :p and status = 'running')"), {"p": p["wf"]})
+            return c.execute(text("select s.id, s.run_id from step_runs s join workflow_runs r on r.id = s.run_id where r.project_id = :p and r.status = 'running' and s.kind = 'human'"), {"p": p["wf"]}).one()
+
+    def wf_complete(client):
+        step, _ = wf_ids(client)
+        return call("POST", f"/projects/{p['wf']}/workflow/steps/{step}/complete", 200)(client)
+
+    def wf_retry(client):
+        step, run = wf_ids(client)
+        with owner.begin() as c:
+            c.execute(text("update step_runs set status = 'failed', error = 'x' where run_id = :r and kind = 'agent' and node_id = 'seals'"), {"r": run})
+            c.execute(text("update step_runs set status = 'pending' where id = :s"), {"s": step})
+            failed = c.execute(text("select id from step_runs where run_id = :r and node_id = 'seals'"), {"r": run}).scalar()
+        return call("POST", f"/projects/{p['wf']}/workflow/steps/{failed}/retry", 200)(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -287,6 +309,11 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/projects/{project_id}/intake/accept"): (call("POST", f"/projects/{p['intake_a']}/intake/accept", 200), "application.state_changed"),
+        ("POST", "/projects/{project_id}/intake/return"): (call("POST", f"/projects/{p['intake_b']}/intake/return", 200, json={"message": "fix the soils report"}), "application.state_changed"),
+        ("POST", "/projects/{project_id}/workflow/run"): (call("POST", f"/projects/{p['wf']}/workflow/run", 201, json={}), "workflow.started"),
+        ("POST", "/projects/{project_id}/workflow/steps/{step_id}/complete"): (wf_complete, "workflow.step_completed"),
+        ("POST", "/projects/{project_id}/workflow/steps/{step_id}/retry"): (wf_retry, "workflow.step_retried"),
         ("POST", "/projects/{project_id}/corrections"): (call("POST", f"/projects/{p['corr']}/corrections", 201, json={
             "target": "facts", "row_id": w.fact, "field": "value_text", "new_value": "b", "reason": "misread", "who": "someone else"}), "correction.created"),
         ("POST", "/corrections/{correction_id}/withdraw"): (lambda client: call("POST", f"/corrections/{state['correction']}/withdraw", 200)(client), "correction.withdrawn"),

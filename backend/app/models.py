@@ -373,10 +373,47 @@ class Finding(Tenant, Base):
     code_ref: Mapped[dict | None] = mapped_column(JSONB)
     fingerprint: Mapped[str] = mapped_column(String(40), index=True)
     group_key: Mapped[str | None] = mapped_column(Text)      # same cause = shown as one group
+    step_run_id: Mapped[str | None] = mapped_column(ForeignKey("step_runs.id", ondelete="SET NULL"), index=True)   # the workflow step that made it (T5.1)
     status: Mapped[str] = mapped_column(String(12), default="suggested")   # suggested | confirmed | edited | dismissed
     info: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (Index("ix_findings_version_agent_fingerprint", "version_id", "agent", "fingerprint", unique=True),)
+
+
+class WorkflowRun(Tenant, Base):
+    """One run of a workflow template on one version of an application (T5.1, F6, F8, F9). `graph` is a snapshot of the template when the
+    run started: the application keeps the workflow it began with. One `running` run per version (a partial unique index)."""
+    __tablename__ = "workflow_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"), index=True)
+    template_key: Mapped[str] = mapped_column(String(60))
+    graph: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(12), default="running")      # running | done | failed | cancelled
+    started_by: Mapped[str | None] = mapped_column(String(36))              # null: the system (a run started by accepting at intake counts as the accepter's)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    steps: Mapped[list["StepRun"]] = relationship(cascade="all, delete-orphan", order_by="StepRun.created_at, StepRun.node_id")
+
+
+class StepRun(Tenant, Base):
+    """One node of a run: a machine step (an agent, on the RQ queue, safe to repeat) or a human step (waits until a person completes it)."""
+    __tablename__ = "step_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(ForeignKey("workflow_runs.id", ondelete="CASCADE"), index=True)
+    node_id: Mapped[str] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(10))                           # agent | human
+    agent: Mapped[str | None] = mapped_column(String(60))
+    title: Mapped[str | None] = mapped_column(String(200))
+    queue: Mapped[str | None] = mapped_column(String(60))                   # a human step's discipline queue (T5.2)
+    status: Mapped[str] = mapped_column(String(10), default="pending")      # pending | queued | running | waiting | done | failed | skipped
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    result: Mapped[dict] = mapped_column(JSONB, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Correction(Tenant, Base):

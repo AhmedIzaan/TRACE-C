@@ -1059,7 +1059,7 @@ Done when: the accept/return loop works on Oaks and a house set.
 Done when: Oaks runs through a template to reviewer tasks.
 
 ### T5.1 Workflow runner
-- Status: todo
+- Status: done
 - Goal: `workflow_runs` and `step_runs`; machine steps on RQ, safe to retry; a run starts when extraction finishes.
 - Starting decisions: F6, F8, F9, P12; ARCHITECTURE §8.
 - Explore first:
@@ -1068,6 +1068,24 @@ Done when: Oaks runs through a template to reviewer tasks.
   - Parallel steps.
 - Done when: a crashed worker mid-run resumes without duplicate findings.
 - Depends on: T0.5, T4.1
+- Outcome (2026-11-18): `app/workflow.py`; tables `workflow_runs` (keeps a snapshot of the template graph, F8; one `running` run per version, a partial
+  unique index) and `step_runs` (migration `e1a7c3f95d28`); `findings.step_run_id`. **Template format**: `config/workflows/<key>.json`
+  `{key, name, description, nodes:[{id, type: agent|human, agent?, queue?, title?}], edges:[{from, to}]}`, validated (no loop, known agents,
+  human steps have a queue, at most 100 steps); shipped: `one_reviewer` (the six agents in parallel, then one human step). A node starts when
+  everything before it is done. **Machine steps** are RQ jobs on a new `workflow` queue (`run_step`): the job claims the row under a lock and
+  does nothing unless the step is `queued`, so a job delivered twice (or three times at once) runs once; the agent replaces its own findings for the
+  version in one transaction (`jobs.run_agent`, split out of the extraction job's agents step, which uses it too), so a rerun leaves no duplicates;
+  a failure is tried up to 3 times, then the step and run are `failed` and the person's step stays pending until someone retries.
+  **Human steps** go `waiting` and finish with `POST .../workflow/steps/{id}/complete` (T5.2 adds tasks, queues and assignment on top).
+  **Crash recovery**: the scheduler's `workflow.recover_stale` puts back a step `running` over 15 min (worker died) or `queued` over 5 min (job
+  lost), per county. **Starting (F9)**: accepting at intake starts a run on the newest version; `POST /projects/{id}/workflow/run` cancels the running
+  run and starts another ("run again"; only while in review). Endpoints: `GET /projects/{id}/workflow`, run, complete, retry; actions
+  `workflow.read` (staff, support) and `workflow.run` (staff). Activity: workflow.started, step_finished, step_completed, step_failed, step_retried,
+  done, failed, cancelled. Staff UI: a Review workflow panel on Files and processing (steps with state, Mark done, Try again, Run again).
+  The ticket said a run starts when extraction finishes: extraction still runs the agents itself at submit (the intake checks need their findings),
+  and the run starts at accept, when the review begins. Worker and scheduler containers recreated (compose now lists the `workflow` queue).
+  Checks: test47 (57: templates, start/run again, double delivery, crash and resume, failure and retry, template change, who), test26 (27 tenant
+  tables), test29 (91), test30 (139, five new routes), test46, test19; tsc; a browser run with the real worker (six checks done, person's step, finished).
 
 ### T5.2 Human tasks and queues
 - Status: todo

@@ -3,6 +3,7 @@
 import { Play, Renew, WarningAltFilled } from "@carbon/icons-react";
 import { useState } from "react";
 import FilesPanel from "@/components/FilesPanel";
+import WorkflowPanel from "@/components/WorkflowPanel";
 import { Empty, Mono, PageHead, Skeleton, StatusTag, Tag } from "@/components/ui";
 import { api, StepKey } from "@/lib/api";
 import { StepState, useProjectData } from "@/lib/data";
@@ -143,7 +144,7 @@ export default function SetupPage() {
     <div className="page" style={{ maxWidth: 1120 }}>
       <PageHead title="Files and processing" docTitle={p?.name ? `${p.name} files` : undefined} sub={p ? subline : <Skeleton w={420} h={16} />} />
       {p && p.scope && <p className="muted" style={{ maxWidth: "72ch", marginTop: -16, marginBottom: 32 }}>{p.scope}</p>}
-      {anyDone ? <>{files}{extraction}{docs}</> : <>{files}{extraction}</>}
+      {files}{extraction}{p && p.state !== "draft" && <WorkflowPanel projectId={p.id} state={p.state} />}{anyDone && docs}
       {project.error && !p && <p className="muted">Could not load this project: {project.error}</p>}
     </div>
   );

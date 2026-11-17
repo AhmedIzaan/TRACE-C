@@ -1,0 +1,22 @@
+{
+  "key": "one_reviewer",
+  "name": "One reviewer does everything",
+  "description": "Every check runs by itself, then one reviewer goes through all the findings.",
+  "nodes": [
+    {"id": "references", "type": "agent", "agent": "references", "title": "Cross-sheet references"},
+    {"id": "seals", "type": "agent", "agent": "seals", "title": "Seals and signatures"},
+    {"id": "report_citations", "type": "agent", "agent": "report_citations", "title": "Cited reports"},
+    {"id": "drawings_vs_reports", "type": "agent", "agent": "drawings_vs_reports", "title": "Drawings against reports"},
+    {"id": "completeness", "type": "agent", "agent": "completeness", "title": "Completeness"},
+    {"id": "sheet_index", "type": "agent", "agent": "sheet_index", "title": "Sheet index"},
+    {"id": "review", "type": "human", "queue": "reviewer", "title": "Review the findings"}
+  ],
+  "edges": [
+    {"from": "references", "to": "review"},
+    {"from": "seals", "to": "review"},
+    {"from": "report_citations", "to": "review"},
+    {"from": "drawings_vs_reports", "to": "review"},
+    {"from": "completeness", "to": "review"},
+    {"from": "sheet_index", "to": "review"}
+  ]
+}
