@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, platform_root, portal, progress, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -128,7 +128,7 @@ def get_session(_=Depends(access)):
 
 
 # The path parameter that names a thing, the table it is in. Each leads to its project, which `can` is asked about.
-RESOURCES = {"project_id": Project, "file_id": SubmittedFile, "page_id": Page, "document_id": Document,
+RESOURCES = {"project_id": Project, "finding_id": Finding, "file_id": SubmittedFile, "page_id": Page, "document_id": Document,
              "correction_id": Correction, "job_id": Job}
 
 
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Decisions on findings (T6.2; app/decisions.py): finding.decide.
+decisions.register(app, need, get_session)
 # Human tasks and discipline queues (T5.2; app/tasks.py): task.read, task.claim, task.assign, queue.manage.
 tasks.register(app, need, get_session)
 # The county's permit types and configuration versions (T2.1; app/permit_config.py): config.read / config.manage.
@@ -601,7 +603,16 @@ def list_findings(project_id: str, agent: str | None = None, kind: str | None = 
     disciplines = authz.finding_disciplines(who)       # an outside reviewer sees only the disciplines it was given
     if disciplines is not None:
         query = query.where(Finding.discipline.in_(disciplines))
-    return session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+    rows = session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+    made = decisions.latest(session, project_id)
+    names = decisions.names_of(session, made.values())
+    out = []
+    for f in rows:
+        item = FindingOut.model_validate(f)
+        row = made.get((f.agent, f.fingerprint))
+        item.decision = decisions.shown(row, names) if row else None
+        out.append(item)
+    return out
 
 
 # The code library (T2.6, decision P11): global reference data, the same in every county; needs a login and a county like any route.

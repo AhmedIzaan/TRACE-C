@@ -74,6 +74,7 @@ def owner_sql(sql, purge=False, **params):
     with owner.begin() as c:
         if purge:
             c.execute(text("select set_config('app.purge_activity', 'on', true)"))
+            c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
         c.execute(text(sql), params)
 
 
@@ -136,6 +137,10 @@ def build(suffix):
         c.execute(text("update projects set owner_user_id = :u where id = :p"), {"u": w.u["applicant"].id, "p": w.p["read"]})
         c.execute(text("update versions set status = 'frozen', frozen_at = now() where project_id in (:a, :b)"), {"a": w.p["versions"], "b": w.p["corr"]})
         c.execute(text("update projects set state = 'intake' where id in (:a, :b)"), {"a": w.p["intake_a"], "b": w.p["intake_b"]})
+        w.finding = str(uuid.uuid4())
+        c.execute(text("insert into findings (id, jurisdiction_id, project_id, version_id, agent, agent_version, kind, severity, discipline, sentence, evidence, fingerprint, status, info, created_at) "
+                       "select :f, jurisdiction_id, project_id, id, 'ag', '1', 't.k', 'info', 'structural', 'a finding', '[]', 'fp', 'suggested', '{}', now() from versions where project_id = :p limit 1"),
+                  {"f": w.finding, "p": w.p["wf"]})
     with use_jurisdiction(w.id["a"]), Session() as s:
         # A frozen version with one file, page, document and fact: something to correct.
         v = s.query(Version).filter_by(project_id=w.p["corr"]).one()
@@ -331,6 +336,7 @@ def steps(w):
         ("POST", "/tasks/{task_id}/release"): (t_release, "task.released"),
         ("POST", "/tasks/{task_id}/assign"): (t_assign, "task.assigned"),
         ("POST", "/projects/{project_id}/priority"): (call("POST", f"/projects/{p['wf']}/priority", 200, json={"priority": "expedited"}), "project.priority_changed"),
+        ("POST", "/findings/{finding_id}/decision"): (call("POST", f"/findings/{w.finding}/decision", 200, json={"decision": "confirmed"}), "finding.decided"),
         ("PUT", "/queues/{queue}/members"): (call("PUT", "/queues/reviewer/members", 200, json={"user_ids": [w.u["reviewer"].id]}), "queue.members_changed"),
         ("POST", "/projects/{project_id}/intake/accept"): (call("POST", f"/projects/{p['intake_a']}/intake/accept", 200), "application.state_changed"),
         ("POST", "/projects/{project_id}/intake/return"): (call("POST", f"/projects/{p['intake_b']}/intake/return", 200, json={"message": "fix the soils report"}), "application.state_changed"),
@@ -609,6 +615,8 @@ def cleanup(w_ids):
         c.execute(text("select set_config('app.purge_settings', 'on', true)"))    # the settings history (T2.7) likewise
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)
+            c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
+            c.execute(text("delete from finding_decisions where jurisdiction_id = :j"), {"j": j})
             for t in ("jurisdiction_settings", "record_counters"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",

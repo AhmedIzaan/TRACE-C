@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import {
   api, Box, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
 } from "./api";
@@ -185,6 +185,15 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
     }),
     [findingRows.data, links.data, facts.data, sheets.data, regions.data, documents.data, index],
   );
+  // A finding's tick is a person's decision, stored with who and when (T6.2); every other tick (sheets, notes...) stays in this browser.
+  const findingIds = useMemo(() => new Set(findings.map((f) => f.id)), [findings]);
+  const checkedAll = useMemo(() => new Set([...checked].filter((k) => !findingIds.has(k)).concat(findings.filter((f) => f.decided).map((f) => f.id))), [checked, findings, findingIds]);
+  const reloadFindings = findingRows.reload;
+  const toggleAll = useCallback((key: string) => {
+    const f = findings.find((x) => x.id === key);
+    if (!f) { toggle(key); return; }
+    api.decideFinding(f.rowId, { decision: f.decided ? "reopened" : "confirmed" }).catch(() => {}).finally(() => { reloadFindings(); });
+  }, [findings, toggle, reloadFindings]);
   const lookups = useMemo(() => {
     const sealFlag = (pageId: string, box?: Box | null) => sealExpiryAt(findings, pageId, box);
     const topics = comparedTopics(findings);
@@ -199,7 +208,7 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
 
   const value: ProjectData = {
     id, project, documents, sheets, links, notes, regions, facts, compare, findings, findingsApi: findingRows, pages, sections,
-    steps: stepStates(jobs), busy, checked, toggleChecked: toggle,
+    steps: stepStates(jobs), busy, checked: checkedAll, toggleChecked: toggleAll,
     refresh: () => invalidate(`p:${id}:`),
     ...index, ...lookups,
   };

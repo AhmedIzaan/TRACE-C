@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from fastapi.routing import APIRoute  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy import create_engine, select, text  # noqa: E402
 from sqlalchemy.exc import DBAPIError  # noqa: E402
 
 import authkit  # noqa: E402
@@ -57,7 +57,7 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide"}
 EXPECTED = {
     "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage"},
     "review_lead": STAFF | {"task.assign", "queue.manage"},
@@ -175,6 +175,7 @@ def build(suffix):
             s.add(Finding(project_id=w.p1, version_id=v.id, agent=f"ag-{disc}", agent_version="1", kind="t.k", severity="info",
                           discipline=disc, sentence=f"a {disc} finding", fingerprint=disc))
         s.commit()
+        w.finding = s.scalar(select(Finding.id).where(Finding.project_id == w.p1, Finding.discipline == "structural"))
         w.file, w.page, w.doc, w.job, w.corr, w.version = f.id, pg.id, d.id, job.id, corr.id, v.id
     return w
 
@@ -197,6 +198,7 @@ def cases(w):
         "extraction.read": ("get", f"/projects/{p}/pages", {}),
         "job.read": ("get", f"/jobs/{w.job}", {}),
         "finding.read": ("get", f"/projects/{p}/findings", {}),
+        "finding.decide": ("post", f"/findings/{w.finding}/decision", {"json": {"decision": "reopened"}}),     # allowed roles get 409: nobody has decided it yet
         "correction.read": ("get", f"/projects/{p}/corrections", {}),
         "correction.create": ("post", f"/projects/{p}/corrections", {"json": body}),
         "correction.withdraw": ("post", f"/corrections/{w.corr}/withdraw", {}),

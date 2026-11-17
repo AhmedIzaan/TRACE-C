@@ -3,7 +3,12 @@
 import { ArrowRight, CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@carbon/icons-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Checkbox, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
+import Modal from "@/components/Modal";
+import { Checkbox, Empty, LoadError, Mono, Notice, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
+import { api } from "@/lib/api";
+import { useCounty } from "@/lib/county";
+import { fmtDateTime } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
 import { useProjectData } from "@/lib/data";
 import { downloadCsv } from "@/lib/export";
 import { agentLabel, Finding } from "@/lib/findings";
@@ -16,6 +21,10 @@ export default function FindingsPage() {
   const { id, project, findings, findingsApi, steps, checked, toggleChecked } = useProjectData();
   const viewer = useViewer();
   const [agent, setAgent] = useState<string>("all");
+  const { active } = useCounty();
+  const access = useApi(active ? `access:${active.slug}` : null, api.access);
+  const canDecide = !!access.data?.actions.includes("finding.decide");
+  const [dialog, setDialog] = useState<{ f: Finding; kind: "edited" | "dismissed" } | null>(null);
 
   const ofKind = useMemo(() => findings.filter((f) => agent === "all" || f.agent === agent), [findings, agent]);
   const { mode, setMode, shown, counts } = useTriage(ofKind, (f) => f.id, () => true, checked);
@@ -106,8 +115,22 @@ export default function FindingsPage() {
                             <td className="shrink keep"><Checkbox hideLabel label={f.where ? `Mark finding on ${f.where} as checked` : "Mark finding as checked"} checked={done} onChange={() => toggleChecked(f.id)} /></td>
                             <td className="keep"><Tag tone={f.tone} icon={Icon}>{f.status}</Tag></td>
                             <td>
-                              <div className="finding">{f.sentence}</div>
+                              <div className="finding" data-decision={f.decision?.decision}>
+                                {f.decision?.decision === "edited" && f.decision.edited_sentence ? f.decision.edited_sentence : f.sentence}
+                              </div>
+                              {f.decided && f.decision && (
+                                <div className="helper">
+                                  {f.decision.decision === "confirmed" ? "Confirmed" : f.decision.decision === "edited" ? "Edited (the checker said: " + f.sentence + ")" : "Dismissed"}
+                                  {f.decision.by_name ? ` by ${f.decision.by_name}` : ""}, {fmtDateTime(f.decision.at)}{f.decision.reason ? `. ${f.decision.reason}` : ""}
+                                </div>
+                              )}
                               {f.sub && <div className="helper">{f.sub}</div>}
+                              {canDecide && (
+                                <div className="rowflags" style={{ marginTop: 4 }}>
+                                  <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "edited" }); }}>Edit wording</button>
+                                  <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "dismissed" }); }}>Dismiss</button>
+                                </div>
+                              )}
                               {f.also.length > 0 && (
                                 <div className="rowflags" style={{ marginTop: 4 }}>
                                   {f.also.map((a, k) => (
@@ -127,11 +150,39 @@ export default function FindingsPage() {
               )}
             </>
           )}
+          {dialog && <DecideDialog f={dialog.f} kind={dialog.kind} onClose={() => setDialog(null)} onDone={() => { setDialog(null); findingsApi.reload(); }} />}
           {total > 0 && doneAll === total && (
             <p className="helper" style={{ marginTop: 16 }}><CheckmarkFilled size={16} aria-hidden style={{ verticalAlign: "-3px", fill: "var(--green)" }} /> Every finding is ticked.</p>
           )}
         </>
       )}
     </div>
+  );
+}
+
+
+/** Edit a finding's wording or dismiss it (T6.2): the new sentence, or the reason, is kept with who decided and when; the checker's own sentence is never changed. */
+function DecideDialog({ f, kind, onClose, onDone }: { f: Finding; kind: "edited" | "dismissed"; onClose: () => void; onDone: () => void }) {
+  const [text, setText] = useState(kind === "edited" ? (f.decision?.edited_sentence ?? f.sentence) : "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const ok = text.trim().length >= 3;
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      await api.decideFinding(f.rowId, kind === "edited" ? { decision: "edited", edited_sentence: text.trim() } : { decision: "dismissed", reason: text.trim() });
+      onDone();
+    } catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+  return (
+    <Modal title={kind === "edited" ? "Edit the wording" : "Dismiss this finding"} onClose={onClose}
+      footer={<><button className="btn btn--ghost" onClick={onClose}>Cancel</button><button className="btn btn--primary" disabled={!ok || busy} onClick={save}>{kind === "edited" ? "Save wording" : "Dismiss"}</button></>}>
+      <p className="helper" style={{ marginBottom: 12 }}>{f.sentence}</p>
+      <label className="field">
+        <span className="field__label">{kind === "edited" ? "What the applicant should read instead" : "Why is this not a problem?"}</span>
+        <textarea className="textarea" rows={4} maxLength={kind === "edited" ? 500 : 1000} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      </label>
+      {error && <Notice tone="red" title="Not saved">{error}</Notice>}
+    </Modal>
   );
 }

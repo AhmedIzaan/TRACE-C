@@ -1,4 +1,4 @@
-import type { Box, DocumentRow, Evidence, Fact, FindingRow, LinkRow, PageRow, Region, Sheet } from "./api";
+import type { Box, DocumentRow, Evidence, Fact, FindingDecision, FindingRow, LinkRow, PageRow, Region, Sheet } from "./api";
 import { fmtMonth } from "./format";
 import { sealsOf } from "./seals";
 
@@ -37,6 +37,12 @@ export type Finding = {
   also: FindingTarget[];
   evidence: Evidence[];
   info: FindingRow["info"];
+  /** The stored row's id (changes when the agent runs again; `id` does not): what a decision is posted to. */
+  rowId: string;
+  /** What a person decided (the newest decision), or null. */
+  decision: FindingDecision | null;
+  /** A person has confirmed, edited or dismissed it. */
+  decided: boolean;
 };
 
 export const sameBox = (a: Box | null | undefined, b: Box | null | undefined) =>
@@ -98,6 +104,7 @@ export function buildFindings(rows: FindingRow[], src: FindingSources): Finding[
       focus: first ? focusFor(first, src) : null,
       also: paged.slice(1).map((e) => ({ label: label(e), pageId: e.page_id!, focus: focusFor(e, src) })),
       evidence: f.evidence, info: f.info,
+      rowId: f.id, decision: f.decision ?? null, decided: !!f.decision && f.decision.decision !== "reopened",
     };
   });
   const size = (f: Finding) => (typeof f.info.count === "number" ? f.info.count : 1);

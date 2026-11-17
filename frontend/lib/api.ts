@@ -113,7 +113,9 @@ export type Evidence = {
 /** What an agent put in `info`. Which keys exist depends on the agent; the ones below are the display texts. */
 export type FindingInfo = { status?: string; label?: string; sub?: string; hint?: string; note?: string; where?: string; count?: number } & Record<string, unknown>;
 /** A stored finding, as `GET /projects/{id}/findings` returns it. The OpenAPI schema leaves `evidence` and `info` open. */
-export type FindingRow = Omit<components["schemas"]["FindingOut"], "evidence" | "info"> & { evidence: Evidence[]; info: FindingInfo };
+/** A person's decision on a finding (T6.2): the newest one; the history is GET /findings/{id}/decisions. */
+export type FindingDecision = { id: string; decision: "confirmed" | "edited" | "dismissed" | "reopened"; reason: string | null; edited_sentence: string | null; sentence: string; by: string; by_name: string | null; at: string };
+export type FindingRow = Omit<components["schemas"]["FindingOut"], "evidence" | "info" | "decision"> & { evidence: Evidence[]; info: FindingInfo; decision?: FindingDecision | null };
 
 /** How a drawn reference came out. The backend sets this; the labels live in lib/refs.ts. */
 export type RefStatus =
@@ -468,6 +470,10 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  /** Confirm, edit (with the new sentence), dismiss (with a reason) or reopen a finding (T6.2). */
+  decideFinding: (rowId: string, body: { decision: FindingDecision["decision"]; reason?: string; edited_sentence?: string }) =>
+    call<FindingDecision>(`/findings/${rowId}/decision`, json(body)),
+  findingHistory: (rowId: string) => call<FindingDecision[]>(`/findings/${rowId}/decisions`),
   setPriority: (projectId: string, priority: "normal" | "expedited") => call<{ priority: string }>(`/projects/${projectId}/priority`, json({ priority })),
   queues: () => call<QueueRow[]>("/queues"),
   queueStaff: () => call<{ user_id: string; name: string; email: string; role: string }[]>("/queue-staff"),

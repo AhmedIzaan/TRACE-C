@@ -1159,10 +1159,19 @@ Done when: one full round on Oaks.
 - Depends on: T0.10, T5.2
 
 ### T6.2 Decisions on findings
-- Status: todo
+- Status: done
 - Goal: confirm, edit or dismiss with a reason; stored with who and when; replaces localStorage ticks.
 - Starting decisions: F2, I10.
 - Depends on: T6.1
+- Outcome (2026-11-18): `app/decisions.py`, table `finding_decisions` (migration `c5e7a9b13d46`): every decision is a new row (confirmed, edited with the new sentence, dismissed with a reason of a few
+  words, reopened) with who, when, the reason and the agent's sentence of the time. **Append-only** like the activity log (the app role has INSERT and SELECT, a trigger refuses the rest); no foreign
+  keys, so a decision outlives a finding the agent rewrites; the finding is named by agent and fingerprint. The newest row is the current decision; `findings.status` follows it (suggested, confirmed,
+  edited, dismissed) and `jobs.run_agent` puts it back when an agent runs again, so a rerun never loses a decision (F9). The agent's own sentence is never changed. `POST /findings/{id}/decision`
+  (action `finding.decide`: county staff who review; 422 without a reason or sentence, 409 for the same decision again or reopening an undecided finding), `GET /findings/{id}/decisions` (history,
+  oldest first, an outside reviewer only for the disciplines given); `GET /projects/{id}/findings` carries `decision`. Log: `finding.decided`. UI: on the Findings page the checkbox now confirms a
+  finding (and reopens it), with Edit wording and Dismiss dialogs; a decided row says who, when and why (and shows the edited wording with the checker's own sentence); the tick counts and Checked view
+  follow the stored decisions. Ticks on sheets, notes, references and values stay in the browser (they are not findings). Checks: test51 (31), test29 (91), test30 (151), test26 (29 tenant tables);
+  tsc; a browser run (edit, reopen, dismiss).
 
 ### T6.3 Comments and internal notes
 - Status: todo

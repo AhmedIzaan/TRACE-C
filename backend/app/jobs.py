@@ -12,7 +12,7 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import activity, config, slots, states, storage
+from . import activity, config, decisions, slots, states, storage
 from .context import Context
 from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -484,11 +484,12 @@ def run_agent(session, project_id, version_id, agent_id, step_run_id=None):
         else:
             rows[f.fingerprint] = f
     session.execute(delete(Finding).where(Finding.version_id == version_id, Finding.agent == agent_id))
+    made = decisions.latest(session, project_id)       # a person's decision on a finding stays when the agent runs again (T6.2)
     for fingerprint, f in rows.items():
         session.add(Finding(project_id=project_id, version_id=version_id, agent=agent_id, agent_version=agent.version,
                             kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
                             evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info,
-                            step_run_id=step_run_id))
+                            step_run_id=step_run_id, status=decisions.status_for(made, agent_id, fingerprint)))
     session.commit()
     return {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
 

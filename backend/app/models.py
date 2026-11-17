@@ -421,6 +421,24 @@ class StepRun(Tenant, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class FindingDecision(Tenant, Base):
+    """A person's decision on a finding (T6.2, F2, I10): confirmed, edited, dismissed or reopened, with who, when and why. Append-only (the app role has INSERT and
+    SELECT; a trigger refuses the rest). The finding is named by agent and fingerprint, with no foreign keys, so a decision outlives a finding the agent rewrites.
+    The newest row for a finding is its current decision (`app/decisions.py`)."""
+    __tablename__ = "finding_decisions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(String(36))
+    version_id: Mapped[str] = mapped_column(String(36))
+    agent: Mapped[str] = mapped_column(String(60))
+    fingerprint: Mapped[str] = mapped_column(String(40))
+    decision: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str | None] = mapped_column(Text)
+    edited_sentence: Mapped[str | None] = mapped_column(Text)
+    sentence: Mapped[str] = mapped_column(Text)                  # the agent's sentence when the decision was made
+    decided_by: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class QueueMember(Tenant, Base):
     """A member of a discipline queue (T5.2, F4). A queue with no members is open to all county staff."""
     __tablename__ = "queue_members"
