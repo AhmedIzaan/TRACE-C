@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProjectIn(BaseModel):
@@ -102,7 +103,30 @@ class JobOut(BaseModel):
     finished_at: datetime | None
 
 
+class ProjectNew(ProjectIn):
+    """What staff send to create an application. The applicant fields are not part of the application's form (T3.8)."""
+    applicant_name: str | None = Field(default=None, max_length=200)
+    applicant_email: str | None = Field(default=None, max_length=254)
+
+    @field_validator("applicant_email")
+    @classmethod
+    def _email(cls, v):
+        if v is None or not v.strip():
+            return None
+        v = v.strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+            raise ValueError("That is not an email address.")
+        return v
+
+    @field_validator("applicant_name")
+    @classmethod
+    def _name(cls, v):
+        return v.strip() or None if v else None
+
+
 class ProjectOut(ProjectIn):
+    applicant_name: str | None = None
+    applicant_email: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: str
     warnings_accepted: bool

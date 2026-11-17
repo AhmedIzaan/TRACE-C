@@ -23,7 +23,7 @@ from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
-                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
+                      ProjectIn, ProjectNew, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
 
 app = FastAPI(title="Plan review platform")
 
@@ -237,7 +237,7 @@ def _check_answers(session, project, answers):
 
 
 @app.post("/projects", response_model=ProjectDetail, status_code=201)
-def create_project(body: ProjectIn, who=Depends(need("project.create")), session=Depends(get_session)):
+def create_project(body: ProjectNew, who=Depends(need("project.create")), session=Depends(get_session)):
     project = Project(**body.model_dump())
     pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
     if pinned:
@@ -249,7 +249,7 @@ def create_project(body: ProjectIn, who=Depends(need("project.create")), session
     session.flush()
     session.add(Version(project_id=project.id, number=1))
     activity.record(session, who, "project.created", project_id=project.id, target=("project", project.id),
-                    payload={"name": activity.clip(project.name), **({"permit_type": pinned[0].key, "config_version": pinned[1].number, "record_number": project.record_number} if pinned else {})})
+                    payload={"name": activity.clip(project.name), **({"for": activity.clip(project.applicant_email)} if project.applicant_email else {}), **({"permit_type": pinned[0].key, "config_version": pinned[1].number, "record_number": project.record_number} if pinned else {})})
     session.commit()
     session.refresh(project)
     return detail(session, project)

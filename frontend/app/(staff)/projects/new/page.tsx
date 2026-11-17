@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Checkbox, Notice, PageHead } from "@/components/ui";
 import { api, ProjectForm } from "@/lib/api";
 
-type TextKey = "name" | "jurisdiction" | "address" | "parcel" | "permit_type" | "occupancy" | "risk_category" | "code_edition" | "engineer_name" | "engineer_license";
+type TextKey = "applicant_name" | "applicant_email" | "name" | "jurisdiction" | "address" | "parcel" | "permit_type" | "occupancy" | "risk_category" | "code_edition" | "engineer_name" | "engineer_license";
 type Group = { legend: string; fields: [TextKey, string, boolean, string?][] };
 
 const GROUPS: Group[] = [
@@ -21,6 +21,9 @@ const GROUPS: Group[] = [
   ] },
   { legend: "Engineer of record", fields: [
     ["engineer_name", "Name", false], ["engineer_license", "License number", false],
+  ] },
+  { legend: "Applicant (optional)", fields: [
+    ["applicant_name", "Applicant's name", false], ["applicant_email", "Applicant's email", false, "For a walk-in or emailed set. When they log in with this email, the application is theirs to follow."],
   ] },
 ];
 
@@ -38,7 +41,7 @@ export default function NewProject() {
     setSaving(true);
     setError("");
     try {
-      const project = await api.createProject(form);
+      const project = await api.createProject({ ...form, applicant_email: form.applicant_email?.trim() || null, applicant_name: form.applicant_name?.trim() || null });
       router.push(`/projects/${project.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -56,7 +59,7 @@ export default function NewProject() {
             {g.fields.map(([key, label, required, hint]) => (
               <label className="field" key={key}>
                 <span className="field__label">{label}{required ? " (required)" : ""}</span>
-                <input className="input" required={required} value={form[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
+                <input className="input" type={key === "applicant_email" ? "email" : "text"} required={required} value={form[key] ?? ""} onChange={(e) => set(key, e.target.value)} />
                 {hint && <span className="helper">{hint}</span>}
               </label>
             ))}

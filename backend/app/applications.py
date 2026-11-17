@@ -102,8 +102,30 @@ def _limit(user):
         raise HTTPException(429, "You have started many applications today. Try again tomorrow.")
 
 
+def _mine(user):
+    """Applications staff made for this email that are still nobody's (T3.8). Only a verified email can claim."""
+    return (Project.owner_user_id.is_(None) & (func.lower(Project.applicant_email) == user.email.lower())) if user.email_verified_at else False
+
+
+def claim(session, user, county_id):
+    """Applications staff made for the user's verified email become theirs (T3.8, A9); each one is logged. Returns how many."""
+    if not user.email_verified_at:
+        return 0
+    rows = session.scalars(select(Project).where(_mine(user)).with_for_update()).all()
+    for project in rows:
+        project.owner_user_id = user.id
+        activity.record(session, _who(user, county_id), "application.claimed", project_id=project.id, target=("project", project.id),
+                        payload={"email": activity.clip(user.email)})
+    if rows:
+        session.commit()
+    return len(rows)
+
+
 def _own(session, user, project_id):
     project = session.get(Project, project_id)
+    if project is not None and project.owner_user_id is None:
+        claim(session, user, project.jurisdiction_id)
+        session.refresh(project)
     if project is None or project.owner_user_id != user.id:
         raise HTTPException(404, "Not found")
     return project
@@ -170,6 +192,7 @@ def mine(user=Depends(_user), session=Depends(auth.db)):
     out = []
     for county in session.execute(text("SELECT id FROM jurisdictions")).all():
         with use_jurisdiction(county.id), Session() as s:
+            claim(s, user, county.id)
             rows = s.execute(select(Project, PermitType.name).outerjoin(PermitType, PermitType.id == Project.permit_type_id)
                              .where(Project.owner_user_id == user.id)).all()
             if rows:
@@ -185,7 +208,7 @@ def read(county: str, project_id: str, user=Depends(_user)):
 
 
 # What an applicant may see of the activity log: their own application's steps, in words the screen turns into sentences.
-SEE = ("application.draft_created", "application.submitted", "application.state_changed", "file.uploaded", "file.deleted")
+SEE = ("application.draft_created", "application.claimed", "application.submitted", "application.state_changed", "file.uploaded", "file.deleted")
 
 
 @router.get("/portal/{county}/applications/{project_id}/activity")

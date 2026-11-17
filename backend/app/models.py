@@ -63,6 +63,9 @@ class Project(Tenant, Base):
     warnings_accepted: Mapped[bool] = mapped_column(Boolean, default=False)
     # The applicant who owns the application (the portal comes in step 3); null for projects staff created.
     owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    # Who an application staff created is for, while the applicant has no account (T3.8, A9): claimed when they log in with that email.
+    applicant_name: Mapped[str | None] = mapped_column(String(200))
+    applicant_email: Mapped[str | None] = mapped_column(String(254))
     # The permit type and the published config version this application started with (T2.1, F8): it keeps that version for good.
     # Null for applications made before configuration existed, and for a free-text `permit_type` that names no permit type.
     permit_type_id: Mapped[str | None] = mapped_column(ForeignKey("permit_types.id"), index=True)

@@ -989,10 +989,17 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   test41, test30; tsc; headless run at 1280 and 390 px.
 
 ### T3.8 Staff-created applications
-- Status: todo
+- Status: done
 - Goal: staff create an application for an applicant (no account needed); the applicant can claim it by email later.
 - Starting decisions: A9, D1.
 - Depends on: T3.6, T3.5
+- Outcome (2026-11-18): staff use the existing New project form (it already makes an application with a pinned permit type, record number
+  and files) and now add the applicant's name and email (`projects.applicant_name`, `applicant_email`; migration `d4f8b2e61a73`; `ProjectNew`
+  keeps them out of the form columns). `app/applications.py: claim`: when an account with that **verified** email lists its applications
+  or opens the link, the application becomes theirs (`owner_user_id`), once, logged as `application.claimed`. Before that it is nobody's
+  (404 for others). Not built: staff filling the permit form field by field on the applicant's behalf and staff certification (comes with
+  the staff-side submit in step 4, where staff-made applications get the same states). Checks: test44 (19), test43, test41, test30, test26,
+  test29, test36. Removed my T3.6 browser-test leftovers from the demo county (they broke test36).
 
 ### T3.9 Translation file
 - Status: todo

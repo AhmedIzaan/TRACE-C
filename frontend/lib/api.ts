@@ -59,6 +59,8 @@ export type ProjectForm = {
   permit_numbers?: string[]; scope?: string | null; occupancy?: string | null; risk_category?: string | null;
   code_edition?: string | null; engineer_name?: string | null; engineer_license?: string | null;
   submission_type: "initial" | "resubmittal"; cycle: number; new_foundations: boolean; structural_work: boolean;
+  /** When staff create the application for someone who has no account yet (T3.8): it becomes theirs when they log in with this email. */
+  applicant_name?: string | null; applicant_email?: string | null;
 };
 
 export type Project = ProjectForm & {
