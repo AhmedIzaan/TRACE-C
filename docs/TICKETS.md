@@ -962,7 +962,7 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
 - Depends on: T3.3
 
 ### T3.6 Submit: certification, record number, states
-- Status: todo
+- Status: done
 - Goal: a certification checkbox with typed name, time and IP; a record number; the state machine (draft → submitted
   → processing…).
 - Starting decisions: D8, D10, P3.
@@ -971,6 +971,9 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   - Numbering under concurrent submits.
 - Done when: submit creates v1, a number and the "submitted" activity, and starts processing.
 - Depends on: T3.4, T1.7
+- Outcome (2026-11-16): `app/states.py` (allowed moves); `POST .../submit` locks the draft, checks answers and files, stores the typed-name
+  certification (name, time, IP), issues the county record number, freezes the version, queues extraction. Worker moves processing → intake.
+  UI: certify screen and submitted screen. Checks: test43; tsc.
 
 ### T3.7 My applications and the application page
 - Status: todo

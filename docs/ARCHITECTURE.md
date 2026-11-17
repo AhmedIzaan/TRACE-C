@@ -132,7 +132,7 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
 ```
 - The state decides "whose turn": the applicant in draft, returned and corrections_sent; staff otherwise.
 - Built so far (T3.3): `projects.state` is `draft` or `in_review`. A draft is the applicant's only: staff, support, outside reviewers and
-  agents do not see it and it cannot be extracted (`authz.can`, `authz.project_filter`, `main.extract`). T3.6 adds the other states.
+  agents do not see it and it cannot be extracted (`authz.can`, `authz.project_filter`, `main.extract`). T3.6 (done) adds the others: `app/states.py` holds the allowed moves; submit goes draft → submitted → processing, and the worker moves processing → intake when extraction ends. Submit stores the typed-name certification (time, IP) and the county record number.
 - `processing` = extraction for the new version. A workflow run starts only when extraction is finished.
 
 ## 6. Versions, rounds and carry-over
