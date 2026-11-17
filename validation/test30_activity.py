@@ -129,7 +129,7 @@ def build(suffix):
     authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
     w.admin = w.u["county_admin"].client(w.slug["a"])
     make = lambda client, name: client.post("/projects", json={"name": name, "jurisdiction": "x"}).json()["id"]
-    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read", "intake_a", "intake_b", "wf")}
+    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read", "intake_a", "intake_b", "wf", "rel")}
     w.pb = make(w.u["b_admin"].client(w.slug["b"]), "act-B")
     authkit.add_membership(owner, w.u["outside_reviewer"], w.id["a"], "outside_reviewer",
                            {"applications": [w.p["read"]], "disciplines": ["structural"]})
@@ -330,6 +330,10 @@ def steps(w):
     def c_withdraw(client):
         return call("DELETE", f"/comments/{new_note(client)['id']}", 204)(client)
 
+    def release(client):
+        client.post(f"/projects/{p['rel']}/comments", json={"body": "for the round"})
+        return call("POST", f"/projects/{p['rel']}/rounds/release", 201, json={})(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -344,6 +348,7 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/projects/{project_id}/rounds/release"): (release, "round.released"),
         ("POST", "/projects/{project_id}/comments"): (lambda client: new_note(client), "comment.created"),
         ("PATCH", "/comments/{comment_id}"): (c_edit, "comment.edited"),
         ("DELETE", "/comments/{comment_id}"): (c_withdraw, "comment.withdrawn"),

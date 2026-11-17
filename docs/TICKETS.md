@@ -1196,10 +1196,17 @@ Done when: one full round on Oaks.
 - Depends on: T6.3
 
 ### T6.5 Rounds and release
-- Status: todo
+- Status: done
 - Goal: the applicant sees comments only when the lead releases the round; state → corrections_sent.
 - Starting decisions: I4, P4.
 - Depends on: T6.3
+- Outcome (2026-11-18): `app/rounds.py`; table `rounds` (migration `e8a0c2d46f19`): one row per released round (version, round number = the version number until resubmission, who, when, how many comments). **Release**
+  (`POST /projects/{id}/rounds/release`, action `round.release`: county admin and review lead): the round's unsent, unwithdrawn comments get `released_at` (a note never), the application moves
+  in_review → corrections_sent, the applicant is emailed (`application_corrections`, a county can reword its subject and intro), `round.released` is logged. Refused: not in review (409), already released (409), a
+  person's step of the workflow still open (409 naming it; `force` releases anyway and cancels the open steps), nothing to send (422). After release no new comments (409) and no edits. `GET /projects/{id}/rounds/open`
+  says what a release would do (ready count, open steps). **The applicant** reads released comments only: `GET /portal/{county}/applications/{id}/comments` returns round, wording, where (sheet or page), quote and
+  code section, with no author, no ids and no notes (test53 pins the exact keys); the application page opens on a Comments tab when it is the applicant's turn. UI: Release round panel and dialog on the Comments page.
+  Checks: test53 (26), test52 (38), test29 (91), test30 (159), test26 (32 tenant tables); tsc; a browser run (staff release, applicant reads).
 
 ### T6.6 Correcting extracted data in the UI
 - Status: todo

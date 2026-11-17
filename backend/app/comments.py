@@ -19,7 +19,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from . import activity, decisions
-from .models import Comment, CommentRevision, Finding, User, Version, now
+from .models import Comment, CommentRevision, Finding, Project, User, Version, now
 
 LEADS = ("county_admin", "review_lead")
 MAX_BODY = 2000
@@ -63,6 +63,9 @@ def _may_change(who, c):
 
 def create(session, who, project_id, body):
     """A new comment or note. From a finding: its wording (or the person's edit), code reference and evidence come along. Returns the row (not committed)."""
+    project = session.get(Project, project_id)
+    if project.state != "in_review":
+        raise HTTPException(409, "Comments are written while the application is in review. This round was sent or has not started.")
     text_in = (body.body or "").strip()
     newest = session.scalars(select(Version).where(Version.project_id == project_id).order_by(Version.number.desc())).first()
     version, round_ = newest, newest.number

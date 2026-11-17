@@ -59,8 +59,8 @@ STAFF = {"access.read", "slots.read", "project.create", "project.list", "project
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
          "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage"},
-    "review_lead": STAFF | {"task.assign", "queue.manage"},
+    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release"},
+    "review_lead": STAFF | {"task.assign", "queue.manage", "round.release"},
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
                          "correction.read", "code.read"},
@@ -198,6 +198,7 @@ def cases(w):
         "extraction.read": ("get", f"/projects/{p}/pages", {}),
         "job.read": ("get", f"/jobs/{w.job}", {}),
         "finding.read": ("get", f"/projects/{p}/findings", {}),
+        "round.release": ("post", f"/projects/{p}/rounds/release", {"json": {}}),         # allowed roles get 409 or 422: nothing is released
         "comment.read": ("get", f"/projects/{p}/comments", {}),
         "comment.write": ("post", f"/projects/{p}/comments", {"json": {"kind": "note"}}),      # allowed roles get 422: nothing written
         "finding.decide": ("post", f"/findings/{w.finding}/decision", {"json": {"decision": "reopened"}}),     # allowed roles get 409: nobody has decided it yet

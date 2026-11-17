@@ -6,14 +6,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
-import { api, STATE_WORD, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
+import { api, STATE_WORD, type AppComment, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
 import { eventWords, turnWords } from "@/lib/applicant";
 import { fmtBytes, fmtDateTime, plural } from "@/lib/format";
 import { layout, resolve } from "@/lib/forms";
 import { useLive } from "@/lib/live";
 import { useApi } from "@/lib/useApi";
 
-type Tab = "details" | "files" | "activity";
+type Tab = "details" | "comments" | "files" | "activity";
 
 const show = (v: unknown): string => {
   if (v === true) return "Yes";
@@ -30,8 +30,12 @@ export default function ApplicationPage() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("details");
   const app = useApi<Application>(`application:${id}`, () => api.application(slug, id));
+  const sentComments = useApi<AppComment[]>(`comments:${id}`, () => api.applicationComments(slug, id));
   const history = useApi<AppEvent[]>(tab === "activity" ? `history:${id}` : null, () => api.applicationHistory(slug, id));
   const a = app.data;
+  // When the county has sent comments and it is the applicant's turn, open on them.
+  const asked = a?.state === "corrections_sent" && (sentComments.data?.length ?? 0) > 0;
+  useEffect(() => { if (asked) setTab("comments"); }, [asked]);
   // While the system works on it (just submitted), the server tells us how far it is and when it moves on (T4.1).
   const [live, setLive] = useState<ApplicantProgress | null>(null);
   const working = a?.state === "submitted" || a?.state === "processing";
@@ -79,10 +83,12 @@ export default function ApplicationPage() {
       )}
 
       <Tabs label="Application" value={tab} onChange={setTab} options={[
-        { value: "details", label: "Details" }, { value: "files", label: "Files" }, { value: "activity", label: "Activity" },
+        { value: "details", label: "Details" }, ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
+        { value: "files", label: "Files" }, { value: "activity", label: "Activity" },
       ]} />
       <div role="tabpanel" className="apptab">
         {tab === "details" && <Details app={a} />}
+        {tab === "comments" && <Comments rows={sentComments.data ?? []} />}
         {tab === "files" && <Files app={a} />}
         {tab === "activity" && (
           history.error && !history.data ? <LoadError what="the activity" message={history.error} onRetry={history.reload} />
@@ -156,6 +162,21 @@ function Activity({ events, slotLabel }: { events: AppEvent[]; slotLabel: (key: 
         <li key={e.id} className="timeline__item">
           <span className="timeline__what">{eventWords(e, slotLabel)}</span>
           <span className="timeline__when">{fmtDateTime(e.at)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+
+function Comments({ rows }: { rows: AppComment[] }) {
+  if (!rows.length) return <Empty title="No comments">The county has not sent any.</Empty>;
+  return (
+    <ol className="timeline" aria-label="Comments from the county">
+      {rows.map((c, i) => (
+        <li key={i} className="timeline__item" style={{ flexDirection: "column", gap: 4 }}>
+          <span className="timeline__what" style={{ whiteSpace: "pre-wrap" }}>{c.body}</span>
+          <span className="applist__meta">{[c.where, c.code, c.quote ? `"${c.quote}"` : null].filter(Boolean).join(" · ")}{c.where || c.code || c.quote ? " · " : ""}sent {fmtDateTime(c.sent_at)}</span>
         </li>
       ))}
     </ol>

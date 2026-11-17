@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Rounds and release (T6.5; app/rounds.py): round.release.
+rounds.register(app, need, get_session)
 # Comments and internal notes (T6.3; app/comments.py): comment.read, comment.write.
 comments.register(app, need, get_session)
 # Decisions on findings (T6.2; app/decisions.py): finding.decide.

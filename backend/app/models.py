@@ -421,6 +421,19 @@ class StepRun(Tenant, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class Round(Tenant, Base):
+    """A released review round (T6.5): which version it reviewed, who released it, when, and how many comments went to the applicant. Once per round."""
+    __tablename__ = "rounds"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"))
+    number: Mapped[int] = mapped_column(Integer)
+    released_by: Mapped[str] = mapped_column(String(36))
+    released_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    comment_count: Mapped[int] = mapped_column(Integer)
+    __table_args__ = (Index("uq_rounds_project_number", "project_id", "number", unique=True),)
+
+
 class Comment(Tenant, Base):
     """A comment (for the applicant, sent when the round is released) or an internal note (staff only, never sent) on an application (T6.3, I1, I11, I13).
     From a finding it carries the finding's agent, fingerprint, code reference and evidence. `row_version` is the version check for edits; `released_at` is set when

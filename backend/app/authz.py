@@ -31,8 +31,8 @@ _REVIEWER = {
 }
 
 PERMISSIONS: dict[str, set[str]] = {
-    "county_admin": _REVIEWER | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage"},
-    "review_lead": _REVIEWER | {"task.assign", "queue.manage"},
+    "county_admin": _REVIEWER | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release"},
+    "review_lead": _REVIEWER | {"task.assign", "queue.manage", "round.release"},
     "reviewer": set(_REVIEWER),
     # Read-only, on the applications they were given; findings only in their disciplines.
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read",

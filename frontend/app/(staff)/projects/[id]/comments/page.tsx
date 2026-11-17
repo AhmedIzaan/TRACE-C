@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Modal from "@/components/Modal";
 import { Empty, LoadError, Notice, PageHead, Skeleton, Tag } from "@/components/ui";
-import { api, ApiError, type CommentRevision, type CommentRow } from "@/lib/api";
+import { api, ApiError, type CommentRevision, type CommentRow, type RoundInfo } from "@/lib/api";
+import { useCounty } from "@/lib/county";
+import { invalidate, useApi } from "@/lib/useApi";
 import { fmtDateTime, plural } from "@/lib/format";
 import { useProjectData } from "@/lib/data";
 import { useViewer } from "@/lib/viewer";
@@ -18,19 +20,24 @@ export default function CommentsPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<CommentRow | null>(null);
   const [history, setHistory] = useState<CommentRow | null>(null);
+  const { active } = useCounty();
+  const access = useApi(active ? `access:${active.slug}` : null, api.access);
+  const lead = !!access.data?.actions.includes("round.release");
+  const round = useApi(`p:${id}:round`, () => api.roundInfo(id));
+  const [releasing, setReleasing] = useState(false);
   const rows = comments.data ?? [];
   const sent = rows.filter((c) => c.kind === "comment");
   const notes = rows.filter((c) => c.kind === "note");
 
   async function add() {
     setBusy(true); setError("");
-    try { await api.addComment(id, { kind, body: text.trim() }); setText(""); await comments.reload(); }
+    try { await api.addComment(id, { kind, body: text.trim() }); setText(""); await comments.reload(); round.reload(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
   async function withdraw(c: CommentRow) {
     setError("");
-    try { await api.withdrawComment(c.id); await comments.reload(); } catch (e) { setError((e as Error).message); }
+    try { await api.withdrawComment(c.id); await comments.reload(); round.reload(); } catch (e) { setError((e as Error).message); }
   }
 
   return (
@@ -51,6 +58,22 @@ export default function CommentsPage() {
           <div className="form-actions"><button className="btn btn--primary" disabled={busy || !text.trim()} onClick={add}>{kind === "note" ? "Add note" : "Add comment"}</button></div>
         </div>
       </section>
+
+      {lead && round.data && (round.data.can_release || round.data.released) && (
+        <section className="section" aria-labelledby="cm-release">
+          <h2 id="cm-release" className="section__title">Round {round.data.round}</h2>
+          {round.data.released
+            ? <p className="helper">This round was sent to the applicant. The comments below are fixed.</p>
+            : (
+              <>
+                <p className="helper">{round.data.ready === 0 ? "No comments are ready to send." : `${plural(round.data.ready, "comment")} will go to the applicant. Internal notes are never sent.`}</p>
+                {round.data.open_steps.length > 0 && <Notice tone="yellow" title="A reviewer has not finished">Still open: {round.data.open_steps.join(", ")}. You can release anyway.</Notice>}
+                <div className="form-actions"><button className="btn btn--primary" disabled={round.data.ready === 0} onClick={() => setReleasing(true)}>Release round to the applicant</button></div>
+              </>
+            )}
+        </section>
+      )}
+      {releasing && round.data && <ReleaseDialog info={round.data} id={id} onClose={() => setReleasing(false)} onDone={() => { setReleasing(false); invalidate(`p:${id}:`); round.reload(); project.reload(); }} />}
 
       {!comments.data && !comments.error && <Skeleton h={120} />}
       {comments.data && (
@@ -137,6 +160,24 @@ function HistoryDialog({ c, onClose }: { c: CommentRow; onClose: () => void }) {
       {revs && <ol className="timeline">{revs.map((r) => (
         <li key={r.row_version} className="timeline__item"><span className="timeline__what">{r.body}<span className="applist__meta" style={{ display: "block" }}>{r.edited_by_name ?? "Someone"} · {fmtDateTime(r.at)}</span></span></li>
       ))}</ol>}
+    </Modal>
+  );
+}
+
+
+function ReleaseDialog({ info, id, onClose, onDone }: { info: RoundInfo; id: string; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function go() {
+    setBusy(true); setError("");
+    try { await api.releaseRound(id, info.open_steps.length > 0); onDone(); } catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+  return (
+    <Modal title="Release this round?" onClose={onClose}
+      footer={<><button className="btn btn--ghost" onClick={onClose}>Cancel</button><button className="btn btn--primary" disabled={busy} onClick={go}>Send {plural(info.ready, "comment")}</button></>}>
+      <p>The applicant is emailed and can read {plural(info.ready, "comment")}. The application moves to &ldquo;corrections requested&rdquo; and the comments can no longer be edited.</p>
+      {info.open_steps.length > 0 && <Notice tone="yellow" title="Open steps are cancelled">{info.open_steps.join(", ")} will be cancelled.</Notice>}
+      {error && <Notice tone="red" title="Not sent">{error}</Notice>}
     </Modal>
   );
 }

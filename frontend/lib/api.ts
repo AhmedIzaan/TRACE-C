@@ -348,6 +348,9 @@ export type CommentRow = {
   row_version: number; released_at: string | null; created_at: string; updated_at: string;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
+/** What releasing the round would do (T6.5), and what the applicant reads once it is released. */
+export type RoundInfo = { round: number; ready: number; open_steps: string[]; released: boolean; can_release: boolean };
+export type AppComment = { round: number; body: string; where: string | null; quote: string | null; code: string | null; sent_at: string };
 /** A task waiting for a person (T5.5): GET /tasks. */
 export type TaskRow = {
   id: string; title: string; queue: string | null; since: string | null; due_on: string | null; overdue: boolean; mine: boolean; can_claim: boolean;
@@ -477,6 +480,9 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  roundInfo: (id: string) => call<RoundInfo>(`/projects/${id}/rounds/open`),
+  releaseRound: (id: string, force = false) => call<{ round: number; comments: number; released_at: string }>(`/projects/${id}/rounds/release`, json({ force })),
+  applicationComments: (slug: string, id: string) => call<AppComment[]>(`/portal/${slug}/applications/${id}/comments`),
   comments: (id: string) => call<CommentRow[]>(`/projects/${id}/comments`),
   /** A comment or note; with `finding_id` it starts from that finding (its wording, code reference and evidence come along). */
   addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
