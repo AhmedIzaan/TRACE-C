@@ -1044,10 +1044,16 @@ Done when: the accept/return loop works on Oaks and a house set.
   Checks: test46 (19), test29 (91, table updated), test43; tsc; a browser run (staff return, applicant reads it).
 
 ### T4.3 Applicant notifications for intake
-- Status: todo
+- Status: done
 - Goal: emails for submitted, returned and accepted.
 - Starting decisions: J2.
 - Depends on: T4.2, T1.5
+- Outcome (2026-11-18): `app/notify.py: applicant(...)` queues an outbox email in the same transaction as the change: **received** (at submit),
+  **returned** (carries the county's message in the body) and **accepted into review**, to the owner's account email (or the applicant
+  email staff typed, for an application nobody has claimed; nobody to write to = nothing queued). Templates `application_submitted|returned|accepted`
+  (txt + html, `config/email/`). They are in `mailer.OVERRIDABLE`, so a county can reword the subject and add an intro in County settings
+  (placeholders: county, name, record_number, permit_type); the body is ours and the message is escaped in the html. Checks: test46 (27),
+  test39 (237), test43. `test27_outbox` fails on its mail-file check without this change too (stack mail folder); not looked into.
 
 ## Step 5. Runner and templates
 Done when: Oaks runs through a template to reviewer tasks.

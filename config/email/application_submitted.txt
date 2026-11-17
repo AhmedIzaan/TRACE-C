@@ -1,0 +1,10 @@
+Subject: We received your application {{ record_number }}
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ county }} received your {{ permit_type }} application. Your record number is {{ record_number }}; keep it for anything you send the county.
+
+The county checks the documents first, then a reviewer is assigned. We will email you when the county has decided whether to accept it or needs something more.
+
+You can follow it here: {{ link }}

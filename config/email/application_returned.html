@@ -1,0 +1,5 @@
+<p>Hello {{ name }},</p>
+{% if intro %}<p>{{ intro }}</p>{% endif %}
+<p>{{ county }} checked your {{ permit_type }} application (<strong>{{ record_number }}</strong>) and sent it back. The county wrote:</p>
+<blockquote style="white-space: pre-wrap; margin: 0 0 16px; padding-left: 12px; border-left: 3px solid #c6c6c6;">{{ message }}</blockquote>
+<p>See your application: <a href="{{ link }}">{{ link }}</a></p>

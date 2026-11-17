@@ -35,6 +35,13 @@ def submitted_at_intake(w, to_intake=True):
     return app["id"]
 
 
+def mails(pid):
+    """The emails queued for an application, as (template, to, context)."""
+    with t.owner.connect() as c:
+        rows = c.execute(text("select payload from outbox where payload->'context'->>'link' like :l order by id"), {"l": f"%/{pid}"}).all()
+    return [(r[0]["template"], r[0]["to"], r[0]["context"]) for r in rows]
+
+
 def main():
     t.cleanup([r[0] for r in t.owner.connect().execute(text("select id from jurisdictions where slug like 'p43-%'"))])
     w = t.build()
@@ -45,6 +52,8 @@ def main():
         check(t.scalar("select state from projects where id = :p", p=first) == "intake" and t.scalar("select state from projects where id = :p", p=waiting) == "processing",
               "set up: two at intake, one still processing")
 
+        sent = {m[0] for m in mails(first)}
+        check("application_submitted" in sent, "T4.3: submitting queued the received email")
         print("refused")
         check(w.admin.post(f"/projects/{waiting}/intake/accept").status_code == 409, "a processing application cannot be accepted: 409")
         check(w.admin.post(f"/projects/{waiting}/intake/return", json={"message": "x"}).status_code == 409, "nor returned: 409")
@@ -62,6 +71,9 @@ def main():
         check(w.admin.post(f"/projects/{first}/intake/accept").status_code == 409, "a second decision: 409")
         check(w.alice.get(f"/portal/{w.slug}/applications/{first}").json()["state"] == "in_review", "the applicant sees it in review")
 
+        got = [m for m in mails(first) if m[0] == "application_accepted"]
+        check(len(got) == 1 and got[0][1] == w.u["alice"].email and got[0][2]["record_number"] and got[0][2]["link"].endswith(f"/{w.slug}/applications/{first}"),
+              "T4.3: accepting queued one email to the applicant with the record number and a link")
         print("return")
         note = "The soils report is missing its last page (p. 14 of 14). Please upload the full report."
         r = w.admin.post(f"/projects/{second}/intake/return", json={"message": f"  {note} "})
@@ -75,6 +87,19 @@ def main():
         check(len(moved) == 1 and moved[0]["detail"]["message"] == note and moved[0]["by"] == "county" and "actor" not in str(moved[0]),
               "her history shows the return and the message, as the county's")
         check(w.bob.get(f"/portal/{w.slug}/applications/{second}").status_code == 404, "another account cannot read it")
+        got = [m for m in mails(second) if m[0] == "application_returned"]
+        check(len(got) == 1 and got[0][2]["message"] == note and got[0][1] == w.u["alice"].email, "T4.3: returning queued one email carrying the county's message")
+        from app import mailer
+        for template, ctx in (("application_submitted", {}), ("application_accepted", {}), ("application_returned", {"message": note})):
+            subject, body, html = mailer.render(template, {"name": "Alice", "county": "Behalf County", "record_number": "HOU-26-0001", "permit_type": "House",
+                                                           "link": "http://x/y", **ctx})
+            check("HOU-26-0001" in subject and "http://x/y" in body and html and "http://x/y" in html, f"T4.3: {template} renders (subject, text, html)")
+        subject, body, _ = mailer.render("application_returned", {"name": "A", "county": "C", "record_number": "R-1", "permit_type": "House", "link": "l", "message": note},
+                                         {"subject": "{county}: please fix {record_number}", "intro": "Hi from {county}."})
+        check(subject == "C: please fix R-1" and "Hi from C." in body and note in body, "T4.3: a county's reworded subject and intro apply; the message stays")
+        _, _, html = mailer.render("application_returned", {"name": "A", "county": "C", "record_number": "R-1", "permit_type": "House", "link": "l",
+                                                            "message": "<script>x</script>"})
+        check("<script>" not in html, "T4.3: the message is escaped in the html mail")
     finally:
         t.cleanup([w.id])
     check(t.scalar("select count(*) from jurisdictions where slug like 'p43-%'") == 0, "cleanup: the test county is gone")

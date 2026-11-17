@@ -25,6 +25,10 @@ OVERRIDABLE = {
     "invite": ["county", "inviter", "role", "days"],
     "grant_created": ["county", "name", "grantee_name", "left"],
     "grant_expiring": ["county", "name", "grantee_name", "left"],
+    # To the applicant (T4.3, J2): received, returned at intake (the county's message is in the body, not a placeholder), accepted into review.
+    "application_submitted": ["county", "name", "record_number", "permit_type"],
+    "application_returned": ["county", "name", "record_number", "permit_type"],
+    "application_accepted": ["county", "name", "record_number", "permit_type"],
 }
 PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 

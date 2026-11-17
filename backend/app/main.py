@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, progress, slots, states, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, platform_root, portal, progress, slots, states, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -805,6 +805,7 @@ def accept_intake(project_id: str, who=Depends(need("intake.decide")), session=D
     """Staff accept the submission into review (T4.2, D9). A person decides; the checks only inform."""
     project = _at_intake(session, who, project_id)
     states.move(session, who, project, "in_review", decision="accepted")
+    notify.applicant(session, project, "application_accepted")
     session.commit()
     return project
 
@@ -817,6 +818,7 @@ def return_intake(project_id: str, body: ReturnIn, who=Depends(need("intake.deci
     if not message:
         raise HTTPException(422, "Write what the applicant should fix.")
     states.move(session, who, project, "returned", decision="returned", message=message)
+    notify.applicant(session, project, "application_returned", message=message)
     session.commit()
     return project
 

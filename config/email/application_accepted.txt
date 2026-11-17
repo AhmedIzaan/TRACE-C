@@ -1,0 +1,8 @@
+Subject: {{ county }} accepted application {{ record_number }} for review
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ county }} checked your {{ permit_type }} application ({{ record_number }}) and accepted it for review. A reviewer will go through the drawings and reports. We will email you if the county needs anything more.
+
+You can follow it here: {{ link }}

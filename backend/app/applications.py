@@ -33,7 +33,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, auth, authz, county_settings, formschema, jobs, permit_config, progress, slots, states, storage
+from . import activity, auth, authz, county_settings, formschema, jobs, notify, permit_config, progress, slots, states, storage
 from .db import Session, jurisdiction_id_for, use_jurisdiction
 from .models import Activity, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
@@ -338,6 +338,7 @@ def submit(county: str, project_id: str, body: SubmitIn, request: Request, user=
         session.add(job)
         session.flush()
         states.move(session, None, project, "processing", job=job.id)
+        notify.applicant(session, project, "application_submitted")
         session.commit()
         jobs.enqueue(job)
         session.refresh(project)
