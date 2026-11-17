@@ -105,7 +105,7 @@ export default function ApplicationPage() {
           </div>
         )}
         {tab === "respond" && responding && <Respond app={a} slug={slug} comments={sentComments.data ?? []} reload={() => { app.reload(); sentComments.reload(); }} />}
-        {tab === "comments" && <Comments rows={sentComments.data ?? []} />}
+        {tab === "comments" && <Comments rows={sentComments.data ?? []} reportHref={(round) => api.applicationReportUrl(slug, id, round)} />}
         {tab === "files" && <Files app={a} />}
         {tab === "activity" && (
           history.error && !history.data ? <LoadError what="the activity" message={history.error} onRetry={history.reload} />
@@ -186,9 +186,14 @@ function Activity({ events, slotLabel }: { events: AppEvent[]; slotLabel: (key: 
 }
 
 
-function Comments({ rows }: { rows: AppComment[] }) {
+function Comments({ rows, reportHref }: { rows: AppComment[]; reportHref: (round: number) => string }) {
   if (!rows.length) return <Empty title="No comments">The county has not sent any.</Empty>;
+  const rounds = [...new Set(rows.map((r) => r.round))];
   return (
+    <>
+    <div className="form-actions" style={{ marginBottom: 16 }}>
+      {rounds.map((n) => <a key={n} className="btn btn--tertiary btn--sm" href={reportHref(n)} download>Corrections report, round {n} (PDF)</a>)}
+    </div>
     <ol className="timeline" aria-label="Comments from the county">
       {rows.map((c, i) => (
         <li key={i} className="timeline__item" style={{ flexDirection: "column", gap: 4 }}>
@@ -197,6 +202,7 @@ function Comments({ rows }: { rows: AppComment[] }) {
         </li>
       ))}
     </ol>
+    </>
   );
 }
 

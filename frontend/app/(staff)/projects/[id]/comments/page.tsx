@@ -72,7 +72,8 @@ export default function CommentsPage() {
         <section className="section" aria-labelledby="cm-release">
           <h2 id="cm-release" className="section__title">Round {round.data.round}</h2>
           {round.data.released
-            ? <p className="helper">This round was sent to the applicant. The comments below are fixed.</p>
+            ? <><p className="helper">This round was sent to the applicant. The comments below are fixed.</p>
+                <div className="form-actions"><a className="btn btn--tertiary" href={api.reportUrl(id, round.data.round)} download>Download the corrections report (PDF)</a></div></>
             : (
               <>
                 <p className="helper">{round.data.ready === 0 ? "No comments are ready to send." : `${plural(round.data.ready, "comment")} will go to the applicant. Internal notes are never sent.`}</p>

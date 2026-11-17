@@ -226,6 +226,9 @@ def cleanup(ids):
     with owner.begin() as c:
         for j in ids:
             keys += [r[0] for r in c.execute(text("select object_key from files where jurisdiction_id = :j and object_key is not null"), {"j": j})]
+            for (pid,) in c.execute(text("select id from projects where jurisdiction_id = :j"), {"j": j}):       # reports and stamped copies the app made (T7.1, T7.5)
+                storage.delete_prefix(f"reports/{pid}/")
+                storage.delete_prefix(f"stamped/{pid}/")
     authkit.remove_users(owner)
     with owner.begin() as c:
         c.execute(text("select set_config('app.purge_config', 'on', true)"))

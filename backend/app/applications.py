@@ -33,7 +33,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, approval, auth, authz, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
+from . import activity, approval, auth, authz, corrections_report, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
 from .db import Session, jurisdiction_id_for, use_jurisdiction
 from .models import Activity, Approval, Comment, CommentAnswer, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
@@ -245,6 +245,13 @@ def live(county: str, project_id: str, user=Depends(_user)):
     with use_jurisdiction(county_id), Session() as session:
         _own(session, user, project_id)
     return StreamingResponse(progress.stream(county_id, project_id, progress.applicant), media_type="text/event-stream", headers=progress.HEADERS)
+
+
+@router.get("/portal/{county}/applications/{project_id}/rounds/{number}/report")
+def report_for_me(county: str, project_id: str, number: int, user=Depends(_user)):
+    """The corrections report (PDF) of a released round of the applicant's application (T7.1). 404 for a round that was not released."""
+    with use_jurisdiction(_county(county)), Session() as session:
+        return corrections_report.response(session, _own(session, user, project_id), number)
 
 
 @router.get("/portal/{county}/applications/{project_id}/approval")

@@ -493,6 +493,9 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  /** The corrections report PDF of a released round (T7.1): a link to open or save. */
+  reportUrl: (id: string, round: number) => `${API}/projects/${id}/rounds/${round}/report?jurisdiction=${active?.slug ?? ""}`,
+  applicationReportUrl: (slug: string, id: string, round: number) => `${API}/portal/${slug}/applications/${id}/rounds/${round}/report`,
   approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
   approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),
   approve: (id: string) => call<ApprovalInfo>(`/projects/${id}/approve`, { method: "POST" }),

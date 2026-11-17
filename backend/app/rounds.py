@@ -15,8 +15,13 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from . import activity, notify, states, workflow
+import logging
+
+from . import activity, corrections_report, notify, states, workflow
 from .models import Comment, CommentAnswer, Page, Project, Round, Sheet, StepRun, SubmittedFile, Version, WorkflowRun, now
+
+
+log = logging.getLogger("rounds")
 
 
 class ReleaseIn(BaseModel):
@@ -55,6 +60,10 @@ def release(session, who, project, force=False):
     if open_:
         run = workflow.latest(session, project.id)
         workflow.cancel(session, who, run)
+    try:
+        corrections_report.ensure(session, project, row)       # the report is built now and kept; a failure here must not stop the release (it is built on first request instead)
+    except Exception:
+        log.exception("corrections report for %s round %s was not built", project.id, number)
     states.move(session, who, project, "corrections_sent", round=number, comments=len(unsent))
     notify.applicant(session, project, "application_corrections", count=len(unsent))
     activity.record(session, who, "round.released", project_id=project.id, version_id=version.id, target=("round", row.id),

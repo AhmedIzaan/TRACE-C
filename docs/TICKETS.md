@@ -1224,11 +1224,18 @@ Done when: one full round on Oaks.
 Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approval).
 
 ### T7.1 Corrections report PDF
-- Status: todo
+- Status: done
 - Goal: a PDF of released comments grouped by discipline, with sheet, code section and an evidence image; county
   header.
 - Starting decisions: A6, I5; PyMuPDF.
 - Depends on: T6.5
+- Outcome (2026-11-18): `app/corrections_report.py`. The report is built when the round is released (`rounds.release`; a failure there is logged and does not stop the release; it is built on first request instead) and stored once
+  (`reports/<project>/round-<n>.pdf`): the comments of a released round are fixed, so the report is too. Letter size (PyMuPDF Story): the county, the record number and permit type, the round, the release date and the count;
+  the comments grouped by discipline (the discipline of the finding behind each; hand-written ones under General; Geotech and Structural before General) and numbered through; for each, the wording, where it is (sheet and page),
+  the code section it cites, and a picture of the place cut from the applicant's own file (the evidence box with room round it); every page ends with the record number and "Page n of N". Never in it: internal notes,
+  withdrawn comments, closed comments, other rounds. A comment whose evidence cannot be cut still appears without a picture. Up to 300 comments. `GET /projects/{id}/rounds/{n}/report` (staff, `comment.read`) and
+  `GET /portal/{county}/applications/{id}/rounds/{n}/report` (the owner; 404 before release and for another account). UI: Download the corrections report on the staff Comments page once the round is sent, and one link
+  per round on the applicant's Comments tab. A6 (portal comments plus a PDF) is met; a county's own letterhead and logo in the header are not built. Checks: test58 (22), test57, test30, test26, test29; tsc.
 
 ### T7.2 Applicant answers and resubmittal
 - Status: done

@@ -708,6 +708,7 @@ def cleanup(w_ids):
     with owner.connect() as c:        # stamped copies the approval step made (T7.5)
         for (pid,) in c.execute(text("select id from projects where jurisdiction_id = any(:j)"), {"j": list(w_ids)}):
             storage.delete_prefix(f"stamped/{pid}/")
+            storage.delete_prefix(f"reports/{pid}/")
     with owner.begin() as c:
         c.execute(text("select set_config('app.purge_config', 'on', true)"))      # published config versions (T2.1) are deleted only with this
         c.execute(text("select set_config('app.purge_settings', 'on', true)"))    # the settings history (T2.7) likewise
