@@ -362,6 +362,14 @@ def steps(w):
         note = new_note(client)
         return call("PATCH", f"/comments/{note['id']}", 200, json={"body": "a changed note", "base_version": 1})(client)
 
+    def c_resolve(client):
+        return call("POST", f"/comments/{new_note(client)['id']}/resolve", 200)(client)
+
+    def c_reopen(client):
+        note = new_note(client)
+        client.post(f"/comments/{note['id']}/resolve")
+        return call("POST", f"/comments/{note['id']}/reopen", 200)(client)
+
     def c_withdraw(client):
         return call("DELETE", f"/comments/{new_note(client)['id']}", 204)(client)
 
@@ -387,6 +395,8 @@ def steps(w):
         ("POST", "/projects/{project_id}/comments"): (lambda client: new_note(client), "comment.created"),
         ("PATCH", "/comments/{comment_id}"): (c_edit, "comment.edited"),
         ("DELETE", "/comments/{comment_id}"): (c_withdraw, "comment.withdrawn"),
+        ("POST", "/comments/{comment_id}/resolve"): (c_resolve, "comment.resolved"),
+        ("POST", "/comments/{comment_id}/reopen"): (c_reopen, "comment.reopened"),
         ("POST", "/tasks/{task_id}/claim"): (t_claim, "task.claimed"),
         ("POST", "/tasks/{task_id}/release"): (t_release, "task.released"),
         ("POST", "/tasks/{task_id}/assign"): (t_assign, "task.assigned"),

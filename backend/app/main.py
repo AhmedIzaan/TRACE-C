@@ -811,7 +811,9 @@ def accept_intake(project_id: str, who=Depends(need("intake.decide")), session=D
     project = _at_intake(session, who, project_id)
     states.move(session, who, project, "in_review", decision="accepted")
     notify.applicant(session, project, "application_accepted")
-    _, queued = workflow.start(session, who, project, newest_version(session, project_id).id)      # the review begins (F9)
+    version = newest_version(session, project_id)
+    _, queued = workflow.start(session, who, project, version.id)      # the review begins (F9)
+    comments.carry_over(session, who, project, version)               # the previous round's open comments come along (T7.4)
     session.commit()
     workflow.dispatch(who.jurisdiction_id, queued)
     return project

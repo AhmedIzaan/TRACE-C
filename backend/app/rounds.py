@@ -43,7 +43,7 @@ def release(session, who, project, force=False):
     if open_ and not force:
         raise HTTPException(409, {"message": "A reviewer has not finished. Release anyway, or wait.", "open": open_})
     unsent = session.scalars(select(Comment).where(Comment.project_id == project.id, Comment.round == number, Comment.kind == "comment",
-                                                   Comment.released_at.is_(None), Comment.deleted_at.is_(None)).with_for_update()).all()
+                                                   Comment.released_at.is_(None), Comment.deleted_at.is_(None), Comment.resolved_at.is_(None)).with_for_update()).all()
     if not unsent:
         raise HTTPException(422, "There are no comments to send. Write one, or approve the application instead.")
     stamp = now()
@@ -107,6 +107,6 @@ def register(app, need, get_session):
         project = session.get(Project, project_id)
         version = session.scalars(select(Version).where(Version.project_id == project_id).order_by(Version.number.desc())).first()
         ready = session.scalars(select(Comment.id).where(Comment.project_id == project_id, Comment.round == version.number, Comment.kind == "comment",
-                                                          Comment.released_at.is_(None), Comment.deleted_at.is_(None))).all()
+                                                          Comment.released_at.is_(None), Comment.deleted_at.is_(None), Comment.resolved_at.is_(None))).all()
         released = bool(session.scalar(select(Round.id).where(Round.project_id == project_id, Round.number == version.number)))
         return {"round": version.number, "ready": len(ready), "open_steps": open_steps(session, project_id), "released": released, "can_release": project.state == "in_review" and not released}

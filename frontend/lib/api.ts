@@ -346,6 +346,8 @@ export type CommentRow = {
   id: string; kind: "comment" | "note"; body: string; round: number; finding_agent: string | null; finding_fingerprint: string | null;
   code_ref: { code?: string; edition?: string; section?: string } | null; evidence: Evidence[]; author_id: string; author_name: string | null;
   row_version: number; released_at: string | null; created_at: string; updated_at: string;
+  /** T7.4: copied from the previous round; the checks no longer find its finding; a reviewer closed it; the applicant's answer to it (T7.2). */
+  carried_from?: string | null; may_be_resolved?: boolean; resolved_at?: string | null; answer?: { body: string; at: string } | null;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
 /** What releasing the round would do (T6.5), and what the applicant reads once it is released. */
@@ -492,6 +494,8 @@ export const api = {
   /** A comment or note; with `finding_id` it starts from that finding (its wording, code reference and evidence come along). */
   addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
   editComment: (commentId: string, body: string, baseVersion: number) => call<CommentRow>(`/comments/${commentId}`, { ...json({ body, base_version: baseVersion }), method: "PATCH" }),
+  resolveComment: (commentId: string) => call<CommentRow>(`/comments/${commentId}/resolve`, { method: "POST" }),
+  reopenComment: (commentId: string) => call<CommentRow>(`/comments/${commentId}/reopen`, { method: "POST" }),
   withdrawComment: (commentId: string) => call<void>(`/comments/${commentId}`, { method: "DELETE" }),
   commentRevisions: (commentId: string) => call<CommentRevision[]>(`/comments/${commentId}/revisions`),
   /** Confirm, edit (with the new sentence), dismiss (with a reason) or reopen a finding (T6.2). */

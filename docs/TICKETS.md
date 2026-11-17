@@ -1254,11 +1254,18 @@ Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approv
 - Depends on: T0.4, T7.2
 
 ### T7.4 Carry-over
-- Status: todo
+- Status: done
 - Goal: open comments carry to the new round; "may be resolved" when the finding's fingerprint disappears;
   decisions carry over by fingerprint.
 - Starting decisions: P4, ARCHITECTURE §6.
 - Depends on: T7.2, T0.5
+- Outcome (2026-11-18): **Decisions** already carry by fingerprint (T6.2): a finding in the new version with the same agent and fingerprint comes back with the person's decision. **Comments**:
+  accepting version n+1 into review (`comments.carry_over`, called by the accept endpoint) copies round n's sent, still-open comments into round n+1 as unsent drafts (`comments.carried_from`, migration
+  `a1c3e5f79b2d`), once each (a unique index). A comment made from a finding takes its evidence and code reference from the new version's finding; if the checks no longer produce it the copy is
+  `may_be_resolved` (and keeps the old evidence); a hand-written comment is copied as it is. The copy shows the applicant's answer to the original (followed through carried copies). A reviewer closes a
+  copy (`POST /comments/{id}/resolve`, `/reopen`; `resolved_at`): a closed copy is not sent and not counted as ready; a comment already sent cannot be closed. The carried comment occupies its finding's
+  slot, so "make comment" on that finding in the round is 409. Log: comment.carried, resolved, reopened. UI (Comments page): a Carried-from tag, a yellow "May be resolved: the checks no longer find it" tag,
+  the applicant's answer, Close it / Reopen. Checks: test55 (23), test30 (169), test52, test53, test54; tsc.
 
 ### T7.5 Approval and stamped copy
 - Status: todo

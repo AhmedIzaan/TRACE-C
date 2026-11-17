@@ -35,6 +35,10 @@ export default function CommentsPage() {
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
+  async function toggleClosed(c: CommentRow) {
+    setError("");
+    try { await (c.resolved_at ? api.reopenComment(c.id) : api.resolveComment(c.id)); await comments.reload(); round.reload(); } catch (e) { setError((e as Error).message); }
+  }
   async function withdraw(c: CommentRow) {
     setError("");
     try { await api.withdrawComment(c.id); await comments.reload(); round.reload(); } catch (e) { setError((e as Error).message); }
@@ -79,7 +83,7 @@ export default function CommentsPage() {
       {comments.data && (
         <>
           <List title="To the applicant" aside="Sent when the round is released." rows={sent} open={(c) => c.evidence.find((e) => e.page_id) && viewer.open(c.evidence.find((e) => e.page_id)!.page_id!, { focus: null })}
-            onEdit={setEditing} onWithdraw={withdraw} onHistory={setHistory} empty="No comments yet." />
+            onEdit={setEditing} onWithdraw={withdraw} onHistory={setHistory} onClose={toggleClosed} empty="No comments yet." />
           <List title="Internal notes" aside="Staff only. Never sent." rows={notes} open={() => {}} onEdit={setEditing} onWithdraw={withdraw} onHistory={setHistory} empty="No notes yet." />
         </>
       )}
@@ -89,9 +93,9 @@ export default function CommentsPage() {
   );
 }
 
-function List({ title, aside, rows, empty, open, onEdit, onWithdraw, onHistory }: {
+function List({ title, aside, rows, empty, open, onEdit, onWithdraw, onHistory, onClose }: {
   title: string; aside: string; rows: CommentRow[]; empty: string; open: (c: CommentRow) => unknown;
-  onEdit: (c: CommentRow) => void; onWithdraw: (c: CommentRow) => void; onHistory: (c: CommentRow) => void;
+  onEdit: (c: CommentRow) => void; onWithdraw: (c: CommentRow) => void; onHistory: (c: CommentRow) => void; onClose?: (c: CommentRow) => void;
 }) {
   return (
     <section className="section" aria-labelledby={`cm-${title}`}>
@@ -101,10 +105,18 @@ function List({ title, aside, rows, empty, open, onEdit, onWithdraw, onHistory }
           {rows.map((c) => (
             <li key={c.id} className="applist__item cm__item">
               <div className="applist__text">
-                <span className="cm__body">{c.body}</span>
+                <span className="cm__body" style={c.resolved_at ? { color: "var(--ink-muted)", textDecoration: "line-through" } : undefined}>{c.body}</span>
                 <span className="applist__meta">
                   {c.author_name ?? "Someone"} · {fmtDateTime(c.created_at)}{c.row_version > 1 ? ` · edited ${c.row_version - 1} time${c.row_version > 2 ? "s" : ""}` : ""}
                 </span>
+                {c.answer && <span className="cm__answer"><strong>The applicant answered:</strong> {c.answer.body}</span>}
+                {(c.carried_from || c.may_be_resolved || c.resolved_at) && (
+                  <span className="rowflags">
+                    {c.carried_from && <Tag>Carried from round {c.round - 1}</Tag>}
+                    {c.may_be_resolved && !c.resolved_at && <Tag tone="yellow">May be resolved: the checks no longer find it</Tag>}
+                    {c.resolved_at && <Tag tone="green">Closed</Tag>}
+                  </span>
+                )}
                 {(c.finding_agent || c.code_ref) && (
                   <span className="rowflags">
                     {c.finding_agent && <Tag>From a finding</Tag>}
@@ -116,6 +128,7 @@ function List({ title, aside, rows, empty, open, onEdit, onWithdraw, onHistory }
               <div className="cm__actions">
                 {c.released_at ? <Tag tone="green">Sent</Tag> : (
                   <>
+                    {onClose && c.carried_from && <button className="btn btn--ghost btn--sm" onClick={() => onClose(c)}>{c.resolved_at ? "Reopen" : "Close it"}</button>}
                     <button className="btn btn--ghost btn--sm" onClick={() => onEdit(c)}>Edit</button>
                     <button className="btn btn--ghost btn--sm" onClick={() => onWithdraw(c)}>Withdraw</button>
                   </>

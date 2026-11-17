@@ -465,6 +465,10 @@ class Comment(Tenant, Base):
     row_version: Mapped[int] = mapped_column(Integer, default=1)
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    carried_from: Mapped[str | None] = mapped_column(String(36))            # the previous round's comment this was copied from (T7.4)
+    may_be_resolved: Mapped[bool] = mapped_column(Boolean, default=False)   # carried, and the checks no longer find the finding behind it
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # a reviewer closed it: not sent
+    resolved_by: Mapped[str | None] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

@@ -39,7 +39,8 @@ class EditIn(BaseModel):
 def shown(c, names):
     return {"id": c.id, "kind": c.kind, "body": c.body, "round": c.round, "finding_agent": c.finding_agent, "finding_fingerprint": c.finding_fingerprint,
             "code_ref": c.code_ref, "evidence": c.evidence or [], "author_id": c.author_id, "author_name": names.get(c.author_id), "row_version": c.row_version,
-            "released_at": c.released_at, "created_at": c.created_at, "updated_at": c.updated_at}
+            "released_at": c.released_at, "created_at": c.created_at, "updated_at": c.updated_at, "carried_from": c.carried_from,
+            "may_be_resolved": bool(c.may_be_resolved), "resolved_at": c.resolved_at}
 
 
 def _names(session, rows):
@@ -118,6 +119,49 @@ def edit(session, who, c, body, base_version):
     session.flush()
 
 
+def carry_over(session, who, project, version):
+    """When a round opens on `version` (staff accepted version n+1), copy the previous round's sent, still-open comments forward as drafts of this round (T7.4, P4).
+    A comment made from a finding takes its evidence from the new version's finding with the same fingerprint; if the checks no longer find it, the copy is marked
+    `may_be_resolved` so the reviewer looks and closes it. A hand-written comment is copied as it is (the reviewer checks it). Once per comment. Returns how many."""
+    if version.number <= 1:
+        return 0
+    prev = version.number - 1
+    old = session.scalars(select(Comment).where(Comment.project_id == project.id, Comment.round == prev, Comment.kind == "comment", Comment.deleted_at.is_(None),
+                                                Comment.resolved_at.is_(None), Comment.released_at.is_not(None))).all()
+    made = 0
+    for c in old:
+        if session.scalar(select(Comment.id).where(Comment.carried_from == c.id, Comment.deleted_at.is_(None))):
+            continue
+        fields = {"evidence": c.evidence or [], "code_ref": c.code_ref, "may_be_resolved": False}
+        if c.finding_agent:
+            f = session.scalar(select(Finding).where(Finding.version_id == version.id, Finding.agent == c.finding_agent, Finding.fingerprint == c.finding_fingerprint))
+            if f is None:
+                fields["may_be_resolved"] = True
+            else:
+                fields["evidence"], fields["code_ref"] = f.evidence or [], f.code_ref
+        nc = Comment(project_id=project.id, version_id=version.id, round=version.number, kind="comment", body=c.body, finding_agent=c.finding_agent,
+                     finding_fingerprint=c.finding_fingerprint, author_id=c.author_id, carried_from=c.id, **fields)
+        session.add(nc)
+        session.flush()
+        session.add(CommentRevision(comment_id=nc.id, row_version=1, body=nc.body, edited_by=who.user.id))
+        made += 1
+    if made:
+        activity.record(session, who, "comment.carried", project_id=project.id, version_id=version.id, target=("version", version.id),
+                        payload={"from_round": prev, "to_round": version.number, "comments": made})
+    return made
+
+
+def resolve(session, who, c, on):
+    """A reviewer closes a carried comment (the issue is fixed) or opens it again. Closed ones are not sent."""
+    if c.released_at is not None:
+        raise HTTPException(409, "This comment was sent with its round.")
+    if on == (c.resolved_at is not None):
+        raise HTTPException(409, "It is already " + ("closed." if on else "open."))
+    c.resolved_at, c.resolved_by, c.updated_at = (now(), who.user.id, now()) if on else (None, None, now())
+    activity.record(session, who, "comment.resolved" if on else "comment.reopened", project_id=c.project_id, version_id=c.version_id, target=("comment", c.id), payload={"kind": c.kind})
+    session.flush()
+
+
 def withdraw(session, who, c):
     _may_change(who, c)
     c.deleted_at, c.updated_at = now(), now()
@@ -137,7 +181,17 @@ def register(app, need, get_session):
         rows = session.scalars(query.order_by(Comment.created_at, Comment.id)).all()
         names = _names(session, rows)
         answers = {a.comment_id: a for a in session.scalars(select(CommentAnswer).where(CommentAnswer.project_id == project_id)).all()}
-        return [{**shown(c, names), "answer": ({"body": answers[c.id].body, "at": answers[c.id].updated_at} if c.id in answers else None)} for c in rows]
+        by_id = {c.id: c for c in rows}
+
+        def answer_of(c):      # a carried comment shows the applicant's answer to the one it was copied from, through the whole chain
+            seen = set()
+            while c is not None and c.id not in seen:
+                seen.add(c.id)
+                if c.id in answers:
+                    return {"body": answers[c.id].body, "at": answers[c.id].updated_at}
+                c = by_id.get(c.carried_from) or (session.get(Comment, c.carried_from) if c.carried_from else None)
+            return None
+        return [{**shown(c, names), "answer": answer_of(c)} for c in rows]
 
     @app.post("/projects/{project_id}/comments", status_code=201)
     def add_comment(project_id: str, body: CommentIn, who=Depends(need("comment.write")), session=Depends(get_session)):
@@ -149,6 +203,21 @@ def register(app, need, get_session):
     def edit_comment(comment_id: str, body: EditIn, who=Depends(need("comment.write")), session=Depends(get_session)):
         c = _get(session, comment_id)
         edit(session, who, c, body.body, body.base_version)
+        session.commit()
+        return shown(c, _names(session, [c]))
+
+    @app.post("/comments/{comment_id}/resolve")
+    def resolve_comment(comment_id: str, who=Depends(need("comment.write")), session=Depends(get_session)):
+        """Close a carried comment: the issue is fixed (T7.4). It is not sent."""
+        c = _get(session, comment_id)
+        resolve(session, who, c, True)
+        session.commit()
+        return shown(c, _names(session, [c]))
+
+    @app.post("/comments/{comment_id}/reopen")
+    def reopen_comment(comment_id: str, who=Depends(need("comment.write")), session=Depends(get_session)):
+        c = _get(session, comment_id)
+        resolve(session, who, c, False)
         session.commit()
         return shown(c, _names(session, [c]))
 
