@@ -154,9 +154,18 @@ def _out(session, project):
             "files": [FileOut.model_validate(f).model_dump(mode="json") for f in files],
             "versions": [{"number": v.number, "status": v.status, "created_at": v.created_at, "frozen_at": v.frozen_at,
                           "files": by_version.get(v.id, [])} for v in versions],
-            "turn": states.turn(project.state),
+            "turn": states.turn(project.state), "return_message": _return_message(session, project),
             "statement": STATEMENT, "submitted_at": project.submitted_at,
             "created_at": project.created_at, "updated_at": project.updated_at}
+
+
+def _return_message(session, project):
+    """What the county wrote when it returned the application, while it is returned (T4.2): the latest such move in the activity log."""
+    if project.state != "returned":
+        return None
+    row = session.scalars(select(Activity).where(Activity.project_id == project.id, Activity.event == "application.state_changed",
+                                                 Activity.payload["to"].astext == "returned").order_by(Activity.created_at.desc()).limit(1)).first()
+    return (row.payload or {}).get("message") if row else None
 
 
 def _summary(project, pt_name, county):
@@ -224,8 +233,8 @@ def history(county: str, project_id: str, user=Depends(_user)):
             p = a.payload or {}
             if a.event == "application.state_changed" and p.get("to") in ("submitted", "processing"):
                 continue          # "application.submitted" already says it
-            out.append({"id": a.id, "event": a.event, "at": a.created_at, "by": "you" if a.actor_kind == "user" else "county",
-                        "detail": {k: p[k] for k in ("to", "from", "record_number", "version", "name", "slot") if k in p}})
+            out.append({"id": a.id, "event": a.event, "at": a.created_at, "by": "you" if a.actor_user_id == user.id else "county",
+                        "detail": {k: p[k] for k in ("to", "from", "record_number", "version", "name", "slot", "message") if k in p}})
         return out
 
 

@@ -57,7 +57,7 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide"}
 EXPECTED = {
     "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage"},
     "review_lead": STAFF,
@@ -201,6 +201,7 @@ def cases(w):
         "correction.create": ("post", f"/projects/{p}/corrections", {"json": body}),
         "correction.withdraw": ("post", f"/corrections/{w.corr}/withdraw", {}),
         "activity.read": ("get", f"/projects/{p}/activity", {}),
+        "intake.decide": ("post", f"/projects/{p}/intake/return", {"json": {"message": "x"}}),     # allowed roles get 409: the application is not at intake
         "access.read": ("get", "/me/access", {}),
         "member.manage": ("get", "/members", {}),
         "support.manage": ("get", "/support/grants", {}),

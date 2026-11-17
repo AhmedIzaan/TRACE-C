@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, STAFF_STATE } from "@/lib/api";
 import { useCounty } from "@/lib/county";
 import { fmtDate, plural } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
@@ -50,13 +50,14 @@ export default function Projects() {
           </div>
           <div className="tablewrap" onKeyDown={rowKeys}>
             <table className="dt">
-              <thead><tr><th>Name</th><th>Jurisdiction</th><th>Submission</th><th className="shrink">Created</th></tr></thead>
+              <thead><tr><th>Name</th><th>Jurisdiction</th><th>Submission</th><th>Status</th><th className="shrink">Created</th></tr></thead>
               <tbody>
                 {rows.map((p, i) => (
                   <tr key={p.id} data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} onClick={() => router.push(`/projects/${p.id}`)}>
                     <td><Link href={`/projects/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link>{p.record_number && <div className="helper mono" title="Record number">{p.record_number}</div>}{p.address && <div className="helper">{p.address}</div>}</td>
                     <td>{p.jurisdiction}</td>
                     <td>{p.submission_type === "resubmittal" ? <Tag tone="blue">Resubmittal, cycle {p.cycle}</Tag> : <Tag>Initial</Tag>}</td>
+                    <td>{p.state && <Tag tone={p.state === "intake" ? "blue" : p.state === "returned" ? "yellow" : "gray"}>{STAFF_STATE[p.state]}</Tag>}</td>
                     <td className="shrink">{fmtDate(p.created_at)}</td>
                   </tr>
                 ))}

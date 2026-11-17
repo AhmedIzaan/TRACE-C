@@ -1029,10 +1029,19 @@ Done when: the accept/return loop works on Oaks and a house set.
   (E7) and alerts (L4). Checks: test45 (16), test29, test43; tsc; a browser run (stream seen in the API log, bar 0 → 40 % → intake).
 
 ### T4.2 Intake screen
-- Status: todo
+- Status: done
 - Goal: staff see the completeness result and accept the submission into review, or return it with a message.
 - Starting decisions: D9, D13 (open: county submission standards; decide here).
 - Depends on: T4.1, T0.9
+- Outcome (2026-11-18): `POST /projects/{id}/intake/accept` (intake → in_review) and `/intake/return` (intake → returned, message 1–1000
+  characters kept in the `application.state_changed` row). New action `intake.decide` (county staff only; applicants, outside reviewers
+  and support are refused). Anything not at intake is 409. Staff: an **Intake** page (side nav, with a badge while an application waits)
+  lists the required documents received or missing, the file checks, the completeness and sheet-index findings (open on the sheet), and
+  the decision (accept, or return with a message); the project list has a Status column. Applicant: a yellow "The county returned your
+  application" notice with the message, and it is their turn. D13 (county standards): the existing file checks (size, text layer,
+  bookmarks, seals) are what shows; a per-county list of standards is still to do (T5.x/phase 2). The applicant's fix-and-resubmit is
+  step 8 (the returned state waits for it). The applicant history now says "you" only for the applicant's own actions.
+  Checks: test46 (19), test29 (91, table updated), test43; tsc; a browser run (staff return, applicant reads it).
 
 ### T4.3 Applicant notifications for intake
 - Status: todo

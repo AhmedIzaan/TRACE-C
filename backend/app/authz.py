@@ -27,7 +27,7 @@ _REVIEWER = {
     "version.read", "version.create", "file.upload", "file.delete", "extract.run",
     "extraction.read", "job.read", "finding.read",
     "correction.read", "correction.create", "correction.withdraw", "activity.read",
-    "config.read", "code.read", "settings.read",
+    "config.read", "code.read", "settings.read", "intake.decide",
 }
 
 PERMISSIONS: dict[str, set[str]] = {

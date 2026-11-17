@@ -11,13 +11,14 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request,
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, progress, slots, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, auth, authz, codelib, config, corrections, county_settings, jobs, members, mfa, permit_config, platform_root, portal, progress, slots, states, storage, support  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -786,6 +787,38 @@ def read_job(job_id: str, who=Depends(need("job.read")), session=Depends(get_ses
     if job is None:
         raise HTTPException(404, "Job not found")
     return job
+
+
+class ReturnIn(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+
+def _at_intake(session, who, project_id):
+    project = get_project(session, project_id)
+    if project.state != "intake":
+        raise HTTPException(409, "This application is not waiting at intake.")
+    return project
+
+
+@app.post("/projects/{project_id}/intake/accept", response_model=ProjectOut)
+def accept_intake(project_id: str, who=Depends(need("intake.decide")), session=Depends(get_session)):
+    """Staff accept the submission into review (T4.2, D9). A person decides; the checks only inform."""
+    project = _at_intake(session, who, project_id)
+    states.move(session, who, project, "in_review", decision="accepted")
+    session.commit()
+    return project
+
+
+@app.post("/projects/{project_id}/intake/return", response_model=ProjectOut)
+def return_intake(project_id: str, body: ReturnIn, who=Depends(need("intake.decide")), session=Depends(get_session)):
+    """Staff return the submission with a message the applicant sees (T4.2, D9). The message is kept in the activity row."""
+    project = _at_intake(session, who, project_id)
+    message = body.message.strip()
+    if not message:
+        raise HTTPException(422, "Write what the applicant should fix.")
+    states.move(session, who, project, "returned", decision="returned", message=message)
+    session.commit()
+    return project
 
 
 @app.get("/projects/{project_id}/progress")

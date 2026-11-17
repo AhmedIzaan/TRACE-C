@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
-import { Empty, LoadError, Skeleton, Tabs, Tag } from "@/components/ui";
+import { Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
 import { api, STATE_WORD, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
 import { eventWords, turnWords } from "@/lib/applicant";
 import { fmtBytes, fmtDateTime, plural } from "@/lib/format";
@@ -71,6 +71,12 @@ export default function ApplicationPage() {
           </div>
         )}
       </header>
+
+      {a.state === "returned" && (
+        <Notice tone="yellow" title="The county returned your application">
+          <p className="intake__said">{a.return_message ?? "Contact the county for what to fix."}</p>
+        </Notice>
+      )}
 
       <Tabs label="Application" value={tab} onChange={setTab} options={[
         { value: "details", label: "Details" }, { value: "files", label: "Files" }, { value: "activity", label: "Activity" },

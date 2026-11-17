@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Catalog, Checkmark, Compare, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table,
+  ArrowLeft, Catalog, Checkmark, Compare, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
 } from "@carbon/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -24,6 +24,8 @@ function SideNav() {
   const drawingDoc = new Set((documents.data ?? []).filter((d) => d.kind === "drawing_set").map((d) => d.id));
 
   const items: NavItem[] = [
+    ...(project.data?.state && project.data.state !== "in_review"
+      ? [{ href: `${base}/intake`, label: "Intake", icon: TaskApproved, todo: project.data.state === "intake" ? 1 : undefined } as NavItem] : []),
     { href: base, label: "Findings", icon: Flag, todo: findingsApi.data ? findings.filter((f) => !checked.has(f.id)).length : undefined },
     { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
     { href: `${base}/references`, label: "References", icon: LinkIcon, todo: count(links.data, (l) => l.kind === "reference" && !!linkFinding(l), (l) => `link:${l.id}`) },

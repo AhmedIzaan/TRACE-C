@@ -67,6 +67,8 @@ export type Project = ProjectForm & {
   id: string; warnings_accepted: boolean; created_at: string; config_version_id?: string | null; answers?: Record<string, unknown> | null;
   /** The county's own number (T2.7), e.g. BLD-2026-00007; null when no permit type was pinned. */
   record_number?: string | null;
+  /** Where the application is (backend/app/states.py). */
+  state?: ApplicationState;
 };
 export type Intake = { status: "checking" | "blocked" | "warnings" | "ok"; can_extract: boolean; project_checks: Check[]; files: SubmittedFile[] };
 export type ProjectDetail = Project & { files: SubmittedFile[]; jobs: Job[]; intake: Intake };
@@ -305,6 +307,12 @@ export const STATE_WORD: Record<ApplicationState, string> = {
   corrections_sent: "Corrections requested", resubmitted: "Resubmitted", approved: "Approved", returned: "Returned",
   withdrawn: "Withdrawn", expired: "Expired",
 };
+/** Each state in the staff's words. */
+export const STAFF_STATE: Record<ApplicationState, string> = {
+  draft: "Draft", submitted: "Submitted", processing: "Processing", intake: "At intake", in_review: "In review",
+  corrections_sent: "Corrections sent", resubmitted: "Resubmitted", approved: "Approved", returned: "Returned to applicant",
+  withdrawn: "Withdrawn", expired: "Expired",
+};
 export type ApplicationSummary = {
   id: string; state: ApplicationState; name: string; permit_type: string | null; county: { slug: string; name: string };
   record_number: string | null; created_at: string; updated_at: string | null;
@@ -324,6 +332,8 @@ export type Application = Omit<ApplicationSummary, "permit_type"> & {
   form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[]; files: SubmittedFile[];
   /** What the applicant certifies on submit (D10), and when it was submitted. */
   statement: string; submitted_at: string | null; versions: AppVersion[];
+  /** What the county wrote when it returned the application at intake (T4.2); null otherwise. */
+  return_message: string | null;
 };
 export type UploadTicket = { file: SubmittedFile; url: string; headers: Record<string, string>; expires_in: number };
 export type NumberPreview = { number: string; format: string; prefix: string; next: number; permit_type: string | null };
@@ -428,6 +438,9 @@ export const api = {
   slots: (id: string) => call<ProjectSlot[]>(`/projects/${id}/slots`),
   projects: () => call<Project[]>("/projects"),
   project: (id: string) => call<ProjectDetail>(`/projects/${id}`),
+  /** Intake (T4.2): staff accept a submission into review, or return it with a message the applicant sees. */
+  acceptIntake: (id: string) => call<Project>(`/projects/${id}/intake/accept`, { method: "POST" }),
+  returnIntake: (id: string, message: string) => call<Project>(`/projects/${id}/intake/return`, json({ message })),
   createProject: (form: ProjectForm) => call<ProjectDetail>("/projects", json(form)),
   updateProject: (id: string, fields: Partial<Project>) =>
     call<ProjectDetail>(`/projects/${id}`, { ...json(fields), method: "PATCH" }),
