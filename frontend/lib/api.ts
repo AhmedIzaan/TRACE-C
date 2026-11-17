@@ -306,12 +306,19 @@ export const STATE_WORD: Record<ApplicationState, string> = {
 export type ApplicationSummary = {
   id: string; state: ApplicationState; name: string; permit_type: string | null; county: { slug: string; name: string };
   record_number: string | null; created_at: string; updated_at: string | null;
+  /** Whose move it is (T3.7): you, the county, or nobody (closed). */
+  turn: "applicant" | "county" | "none";
+};
+export type AppVersion = { number: number; status: "open" | "frozen"; created_at: string; frozen_at: string | null; files: SubmittedFile[] };
+export type AppEvent = {
+  id: string; event: string; at: string; by: "you" | "county";
+  detail: { to?: ApplicationState; from?: ApplicationState; record_number?: string; version?: number; name?: string; slot?: string };
 };
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
   permit_type: { key: string; name: string } | null; config_version: number | null; draft_step: number | null;
   form: import("./forms").FormDef; answers: import("./forms").Answers; errors: import("./forms").FormError[]; slots: ProjectSlot[]; files: SubmittedFile[];
   /** What the applicant certifies on submit (D10), and when it was submitted. */
-  statement: string; submitted_at: string | null;
+  statement: string; submitted_at: string | null; versions: AppVersion[];
 };
 export type UploadTicket = { file: SubmittedFile; url: string; headers: Record<string, string>; expires_in: number };
 export type NumberPreview = { number: string; format: string; prefix: string; next: number; permit_type: string | null };
@@ -333,6 +340,7 @@ export const api = {
   publicPermitType: (slug: string, key: string) => call<PublicPermitType>(`/public/counties/${slug}/permit-types/${key}`),
   myApplications: () => call<ApplicationSummary[]>("/portal/applications"),
   startApplication: (slug: string, permitType: string) => call<Application>(`/portal/${slug}/applications`, json({ permit_type: permitType })),
+  applicationHistory: (slug: string, id: string) => call<AppEvent[]>(`/portal/${slug}/applications/${id}/activity`),
   application: (slug: string, id: string) => call<Application>(`/portal/${slug}/applications/${id}`),
   /** Autosave: `answers` merges into the saved ones (null removes a field); saved even with errors, which come back. */
   saveApplication: (slug: string, id: string, body: { answers?: Record<string, unknown>; step?: number }) =>

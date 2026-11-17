@@ -244,7 +244,7 @@ a.queue__item:hover { background: var(--row-hover); }
 }
 
 /* ---------- Tabs (Carbon product tabs: blue 2px underline when selected) ---------- */
-.tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--hairline); }
+.tabs { display: flex; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--hairline); }
 .tab { flex: none; padding: 14px 20px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--ink-muted); cursor: pointer; white-space: nowrap; transition: color var(--t-fast) var(--ease), border-color var(--t-base) var(--ease), background var(--t-fast) var(--ease); }
 .tab:hover { background: var(--hover-strong); color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--primary); }
@@ -552,3 +552,13 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .submitted__number { margin: 0; font-size: 20px; }
 .submitted__number strong { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.16px; }
 @media (max-width: 640px) { .certify__go { justify-self: stretch; justify-content: center; } }
+
+/* ---------- Applicant: application page (T3.7) ---------- */
+.apphead { display: grid; gap: 8px; margin-bottom: 24px; }
+.apphead__meta { margin: 0; color: var(--ink-muted); }
+.apphead__state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.apptab { padding-top: 24px; }
+.timeline { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+.timeline__item { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.timeline__when { color: var(--ink-muted); font-size: 14px; white-space: nowrap; }
+@media (max-width: 600px) { .timeline__item { flex-direction: column; gap: 2px; } .timeline__when { white-space: normal; } }

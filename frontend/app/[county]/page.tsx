@@ -46,7 +46,8 @@ export default function County() {
                 </div>
                 {a.state === "draft"
                   ? <Link href={`/${slug}/applications/${a.id}/edit`} className="btn btn--tertiary">Continue <ArrowRight size={16} aria-hidden /></Link>
-                  : <Tag tone={a.state === "approved" ? "green" : a.state === "corrections_sent" || a.state === "returned" ? "yellow" : "blue"}>{STATE_WORD[a.state]}</Tag>}
+                  : <><Tag tone={a.state === "approved" ? "green" : a.turn === "applicant" ? "yellow" : "blue"}>{STATE_WORD[a.state]}</Tag>
+                      <Link href={`/${slug}/applications/${a.id}`} className="btn btn--tertiary">Open <ArrowRight size={16} aria-hidden /></Link></>}
               </li>
             ))}
           </ul>

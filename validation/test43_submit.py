@@ -175,6 +175,17 @@ def after(w, pid):
     r = w.alice.post(f"/projects/{pid}/uploads", json={"slot": "other", "name": "a.pdf", "size": 10}, headers={"X-Jurisdiction": w.slug})
     check(r.status_code in (403, 409), f"a new upload to the frozen version: {r.status_code}")
     check(w.alice.get(f"/portal/{w.slug}/applications/{pid}").json()["state"] == "processing", "the applicant still reads it")
+    app = w.alice.get(f"/portal/{w.slug}/applications/{pid}").json()
+    check(app["turn"] == "county" and [v["number"] for v in app["versions"]] == [1] and app["versions"][0]["status"] == "frozen"
+          and len(app["versions"][0]["files"]) == len(app["files"]) > 0, "T3.7: turn is the county's; versions list v1 with its files")
+    mine = [a for a in w.alice.get("/portal/applications").json() if a["id"] == pid]
+    check(mine and mine[0]["turn"] == "county", "T3.7: the list carries whose turn")
+    h = w.alice.get(f"/portal/{w.slug}/applications/{pid}/activity").json()
+    events = [e["event"] for e in h]
+    check("application.draft_created" in events and "application.submitted" in events and "file.uploaded" in events, "T3.7: history has create, upload, submit")
+    check(not any(e["detail"].get("to") in ("submitted", "processing") for e in h), "T3.7: the submitted and processing moves are folded into the submit line")
+    check("ip" not in str(h) and "sha256" not in str(h), "T3.7: no IP or hashes in the applicant's history")
+    check(w.bob.get(f"/portal/{w.slug}/applications/{pid}/activity").status_code == 404, "T3.7: someone else's history: 404")
 
 
 def worker(w, pid):

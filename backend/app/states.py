@@ -40,3 +40,12 @@ def move(session, who, project, to, **payload):
     project.state = to
     activity.record(session, who, "application.state_changed", project_id=project.id, target=("project", project.id),
                     payload={"from": frm, "to": to, **payload})
+
+
+APPLICANT_TURN = {"draft", "returned", "corrections_sent"}
+DONE = {"approved", "withdrawn", "expired"}
+
+
+def turn(state):
+    """Whose move it is, for the lists: the applicant, the county, or nobody (closed)."""
+    return "applicant" if state in APPLICANT_TURN else "none" if state in DONE else "county"

@@ -976,11 +976,17 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   UI: certify screen and submitted screen. Checks: test43; tsc.
 
 ### T3.7 My applications and the application page
-- Status: todo
+- Status: done
 - Goal: a list with status and whose turn; an application page with Details, Files (by version), Comments, Activity
   and Contacts tabs.
 - Starting decisions: A6, A8.
 - Depends on: T3.6
+- Outcome (2026-11-18): `/[county]/applications` lists the applicant's applications with a status tag and whose turn (`states.turn`: applicant,
+  county or none). `/[county]/applications/[id]` shows the record number, status and turn, then Details (answers by section and the
+  certification), Files (by version) and Activity (`GET .../activity`: only the applicant's own steps; no IP, no hashes; the submitted and
+  processing moves are folded into the submit line). A draft goes to the form. Comments and Contacts tabs wait for step 7 and are not shown
+  (T3.5 dropped). A6 and A8 are still open; this follows the recommended answers (applicant pages work on phones). Checks: test43 (33),
+  test41, test30; tsc; headless run at 1280 and 390 px.
 
 ### T3.8 Staff-created applications
 - Status: todo

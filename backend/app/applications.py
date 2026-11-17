@@ -34,7 +34,7 @@ from sqlalchemy import func, select, text
 
 from . import activity, auth, authz, county_settings, formschema, jobs, permit_config, slots, states, storage
 from .db import Session, jurisdiction_id_for, use_jurisdiction
-from .models import ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
+from .models import Activity, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
 from .portal import SLUG
 
@@ -117,6 +117,10 @@ def _out(session, project):
     answers = project.answers or {}
     newest = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc())).first()
     files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == newest.id).order_by(SubmittedFile.uploaded_at)).all() if newest else []
+    versions = session.scalars(select(Version).where(Version.project_id == project.id).order_by(Version.number.desc())).all()
+    by_version = {}
+    for f in session.scalars(select(SubmittedFile).where(SubmittedFile.project_id == project.id).order_by(SubmittedFile.uploaded_at)).all():
+        by_version.setdefault(f.version_id, []).append(FileOut.model_validate(f).model_dump(mode="json"))
     return {"id": project.id, "state": project.state, "name": project.name,
             "county": {"slug": county.slug, "name": county.name},
             "permit_type": {"key": pt.key, "name": pt.name} if pt else None, "config_version": version.number if version else None,
@@ -125,12 +129,15 @@ def _out(session, project):
             "errors": formschema.validate(content["form"], answers) if project.config_version_id else [],
             "slots": slots.slots_for(session, project),
             "files": [FileOut.model_validate(f).model_dump(mode="json") for f in files],
+            "versions": [{"number": v.number, "status": v.status, "created_at": v.created_at, "frozen_at": v.frozen_at,
+                          "files": by_version.get(v.id, [])} for v in versions],
+            "turn": states.turn(project.state),
             "statement": STATEMENT, "submitted_at": project.submitted_at,
             "created_at": project.created_at, "updated_at": project.updated_at}
 
 
 def _summary(project, pt_name, county):
-    return {"id": project.id, "state": project.state, "name": project.name, "permit_type": pt_name,
+    return {"id": project.id, "state": project.state, "turn": states.turn(project.state), "name": project.name, "permit_type": pt_name,
             "county": {"slug": county.slug, "name": county.name}, "record_number": project.record_number,
             "created_at": project.created_at, "updated_at": project.updated_at}
 
@@ -175,6 +182,27 @@ def mine(user=Depends(_user), session=Depends(auth.db)):
 def read(county: str, project_id: str, user=Depends(_user)):
     with use_jurisdiction(_county(county)), Session() as session:
         return _out(session, _own(session, user, project_id))
+
+
+# What an applicant may see of the activity log: their own application's steps, in words the screen turns into sentences.
+SEE = ("application.draft_created", "application.submitted", "application.state_changed", "file.uploaded", "file.deleted")
+
+
+@router.get("/portal/{county}/applications/{project_id}/activity")
+def history(county: str, project_id: str, user=Depends(_user)):
+    """The application's steps, oldest first. Only the applicant's own: nobody's name but their own, no IP, no hashes."""
+    with use_jurisdiction(_county(county)), Session() as session:
+        project = _own(session, user, project_id)
+        rows = session.scalars(select(Activity).where(Activity.project_id == project.id, Activity.event.in_(SEE))
+                               .order_by(Activity.created_at)).all()
+        out = []
+        for a in rows:
+            p = a.payload or {}
+            if a.event == "application.state_changed" and p.get("to") in ("submitted", "processing"):
+                continue          # "application.submitted" already says it
+            out.append({"id": a.id, "event": a.event, "at": a.created_at, "by": "you" if a.actor_kind == "user" else "county",
+                        "detail": {k: p[k] for k in ("to", "from", "record_number", "version", "name", "slot") if k in p}})
+        return out
 
 
 @router.patch("/portal/{county}/applications/{project_id}")
