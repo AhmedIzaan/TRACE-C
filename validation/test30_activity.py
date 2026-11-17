@@ -330,6 +330,7 @@ def steps(w):
         ("POST", "/tasks/{task_id}/claim"): (t_claim, "task.claimed"),
         ("POST", "/tasks/{task_id}/release"): (t_release, "task.released"),
         ("POST", "/tasks/{task_id}/assign"): (t_assign, "task.assigned"),
+        ("POST", "/projects/{project_id}/priority"): (call("POST", f"/projects/{p['wf']}/priority", 200, json={"priority": "expedited"}), "project.priority_changed"),
         ("PUT", "/queues/{queue}/members"): (call("PUT", "/queues/reviewer/members", 200, json={"user_ids": [w.u["reviewer"].id]}), "queue.members_changed"),
         ("POST", "/projects/{project_id}/intake/accept"): (call("POST", f"/projects/{p['intake_a']}/intake/accept", 200), "application.state_changed"),
         ("POST", "/projects/{project_id}/intake/return"): (call("POST", f"/projects/{p['intake_b']}/intake/return", 200, json={"message": "fix the soils report"}), "application.state_changed"),

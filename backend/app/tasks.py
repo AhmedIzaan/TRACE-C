@@ -10,6 +10,7 @@ Routes (`register`): GET /tasks, POST /tasks/{id}/claim|release|assign, GET /que
 (all county staff), `task.assign` and `queue.manage` (county admin, review lead).
 """
 import re
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -121,7 +122,7 @@ def listing(session, who, *, mine=False, queue=None, unassigned=False):
     by_queue = queue_members(session)
     rows = session.execute(select(StepRun, Project).join(WorkflowRun, WorkflowRun.id == StepRun.run_id).join(Project, Project.id == WorkflowRun.project_id)
                            .where(StepRun.kind == "human", StepRun.status == "waiting", WorkflowRun.status == "running")
-                           .order_by(StepRun.due_on.asc().nulls_last(), StepRun.started_at, StepRun.id)).all()
+                           .order_by((Project.priority == "expedited").desc(), StepRun.due_on.asc().nulls_last(), StepRun.started_at, StepRun.id)).all()
     people = staff_ids(session)
     out = []
     for step, project in rows:
@@ -136,7 +137,7 @@ def listing(session, who, *, mine=False, queue=None, unassigned=False):
         who_has = people.get(step.assignee_user_id)
         out.append({"id": step.id, "title": step.title, "queue": step.queue, "since": step.started_at, "due_on": step.due_on,
                     "overdue": bool(step.due_on and step.due_on < now().date()),
-                    "project": {"id": project.id, "name": project.name, "record_number": project.record_number, "address": project.address},
+                    "project": {"id": project.id, "name": project.name, "record_number": project.record_number, "address": project.address, "priority": project.priority},
                     "assignee": {"id": step.assignee_user_id, "name": who_has[0] if who_has else None} if step.assignee_user_id else None,
                     "mine": step.assignee_user_id == who.user.id,
                     "can_claim": not step.assignee_user_id and open_to(who, step.queue, by_queue)})
@@ -175,6 +176,10 @@ class AssignIn(BaseModel):
     user_id: str = Field(min_length=1, max_length=36)
 
 
+class PriorityIn(BaseModel):
+    priority: Literal["normal", "expedited"]
+
+
 class MembersIn(BaseModel):
     user_ids: list[str] = Field(max_length=200)
 
@@ -208,6 +213,19 @@ def register(app, need, get_session):
     @app.get("/queues")
     def list_queues(who=Depends(need("task.read")), session=Depends(get_session)):
         return queues(session)
+
+    @app.post("/projects/{project_id}/priority")
+    def set_priority(project_id: str, body: PriorityIn, who=Depends(need("task.assign")), session=Depends(get_session)):
+        """Flag an application expedited, or back to normal (I14): it sorts first in the queue. A paid expedite is the county's own policy, only recorded here."""
+        project = session.get(Project, project_id)
+        if project is None:
+            raise HTTPException(404, "Project not found")
+        if project.priority != body.priority:
+            activity.record(session, who, "project.priority_changed", project_id=project.id, target=("project", project.id),
+                            payload={"from": project.priority, "to": body.priority})
+            project.priority = body.priority
+        session.commit()
+        return {"priority": project.priority}
 
     @app.get("/queue-staff")
     def queue_staff(who=Depends(need("queue.manage")), session=Depends(get_session)):

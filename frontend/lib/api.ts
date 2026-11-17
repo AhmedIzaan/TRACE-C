@@ -69,6 +69,8 @@ export type Project = ProjectForm & {
   record_number?: string | null;
   /** Where the application is (backend/app/states.py). */
   state?: ApplicationState;
+  /** An expedited application sorts first in the staff queue (T5.5). */
+  priority?: "normal" | "expedited";
 };
 export type Intake = { status: "checking" | "blocked" | "warnings" | "ok"; can_extract: boolean; project_checks: Check[]; files: SubmittedFile[] };
 export type ProjectDetail = Project & { files: SubmittedFile[]; jobs: Job[]; intake: Intake };
@@ -337,6 +339,12 @@ export type WorkflowStep = {
   error: string | null; result: { findings?: number }; after: string[]; started_at: string | null; finished_at: string | null;
   assignee_user_id: string | null; assignee_name: string | null; due_on: string | null; overdue: boolean;
 };
+/** A task waiting for a person (T5.5): GET /tasks. */
+export type TaskRow = {
+  id: string; title: string; queue: string | null; since: string | null; due_on: string | null; overdue: boolean; mine: boolean; can_claim: boolean;
+  project: { id: string; name: string; record_number: string | null; address: string | null; priority: "normal" | "expedited" };
+  assignee: { id: string; name: string | null } | null;
+};
 export type QueueRow = { queue: string; open: boolean; open_tasks: number; members: { user_id: string; name: string; email: string; role: string }[] };
 export type WorkflowRun = { id: string; template: string; name: string | null; status: "running" | "done" | "failed" | "cancelled"; created_at: string; finished_at: string | null; steps: WorkflowStep[] };
 export type Application = Omit<ApplicationSummary, "permit_type"> & {
@@ -459,6 +467,8 @@ export const api = {
   claimTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/claim`, { method: "POST" }),
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
+  tasks: () => call<TaskRow[]>("/tasks"),
+  setPriority: (projectId: string, priority: "normal" | "expedited") => call<{ priority: string }>(`/projects/${projectId}/priority`, json({ priority })),
   queues: () => call<QueueRow[]>("/queues"),
   queueStaff: () => call<{ user_id: string; name: string; email: string; role: string }[]>("/queue-staff"),
   setQueueMembers: (queue: string, userIds: string[]) => call<QueueRow[]>(`/queues/${queue}/members`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_ids: userIds }) }),

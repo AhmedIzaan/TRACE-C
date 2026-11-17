@@ -105,10 +105,31 @@ def main():
         check(lead.post(f"/projects/{pid}/workflow/steps/{t3}/complete").status_code == 200, "a lead can finish any task")
         check(r1.post(f"/tasks/{t3}/claim").status_code == 409 and r1.post(f"/tasks/nope/claim").status_code == 404, "a finished task cannot be claimed (409); an unknown one is 404")
 
-        print("lists and the log")
+        print("priority")
+        other = admin.post("/projects", json={"name": "Rush house", "jurisdiction": "x"}).json()["id"]
+        run = admin.post(f"/projects/{other}/workflow/run", json={}).json()
+        with t.owner.begin() as c:
+            c.execute(text("update step_runs set status = 'done' where kind = 'agent' and run_id = :r"), {"r": run["id"]})
+            c.execute(text("update step_runs set status = 'waiting', started_at = now() + interval '1 hour' where kind = 'human' and run_id = :r"), {"r": run["id"]})
+        rush = next(s["id"] for s in run["steps"] if s["kind"] == "human")
         t4 = fresh_task()
-        check(ids(admin, queue="reviewer") == [t4] and ids(admin, queue="geotech") == [] and ids(r1, unassigned=True) == [t4], "filters: by queue, unassigned")
-        check({q["queue"]: q for q in admin.get("/queues").json()}["reviewer"]["open_tasks"] == 1, "the queue counts its open task")
+        order = ids(admin)
+        check(order.index(t4) < order.index(rush), "set-up: the older task comes before the newer one")
+        check(r1.post(f"/projects/{other}/priority", json={"priority": "expedited"}).status_code == 403, "a reviewer cannot flag a priority")
+        check(lead.post(f"/projects/{other}/priority", json={"priority": "urgent"}).status_code == 422, "a value that is not normal or expedited: 422")
+        check(lead.post(f"/projects/{other}/priority", json={"priority": "expedited"}).json() == {"priority": "expedited"}, "a lead flags it expedited")
+        order = ids(admin)
+        listed = {x["id"]: x for x in admin.get("/tasks").json()}
+        check(order.index(rush) < order.index(t4) and listed[rush]["project"]["priority"] == "expedited", "an expedited application's task comes first")
+        check(admin.get(f"/projects/{other}").json()["priority"] == "expedited", "the application carries its priority")
+        lead.post(f"/projects/{other}/priority", json={"priority": "expedited"})
+        check(t.scalar("select count(*) from activity where event = 'project.priority_changed' and project_id = :p", p=other) == 1, "the change is logged once")
+        lead.post(f"/projects/{other}/priority", json={"priority": "normal"})
+        check(ids(admin).index(t4) < ids(admin).index(rush), "back to normal: the order follows the dates again")
+
+        print("lists and the log")
+        check(t4 in ids(admin, queue="reviewer") and ids(admin, queue="geotech") == [] and t4 in ids(r1, unassigned=True), "filters: by queue, unassigned")
+        check({q["queue"]: q for q in admin.get("/queues").json()}["reviewer"]["open_tasks"] == 2, "the queue counts its open tasks")
         events = {r[0] for r in t.owner.connect().execute(text("select event from activity where jurisdiction_id = :j and event like 'task.%' or event = 'queue.members_changed'"), {"j": w.id})}
         check({"task.claimed", "task.assigned", "task.released", "queue.members_changed"} <= events, "the log has claimed, assigned, released and members changed")
         check(t.scalar("select count(*) from activity where event = 'queue.members_changed' and payload->>'queue' = 'reviewer'") >= 3, "each change of members is logged")

@@ -1136,10 +1136,16 @@ Done when: Oaks runs through a template to reviewer tasks.
   test29, test26; tsc.
 
 ### T5.5 Staff queue ("my work")
-- Status: todo
+- Status: done
 - Goal: a queue screen by status, discipline, due date, assignee and priority.
 - Starting decisions: J4, I14.
 - Depends on: T5.2
+- Outcome (2026-11-18): `/queue` ("My work", in the top bar for staff): the open tasks as a table (application with record number and address, task and queue, due date
+  with an Overdue tag, who has it, actions), filtered by Mine / Unassigned / All, queue and Overdue only, with counts; refreshes every 20 s (J4: the queue is the signal,
+  no bell yet). Take it, Put back, Open; leads also flag an application expedited. Priority (I14): `projects.priority` normal | expedited (migration `b4d6f8a02c35`),
+  `POST /projects/{id}/priority` (lead or admin; logged `project.priority_changed`; a paid expedite is the county's own policy, only recorded); expedited applications sort first,
+  then by due date, and show an Expedited tag in the project list. "By status": this screen lists open tasks; finished tasks live in each application's activity and workflow.
+  Checks: test48 (43), test30 (149), test29, test26; tsc; a browser run (accept at intake, the real worker's checks, take the task on My work).
 
 ## Step 6. Review workspace
 Done when: one full round on Oaks.

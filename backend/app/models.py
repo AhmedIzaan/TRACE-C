@@ -78,6 +78,7 @@ class Project(Tenant, Base):
     # Where the application is (ARCHITECTURE §5; `app.states`): `draft` (the applicant is filling it in: county staff and agents do not
     # see it), then submitted, processing, intake… Applications made by staff start `in_review`.
     state: Mapped[str] = mapped_column(String(20), default="in_review", index=True)
+    priority: Mapped[str] = mapped_column(String(10), default="normal")    # normal | expedited (T5.5, I14): a flag that sorts the staff queue
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     certification: Mapped[dict | None] = mapped_column(JSONB)        # D10: {statement, name, user_id, email, at, ip}
     draft_step: Mapped[int | None] = mapped_column(Integer)          # the wizard step a draft was left on
