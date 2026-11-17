@@ -350,6 +350,8 @@ export type CommentRow = {
   carried_from?: string | null; may_be_resolved?: boolean; resolved_at?: string | null; answer?: { body: string; at: string } | null;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
+/** The approval of an application and its stamped files (T7.5). */
+export type ApprovalInfo = { approved_at: string; approved_by_name?: string | null; stamp: { lines: string[]; date: string }; version_id: string; files: { n: number; name: string; pages: number; size: number }[] };
 /** What changed between two versions (T7.3). */
 export type VersionRow = { id: string; number: number; status: "open" | "frozen"; created_at: string; frozen_at: string | null; files: number };
 export type ChangeStatus = "unchanged" | "changed" | "added" | "removed";
@@ -491,6 +493,13 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
+  approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),
+  approve: (id: string) => call<ApprovalInfo>(`/projects/${id}/approve`, { method: "POST" }),
+  /** A link a person can open or save: the stamped PDF (cookies go with a plain navigation; the county goes in the query for staff). */
+  approvalFileUrl: (id: string, n: number) => `${API}/projects/${id}/approval/files/${n}?jurisdiction=${active?.slug ?? ""}`,
+  applicationApproval: (slug: string, id: string) => call<ApprovalInfo | null>(`/portal/${slug}/applications/${id}/approval`),
+  applicationApprovalFileUrl: (slug: string, id: string, n: number) => `${API}/portal/${slug}/applications/${id}/approval/files/${n}`,
   versions: (id: string) => call<VersionRow[]>(`/projects/${id}/versions`),
   compareVersions: (id: string, from: number, to: number) => call<VersionDiff>(`/projects/${id}/versions/compare?from=${from}&to=${to}`),
   roundInfo: (id: string) => call<RoundInfo>(`/projects/${id}/rounds/open`),

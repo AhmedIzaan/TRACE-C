@@ -33,9 +33,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, auth, authz, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
+from . import activity, approval, auth, authz, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
 from .db import Session, jurisdiction_id_for, use_jurisdiction
-from .models import Activity, Comment, CommentAnswer, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
+from .models import Activity, Approval, Comment, CommentAnswer, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
 from .portal import SLUG
 
@@ -245,6 +245,23 @@ def live(county: str, project_id: str, user=Depends(_user)):
     with use_jurisdiction(county_id), Session() as session:
         _own(session, user, project_id)
     return StreamingResponse(progress.stream(county_id, project_id, progress.applicant), media_type="text/event-stream", headers=progress.HEADERS)
+
+
+@router.get("/portal/{county}/applications/{project_id}/approval")
+def approval_for_me(county: str, project_id: str, user=Depends(_user)):
+    """The approval of the applicant's application (who approved, when, the stamped files), or null (T7.5)."""
+    with use_jurisdiction(_county(county)), Session() as session:
+        project = _own(session, user, project_id)
+        row = session.scalar(select(Approval).where(Approval.project_id == project.id))
+        return approval.shown(row) if row else None
+
+
+@router.get("/portal/{county}/applications/{project_id}/approval/files/{n}")
+def approval_file_for_me(county: str, project_id: str, n: int, user=Depends(_user)):
+    """A stamped PDF of the approved set (T7.5). Only the owner, and only once approved."""
+    with use_jurisdiction(_county(county)), Session() as session:
+        project = _own(session, user, project_id)
+        return approval.download(session, project.id, n)
 
 
 @router.get("/portal/{county}/applications/{project_id}/comments")

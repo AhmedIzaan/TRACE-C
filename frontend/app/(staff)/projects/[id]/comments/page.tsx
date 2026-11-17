@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Modal from "@/components/Modal";
 import { Empty, LoadError, Notice, PageHead, Skeleton, Tag } from "@/components/ui";
-import { api, ApiError, type CommentRevision, type CommentRow, type RoundInfo } from "@/lib/api";
+import { api, ApiError, type ApprovalInfo, type CommentRevision, type CommentRow, type RoundInfo } from "@/lib/api";
 import { useCounty } from "@/lib/county";
 import { invalidate, useApi } from "@/lib/useApi";
 import { fmtDateTime, plural } from "@/lib/format";
@@ -23,6 +23,11 @@ export default function CommentsPage() {
   const { active } = useCounty();
   const access = useApi(active ? `access:${active.slug}` : null, api.access);
   const lead = !!access.data?.actions.includes("round.release");
+  const mayApprove = !!access.data?.actions.includes("application.approve");
+  const check = useApi(mayApprove ? `p:${id}:approval-check` : null, () => api.approvalCheck(id));
+  const approval = useApi<ApprovalInfo | null>(`p:${id}:approval`, () => api.approval(id).catch(() => null));
+  const [approving, setApproving] = useState(false);
+  const [approveError, setApproveError] = useState("");
   const round = useApi(`p:${id}:round`, () => api.roundInfo(id));
   const [releasing, setReleasing] = useState(false);
   const rows = comments.data ?? [];
@@ -75,6 +80,31 @@ export default function CommentsPage() {
                 <div className="form-actions"><button className="btn btn--primary" disabled={round.data.ready === 0} onClick={() => setReleasing(true)}>Release round to the applicant</button></div>
               </>
             )}
+        </section>
+      )}
+      {approval.data && (
+        <section className="section" aria-labelledby="cm-approved">
+          <h2 id="cm-approved" className="section__title">Approved</h2>
+          <p className="helper">Approved {approval.data.approved_by_name ? `by ${approval.data.approved_by_name} ` : ""}on {approval.data.stamp.date}. The record is locked.</p>
+          <ul className="applist">
+            {approval.data.files.map((f) => (
+              <li key={f.n} className="applist__item">
+                <div className="applist__text"><span className="applist__name">{f.name}</span><span className="applist__meta">Stamped copy · {plural(f.pages, "page")}</span></div>
+                <a className="btn btn--tertiary btn--sm" href={api.approvalFileUrl(id, f.n)} download>Download</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {mayApprove && !approval.data && check.data?.state === "in_review" && (
+        <section className="section" aria-labelledby="cm-approve">
+          <h2 id="cm-approve" className="section__title">Approve</h2>
+          {check.data.problems.length > 0
+            ? <Notice tone="yellow" title="Not ready to approve">{check.data.problems.join(" ")}</Notice>
+            : <p className="helper">Every discipline has passed and nothing is waiting to be sent. Approving stamps a copy of the drawing sets and locks the record.</p>}
+          {approveError && <Notice tone="red" title="Not approved">{approveError}</Notice>}
+          <div className="form-actions"><button className="btn btn--primary" disabled={approving || check.data.problems.length > 0}
+            onClick={async () => { setApproving(true); setApproveError(""); try { await api.approve(id); invalidate(`p:${id}:`); await approval.reload(); project.reload(); } catch (e) { setApproveError((e as Error).message); } finally { setApproving(false); } }}>Approve and stamp</button></div>
         </section>
       )}
       {releasing && round.data && <ReleaseDialog info={round.data} id={id} onClose={() => setReleasing(false)} onDone={() => { setReleasing(false); invalidate(`p:${id}:`); round.reload(); project.reload(); }} />}

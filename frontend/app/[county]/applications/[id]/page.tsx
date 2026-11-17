@@ -7,14 +7,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
 import SlotUploads from "@/components/SlotUploads";
 import { Checkbox, Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
-import { api, STATE_WORD, type AppComment, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
+import { api, STATE_WORD, type ApprovalInfo, type AppComment, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
 import { eventWords, turnWords } from "@/lib/applicant";
 import { fmtBytes, fmtDateTime, plural } from "@/lib/format";
 import { layout, resolve } from "@/lib/forms";
 import { useLive } from "@/lib/live";
 import { useApi } from "@/lib/useApi";
 
-type Tab = "details" | "respond" | "comments" | "files" | "activity";
+type Tab = "details" | "approved" | "respond" | "comments" | "files" | "activity";
 
 const show = (v: unknown): string => {
   if (v === true) return "Yes";
@@ -32,12 +32,13 @@ export default function ApplicationPage() {
   const [tab, setTab] = useState<Tab>("details");
   const app = useApi<Application>(`application:${id}`, () => api.application(slug, id));
   const sentComments = useApi<AppComment[]>(`comments:${id}`, () => api.applicationComments(slug, id));
+  const approvedInfo = useApi<ApprovalInfo | null>(`approval:${id}`, () => api.applicationApproval(slug, id));
   const history = useApi<AppEvent[]>(tab === "activity" ? `history:${id}` : null, () => api.applicationHistory(slug, id));
   const a = app.data;
   // When the county has sent comments and it is the applicant's turn, open on them.
   const asked = a?.state === "corrections_sent" && (sentComments.data?.length ?? 0) > 0;
   const responding = a?.state === "corrections_sent" || a?.state === "returned";
-  useEffect(() => { if (asked || a?.state === "returned") setTab("respond"); }, [asked, a?.state]);
+  useEffect(() => { if (asked || a?.state === "returned") setTab("respond"); if (a?.state === "approved") setTab("approved"); }, [asked, a?.state]);
   // While the system works on it (just submitted), the server tells us how far it is and when it moves on (T4.1).
   const [live, setLive] = useState<ApplicantProgress | null>(null);
   const working = a?.state === "submitted" || a?.state === "processing";
@@ -85,11 +86,24 @@ export default function ApplicationPage() {
       )}
 
       <Tabs label="Application" value={tab} onChange={setTab} options={[
-        { value: "details", label: "Details" }, ...(responding ? [{ value: "respond" as const, label: "Your response" }] : []), ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
+        { value: "details", label: "Details" }, ...(approvedInfo.data ? [{ value: "approved" as const, label: "Approved set" }] : []), ...(responding ? [{ value: "respond" as const, label: "Your response" }] : []), ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
         { value: "files", label: "Files" }, { value: "activity", label: "Activity" },
       ]} />
       <div role="tabpanel" className="apptab">
         {tab === "details" && <Details app={a} />}
+        {tab === "approved" && approvedInfo.data && (
+          <div className="respond">
+            <p>The county approved this application on {approvedInfo.data.stamp.date}. These are your drawing sets with the county&apos;s stamp. Your own files are unchanged.</p>
+            <ul className="applist">
+              {approvedInfo.data.files.map((f) => (
+                <li key={f.n} className="applist__item">
+                  <div className="applist__text"><span className="applist__name">{f.name}</span><span className="applist__meta">{plural(f.pages, "page")} · {fmtBytes(f.size)}</span></div>
+                  <a className="btn btn--tertiary btn--sm" href={api.applicationApprovalFileUrl(slug, id, f.n)} download>Download</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {tab === "respond" && responding && <Respond app={a} slug={slug} comments={sentComments.data ?? []} reload={() => { app.reload(); sentComments.reload(); }} />}
         {tab === "comments" && <Comments rows={sentComments.data ?? []} />}
         {tab === "files" && <Files app={a} />}

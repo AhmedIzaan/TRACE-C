@@ -29,6 +29,17 @@ MOVES = {
 }
 
 
+def locked(project):
+    """An approved (or withdrawn or expired) application is a closed record: the review screens refuse changes to it."""
+    return project.state in DONE
+
+
+def need_open(project):
+    from fastapi import HTTPException
+    if locked(project):
+        raise HTTPException(409, "This application is closed: its record is locked.")
+
+
 def can_move(frm, to):
     return to in MOVES.get(frm, set())
 

@@ -30,6 +30,7 @@ OVERRIDABLE = {
     "application_returned": ["county", "name", "record_number", "permit_type"],
     "application_accepted": ["county", "name", "record_number", "permit_type"],
     "application_corrections": ["county", "name", "record_number", "permit_type"],
+    "application_approved": ["county", "name", "record_number", "permit_type"],
 }
 PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 

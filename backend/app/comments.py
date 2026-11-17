@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import activity, decisions
+from . import activity, decisions, states
 from .models import Comment, CommentAnswer, CommentRevision, Finding, Project, User, Version, now
 
 LEADS = ("county_admin", "review_lead")
@@ -55,7 +55,9 @@ def _get(session, comment_id):
     return c
 
 
-def _may_change(who, c):
+def _may_change(who, c, session=None):
+    if session is not None:
+        states.need_open(session.get(Project, c.project_id))
     if c.released_at is not None:
         raise HTTPException(409, "This comment was sent with its round and can no longer be changed.")
     if who.user.id != c.author_id and who.role not in LEADS:
@@ -104,7 +106,7 @@ def create(session, who, project_id, body):
 
 
 def edit(session, who, c, body, base_version):
-    _may_change(who, c)
+    _may_change(who, c, session)
     if base_version != c.row_version:
         raise HTTPException(409, "Someone changed this comment since you opened it. Reload it and make your change again.")
     new = body.strip()
@@ -153,6 +155,7 @@ def carry_over(session, who, project, version):
 
 def resolve(session, who, c, on):
     """A reviewer closes a carried comment (the issue is fixed) or opens it again. Closed ones are not sent."""
+    states.need_open(session.get(Project, c.project_id))
     if c.released_at is not None:
         raise HTTPException(409, "This comment was sent with its round.")
     if on == (c.resolved_at is not None):
@@ -163,7 +166,7 @@ def resolve(session, who, c, on):
 
 
 def withdraw(session, who, c):
-    _may_change(who, c)
+    _may_change(who, c, session)
     c.deleted_at, c.updated_at = now(), now()
     activity.record(session, who, "comment.withdrawn", project_id=c.project_id, version_id=c.version_id, target=("comment", c.id), payload={"kind": c.kind})
     session.flush()

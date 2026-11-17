@@ -3,12 +3,14 @@ Used by `POST /projects/{id}/versions` (staff) and by the applicant starting the
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from . import activity
+from . import activity, states
 from .models import SubmittedFile, Version
 
 
 def next_version(session, who, project_id):
     """Create version n+1 from the newest one, which must be frozen. Returns (version, number of files copied). Does not commit."""
+    from .models import Project
+    states.need_open(session.get(Project, project_id))
     last = session.scalars(select(Version).where(Version.project_id == project_id).order_by(Version.number.desc())).first()
     if last.status == "open":
         raise HTTPException(409, f"Version {last.number} is still open; change its files or extract it first.")

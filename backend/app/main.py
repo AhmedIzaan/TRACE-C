@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, approval, auth, authz, codelib, comments, config, corrections, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Approval and the stamped copy (T7.5; app/approval.py): application.approve.
+approval.register(app, need, get_session)
 # What changed between two versions (T7.3; app/version_compare.py): extraction.read.
 version_compare.register(app, need, get_session)
 # Rounds and release (T6.5; app/rounds.py): round.release.

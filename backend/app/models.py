@@ -433,6 +433,18 @@ class CommentAnswer(Tenant, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class Approval(Tenant, Base):
+    """An approved application (T7.5, I8, P10): who approved it, when, the stamp, and the stamped copies of the approved version's drawing sets (the originals are never changed)."""
+    __tablename__ = "approvals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"))
+    approved_by: Mapped[str] = mapped_column(String(36))
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    stamp: Mapped[dict] = mapped_column(JSONB)                     # {lines, date}
+    files: Mapped[list] = mapped_column(JSONB, default=list)       # [{n, name, slot, key, sha256, pages, size, original_sha256}]
+
+
 class Round(Tenant, Base):
     """A released review round (T6.5): which version it reviewed, who released it, when, and how many comments went to the applicant. Once per round."""
     __tablename__ = "rounds"

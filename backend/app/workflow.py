@@ -32,7 +32,7 @@ from sqlalchemy.exc import IntegrityError
 
 from pipeline import agents
 
-from . import activity, config, county_settings, settingscontent
+from . import activity, config, county_settings, settingscontent, states
 from .db import Session, use_jurisdiction
 from .models import Project, StepRun, Version, WorkflowRun, now
 
@@ -271,6 +271,7 @@ def cancel(session, who, run):
 def complete_human(session, who, step):
     """A person finishes a human step. Returns the ids to dispatch. Does not commit."""
     run = session.get(WorkflowRun, step.run_id)
+    states.need_open(session.get(Project, run.project_id))
     _lock(session, run)
     session.refresh(step)
     if run.status != "running" or step.kind != "human" or step.status != "waiting":

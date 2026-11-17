@@ -13,8 +13,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from . import activity, authz
-from .models import Finding, FindingDecision, User
+from . import activity, authz, states
+from .models import Finding, FindingDecision, Project, User
 
 STATUS = {"confirmed": "confirmed", "edited": "edited", "dismissed": "dismissed", "reopened": "suggested"}
 
@@ -53,6 +53,7 @@ def names_of(session, rows):
 
 def decide(session, who, finding, body):
     """Record a person's decision on a finding. Returns the new row. Does not commit."""
+    states.need_open(session.get(Project, finding.project_id))
     decision, reason, edited = body.decision, (body.reason or "").strip() or None, (body.edited_sentence or "").strip() or None
     current = latest(session, finding.project_id).get((finding.agent, finding.fingerprint))
     was = STATUS[current.decision] if current else "suggested"

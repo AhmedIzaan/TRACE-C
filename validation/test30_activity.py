@@ -129,7 +129,7 @@ def build(suffix):
     authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
     w.admin = w.u["county_admin"].client(w.slug["a"])
     make = lambda client, name: client.post("/projects", json={"name": name, "jurisdiction": "x"}).json()["id"]
-    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read", "intake_a", "intake_b", "wf", "rel")}
+    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read", "intake_a", "intake_b", "wf", "rel", "appr")}
     w.pb = make(w.u["b_admin"].client(w.slug["b"]), "act-B")
     authkit.add_membership(owner, w.u["outside_reviewer"], w.id["a"], "outside_reviewer",
                            {"applications": [w.p["read"]], "disciplines": ["structural"]})
@@ -377,6 +377,25 @@ def steps(w):
         client.post(f"/projects/{p['rel']}/comments", json={"body": "for the round"})
         return call("POST", f"/projects/{p['rel']}/rounds/release", 201, json={})(client)
 
+    def approve(client):
+        """A project in review with a stored drawing set and nothing open: the lead approves it (T7.5)."""
+        import pymupdf
+        from app import storage
+        doc = pymupdf.open()
+        doc.new_page(width=600, height=400).insert_text((40, 40), "S-1")
+        data = doc.tobytes()
+        import hashlib
+        sha = hashlib.sha256(data).hexdigest()
+        key = storage.file_key(sha)
+        storage.put(key, data)
+        with owner.begin() as c:
+            version = c.execute(text("select id from versions where project_id = :p"), {"p": p["appr"]}).scalar()
+            c.execute(text("insert into files (id, project_id, version_id, jurisdiction_id, slot, name, sha256, size, pages, status, checks, info, uploaded_at, object_key) "
+                           "values (gen_random_uuid()::text, :p, :v, :j, 'drawings', 'set.pdf', :h, :z, 1, 'ok', '[]', '{}', now(), :k)"),
+                      {"p": p["appr"], "v": version, "j": w.id["a"], "h": sha, "z": len(data), "k": key})
+        state["stamped"] = p["appr"]
+        return call("POST", f"/projects/{p['appr']}/approve", 201)(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -391,6 +410,7 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/projects/{project_id}/approve"): (approve, "application.approved"),
         ("POST", "/projects/{project_id}/rounds/release"): (release, "round.released"),
         ("POST", "/projects/{project_id}/comments"): (lambda client: new_note(client), "comment.created"),
         ("PATCH", "/comments/{comment_id}"): (c_edit, "comment.edited"),
@@ -685,6 +705,9 @@ def cleanup(w_ids):
     from app import storage
     for j in w_ids:        # the logo the settings step uploaded (T2.7)
         storage.delete_prefix(f"logos/{j}/")
+    with owner.connect() as c:        # stamped copies the approval step made (T7.5)
+        for (pid,) in c.execute(text("select id from projects where jurisdiction_id = any(:j)"), {"j": list(w_ids)}):
+            storage.delete_prefix(f"stamped/{pid}/")
     with owner.begin() as c:
         c.execute(text("select set_config('app.purge_config', 'on', true)"))      # published config versions (T2.1) are deleted only with this
         c.execute(text("select set_config('app.purge_settings', 'on', true)"))    # the settings history (T2.7) likewise

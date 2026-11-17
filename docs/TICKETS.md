@@ -1273,12 +1273,23 @@ Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approv
   the applicant's answer, Close it / Reopen. Checks: test55 (23), test30 (169), test52, test53, test54; tsc.
 
 ### T7.5 Approval and stamped copy
-- Status: todo
+- Status: done
 - Goal: pass per discipline; the lead approves; a stamped copy of the set (record number, date, text); the original is
   unchanged; the record locks.
 - Starting decisions: P10, I8.
 - Explore first: Stamp placement (a free area of each sheet?); what counties write on stamps.
 - Depends on: T7.4
+- Outcome (2026-11-18): `app/approval.py`; table `approvals` (migration `b2d4f6a81c37`). **Approve** (`POST /projects/{id}/approve`, action `application.approve`: county admin and review lead): the application must be in
+  review, every person's step of the workflow passed (each discipline) and no comment left unsent in the round (`GET /projects/{id}/approval/check` says what stops it); then, in one transaction, a **stamped copy** of each
+  drawing set of the version is made (PyMuPDF; a new stored object, `stamped/<project>/v<n>/...`; **the original is never changed**, so an engineer's digital signature stays valid, D12; reports and other documents are
+  not stamped), an `approvals` row records who, when, the stamp and the copies, the state becomes `approved` (no move follows it), the applicant is emailed (`application_approved`, reword-able) and
+  `application.approved` is logged. **The stamp** is a small box (APPROVED, the county, the record number, the date, the approver), scaled to the sheet and placed in whichever corner has the least on it (text blocks, images and
+  drawn shapes are measured); test57 builds a page crowded in one corner and checks the stamp is not there. Legal sign-off stays with the county's licensed staff (1.4): the stamp says who approved it in this
+  system, it is not a professional seal. **The record locks**: decisions on findings, comments (create, edit, withdraw, close), person's steps of the workflow and new versions are refused with 409 on an approved
+  (or withdrawn or expired) application; no second approval or release. Reads: `GET /projects/{id}/approval` and `.../approval/files/{n}` (staff) and the same two under `/portal/{county}/applications/{id}/` for the
+  owner (404 before approval and for another account; no storage keys in the answer). Limits: sets over 600 pages are refused (413) because stamping runs in the request; moving it to a worker is a later change.
+  UI: an **Approve** panel (with what stops it) and an **Approved** panel with the downloads on the Comments page; an **Approved set** tab on the applicant's page. Checks: test57 (31), test30 (171), test29, test26 (34 tenant
+  tables); tsc. Step 7's "two-round test on Oaks" is covered by test54 + test55 + test57 on a test county; the Oaks run itself needs the Gemini cache and was not run.
 
 ## Step 8. Code checks
 Done when: code findings with sections appear on Oaks and a house set, with scores.
