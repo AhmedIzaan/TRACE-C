@@ -208,6 +208,11 @@ def register(app, need, get_session):
     def list_queues(who=Depends(need("task.read")), session=Depends(get_session)):
         return queues(session)
 
+    @app.get("/queue-staff")
+    def queue_staff(who=Depends(need("queue.manage")), session=Depends(get_session)):
+        """The county's staff who can be put in a queue."""
+        return sorted(({"user_id": u, "name": v[0], "email": v[1], "role": v[2]} for u, v in staff_ids(session).items()), key=lambda x: x["name"].lower())
+
     @app.put("/queues/{queue}/members")
     def put_members(queue: str, body: MembersIn, who=Depends(need("queue.manage")), session=Depends(get_session)):
         set_members(session, who, queue, body.user_ids)

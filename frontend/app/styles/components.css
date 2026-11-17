@@ -576,3 +576,6 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .applist__item .btn { flex: none; }
 .wf__task { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .wf__assign { width: 170px; }
+
+/* ---------- Review workflow tab (T5.3) ---------- */
+.wftab__queue { width: 200px; margin: 0; }

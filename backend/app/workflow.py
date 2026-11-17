@@ -20,6 +20,7 @@ Callers commit, then call `dispatch` with the ids the function returned (a rolle
 """
 import json
 import logging
+import re
 import traceback
 from datetime import timedelta
 
@@ -38,6 +39,7 @@ from .models import StepRun, WorkflowRun, now
 log = logging.getLogger("workflow")
 
 QUEUE = "workflow"
+DEFAULT_TEMPLATE = "one_reviewer"
 MAX_NODES = 100
 MAX_ATTEMPTS = 3
 STALE_RUNNING = timedelta(minutes=15)
@@ -109,6 +111,48 @@ def template(key):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+QUEUE_NAME = re.compile(r"[a-z0-9_]{1,60}")
+
+
+def effective(template_key, overrides=None):
+    """(graph, problems): the template with a county's choices applied. `overrides`: {"agents": {agent id: false} turns an agent's steps off,
+    "queues": {human step id: queue name} moves a person's step to another queue}. Turning a step off removes it and its edges. Problems are
+    sentences; the graph is None when the template is unknown or the result is not valid."""
+    overrides = overrides or {}
+    graph = template(template_key)
+    if graph is None:
+        return None, [f"There is no workflow {template_key!r}."]
+    problems = []
+    off = {a for a, on in (overrides.get("agents") or {}).items() if on is False}
+    for a in (overrides.get("agents") or {}):
+        if a not in agents.REGISTRY:
+            problems.append(f"There is no agent {a!r}.")
+    by_id = {n["id"]: n for n in graph["nodes"]}
+    queues = overrides.get("queues") or {}
+    for node_id, queue in queues.items():
+        if node_id not in by_id or by_id[node_id]["type"] != "human":
+            problems.append(f"{node_id!r} is not a person's step of this workflow.")
+        elif not isinstance(queue, str) or not QUEUE_NAME.fullmatch(queue):
+            problems.append(f"The queue of {node_id!r} is 1 to 60 lower-case letters, digits or underscores.")
+    if problems:
+        return None, problems
+    drop = {n["id"] for n in graph["nodes"] if n["type"] == "agent" and n["agent"] in off}
+    graph = {**graph,
+             "nodes": [{**n, "queue": queues[n["id"]]} if n["type"] == "human" and n["id"] in queues else n for n in graph["nodes"] if n["id"] not in drop],
+             "edges": [e for e in graph.get("edges", []) if e["from"] not in drop and e["to"] not in drop]}
+    problems = validate(graph)
+    return (None if problems else graph), problems
+
+
+def configured(session, project):
+    """(template key, choices) from the `workflow` setting of the configuration version the application is pinned to (F8); the defaults without one."""
+    from .models import ConfigVersion
+    version = session.get(ConfigVersion, project.config_version_id) if project.config_version_id else None
+    setting = ((version.content or {}).get("settings") or {}).get("workflow") if version else None
+    setting = setting if isinstance(setting, dict) else {}
+    return setting.get("template") or DEFAULT_TEMPLATE, {"agents": setting.get("agents") or {}, "queues": setting.get("queues") or {}}
+
+
 def template_keys():
     return sorted(p.stem for p in (config.CONFIG_DIR / "workflows").glob("*.json"))
 
@@ -162,13 +206,17 @@ def _close(session, run, status):
                     payload={"template": run.template_key, "steps": {s.node_id: s.status for s in run.steps}})
 
 
-def start(session, who, project, version_id, template_key="one_reviewer", *, replace=False):
-    """Start a run of a template on a version. `replace`: cancel the version's running run first ("run again", F9); without it a version with a
+def start(session, who, project, version_id, template_key=None, *, replace=False):
+    """Start a run on a version: the template named, or else the one the application's permit type is configured with (and that county's choices:
+    agents off, queues; none when a template is named by hand). `replace`: cancel the version's running run first ("run again", F9); without it a version with a
     running run is refused (409). Returns (run, ids to dispatch). Does not commit."""
-    graph = template(template_key)
-    if graph is None:
+    if template_key is None:
+        template_key, choices = configured(session, project)
+    else:
+        choices = {}
+    if template(template_key) is None:
         raise HTTPException(404, "There is no such workflow.")
-    problems = validate(graph)
+    graph, problems = effective(template_key, choices)
     if problems:
         raise HTTPException(422, {"message": "The workflow cannot run.", "errors": problems})
     running = session.scalars(select(WorkflowRun).where(WorkflowRun.version_id == version_id, WorkflowRun.status == "running").with_for_update()).first()

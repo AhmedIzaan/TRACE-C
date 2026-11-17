@@ -5,15 +5,81 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
-import { Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
-import { api, ApiError, type AnswersCheck, type ConfigContent, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
+import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
+import { api, ApiError, type AnswersCheck, type ConfigContent, type WorkflowChoice, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
 import { initialAnswers, validate as validateAnswers, type Answers, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 
-type Tab = "slots" | "form" | "settings" | "versions";
+type Tab = "slots" | "form" | "workflow" | "settings" | "versions";
 const KINDS: Record<SlotKind, string> = { drawings: "Drawing set", report: "Report", other: "Other document" };
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+// ---------- review workflow (T5.3): which workflow runs, which checks are on, which queue a person's step goes to ----------
+
+const DEFAULT_WORKFLOW = "one_reviewer";
+
+function WorkflowTab({ content, disabled, onChange }: { content: ConfigContent; disabled: boolean; onChange: (c: ConfigContent) => void }) {
+  const templates = useApi("workflow-templates", api.workflowTemplates);
+  const choice = ((content.settings as { workflow?: WorkflowChoice }).workflow ?? {}) as WorkflowChoice;
+  const key = choice.template ?? DEFAULT_WORKFLOW;
+  const chosen = templates.data?.find((t) => t.key === key);
+  const queueNames = [...new Set((templates.data ?? []).flatMap((t) => t.steps.map((s) => s.queue).filter(Boolean) as string[]))];
+
+  // Only what differs from the template is saved; nothing at all when it is the default and unchanged.
+  function save(next: WorkflowChoice) {
+    const agents = Object.fromEntries(Object.entries(next.agents ?? {}).filter(([, on]) => on === false));
+    const base = templates.data?.find((t) => t.key === (next.template ?? DEFAULT_WORKFLOW));
+    const queues = Object.fromEntries(Object.entries(next.queues ?? {}).filter(([id, q]) => q && base?.steps.find((s) => s.id === id)?.queue !== q));
+    const out: WorkflowChoice = {
+      ...((next.template ?? DEFAULT_WORKFLOW) !== DEFAULT_WORKFLOW ? { template: next.template } : {}),
+      ...(Object.keys(agents).length ? { agents } : {}), ...(Object.keys(queues).length ? { queues } : {}),
+    };
+    const { workflow: _drop, ...rest } = content.settings as Record<string, unknown>;  // eslint-disable-line @typescript-eslint/no-unused-vars
+    onChange({ ...content, settings: Object.keys(out).length ? { ...rest, workflow: out } : rest });
+  }
+
+  if (templates.error && !templates.data) return <LoadError what="the workflows" message={templates.error} onRetry={templates.reload} />;
+  if (!templates.data) return <TableSkeleton rows={4} cols={3} />;
+  return (
+    <div className="wftab">
+      <p className="helper" style={{ maxWidth: "64ch" }}>
+        Which review workflow runs for applications of this permit type. It starts when the county accepts a submission into review. Switch a check off to leave it out;
+        give a person&apos;s step another queue to send it to other staff (who is in each queue is set under Queues).
+      </p>
+      <label className="field" style={{ maxWidth: 420, marginTop: 16 }}>
+        <span className="field__label">Workflow</span>
+        <select className="select" disabled={disabled} value={key} onChange={(e) => save({ template: e.target.value })}>
+          {templates.data.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+        </select>
+        {chosen && <span className="helper">{chosen.description}</span>}
+      </label>
+      {chosen && (
+        <ul className="applist" style={{ marginTop: 24 }} aria-label="Steps">
+          {chosen.steps.map((s) => (
+            <li key={s.id} className="applist__item">
+              <div className="applist__text">
+                <span className="applist__name">{s.title}</span>
+                <span className="applist__meta">{s.type === "agent" ? "Automatic check" : "A person"}</span>
+              </div>
+              {s.type === "agent" && s.agent && (
+                <Checkbox label="On" checked={choice.agents?.[s.agent] !== false} onChange={() => !disabled && save({ ...choice, template: key, agents: { ...choice.agents, [s.agent!]: choice.agents?.[s.agent!] === false } })} />
+              )}
+              {s.type === "human" && (
+                <label className="field wftab__queue">
+                  <span className="field__label">Queue</span>
+                  <input className="input" list="queue-names" disabled={disabled} value={choice.queues?.[s.id] ?? s.queue ?? ""}
+                    onChange={(e) => save({ ...choice, template: key, queues: { ...choice.queues, [s.id]: e.target.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_") } })} />
+                </label>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <datalist id="queue-names">{queueNames.map((q) => <option key={q} value={q} />)}</datalist>
+    </div>
+  );
+}
 
 // ---------- conditions: "<field> equals <value>" with a raw JSONLogic fallback ----------
 
@@ -440,13 +506,14 @@ function PermitTypeView() {
       {d && content && (
         <>
           <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[
-            { value: "slots", label: `Slots (${content.slots.length})` }, { value: "form", label: "Form" }, { value: "settings", label: "Settings" }, { value: "versions", label: `Versions (${d.versions.length})` }]} />
+            { value: "slots", label: `Slots (${content.slots.length})` }, { value: "form", label: "Form" }, { value: "workflow", label: "Review workflow" }, { value: "settings", label: "Settings" }, { value: "versions", label: `Versions (${d.versions.length})` }]} />
           <div style={{ marginTop: 24 }}>
             {tab === "slots" && <SlotsEditor content={content} disabled={!manage} onChange={edit} />}
             {tab === "form" && (
               <FormTab pkey={key} content={content} disabled={!manage} rev={rev} answers={previewAnswers} setAnswers={setPreviewAnswers}
                 onChange={(form) => edit({ ...content, form })} />
             )}
+            {tab === "workflow" && <WorkflowTab content={content} disabled={!manage} onChange={edit} />}
             {tab === "settings" && (
               <JsonEditor key={`settings${rev}`} label="Settings (JSON)" disabled={!manage} value={content.settings} onChange={(v) => edit({ ...content, settings: v })} />
             )}

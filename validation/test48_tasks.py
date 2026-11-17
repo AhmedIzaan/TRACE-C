@@ -68,6 +68,10 @@ def main():
         check(task in ids(r1) and task not in ids(r2) and task in ids(lead), "r1 and the lead see it; r2 no longer does")
         check(lead.put("/queues/reviewer/members", json={"user_ids": [users["r1"].id]}).status_code == 200, "setting the same members again is fine")
 
+        staff = lead.get("/queue-staff").json()
+        check({x["user_id"] for x in staff} >= {users["lead"].id, users["r1"].id, users["r2"].id} and w.u["alice"].id not in {x["user_id"] for x in staff}
+              and r1.get("/queue-staff").status_code == 403, "the lead lists the county's staff for the queues (not applicants); a reviewer cannot")
+
         print("claim")
         check(r2.post(f"/tasks/{task}/claim").status_code == 403, "r2 is not in the queue: 403")
         check(r1.post(f"/tasks/{task}/claim").status_code == 200 and t.scalar("select assignee_user_id from step_runs where id = :s", s=task) == users["r1"].id, "r1 claims it")

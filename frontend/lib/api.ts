@@ -255,6 +255,9 @@ export type ProjectSlot = {
   key: string; label: string; kind: SlotKind; multiple: boolean; help: string; if_missing: "blocked" | "warning";
   required: boolean; reason: string | null; condition: string | null; fields: { name: string; label: string; answer: unknown; shown: string }[];
 };
+/** A starter workflow a county can choose for a permit type (T5.3), and the county's choices (`settings.workflow`). */
+export type WorkflowTemplate = { key: string; name: string; description: string; steps: { id: string; type: "agent" | "human"; agent: string | null; queue: string | null; title: string }[] };
+export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string> };
 export type ConfigContent = { form: { schema: Record<string, unknown>; ui: Record<string, unknown> }; slots: ConfigSlot[]; settings: Record<string, unknown> };
 export type ConfigVersionSummary = {
   id: string; number: number; state: "draft" | "published"; content_sha256: string; created_at: string; updated_at: string;
@@ -457,6 +460,9 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   queues: () => call<QueueRow[]>("/queues"),
+  queueStaff: () => call<{ user_id: string; name: string; email: string; role: string }[]>("/queue-staff"),
+  setQueueMembers: (queue: string, userIds: string[]) => call<QueueRow[]>(`/queues/${queue}/members`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_ids: userIds }) }),
+  workflowTemplates: () => call<WorkflowTemplate[]>("/workflow-templates"),
   runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
   completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
   retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),

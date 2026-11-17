@@ -828,7 +828,7 @@ def return_intake(project_id: str, body: ReturnIn, who=Depends(need("intake.deci
 
 
 class RunIn(BaseModel):
-    template: str = "one_reviewer"
+    template: str | None = None          # none: the workflow the permit type is configured with
 
 
 def _shown(session, run):
@@ -837,6 +837,17 @@ def _shown(session, run):
     people = tasks.staff_ids(session)
     for step in out["steps"]:
         step["assignee_name"] = people[step["assignee_user_id"]][0] if step["assignee_user_id"] in people else None
+    return out
+
+
+@app.get("/workflow-templates")
+def workflow_templates(who=Depends(need("config.read"))):
+    """The workflows a county can choose for a permit type (T5.3): each with its steps, so the choices (agents on or off, queues) can be shown."""
+    out = []
+    for key in workflow.template_keys():
+        g = workflow.template(key)
+        out.append({"key": key, "name": g.get("name", key), "description": g.get("description", ""),
+                    "steps": [{"id": n["id"], "type": n["type"], "agent": n.get("agent"), "queue": n.get("queue"), "title": n.get("title", n["id"])} for n in g["nodes"]]})
     return out
 
 

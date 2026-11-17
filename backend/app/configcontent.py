@@ -101,7 +101,25 @@ def check(content):
         if not jsonlogic.check(rule):
             for name in sorted(jsonlogic.var_names(rule) - set(props)):
                 problems.append({"path": f"slots/{i}/required_if", "message": f"The condition reads {name!r}, which is not a field of the form."})
+    problems += _workflow_problems(content.get("settings") or {})
     return problems[:MAX_ERRORS]
+
+
+def _workflow_problems(settings):
+    """`settings.workflow` (T5.3): {template?, agents?: {agent id: bool}, queues?: {step id: queue name}} must make a workflow that can run."""
+    setting = settings.get("workflow")
+    if setting is None:
+        return []
+    from . import workflow          # here: workflow imports the agents, which configuration does not otherwise need
+    if not isinstance(setting, dict) or set(setting) - {"template", "agents", "queues"}:
+        return [{"path": "settings/workflow", "message": "The workflow setting holds only template, agents and queues."}]
+    for part in ("agents", "queues"):
+        if part in setting and not isinstance(setting[part], dict):
+            return [{"path": f"settings/workflow/{part}", "message": f"{part} must be an object."}]
+    if any(not isinstance(v, bool) for v in (setting.get("agents") or {}).values()):
+        return [{"path": "settings/workflow/agents", "message": "Each agent is true (on) or false (off)."}]
+    _, errors = workflow.effective(setting.get("template") or workflow.DEFAULT_TEMPLATE, setting)
+    return [{"path": "settings/workflow", "message": m} for m in errors]
 
 
 def canonical(content):

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building, Document, Logout, Search, Settings, UserMultiple } from "@carbon/icons-react";
+import { Building, Document, Logout, Search, Settings, Task, UserMultiple } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -83,6 +83,7 @@ function User() {
   const admin = !!access.data?.actions.includes("member.manage");
   const config = !!access.data?.actions.includes("config.read");
   const countySettings = !!access.data?.actions.includes("settings.read");
+  const queues = !!access.data?.actions.includes("queue.manage");
   async function logout() {
     await api.logout().catch(() => {});
     window.location.assign("/login");       // a full load: nothing of this user stays in memory
@@ -94,6 +95,7 @@ function User() {
       {me.data.is_platform_root && <Link href="/platform" className="btn btn--ghost btn--sm">Platform <Building size={16} aria-hidden /></Link>}
       {config && <Link href="/settings/permit-types" className="btn btn--ghost btn--sm">Permit types <Document size={16} aria-hidden /></Link>}
       {countySettings && <Link href="/settings/county" className="btn btn--ghost btn--sm">County <Settings size={16} aria-hidden /></Link>}
+      {queues && <Link href="/settings/queues" className="btn btn--ghost btn--sm">Queues <Task size={16} aria-hidden /></Link>}
       {admin && <Link href="/members" className="btn btn--ghost btn--sm">Members <UserMultiple size={16} aria-hidden /></Link>}
       <span title={me.data.email}>{me.data.name}</span>
       <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>

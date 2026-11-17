@@ -1105,12 +1105,21 @@ Done when: Oaks runs through a template to reviewer tasks.
   test26 (28 tenant tables), test47; tsc.
 
 ### T5.3 Templates and template settings
-- Status: todo
+- Status: done
 - Goal: 3 templates (one reviewer; structural + geotech queues; house quick review); county admin turns agents on or
   off and sets queues and due days.
 - Starting decisions: P12, F10; AGENTS.md §6.
 - Explore first: What do real county teams look like? Use any reviewer interviews (N7).
 - Depends on: T5.1, T5.2
+- Outcome (2026-11-18): three starter workflows in `config/workflows/`: `one_reviewer` (six checks, then one reviewer), `structural_geotech` (checks, then a
+  structural review and a geotechnical review in parallel, then the lead releases; queues structural, geotech, lead), `house_quick` (completeness, seals,
+  sheet index, drawings against reports, then one reviewer; the planned `house_foundation` and `code_residential` agents do not exist yet, so they are not in it).
+  A county's choices live in the permit type's configuration, `settings.workflow` = `{template?, agents?: {id: false}, queues?: {step id: queue}}`, so they are
+  versioned, published and pinned to applications with the rest of the configuration (F8). `workflow.effective` applies them (an agent off removes its step and edges;
+  a person's step can move queue); `configcontent.check` refuses a setting that cannot make a runnable workflow, with its path. `workflow.start` uses the pinned
+  version's setting unless a template is named by hand. `GET /workflow-templates`. UI: a **Review workflow** tab in the permit type editor (template, a check on/off,
+  a queue per person's step; only differences are saved) and a **Queues** page (staff in each queue; `GET /queue-staff`; link in the top bar for people who may manage
+  queues). Due days: the county settings already hold them (T2.7); T5.4 uses them. Checks: test49 (31), test48 (35), test34 (180), test29, test47; tsc; browser runs of both screens.
 
 ### T5.4 Scheduler: due dates and timeouts
 - Status: todo
