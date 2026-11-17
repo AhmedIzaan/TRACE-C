@@ -121,7 +121,7 @@ def listing(session, who, *, mine=False, queue=None, unassigned=False):
     by_queue = queue_members(session)
     rows = session.execute(select(StepRun, Project).join(WorkflowRun, WorkflowRun.id == StepRun.run_id).join(Project, Project.id == WorkflowRun.project_id)
                            .where(StepRun.kind == "human", StepRun.status == "waiting", WorkflowRun.status == "running")
-                           .order_by(StepRun.started_at, StepRun.id)).all()
+                           .order_by(StepRun.due_on.asc().nulls_last(), StepRun.started_at, StepRun.id)).all()
     people = staff_ids(session)
     out = []
     for step, project in rows:
@@ -134,7 +134,8 @@ def listing(session, who, *, mine=False, queue=None, unassigned=False):
         if unassigned and step.assignee_user_id:
             continue
         who_has = people.get(step.assignee_user_id)
-        out.append({"id": step.id, "title": step.title, "queue": step.queue, "since": step.started_at,
+        out.append({"id": step.id, "title": step.title, "queue": step.queue, "since": step.started_at, "due_on": step.due_on,
+                    "overdue": bool(step.due_on and step.due_on < now().date()),
                     "project": {"id": project.id, "name": project.name, "record_number": project.record_number, "address": project.address},
                     "assignee": {"id": step.assignee_user_id, "name": who_has[0] if who_has else None} if step.assignee_user_id else None,
                     "mine": step.assignee_user_id == who.user.id,

@@ -4,7 +4,7 @@ import { CheckmarkFilled, CircleDash, ErrorFilled, InProgress, Renew, UserAvatar
 import { useEffect, useState } from "react";
 import { api, type StepState, type WorkflowRun, type WorkflowStep } from "@/lib/api";
 import { useCounty } from "@/lib/county";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 import { LoadError, Notice, Skeleton, Tag } from "./ui";
 
@@ -19,7 +19,8 @@ function Task({ step, busy, lead, members, act, done }: {
 }) {
   return (
     <div className="wf__task">
-      <span className="helper">{step.assignee_name ? `With ${step.assignee_name}` : "Nobody has it yet"}</span>
+      {step.overdue && <Tag tone="red" icon={ErrorFilled}>Overdue</Tag>}
+      <span className="helper">{step.assignee_name ? `With ${step.assignee_name}` : "Nobody has it yet"}{step.due_on ? ` · due ${fmtDate(step.due_on)}` : ""}</span>
       {!step.assignee_user_id && <button className="btn btn--tertiary btn--sm" disabled={busy} onClick={() => act(() => api.claimTask(step.id))}>Take it</button>}
       {step.assignee_user_id && <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => act(() => api.releaseTask(step.id))}>Put back</button>}
       {lead && members.length > 0 && (

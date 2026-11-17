@@ -22,7 +22,7 @@ import json
 import logging
 import re
 import traceback
-from datetime import timedelta
+from datetime import date, timedelta
 
 from fastapi import HTTPException
 from redis import Redis
@@ -32,9 +32,9 @@ from sqlalchemy.exc import IntegrityError
 
 from pipeline import agents
 
-from . import activity, config
+from . import activity, config, county_settings, settingscontent
 from .db import Session, use_jurisdiction
-from .models import StepRun, WorkflowRun, now
+from .models import Project, StepRun, Version, WorkflowRun, now
 
 log = logging.getLogger("workflow")
 
@@ -192,12 +192,24 @@ def advance(session, run):
                 queued.append(step.id)
             else:
                 step.status, step.started_at = "waiting", now()
+                step.due_on = due_on(session, run)
     states = [s.status for s in steps.values()]
     if all(s in ("done", "skipped") for s in states):
         _close(session, run, "done")
     elif "failed" in states and not any(s in ("queued", "running", "waiting") for s in states):
         _close(session, run, "failed")
     return queued
+
+
+def round_of(version_number):
+    """The review round a version starts: the first submission is the first review; every later version answers a corrections letter."""
+    return "first_review" if version_number <= 1 else "resubmittal"
+
+
+def due_on(session, run, start=None):
+    """The date a person's step of `run` is due, by the county's review due days for the permit type and round (T5.4, I9); None when none are set."""
+    project, version = session.get(Project, run.project_id), session.get(Version, run.version_id)
+    return settingscontent.due_date_for(county_settings.content_now(session), project.permit_type, round_of(version.number), start or now())
 
 
 def _close(session, run, status):
@@ -294,6 +306,7 @@ def describe(run):
             "created_at": run.created_at, "finished_at": run.finished_at,
             "steps": [{"id": s.id, "node_id": s.node_id, "kind": s.kind, "agent": s.agent, "title": s.title, "queue": s.queue, "status": s.status,
                        "attempts": s.attempts, "error": s.error, "result": s.result, "after": before.get(s.node_id, []), "assignee_user_id": s.assignee_user_id,
+                       "due_on": s.due_on, "overdue": bool(s.due_on and s.status == "waiting" and s.due_on < now().date()),
                        "started_at": s.started_at, "finished_at": s.finished_at} for s in run.steps]}
 
 
@@ -359,7 +372,26 @@ def _failed(session, jurisdiction_id, step_id, message):
     dispatch(jurisdiction_id, queued)
 
 
-# ---------- the scheduler's task ----------
+# ---------- the scheduler's tasks ----------
+
+def mark_overdue():
+    """Log `task.overdue` once for each waiting person's step whose due date has passed (T5.4). The screens compute overdue themselves from `due_on`;
+    this is the record (and what a later notification hangs on). Looks at every county."""
+    with Session() as session:
+        counties = [r[0] for r in session.execute(text("select id from jurisdictions"))]
+    for jurisdiction_id in counties:
+        with use_jurisdiction(jurisdiction_id), Session() as session:
+            late = session.scalars(select(StepRun).where(StepRun.kind == "human", StepRun.status == "waiting", StepRun.due_on < now().date(),
+                                                         StepRun.overdue_noted_at.is_(None)).with_for_update(skip_locked=True)).all()
+            for step in late:
+                run = session.get(WorkflowRun, step.run_id)
+                if run.status != "running":
+                    continue
+                step.overdue_noted_at = now()
+                activity.record(session, None, "task.overdue", project_id=run.project_id, version_id=run.version_id, target=("step_run", step.id),
+                                payload={"step": step.node_id, "queue": step.queue, "due_on": step.due_on.isoformat(), "assignee": step.assignee_user_id})
+            session.commit()
+
 
 def recover_stale():
     """Put back steps a worker lost: `running` for over STALE_RUNNING (the worker died) and `queued` for over STALE_QUEUED (the job was lost).

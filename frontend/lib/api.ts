@@ -335,7 +335,7 @@ export type StepState = "pending" | "queued" | "running" | "waiting" | "done" | 
 export type WorkflowStep = {
   id: string; node_id: string; kind: "agent" | "human"; agent: string | null; title: string; queue: string | null; status: StepState; attempts: number;
   error: string | null; result: { findings?: number }; after: string[]; started_at: string | null; finished_at: string | null;
-  assignee_user_id: string | null; assignee_name: string | null;
+  assignee_user_id: string | null; assignee_name: string | null; due_on: string | null; overdue: boolean;
 };
 export type QueueRow = { queue: string; open: boolean; open_tasks: number; members: { user_id: string; name: string; email: string; role: string }[] };
 export type WorkflowRun = { id: string; template: string; name: string | null; status: "running" | "done" | "failed" | "cancelled"; created_at: string; finished_at: string | null; steps: WorkflowStep[] };

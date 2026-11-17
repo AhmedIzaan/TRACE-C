@@ -1122,10 +1122,18 @@ Done when: Oaks runs through a template to reviewer tasks.
   queues). Due days: the county settings already hold them (T2.7); T5.4 uses them. Checks: test49 (31), test48 (35), test34 (180), test29, test47; tsc; browser runs of both screens.
 
 ### T5.4 Scheduler: due dates and timeouts
-- Status: todo
+- Status: done
 - Goal: due dates on tasks (working days); overdue marking; stuck steps retried or failed.
 - Starting decisions: I9.
 - Depends on: T5.2
+- Outcome (2026-11-18): `step_runs.due_on` and `overdue_noted_at` (migration `a3c5e7f91b24`). When a person's step starts waiting, `workflow.due_on` sets its date
+  from the county's `due_days` (T2.7): the permit type's own setting, else the county default, for the round the version starts (version 1 = `first_review`, later
+  ones `resubmittal`); business days skip weekends and the county's holidays; no days set for the round = no date. The date is fixed then (changing settings later does
+  not move it). Checks never get a date. The task list is sorted by due date (undated last) and carries `due_on` and `overdue`; the workflow shows them too (a red Overdue
+  tag and "due <date>"). Scheduler: `workflow.mark_overdue` writes `task.overdue` once per task (with queue, assignee and date) for waiting tasks past their date, every
+  30 s, per county; `workflow.recover_stale` (T5.1) is the timeout for stuck machine steps. Not built: reminders and emails about overdue tasks (J2 does not list
+  them; a later notification ticket hangs on `task.overdue`), and county time zones (dates use UTC; the date alone is shown as is). Checks: test50 (17), test47, test48,
+  test29, test26; tsc.
 
 ### T5.5 Staff queue ("my work")
 - Status: todo

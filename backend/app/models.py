@@ -5,9 +5,9 @@ extraction row belongs to a version; extraction rows of other versions are never
 Boxes are in the display frame (the page as a person sees it, rotation applied), in PDF points.
 """
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, false
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, false
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -408,6 +408,8 @@ class StepRun(Tenant, Base):
     queue: Mapped[str | None] = mapped_column(String(60))                   # a human step's discipline queue (T5.2)
     assignee_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)    # who has this task (T5.2)
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    due_on: Mapped[date | None] = mapped_column(Date)                        # when a person's step is due (T5.4, I9); null: the county set no due days
+    overdue_noted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # when the scheduler logged task.overdue
     status: Mapped[str] = mapped_column(String(10), default="pending")      # pending | queued | running | waiting | done | failed | skipped
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     result: Mapped[dict] = mapped_column(JSONB, default=dict)
