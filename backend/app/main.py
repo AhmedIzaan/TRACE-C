@@ -320,7 +320,14 @@ def list_projects(who=Depends(need("project.list")), session=Depends(get_session
     for an applicant."""
     query = select(Project).order_by(Project.created_at.desc())
     scope = authz.project_filter(who)
-    return session.scalars(query if scope is None else query.where(scope)).all()
+    projects = session.scalars(query if scope is None else query.where(scope)).all()
+    stuck = [p.id for p in projects if p.state in ("submitted", "processing")]
+    if stuck:         # the newest extraction run of each is failed: say so in the list, so a stuck application is seen (T4.1)
+        newest = session.execute(text("select distinct on (project_id) project_id, status from jobs where kind = 'extraction' and project_id = any(:ids) order by project_id, created_at desc"), {"ids": stuck}).all()
+        failed = {r.project_id for r in newest if r.status == "failed"}
+        for p in projects:
+            p.processing_failed = p.id in failed
+    return projects
 
 
 @app.get("/projects/{project_id}", response_model=ProjectDetail)
@@ -513,6 +520,32 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(n
     session.flush()
     activity.record(session, who, "extraction.requested", project_id=project.id, version_id=version.id, target=("job", job.id),
                     payload={"version": version.number, "steps": steps})
+    session.commit()
+    jobs.enqueue(job)
+    return job
+
+
+@app.post("/projects/{project_id}/retry", response_model=JobOut, status_code=202)
+def retry_processing(project_id: str, who=Depends(need("extract.run")), session=Depends(get_session)):
+    """Carry on after a failed run (T4.1): a new extraction job with exactly the steps the newest failed run did not finish. 409 when nothing failed, or a run is already queued or running."""
+    project = get_project(session, project_id)
+    version = newest_version(session, project_id)
+    runs = session.scalars(select(Job).where(Job.project_id == project.id, Job.version_id == version.id, Job.kind == "extraction").order_by(Job.created_at.desc())).all()
+    if not runs or any(r.status in ("queued", "running") for r in runs):
+        raise HTTPException(409, "A run is already going, or nothing has run yet." if runs else "Nothing has run yet: use Run on a step.")
+    failed = runs[0]
+    if failed.status != "failed":
+        raise HTTPException(409, "The newest run did not fail: there is nothing to retry.")
+    steps = jobs.unfinished_steps(failed)
+    if not steps:
+        raise HTTPException(409, "Every step of the failed run has a result: there is nothing left to run.")
+    if "pages" not in steps and not session.scalar(select(Page.id).where(Page.version_id == version.id).limit(1)):
+        steps = ["pages", *steps]
+    job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=steps)
+    session.add(job)
+    session.flush()
+    activity.record(session, who, "extraction.retried", project_id=project.id, version_id=version.id, target=("job", job.id),
+                    payload={"version": version.number, "steps": steps, "after": failed.id, "error": activity.clip(failed.error or "", 200)})
     session.commit()
     jobs.enqueue(job)
     return job

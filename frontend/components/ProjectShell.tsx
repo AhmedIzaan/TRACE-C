@@ -10,6 +10,7 @@ import { factNeedsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } f
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
 import { Skeleton } from "./ui";
+import ProcessingNotice from "@/components/ProcessingNotice";
 import TaskBar from "./TaskBar";
 import ViewerPanel from "./ViewerPanel";
 
@@ -91,7 +92,7 @@ function Frame({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <div className="workspace" data-viewer={pageId ? (expanded ? "wide" : "open") : "closed"}>
       <SideNav />
-      <div className="main"><TaskBar projectId={id} />{children}</div>
+      <div className="main"><TaskBar projectId={id} /><ProcessingNotice />{children}</div>
       <aside className="viewer" aria-label="Page viewer" inert={!pageId}>
         {shown && <ViewerPanel key="viewer" pageId={shown} />}
       </aside>

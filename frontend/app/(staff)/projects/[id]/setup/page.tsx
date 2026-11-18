@@ -18,6 +18,8 @@ const STEP_NOTE: Record<StepKey, string> = {
   documents: "Re-finds the documents in each file. Quick, and replaces the document list.",
   sheets: "Re-reads sheet numbers and titles. This may use vision-model calls.",
   reports: "Rebuilds every report outline and citation list. Quick.",
+  facts: "Re-reads the design values on the drawings and in the reports. This may use vision-model calls.",
+  agents: "Runs the checks again on the stored data and replaces their findings. Quick; it uses no model.",
 };
 
 // Plain names for the counts a step reports; anything unknown falls back to its key.

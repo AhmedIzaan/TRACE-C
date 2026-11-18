@@ -41,8 +41,8 @@ export type SubmittedFile = {
   info: { disciplines?: Record<string, number>; bookmarks?: number }; uploaded_at: string;
 };
 
-export type StepKey = "pages" | "documents" | "sheets" | "reports";
-export const STEP_KEYS: StepKey[] = ["pages", "documents", "sheets", "reports"];
+export type StepKey = "pages" | "documents" | "sheets" | "reports" | "facts" | "agents";
+export const STEP_KEYS: StepKey[] = ["pages", "documents", "sheets", "reports", "facts", "agents"];
 
 export type Job = {
   id: string; kind: "intake" | "extraction"; file_id: string | null; status: "queued" | "running" | "done" | "failed";
@@ -72,6 +72,8 @@ export type StaffCertification = { method: "paper" | "email" | "phone" | "in_per
 export type NewApplicationForm = { key: string; name: string; form: import("./forms").FormDef; slots: PublicSlot[] };
 
 export type Project = ProjectForm & {
+  /** Submitted or processing and the newest extraction run failed (T4.1): staff can retry it. */
+  processing_failed?: boolean;
   id: string; warnings_accepted: boolean; created_at: string; config_version_id?: string | null; answers?: Record<string, unknown> | null;
   /** The county's own number (T2.7), e.g. BLD-2026-00007; null when no permit type was pinned. */
   record_number?: string | null;
@@ -600,6 +602,7 @@ export const api = {
   runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
   completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
   retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),
+  retryProcessing: (id: string) => call<Job>(`/projects/${id}/retry`, { method: "POST" }),
   newApplicationForm: (key: string) => call<NewApplicationForm>(`/new-application/${key}`),
   createProject: (form: ProjectForm) => call<ProjectDetail>("/projects", json(form)),
   updateProject: (id: string, fields: Partial<Project>) =>

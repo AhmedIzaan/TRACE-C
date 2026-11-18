@@ -525,6 +525,13 @@ STEPS = [("pages", "Pages, text and OCR", step_pages),
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]
+
+
+def unfinished_steps(job):
+    """The steps a failed run did not finish, in order: those it was asked for (all, when it was asked for none) that have no result in its summary (T4.1). `pages` is added in front when a later
+    step needs it and the run did not get that far."""
+    asked = [k for k in STEP_KEYS if not job.steps or k in job.steps]
+    return [k for k in asked if k not in (job.summary or {})]
 MODEL_STEPS = {"sheets", "facts"}          # the steps that send pages to the model provider (the rest read PDFs and run rule code)
 
 

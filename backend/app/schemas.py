@@ -144,6 +144,7 @@ class ProjectOut(ProjectIn):
     record_number: str | None = None           # the county's number for it (T2.7), given when a permit type is pinned
     state: str = "in_review"                   # draft | in_review (T3.3; T3.6 adds the rest)
     priority: str = "normal"                   # normal | expedited (T5.5)
+    processing_failed: bool = False            # submitted or processing, and its newest extraction run failed: staff can retry it (T4.1)
     created_at: datetime
 
 

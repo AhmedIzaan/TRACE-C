@@ -85,6 +85,7 @@ NO_ACTIVITY = {
     **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; the events go to the platform "
                                   "audit log `platform_events` (T1.4; test32 checks each one)"
        for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},
+    ("POST", "/projects/{project_id}/retry"): "writes extraction.retried; it needs an application whose run failed, so test75 checks it",
     ("PATCH", "/portal/{county}/applications/{project_id}"): "a draft's autosave: one row per pause in typing would bury the log; the answers are logged at submit (T3.6)",
     **{("POST", "/platform/counties"): "the platform root's own writes go to the platform audit log (jurisdiction.created; test32); "
                                        "the county has no activity yet",

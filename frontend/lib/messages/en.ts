@@ -145,7 +145,7 @@ export const en = {
   "app.live": "Checking your documents…",
   "app.live.percent": "Checking your documents: {n}%",
   "app.live.label": "Checking your documents",
-  "app.live.failed": "Something went wrong while checking your documents. Please contact the county and give them your record number.",
+  "app.live.failed": "Something went wrong while checking your documents. The county can see this and will try again; you do not need to do anything. If you hear nothing, contact the county with your record number.",
   "app.returned": "The county returned your application",
   "app.returned.default": "Contact the county for what to fix.",
   "app.tabs": "Application",

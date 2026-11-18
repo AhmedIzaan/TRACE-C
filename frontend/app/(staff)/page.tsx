@@ -57,7 +57,7 @@ export default function Projects() {
                     <td><Link href={`/projects/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link>{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.record_number && <div className="helper mono" title="Record number">{p.record_number}</div>}{p.address && <div className="helper">{p.address}</div>}</td>
                     <td>{p.jurisdiction}</td>
                     <td>{p.submission_type === "resubmittal" ? <Tag tone="blue">Resubmittal, cycle {p.cycle}</Tag> : <Tag>Initial</Tag>}</td>
-                    <td>{p.state && <Tag tone={p.state === "intake" ? "blue" : p.state === "returned" ? "yellow" : "gray"}>{STAFF_STATE[p.state]}</Tag>}</td>
+                    <td>{p.state && <Tag tone={p.state === "intake" ? "blue" : p.state === "returned" ? "yellow" : "gray"}>{STAFF_STATE[p.state]}</Tag>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</td>
                     <td className="shrink">{fmtDate(p.created_at)}</td>
                   </tr>
                 ))}
