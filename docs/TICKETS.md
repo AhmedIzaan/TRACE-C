@@ -1433,9 +1433,10 @@ approve.
 - Starting decisions: M3 (open; WCAG AA habits recommended; decide here).
 
 ### T10.5 Demo county and demo script
-- Status: todo
+- Status: done (2026-11-18)
 - Goal: a seeded demo county, users and applications; a written demo script for the FYP.
 - Starting decisions: O1.
+- Outcome (2026-11-18): `validation/seed_demo.py` seeds the demo county with three people (applicant, reviewer, review lead; logins in git-ignored `cache/demo_logins.txt`) and five applications at each stage: draft, at intake, in review (comment made), corrections sent (two comments, round released), approved (stamped copy). No Gemini call (extraction job is not sent to the worker). `seed_demo.py reset` removes them. The 15-minute script is `docs/DEMO.md`, with set-up, story, fixes and what is not built. Ran once: all five applications reached their states.
 
 ### T10.6 Security hardening
 - Status: partly done
