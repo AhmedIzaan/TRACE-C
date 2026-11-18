@@ -1347,7 +1347,7 @@ Done when: code findings with sections appear on Oaks and a house set, with scor
   (source, reason, Change, Use the county's); after a change the checks are run again for it to take effect. Checks: test59 (21), test29, test30 (175); tsc.
 
 ### T8.2 Structural code agent (IBC 16–18, ASCE 7)
-- Status: todo
+- Status: partly done (first version; needs your verdicts)
 - Goal: the `code_structural` agent.
 - Starting decisions: H1, H3 (deferred to this ticket), H5 (trust the report), H8, P11.
 - Explore first:
@@ -1355,6 +1355,7 @@ Done when: code findings with sections appear on Oaks and a house set, with scor
   - Rules vs LLM per check.
   - Answer keys for code findings on Oaks/SGRCG.
 - Depends on: T8.1, T0.5
+- Outcome (2026-11-18, partly): **first version, rules only**: `pipeline/agents/code_structural.py` (`code_structural`, structural, in the one-reviewer and structural/geotech templates). From the facts already stored, per document: (1) the seismic chain of ASCE 7 11.4.3 and 11.4.4 (`SMS = Fa x Ss`, `SM1 = Fv x S1`, `SDS = 2/3 SMS`, `SD1 = 2/3 SM1`; rounding allowed; one finding per document listing each broken link: `code.seismic_values`); (2) the stated seismic design category against the one the document's own SDS, SD1, S1 and risk category give by the library's tables (`code.seismic_category`; limits read from `ctx.code`, so it says nothing where the county adopted no ASCE 7 edition). A topic a document states with different values, or a fact that failed the facts step's checks, is skipped. Not done: looking up Fa and Fv from the site class (the library has no site-coefficient tables yet: they need to be entered and checked against the standard), wind, IBC 16-18 footing and soil checks. test71 (24 checks). **On the samples**: Oaks gives one finding (the Oct 2016 report prints Fv 1.5 for site class B but SM1 0.976, which is 1.0 x S1; the report's own SD1 follows SM1): I checked the page image (report page 6, section 4.4.2): the report really does print Fv 1.5 for site class B next to SM1 0.976, so this is a true inconsistency in the report, not an extraction error (needs your confirmation as the answer key). SGRCG gives none. Answer keys for code findings are not written (your verdicts).
 
 ### T8.3 Residential code agent (IRC 3–5)
 - Status: todo

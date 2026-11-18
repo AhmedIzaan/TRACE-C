@@ -15,6 +15,9 @@ from . import seals, sheets
 from .text import text_pieces
 
 MAX_MB = 250
+MAX_PAGES = 1500              # pages in one file; a larger file is split by the applicant (D11)
+ACTIVE = {"/JavaScript": "JavaScript", "/Launch": "a program-launch action", "/RichMedia": "embedded media", "/SubmitForm": "a form that sends data out", "/ImportData": "a form import action"}
+MAX_XREF_SCAN = 300_000      # objects looked at when searching for active content
 DRAWING_MIN_IN = 17          # shorter side of a drawing sheet, inches (11x17 and up)
 TEXT_WORDS = 30              # a page with fewer words is treated as having no text layer
 
@@ -55,7 +58,32 @@ def open_upload(data, name, max_mb=MAX_MB):
     if len(doc) == 0:
         checks.append(check("blocked", "empty", "The PDF has no pages."))
         return None, digest, checks
+    if len(doc) > MAX_PAGES:
+        checks.append(check("blocked", "too_many_pages", f"The PDF has {len(doc):,} pages; the limit is {MAX_PAGES:,}. Please split it into parts."))
+        return None, digest, checks
+    found = active_content(doc)
+    if found:
+        checks.append(check("blocked", "active_content", f"The PDF contains {', '.join(sorted(found))}, which we do not accept in plans. Please save or print it to a new PDF and upload that."))
+        return None, digest, checks
     return doc, digest, checks
+
+
+def active_content(doc):
+    """The kinds of active content in the PDF's objects (scripts, launch actions, embedded media, forms that send data), as readable names. The file is only ever rendered
+    here, never run; this keeps what a county's staff download out of the plan set too. Embedded file attachments are noted by `profile` but not refused."""
+    found = set()
+    try:
+        for xref in range(1, min(doc.xref_length(), MAX_XREF_SCAN)):
+            try:
+                body = doc.xref_object(xref, compressed=False)
+            except Exception:
+                continue
+            for key, name in ACTIVE.items():
+                if key in body or (key == "/JavaScript" and "/JS" in body and "/S" in body):
+                    found.add(name)
+    except Exception:
+        found.add("content we could not read safely")
+    return found
 
 
 def profile(doc):

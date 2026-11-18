@@ -9,6 +9,7 @@
     {"id": "drawings_vs_reports", "type": "agent", "agent": "drawings_vs_reports", "title": "Drawings against reports"},
     {"id": "completeness", "type": "agent", "agent": "completeness", "title": "Completeness"},
     {"id": "sheet_index", "type": "agent", "agent": "sheet_index", "title": "Sheet index"},
+    {"id": "code_structural", "type": "agent", "agent": "code_structural", "title": "Structural code values"},
     {"id": "review", "type": "human", "queue": "reviewer", "title": "Review the findings"}
   ],
   "edges": [
@@ -17,6 +18,7 @@
     {"from": "report_citations", "to": "review"},
     {"from": "drawings_vs_reports", "to": "review"},
     {"from": "completeness", "to": "review"},
-    {"from": "sheet_index", "to": "review"}
+    {"from": "sheet_index", "to": "review"},
+    {"from": "code_structural", "to": "review"}
   ]
 }

@@ -44,10 +44,10 @@ def main():
 
         print("choices")
         graph, problems = workflow.effective("one_reviewer", {"agents": {"seals": False}})
-        check(problems == [] and "seals" not in {n["id"] for n in graph["nodes"]} and all("seals" not in (e["from"], e["to"]) for e in graph["edges"]) and len(graph["nodes"]) == 6,
+        check(problems == [] and "seals" not in {n["id"] for n in graph["nodes"]} and all("seals" not in (e["from"], e["to"]) for e in graph["edges"]) and len(graph["nodes"]) == 7,
               "an agent switched off is gone with its edges")
         graph, problems = workflow.effective("one_reviewer", {"agents": {"seals": True}})
-        check(problems == [] and len(graph["nodes"]) == 7, "true leaves it on")
+        check(problems == [] and len(graph["nodes"]) == 8, "true leaves it on")
         graph, problems = workflow.effective("structural_geotech", {"queues": {"geotech_review": "structural", "release": "lead"}})
         check(problems == [] and {n["id"]: n["queue"] for n in graph["nodes"] if n["type"] == "human"}["geotech_review"] == "structural", "a person's step moves to another queue")
         check(workflow.template("structural_geotech")["nodes"][-2]["queue"] == "geotech", "the template itself is not changed")
@@ -75,11 +75,11 @@ def main():
         first = w.admin.post("/projects", json={"name": "House one", "jurisdiction": "x", "permit_type": "house"}).json()["id"]
         r = w.admin.post(f"/projects/{first}/workflow/run", json={})
         steps = {s["node_id"]: s for s in r.json()["steps"]}
-        check(r.status_code == 201 and r.json()["template"] == "structural_geotech" and "report_citations" not in steps and len(steps) == 8,
+        check(r.status_code == 201 and r.json()["template"] == "structural_geotech" and "report_citations" not in steps and len(steps) == 9,
               "an application of the published version runs that workflow with the county's choices (report citations off)")
         check(steps["structural_review"]["queue"] == "structural" and steps["release"]["queue"] == "lead", "and the person's steps carry their queues")
         r = w.admin.post(f"/projects/{first}/workflow/run", json={"template": "one_reviewer"})
-        check(r.status_code == 201 and r.json()["template"] == "one_reviewer" and len(r.json()["steps"]) == 7, "a template named by hand ignores the choices")
+        check(r.status_code == 201 and r.json()["template"] == "one_reviewer" and len(r.json()["steps"]) == 8, "a template named by hand ignores the choices")
 
         content2 = w.admin.get("/permit-types/house").json()
         draft = content2["draft"] or content2["current"]
@@ -89,7 +89,7 @@ def main():
         r2 = w.admin.post(f"/projects/{second}/workflow/run", json={})
         check(r2.json()["template"] == "house_quick" and len(r2.json()["steps"]) == 5, "a new application uses the new version")
         r1 = w.admin.post(f"/projects/{first}/workflow/run", json={})
-        check(r1.json()["template"] == "structural_geotech" and len(r1.json()["steps"]) == 8, "the first application keeps the version it was pinned to (F8)")
+        check(r1.json()["template"] == "structural_geotech" and len(r1.json()["steps"]) == 9, "the first application keeps the version it was pinned to (F8)")
         plain = w.admin.post("/projects", json={"name": "No type", "jurisdiction": "x"}).json()["id"]
         check(w.admin.post(f"/projects/{plain}/workflow/run", json={}).json()["template"] == "one_reviewer", "an application with no permit type gets the default")
 

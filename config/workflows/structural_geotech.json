@@ -40,6 +40,12 @@
       "title": "Sheet index"
     },
     {
+      "id": "code_structural",
+      "type": "agent",
+      "agent": "code_structural",
+      "title": "Structural code values"
+    },
+    {
       "id": "structural_review",
       "type": "human",
       "queue": "structural",
@@ -77,6 +83,10 @@
     },
     {
       "from": "drawings_vs_reports",
+      "to": "structural_review"
+    },
+    {
+      "from": "code_structural",
       "to": "structural_review"
     },
     {

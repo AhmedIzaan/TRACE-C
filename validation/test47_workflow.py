@@ -4,7 +4,7 @@
 
 1. Templates: the shipped one is valid; an empty graph, a loop, a repeated id, an unknown agent, a human step with no queue, an edge to nowhere
    and too many steps are each refused with a sentence.
-2. Starting: accepting at intake starts a run on the newest version (the six agents queued, the human step pending); a snapshot of the graph is kept;
+2. Starting: accepting at intake starts a run on the newest version (the seven agents queued, the human step pending); a snapshot of the graph is kept;
    a second start is refused; "run again" cancels the first and starts another (one running run per version).
 3. Running: each step runs once; a job delivered twice or at the same moment as another runs the agent once; when every agent is done the human step waits;
    completing it ends the run. Findings are stamped with their step.
@@ -73,7 +73,7 @@ def main():
     try:
         print("templates")
         base = workflow.template("one_reviewer")
-        check(workflow.validate(base) == [] and len(base["nodes"]) == 7 and {n["agent"] for n in base["nodes"] if n["type"] == "agent"} == set(agents.REGISTRY),
+        check(workflow.validate(base) == [] and len(base["nodes"]) == 8 and {n["agent"] for n in base["nodes"] if n["type"] == "agent"} == set(agents.REGISTRY),
               "the shipped template is valid and has an agent step for every registered agent")
         node = lambda i, **kw: {"id": i, "type": "agent", "agent": "seals", **kw}
         bad = {
@@ -98,9 +98,9 @@ def main():
         ids = take()
         flow = w.admin.get(f"/projects/{pid}/workflow").json()
         by = {s["node_id"]: s for s in flow["steps"]}
-        check(flow["status"] == "running" and len(ids) == 6 and all(by[a]["status"] == "queued" for a in agents.REGISTRY) and by["review"]["status"] == "pending",
-              "accepting started a run: six agent steps queued, the human step pending")
-        check(by["review"]["after"] and set(by["review"]["after"]) == set(agents.REGISTRY), "the human step waits for all six")
+        check(flow["status"] == "running" and len(ids) == 7 and all(by[a]["status"] == "queued" for a in agents.REGISTRY) and by["review"]["status"] == "pending",
+              "accepting started a run: seven agent steps queued, the human step pending")
+        check(by["review"]["after"] and set(by["review"]["after"]) == set(agents.REGISTRY), "the human step waits for all seven")
         first_run = flow["id"]
         r = w.admin.post(f"/projects/{pid}/workflow/run", json={})
         second = r.json()
@@ -108,8 +108,8 @@ def main():
         check(t.scalar("select status from workflow_runs where id = :r", r=first_run) == "cancelled", "the first run was cancelled")
         check(t.scalar("select count(*) from workflow_runs where project_id = :p and status = 'running'", p=pid) == 1, "one running run")
         old = take()
-        check(len(old) == 6 and all(t.scalar("select status from step_runs where id = :s", s=i) == "queued" for i in old[-6:]), "six steps queued for the new run")
-        check(t.scalar("select count(*) from step_runs where run_id = :r and status = 'skipped'", r=first_run) == 7, "the cancelled run's unfinished steps are skipped")
+        check(len(old) == 7 and all(t.scalar("select status from step_runs where id = :s", s=i) == "queued" for i in old[-7:]), "seven steps queued for the new run")
+        check(t.scalar("select count(*) from step_runs where run_id = :r and status = 'skipped'", r=first_run) == 8, "the cancelled run's unfinished steps are skipped")
         with Session() as _:
             pass
         from app import workflow as wf
@@ -125,7 +125,7 @@ def main():
         check(refused, "starting while one runs (without run again): 409")
 
         print("running")
-        new_ids = old[-6:]
+        new_ids = old[-7:]
         pending_step = t.scalar("select id from step_runs where run_id = :r and node_id = 'seals'", r=second["id"])
         calls = []
         real = jobs.run_agent
@@ -144,7 +144,7 @@ def main():
         run_all(w, [i for i in new_ids if i != pending_step])
         check(workflow.run_step(pending_step, w.id) is None and steps(pid)["seals"].attempts == 1, "a step already done is not run again")
         s_now = steps(pid)
-        check(all(s_now[a].status == "done" for a in agents.REGISTRY) and s_now["review"].status == "waiting", "all six done: the human step waits")
+        check(all(s_now[a].status == "done" for a in agents.REGISTRY) and s_now["review"].status == "waiting", "all seven done: the human step waits")
         check(t.scalar("select count(*) from findings where project_id = :p and step_run_id is not null", p=pid) >= 0, "findings carry a step id (when an agent finds anything)")
         flow = w.admin.get(f"/projects/{pid}/workflow").json()
         check(flow["status"] == "running" and all(s["result"].get("version") for s in flow["steps"] if s["kind"] == "agent"), "each agent step keeps its result")
@@ -157,7 +157,7 @@ def main():
 
         print("crash and resume")
         r = w.admin.post(f"/projects/{pid}/workflow/run", json={})
-        ids = take()[-6:]
+        ids = take()[-7:]
         run_id = r.json()["id"]
         victim = t.scalar("select id from step_runs where run_id = :r and node_id = 'completeness'", r=run_id)
         with t.owner.begin() as c:        # a leftover from a worker that died after writing part of its work, plus the step stuck `running`
@@ -190,7 +190,7 @@ def main():
         print("failure")
         w.admin.post(f"/projects/{pid}/workflow/steps/{steps(pid)['review'].id}/complete")
         r = w.admin.post(f"/projects/{pid}/workflow/run", json={})
-        ids = take()[-6:]
+        ids = take()[-7:]
         bad_step = t.scalar("select id from step_runs where run_id = :r and node_id = 'seals'", r=r.json()["id"])
 
         def boom(session, project_id, version_id, agent_id, step_run_id=None):
@@ -221,7 +221,7 @@ def main():
         original = workflow.template
         workflow.template = lambda key: {**base, "name": "Changed", "nodes": base["nodes"][:3] + [base["nodes"][-1]], "edges": base["edges"][:3] + [{"from": "references", "to": "review"}]} if key == "one_reviewer" else original(key)
         flow = w.admin.get(f"/projects/{pid}/workflow").json()
-        check(flow["name"] == "One reviewer does everything" and len(flow["steps"]) == 7, "the running run kept the graph it started with")
+        check(flow["name"] == "One reviewer does everything" and len(flow["steps"]) == 8, "the running run kept the graph it started with")
         r = w.admin.post(f"/projects/{pid}/workflow/run", json={})
         check(r.status_code == 201 and len(r.json()["steps"]) == 4 and r.json()["name"] == "Changed", "a new run uses the changed template")
         workflow.template = original
