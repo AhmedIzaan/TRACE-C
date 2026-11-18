@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "check:text": "node scripts/check-text.cjs",
     "gen:api": "openapi-typescript http://localhost:8002/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {

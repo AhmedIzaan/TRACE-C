@@ -1002,11 +1002,17 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   test29, test36. Removed my T3.6 browser-test leftovers from the demo county (they broke test36).
 
 ### T3.9 Translation file
-- Status: todo
+- Status: partly done
 - Goal: all screen text through one translation function (English only for now).
 - Starting decisions: A7.
 - Explore first: Next.js i18n options with the app router.
 - Done when: no screen text is written straight into components (checked by a lint rule).
+- Outcome (2026-11-18, partly): the mechanism is in: `lib/i18n.ts` (`t(key, vars)`, `{name}` placeholders, a missing key shows itself, `setLocale` ready for a second language), the English list `lib/messages/en.ts`
+  (one flat key to text map; a new language is a file with the same keys), and **`npm run check:text`** (`scripts/check-text.cjs`, built on the TypeScript parser): it fails when a screen listed in
+  `scripts/text-scope.json` has words written between tags, in a text prop (title, placeholder, aria-label, alt, label...), or a sentence in a `.ts` helper; `// text-ok: why` excuses a line. Converted so far:
+  the applicant's "Your applications" page, `lib/applicant.ts` (whose-turn lines and the history sentences) and the status words (`STATE_WORD`). Next.js i18n routing was not needed: with English only there is no locale
+  in the address; when Spanish arrives the locale comes from the county's setting or the person's choice and `setLocale` is called once. **Not done**: the other portal and staff screens (the bulk of the text), which
+  must be converted file by file and added to the scope list; until then the "no text in components" rule holds only for the listed files. Checks: tsc; check:text (and a probe that it fails on raw text).
 
 ## Step 4. Intake
 Done when: the accept/return loop works on Oaks and a house set.

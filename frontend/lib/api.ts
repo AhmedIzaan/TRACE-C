@@ -1,4 +1,5 @@
 import type { components } from "./api-types";
+import { t } from "./i18n";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 /** Pages that work without a login (the staff ones; a county's own `/<county>/login` is checked by `onLoginPage`). */
@@ -313,9 +314,9 @@ export type ApplicationState = "draft" | "submitted" | "processing" | "intake" |
   | "approved" | "returned" | "withdrawn" | "expired";
 /** Each state in the applicant's words. */
 export const STATE_WORD: Record<ApplicationState, string> = {
-  draft: "Draft", submitted: "Submitted", processing: "Submitted", intake: "Being checked", in_review: "In review",
-  corrections_sent: "Corrections requested", resubmitted: "Resubmitted", approved: "Approved", returned: "Returned",
-  withdrawn: "Withdrawn", expired: "Expired",
+  draft: t("state.draft"), submitted: t("state.submitted"), processing: t("state.processing"), intake: t("state.intake"), in_review: t("state.in_review"),
+  corrections_sent: t("state.corrections_sent"), resubmitted: t("state.resubmitted"), approved: t("state.approved"), returned: t("state.returned"),
+  withdrawn: t("state.withdrawn"), expired: t("state.expired"),
 };
 /** Each state in the staff's words. */
 export const STAFF_STATE: Record<ApplicationState, string> = {
