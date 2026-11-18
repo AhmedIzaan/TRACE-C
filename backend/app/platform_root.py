@@ -21,9 +21,11 @@ from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import activity, audit, auth, authz, members, portal, support
+from datetime import timedelta
+
+from . import activity, audit, auth, authz, budget, members, portal, support
 from .db import Session, use_jurisdiction
-from .models import Jurisdiction, PlatformEvent, User
+from .models import Jurisdiction, PlatformEvent, User, now
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -94,6 +96,35 @@ def list_counties(root=Depends(need_root()), session=Depends(auth.db)):
     """Every county with its usage: counts only (members, admins, applications, versions, files, pages, findings, Gemini calls and
     tokens, active support grants), the last activity time, and until when this root has a grant there. No content."""
     return [usage_out(r) for r in session.execute(text("SELECT * FROM platform_usage(:u)"), {"u": root.id})]
+
+
+@router.get("/usage")
+def ai_usage(days: int = Query(30, ge=1, le=365), root=Depends(need_root()), session=Depends(auth.db)):
+    """AI usage of every county for the last `days` days (T10.1): per county the model calls sent, calls answered from the cache, failed calls, tokens and this month's budget; per day and
+    per step across all counties. Counts only, no content (`platform_ai_usage`, a SECURITY DEFINER function)."""
+    since = now() - timedelta(days=days)
+    rows = session.execute(text("SELECT * FROM platform_ai_usage(:s)"), {"s": since}).all()
+    month = budget.month_start()
+    counties, by_day, by_step = {}, {}, {}
+    for r in rows:
+        c = counties.setdefault(r.slug, {"slug": r.slug, "api_calls": 0, "cache_hits": 0, "failed": 0, "tokens_in": 0, "tokens_out": 0, "month_calls": 0})
+        for k, v in (("api_calls", r.api_calls), ("cache_hits", r.cache_hits), ("failed", r.failed), ("tokens_in", r.tokens_in), ("tokens_out", r.tokens_out)):
+            c[k] += int(v)
+            d = by_day.setdefault(r.day.isoformat(), {"day": r.day.isoformat(), "api_calls": 0, "cache_hits": 0, "failed": 0, "tokens_in": 0, "tokens_out": 0})
+            d[k] += int(v)
+            s = by_step.setdefault(r.step, {"step": r.step, "api_calls": 0, "cache_hits": 0, "failed": 0, "tokens_in": 0, "tokens_out": 0})
+            s[k] += int(v)
+        if r.day >= month.date():
+            c["month_calls"] += int(r.api_calls)
+    names = {x.slug: x.name for x in session.execute(select(Jurisdiction.slug, Jurisdiction.name)).all()}
+    out = []
+    for slug, c in sorted(counties.items(), key=lambda kv: -kv[1]["api_calls"]):
+        limit = budget.limit_for(slug)
+        out.append({**c, "name": names.get(slug, slug), "limit": limit, "share": round(c["month_calls"] / limit, 3) if limit else None,
+                    "reached": bool(limit) and c["month_calls"] >= limit})
+    total = {k: sum(c[k] for c in out) for k in ("api_calls", "cache_hits", "failed", "tokens_in", "tokens_out")}
+    return {"days": days, "month": month.strftime("%Y-%m"), "total": total, "counties": out, "by_day": sorted(by_day.values(), key=lambda x: x["day"]),
+            "by_step": sorted(by_step.values(), key=lambda x: -x["api_calls"])}
 
 
 @router.post("/counties", status_code=201)

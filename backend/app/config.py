@@ -9,6 +9,10 @@ S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "fypadmin123")
 S3_BUCKET = os.environ.get("S3_BUCKET", "submissions")
 CORS_ORIGINS = [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o]
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "250"))
+# Virus scan of uploads (D11): ClamAV's clamd. No host = no scan (the structural checks still run). docs/SECURITY.md.
+CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "")
+CLAMAV_PORT = int(os.environ.get("CLAMAV_PORT", "3310"))
+CLAMAV_TIMEOUT = float(os.environ.get("CLAMAV_TIMEOUT", "60"))
 # Direct uploads (T3.4): the browser sends a file straight to storage with a signed URL. The URL is signed for the address the BROWSER
 # reaches storage at (inside compose the API reaches it at S3_ENDPOINT, which a browser cannot). Valid UPLOAD_URL_SECONDS; an upload
 # never finished is removed after UPLOAD_ABANDON_HOURS.

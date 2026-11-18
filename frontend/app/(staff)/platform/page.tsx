@@ -1,6 +1,7 @@
 "use client";
 
 import { Add, UserFollow } from "@carbon/icons-react";
+import Link from "next/link";
 import { useState } from "react";
 import Modal from "@/components/Modal";
 import { LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
@@ -120,7 +121,7 @@ export default function Platform() {
     <div className="page" style={{ maxWidth: 1200, margin: "0 auto" }}>
       <PageHead title="Platform"
         sub="Counties and how much they use. A county's applications stay closed to us unless its admin gives a time-limited support grant."
-        actions={<button className="btn btn--primary" onClick={() => { setNotice(""); setDialog({ kind: "county" }); }}>New county <Add size={16} aria-hidden /></button>} />
+        actions={<><Link href="/platform/usage" className="btn btn--ghost">AI usage</Link><button className="btn btn--primary" onClick={() => { setNotice(""); setDialog({ kind: "county" }); }}>New county <Add size={16} aria-hidden /></button></>} />
 
       {notice && <Notice tone="green" title={notice} />}
       {me.error && !me.data && <LoadError what="your account" message={me.error} onRetry={me.reload} />}

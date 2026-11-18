@@ -359,6 +359,14 @@ export type CommentRow = {
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
 /** AI usage for a county (T10.1). */
+/** AI usage of every county, for the platform root (T10.1). */
+export type PlatformUsage = {
+  days: number; month: string;
+  total: { api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number };
+  counties: { slug: string; name: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number; month_calls: number; limit: number; share: number | null; reached: boolean }[];
+  by_day: { day: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number }[];
+  by_step: { step: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number }[];
+};
 /** The county's monthly AI budget (G3): model calls sent to the provider, cache answers not counted. limit 0 = no limit. */
 export type AiBudget = { month: string; limit: number; used: number; remaining: number | null; share: number | null; warn: boolean; reached: boolean };
 export type ProjectBudget = { pages: number; calls: number; budget: AiBudget; would_exceed: boolean };
@@ -471,6 +479,7 @@ export const api = {
   supportGrants: () => call<SupportGrant[]>("/support/grants"),
   createGrant: (input: GrantInput) => call<SupportGrant>("/support/grants", json(input)),
   revokeGrant: (id: string) => call<SupportGrant>(`/support/grants/${id}/revoke`, { method: "POST" }),
+  platformUsage: (days = 30) => call<PlatformUsage>(`/platform/usage?days=${days}`),
   platformCounties: () => call<CountyUsage[]>("/platform/counties"),
   createCounty: (slug: string, name: string, state: string) => call<{ id: string; slug: string; name: string }>("/platform/counties", json({ slug, name, state: state || null })),
   inviteFirstAdmin: (countyId: string, email: string) => call<Invitation>(`/platform/counties/${countyId}/admins`, json({ email })),

@@ -206,6 +206,8 @@ def default(w):
     # the demo county's real applications (read only): same rules over their columns
     demo = authkit.admin_client("demo")
     for project in demo.get("/projects").json():
+        if project["config_version_id"] is not None:
+            continue                # an application with a pinned form (such as the seeded demo applications, validation/seed_demo.py) follows its form, not the columns
         rows = demo.get(f"/projects/{project['id']}/slots").json()
         expect = {"drawings"} | ({"geotech_report"} if project["new_foundations"] else set()) | ({"structural_calcs"} if project["structural_work"] else set()) \
             | ({"correction_response"} if project["submission_type"] == "resubmittal" else set())

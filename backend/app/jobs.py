@@ -12,7 +12,7 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import activity, budget, config, decisions, slots, states, storage
+from . import activity, antivirus, budget, config, decisions, slots, states, storage
 from .context import Context
 from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -70,6 +70,7 @@ def run_intake(job_id, jurisdiction_id):
         _update(session, job, step="Reading file")
         data = storage.get(file.object_key)
         doc, digest, first = intake.open_upload(data, file.name, config.MAX_UPLOAD_MB)
+        first += antivirus.checks(data)               # D11: a virus scan when ClamAV is configured
         if file.object_key.startswith("incoming/"):
             # A direct upload (T3.4): the cheap checks run here, not in the request; then it is filed under its content like any upload.
             incoming, file.sha256, file.size = file.object_key, digest, len(data)
