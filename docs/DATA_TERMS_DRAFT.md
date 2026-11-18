@@ -10,7 +10,7 @@ Status: draft, 2026-11-18. **Not legal advice and not decided.** B6 and G4 in `D
 4. **M4, records:** applications and all versions are never deleted by us; the county sets its own retention; export as a ZIP per application is built.
 5. **G3, cost control:** the number of model calls is estimated before a run, a monthly budget is set per county, results are cached, and only changed pages are re-run.
 
-Still open: breach notice time, the monthly budget numbers (G3), and a lawyer's reading of this text.
+Still open: the breach-notice time (founders, 2026-11-18: left open until a breach or a county asks), and a lawyer's reading of this text. The monthly budget is set (5,000 calls per county to start).
 
 ## Draft text for counties (plain words)
 
@@ -24,7 +24,7 @@ Still open: breach notice time, the monthly budget numbers (G3), and a lawyer's 
 
 **Staff stay in charge.** The AI suggests; a person confirms. Every finding, edit and dismissal is recorded with who and when.
 
-**Security.** Each county's data is separated in the database; changes and exports are logged; see `docs/SECURITY.md` for what is done and what is open. We tell a county about a breach affecting it without delay [DECIDE: hours or days].
+**Security.** Each county's data is separated in the database; changes and exports are logged; see `docs/SECURITY.md` for what is done and what is open. We tell a county about a breach affecting it [NOTICE TIME LEFT OPEN: decide when it matters].
 
 **Export and leaving.** A county can export its applications, comments and timings (CSV, and a ZIP per application) at any time. When the contract ends we delete the county's data within [30] days on request and backups within [90] days, after the county confirms the export is complete.
 
