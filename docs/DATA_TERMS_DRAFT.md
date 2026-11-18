@@ -39,4 +39,4 @@ Still open: breach notice time, the monthly budget numbers (G3), and a lawyer's 
 | Separation between counties | row-level security (test26) |
 | Everything logged | activity log (test30) |
 | Per-county switch for data use | County settings, **Data use** tab: off by default; on needs who agreed in writing and the date; every change is a settings version and an activity event; a preview shows exactly what would be copied, with identifying text removed (T10.7, test66) |
-| Deleting a county's data | **not built yet** (M7 decided: return all data within 30 days, then delete) |
+| Giving back and deleting a county's data | `python -m app.county_exit` (export, plan, delete with a certificate); an operator tool, no web route (T10.7, test67) |
