@@ -354,6 +354,14 @@ export type CommentRow = {
   carried_from?: string | null; may_be_resolved?: boolean; resolved_at?: string | null; answer?: { body: string; at: string } | null;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
+/** AI usage for a county (T10.1). */
+export type UsageSummary = {
+  days: number;
+  total: { calls: number; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number; seconds: number; cache_share: number | null; cost_usd: number | null };
+  by_day: { day: string; calls: number; api_calls: number; tokens_in: number; tokens_out: number }[];
+  by_step: { step: string; calls: number; api_calls: number; tokens_in: number; tokens_out: number }[];
+  by_model: { model: string; calls: number; api_calls: number; tokens_in: number; tokens_out: number }[];
+};
 /** Supervisor numbers (T10.2). */
 export type ReportSummary = {
   days: number;
@@ -525,6 +533,7 @@ export const api = {
   /** Download links for the county's data (T10.3): `applications`, `comments` or `timings` as CSV; one application as a ZIP. The county goes in the query (a link cannot send headers). */
   exportCsvUrl: (what: "applications" | "comments" | "timings") => `${API}/export/${what}.csv?jurisdiction=${active?.slug ?? ""}`,
   exportZipUrl: (id: string) => `${API}/projects/${id}/export.zip?jurisdiction=${active?.slug ?? ""}`,
+  usage: (days = 30) => call<UsageSummary>(`/usage?days=${days}`),
   reportsSummary: (days = 90) => call<ReportSummary>(`/reports/summary?days=${days}`),
   approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
   approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),

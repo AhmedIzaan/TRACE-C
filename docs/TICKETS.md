@@ -1394,10 +1394,15 @@ Done when: the demo path runs end to end: submit → extract → template → re
 approve.
 
 ### T10.1 Usage tabs
-- Status: todo
+- Status: partly done
 - Goal: AI usage and cost per county (county admin) and for all counties (root).
 - Starting decisions: G3 (safety limits recommended; decide here).
 - Depends on: T0.12, T1.4
+- Outcome (2026-11-18, partly): **County view** done: `app/usage.py`, `GET /usage?days=30` (action `usage.read`: county admin): calls, calls sent to the model, cache hits and the cache share, tokens in and out (counted for
+  model calls only: a cache hit costs nothing), failed calls, by day, by step (the extraction step or agent that asked) and by model, from the county's own `llm_calls`. **Money is never invented**: `config/model_prices.yaml`
+  (empty; `models: {model: {in, out}}` in US dollars per million tokens) gives prices; `cost_usd` is null unless every model used has one. UI: an **AI usage** page (top bar, county admins). **All counties** (root): the
+  platform already lists Gemini calls and tokens per county (`GET /platform/counties`, T1.4); a by-day or by-step view for the root is not built. **G3 safety limits** (a cap per county per day, a warning, what happens at the cap)
+  are not built and not decided: this view is what shows when one is needed; decide the numbers with the founders first. Checks: test64 (15), test29; tsc.
 
 ### T10.2 Supervisor reports
 - Status: done

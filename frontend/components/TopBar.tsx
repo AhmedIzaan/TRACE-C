@@ -86,6 +86,7 @@ function User() {
   const queues = !!access.data?.actions.includes("queue.manage");
   const templates = !!access.data?.actions.includes("template.read");
   const reports = !!access.data?.actions.includes("report.read");
+  const usage = !!access.data?.actions.includes("usage.read");
   const myWork = !!access.data?.actions.includes("task.read");
   async function logout() {
     await api.logout().catch(() => {});
@@ -99,6 +100,7 @@ function User() {
       {myWork && <Link href="/queue" className="btn btn--ghost btn--sm">My work <Task size={16} aria-hidden /></Link>}
       {config && <Link href="/settings/permit-types" className="btn btn--ghost btn--sm">Permit types <Document size={16} aria-hidden /></Link>}
       {countySettings && <Link href="/settings/county" className="btn btn--ghost btn--sm">County <Settings size={16} aria-hidden /></Link>}
+      {usage && <Link href="/usage" className="btn btn--ghost btn--sm">AI usage <Settings size={16} aria-hidden /></Link>}
       {reports && <Link href="/reports" className="btn btn--ghost btn--sm">Reports <Task size={16} aria-hidden /></Link>}
       {templates && <Link href="/settings/templates" className="btn btn--ghost btn--sm">Standard comments <Chat size={16} aria-hidden /></Link>}
       {queues && <Link href="/settings/queues" className="btn btn--ghost btn--sm">Queues <UserMultiple size={16} aria-hidden /></Link>}

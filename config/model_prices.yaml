@@ -1,0 +1,5 @@
+# Price per million tokens, US dollars, for the models we call (T10.1). Money is never invented: a model with no price here shows tokens only.
+# Fill in from the provider's current price list before relying on any cost figure:
+#   models:
+#     gemini-3.8-flash: {in: 0.0, out: 0.0}
+models: {}
