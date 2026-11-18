@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Reports for supervisors (T10.2; app/supervisor_reports.py): report.read.
+supervisor_reports.register(app, need, get_session)
 # A county's standard comments (T6.7; app/comment_templates.py): template.read, template.manage.
 comment_templates.register(app, need, get_session)
 # Code editions per application (T8.1; app/code_editions.py): application.code_edition.
