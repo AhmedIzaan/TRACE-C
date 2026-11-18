@@ -176,7 +176,7 @@ Rules that follow from this:
 | **G** | **AI models and cost** | | |
 | G1 | LLM provider | ⬜ |  |
 | G2 | Model per task | ⬜ |  |
-| G3 | Cost control | ✅ | Estimate before run; monthly budget per county; cache |
+| G3 | Cost control | ✅ | Estimate before run; monthly budget per county; cache; 5,000 calls per county per month to start (decided 2026-11-18), tune with real use |
 | G4 | Data privacy with the AI provider | ✅ | Paid-tier providers now; move to private models later |
 | G5 | How we measure accuracy | ⬜ |  |
 | G6 | Prompts and agent versions | ⬜ |  |
