@@ -2,6 +2,9 @@
   "note": "Screens whose text all goes through t() (T3.9). Add a file when you convert it; check:text keeps it that way. Converting the rest of the screens is ongoing work.",
   "files": [
     "app/[county]/applications/page.tsx",
+    "app/[county]/page.tsx",
+    "app/[county]/login/page.tsx",
+    "app/[county]/apply/[permitType]/page.tsx",
     "lib/applicant.ts",
     "lib/i18n.ts"
   ]

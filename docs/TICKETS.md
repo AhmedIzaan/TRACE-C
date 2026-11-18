@@ -1016,6 +1016,7 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
 
 ## Step 4. Intake
 Done when: the accept/return loop works on Oaks and a house set.
+- Update (2026-11-18): the county page, the apply start page and the applicant login/signup page now go through `t()` too (six files in `check:text` scope). Still to convert: the application form (`applications/[id]/edit`), the application detail tabs, the portal shell, and all staff screens. Spanish itself is not started.
 
 ### T4.1 Processing and live progress
 - Status: done

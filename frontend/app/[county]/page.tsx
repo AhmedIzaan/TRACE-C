@@ -7,6 +7,7 @@ import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
 import { api, STATE_WORD } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 
 /** A county's public page (T3.1): who it is, how to reach it, and the permits it takes with what each one needs. No login to browse. */
@@ -17,18 +18,18 @@ export default function County() {
   const here = (mine.data ?? []).filter((a) => a.county.slug === slug);
   const b = county.branding;
   const contact = [
-    b.contact_email && { label: "Email", value: <a href={`mailto:${b.contact_email}`}>{b.contact_email}</a> },
-    b.contact_phone && { label: "Phone", value: <a href={`tel:${b.contact_phone.replace(/[^+\d]/g, "")}`}>{b.contact_phone}</a> },
-    b.address && { label: "Address", value: b.address },
+    b.contact_email && { label: t("county.contact.email"), value: <a href={`mailto:${b.contact_email}`}>{b.contact_email}</a> },
+    b.contact_phone && { label: t("county.contact.phone"), value: <a href={`tel:${b.contact_phone.replace(/[^+\d]/g, "")}`}>{b.contact_phone}</a> },
+    b.address && { label: t("county.contact.address"), value: b.address },
   ].filter(Boolean) as { label: string; value: React.ReactNode }[];
 
   return (
     <div className="portal enter">
       <header className="portal__head">
         <h1 className="page-title">{b.display_name || county.name}</h1>
-        <p className="page-sub">Apply for a building permit online. You can see what each permit needs without an account; you sign in when you start an application.</p>
+        <p className="page-sub">{t("county.intro")}</p>
         {contact.length > 0 && (
-          <dl className="portal__contact" aria-label="Contact the county">
+          <dl className="portal__contact" aria-label={t("county.contact.label")}>
             {contact.map((c) => <div key={c.label}><dt>{c.label}</dt><dd>{c.value}</dd></div>)}
           </dl>
         )}
@@ -36,18 +37,18 @@ export default function County() {
 
       {here.length > 0 && (
         <section aria-labelledby="mine-title">
-          <h2 id="mine-title" className="section__title">Your applications</h2>
+          <h2 id="mine-title" className="section__title">{t("applications.title")}</h2>
           <ul className="applist" style={{ marginTop: 16 }}>
             {here.map((a) => (
               <li key={a.id} className="applist__item">
                 <div className="applist__text">
                   <span className="applist__name">{a.name}</span>
-                  <span className="applist__meta">{a.permit_type}{a.record_number ? ` · ${a.record_number}` : ""} · {a.state === "draft" ? "last saved" : "updated"} {fmtDateTime(a.updated_at ?? a.created_at)}</span>
+                  <span className="applist__meta">{a.permit_type}{a.record_number ? ` · ${a.record_number}` : ""} · {a.state === "draft" ? t("applications.last_saved") : t("applications.updated")} {fmtDateTime(a.updated_at ?? a.created_at)}</span>
                 </div>
                 {a.state === "draft"
-                  ? <Link href={`/${slug}/applications/${a.id}/edit`} className="btn btn--tertiary">Continue <ArrowRight size={16} aria-hidden /></Link>
+                  ? <Link href={`/${slug}/applications/${a.id}/edit`} className="btn btn--tertiary">{t("applications.continue")} <ArrowRight size={16} aria-hidden /></Link>
                   : <><Tag tone={a.state === "approved" ? "green" : a.turn === "applicant" ? "yellow" : "blue"}>{STATE_WORD[a.state]}</Tag>
-                      <Link href={`/${slug}/applications/${a.id}`} className="btn btn--tertiary">Open <ArrowRight size={16} aria-hidden /></Link></>}
+                      <Link href={`/${slug}/applications/${a.id}`} className="btn btn--tertiary">{t("applications.open")} <ArrowRight size={16} aria-hidden /></Link></>}
               </li>
             ))}
           </ul>
@@ -55,21 +56,21 @@ export default function County() {
       )}
 
       <section aria-labelledby="types-title">
-        <h2 id="types-title" className="section__title">Permit types</h2>
-        {types.error && !types.data && <LoadError what="the permit types" message={types.error} onRetry={types.reload} />}
+        <h2 id="types-title" className="section__title">{t("county.types.title")}</h2>
+        {types.error && !types.data && <LoadError what={t("county.types.what")} message={types.error} onRetry={types.reload} />}
         {types.loading && !types.data && <div style={{ display: "grid", gap: 12, marginTop: 24 }}><Skeleton h={24} w="40%" /><Skeleton h={14} w="70%" /><Skeleton h={120} /></div>}
-        {types.data && types.data.length === 0 && <Empty title="No permits are open yet">Contact the county for how to apply.</Empty>}
-        {types.data?.map((t) => (
-          <article key={t.key} className="ptype" aria-labelledby={`pt-${t.key}`}>
+        {types.data && types.data.length === 0 && <Empty title={t("county.types.empty.title")}>{t("county.types.empty.text")}</Empty>}
+        {types.data?.map((pt) => (
+          <article key={pt.key} className="ptype" aria-labelledby={`pt-${pt.key}`}>
             <div className="ptype__intro">
-              <h3 id={`pt-${t.key}`} className="ptype__name">{t.name}</h3>
-              {t.description && <p className="ptype__desc">{t.description}</p>}
-              {t.sections.length > 0 && <p className="helper">The form asks about: {t.sections.join(", ")}.</p>}
-              <Link href={`/${slug}/apply/${t.key}`} className="btn btn--primary ptype__start">Start application <ArrowRight size={16} aria-hidden /></Link>
+              <h3 id={`pt-${pt.key}`} className="ptype__name">{pt.name}</h3>
+              {pt.description && <p className="ptype__desc">{pt.description}</p>}
+              {pt.sections.length > 0 && <p className="helper">{t("county.type.sections", { list: pt.sections.join(", ") })}</p>}
+              <Link href={`/${slug}/apply/${pt.key}`} className="btn btn--primary ptype__start">{t("county.type.start")} <ArrowRight size={16} aria-hidden /></Link>
             </div>
             <div className="ptype__needs">
-              <h4 className="ptype__needs-title">What you&apos;ll need</h4>
-              <Needs slots={t.slots} />
+              <h4 className="ptype__needs-title">{t("county.type.needs")}</h4>
+              <Needs slots={pt.slots} />
             </div>
           </article>
         ))}
