@@ -1,0 +1,109 @@
+{
+  "key": "structural_geotech",
+  "name": "Structural and geotechnical queues",
+  "description": "Checks run by themselves; a structural and a geotechnical reviewer work in parallel in their own queues; a lead releases the review.",
+  "nodes": [
+    {
+      "id": "references",
+      "type": "agent",
+      "agent": "references",
+      "title": "Cross-sheet references"
+    },
+    {
+      "id": "seals",
+      "type": "agent",
+      "agent": "seals",
+      "title": "Seals and signatures"
+    },
+    {
+      "id": "report_citations",
+      "type": "agent",
+      "agent": "report_citations",
+      "title": "Cited reports"
+    },
+    {
+      "id": "drawings_vs_reports",
+      "type": "agent",
+      "agent": "drawings_vs_reports",
+      "title": "Drawings against reports"
+    },
+    {
+      "id": "completeness",
+      "type": "agent",
+      "agent": "completeness",
+      "title": "Completeness"
+    },
+    {
+      "id": "sheet_index",
+      "type": "agent",
+      "agent": "sheet_index",
+      "title": "Sheet index"
+    },
+    {
+      "id": "code_structural",
+      "type": "agent",
+      "agent": "code_structural",
+      "title": "Structural code values"
+    },
+    {
+      "id": "structural_review",
+      "type": "human",
+      "queue": "structural",
+      "title": "Structural review"
+    },
+    {
+      "id": "geotech_review",
+      "type": "human",
+      "queue": "geotech",
+      "title": "Geotechnical review"
+    },
+    {
+      "id": "release",
+      "type": "human",
+      "queue": "lead",
+      "title": "Lead releases the review"
+    }
+  ],
+  "edges": [
+    {
+      "from": "references",
+      "to": "structural_review"
+    },
+    {
+      "from": "seals",
+      "to": "structural_review"
+    },
+    {
+      "from": "completeness",
+      "to": "structural_review"
+    },
+    {
+      "from": "sheet_index",
+      "to": "structural_review"
+    },
+    {
+      "from": "drawings_vs_reports",
+      "to": "structural_review"
+    },
+    {
+      "from": "code_structural",
+      "to": "structural_review"
+    },
+    {
+      "from": "report_citations",
+      "to": "geotech_review"
+    },
+    {
+      "from": "drawings_vs_reports",
+      "to": "geotech_review"
+    },
+    {
+      "from": "structural_review",
+      "to": "release"
+    },
+    {
+      "from": "geotech_review",
+      "to": "release"
+    }
+  ]
+}

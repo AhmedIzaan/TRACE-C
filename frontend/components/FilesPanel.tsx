@@ -2,18 +2,10 @@
 
 import { ErrorFilled, InformationFilled, Play, TrashCan, Upload, WarningAltFilled } from "@carbon/icons-react";
 import { useEffect, useState } from "react";
-import { api, Check, SubmittedFile } from "@/lib/api";
+import { api, Check, ProjectSlot, SubmittedFile } from "@/lib/api";
 import { useProjectData } from "@/lib/data";
 import { fmtBytes, plural } from "@/lib/format";
-import { Checkbox, Notice, StatusTag } from "./ui";
-
-const SLOT_HELP: Record<string, string> = {
-  drawings: "The full drawing set as one PDF, or one per discipline. Full-size sheets, bookmarked by sheet.",
-  geotech_report: "Each geotechnical report and each addendum as its own PDF.",
-  structural_calcs: "Structural calculations, signed and stamped.",
-  correction_response: "The written response to each correction comment (resubmittals).",
-  other: "Anything else the reviewer should see.",
-};
+import { Checkbox, Notice, StatusTag, Tag } from "./ui";
 
 function Checks({ checks }: { checks: Check[] }) {
   if (!checks.length) return null;
@@ -46,26 +38,38 @@ function FileRow({ file, onDelete }: { file: SubmittedFile; onDelete: () => void
   );
 }
 
-function Slot({ slot, label, files, onUpload, onDelete }: {
-  slot: string; label: string; files: SubmittedFile[]; onUpload: (files: File[], slot: string) => void; onDelete: (id: string) => void;
+function Slot({ slot, files, onUpload, onDelete }: {
+  slot: ProjectSlot; files: SubmittedFile[]; onUpload: (files: File[], slot: string) => void; onDelete: (id: string) => void;
 }) {
   const [over, setOver] = useState(false);
-  const input = `file-${slot}`;
+  const input = `file-${slot.key}`;
+  const full = !slot.multiple && files.some((f) => f.status !== "blocked");
+  const why = slot.condition === null || slot.condition === "every submission" ? null : slot.required ? slot.reason : `Required when ${slot.condition}`;
   return (
     <div className="slot">
       <div className="slot__head">
-        <span className="slot__title">{label}</span>
-        <span className="helper">{SLOT_HELP[slot]}</span>
+        <span className="slot__title">
+          {slot.label}{" "}
+          {slot.required && <Tag tone={slot.if_missing === "blocked" ? "red" : "yellow"} title={slot.reason ?? undefined}>Required</Tag>}
+        </span>
+        {slot.help && <span className="helper">{slot.help}</span>}
+        {why && <span className="helper">{why}.</span>}
       </div>
       {files.map((f) => <FileRow key={f.id} file={f} onDelete={() => onDelete(f.id)} />)}
-      <input id={input} className="sr-only" type="file" accept="application/pdf,.pdf" multiple
-        onChange={(e) => { onUpload(Array.from(e.target.files ?? []), slot); e.target.value = ""; }} />
-      <label htmlFor={input} className="drop" data-over={over}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); onUpload(Array.from(e.dataTransfer.files), slot); }}>
-        <Upload size={20} aria-hidden />
-        <span>Drop PDF files here or click to choose</span>
-      </label>
+      {full ? (
+        <p className="helper" style={{ padding: "0 16px 12px" }}>This slot takes one file. Remove it to upload another.</p>
+      ) : (
+        <>
+          <input id={input} className="sr-only" type="file" accept="application/pdf,.pdf" multiple={slot.multiple}
+            onChange={(e) => { onUpload(Array.from(e.target.files ?? []), slot.key); e.target.value = ""; }} />
+          <label htmlFor={input} className="drop" data-over={over}
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); setOver(false); onUpload(Array.from(e.dataTransfer.files), slot.key); }}>
+            <Upload size={20} aria-hidden />
+            <span>{slot.multiple ? "Drop PDF files here or click to choose" : "Drop a PDF file here or click to choose"}</span>
+          </label>
+        </>
+      )}
     </div>
   );
 }
@@ -79,12 +83,14 @@ const INTAKE_TEXT: Record<string, string> = {
 
 export default function FilesPanel() {
   const { id, project, refresh, busy } = useProjectData();
-  const [slots, setSlots] = useState<Record<string, string>>({});
+  const [slots, setSlots] = useState<ProjectSlot[]>([]);
   const [uploading, setUploading] = useState<string[]>([]);
   const [error, setError] = useState("");
-  useEffect(() => { api.slots().then(setSlots).catch(() => undefined); }, []);
-
   const p = project.data;
+  // The slots and which are required depend on the application's answers: read them again when those change.
+  const answers = JSON.stringify([p?.config_version_id, p?.answers, p?.new_foundations, p?.structural_work, p?.submission_type]);
+  useEffect(() => { api.slots(id).then(setSlots).catch(() => undefined); }, [id, answers]);
+
   if (!p) return null;
   const { intake } = p;
 
@@ -120,8 +126,8 @@ export default function FilesPanel() {
       </Notice>
       {uploading.length > 0 && <p className="muted" style={{ marginBottom: 16 }}>Uploading {plural(uploading.length, "file")}: {uploading.join(", ")}…</p>}
       {error && <Notice tone="red" title="Something went wrong">{error}</Notice>}
-      {Object.entries(slots).map(([slot, label]) => (
-        <Slot key={slot} slot={slot} label={label} files={p.files.filter((f) => f.slot === slot)}
+      {slots.map((slot) => (
+        <Slot key={slot.key} slot={slot} files={p.files.filter((f) => f.slot === slot.key)}
           onUpload={upload} onDelete={(fileId) => act(() => api.deleteFile(fileId))} />
       ))}
     </>

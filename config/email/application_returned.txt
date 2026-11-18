@@ -1,0 +1,10 @@
+Subject: {{ county }} needs changes to application {{ record_number }}
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ county }} checked your {{ permit_type }} application ({{ record_number }}) and sent it back. The county wrote:
+
+{{ message }}
+
+See your application: {{ link }}

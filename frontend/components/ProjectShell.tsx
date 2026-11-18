@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Catalog, Checkmark, Compare, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table,
+  ArrowLeft, Catalog, Chat, Checkmark, Compare, Version, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
 } from "@carbon/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,6 +10,7 @@ import { factNeedsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } f
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
 import { Skeleton } from "./ui";
+import TaskBar from "./TaskBar";
 import ViewerPanel from "./ViewerPanel";
 
 type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number };
@@ -24,12 +25,16 @@ function SideNav() {
   const drawingDoc = new Set((documents.data ?? []).filter((d) => d.kind === "drawing_set").map((d) => d.id));
 
   const items: NavItem[] = [
+    ...(project.data?.state && project.data.state !== "in_review"
+      ? [{ href: `${base}/intake`, label: "Intake", icon: TaskApproved, todo: project.data.state === "intake" ? 1 : undefined } as NavItem] : []),
     { href: base, label: "Findings", icon: Flag, todo: findingsApi.data ? findings.filter((f) => !checked.has(f.id)).length : undefined },
     { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
     { href: `${base}/references`, label: "References", icon: LinkIcon, todo: count(links.data, (l) => l.kind === "reference" && !!linkFinding(l), (l) => `link:${l.id}`) },
     { href: `${base}/notes`, label: "Notes", icon: Notebook, todo: count(notes.data, noteNeedsCheck, (n) => `note:${n.id}`) },
     { href: `${base}/reports`, label: "Reports", icon: Catalog },
     { href: `${base}/values`, label: "Design values", icon: Table, todo: count(facts.data?.filter((f) => drawingDoc.has(f.document_id)), factNeedsCheck, (f) => f.id) },
+    ...((project.data?.cycle ?? 1) > 1 ? [{ href: `${base}/versions`, label: "Versions", icon: Version } as NavItem] : []),
+    { href: `${base}/comments`, label: "Comments", icon: Chat },
     { href: `${base}/compare`, label: "Compare", icon: Compare, todo: count(compare.data, (r) => isCompareTodo(r.topic), (r) => `cmp:${r.topic}`) },
   ];
 
@@ -40,6 +45,7 @@ function SideNav() {
         {project.data ? (
           <>
             <p className="sidenav__name">{project.data.name}</p>
+            {project.data.record_number && <p className="helper mono" title="Record number">{project.data.record_number}</p>}
             <p className="helper">{project.data.jurisdiction}</p>
           </>
         ) : (
@@ -51,12 +57,11 @@ function SideNav() {
           const current = href === base ? path === base : path.startsWith(href);
           return (
             <li key={href}>
-              <Link href={href} className="sidenav__link" aria-current={current ? "page" : undefined} title={label}
-                aria-label={todo ? `${label}, ${todo} to check` : label}>
+              <Link href={href} className="sidenav__link" aria-current={current ? "page" : undefined} title={label}>
                 <Icon size={20} aria-hidden />
                 <span className="sidenav__label">{label}</span>
                 {todo !== undefined && (todo > 0
-                  ? <span className="sidenav__count" title={`${todo} to check`}>{todo}</span>
+                  ? <span className="sidenav__count">{todo}<span className="sr-only"> to check</span></span>
                   : <Checkmark size={16} className="sidenav__done" aria-label="Nothing to check" />)}
               </Link>
             </li>
@@ -74,7 +79,7 @@ function SideNav() {
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ id, children }: { id: string; children: React.ReactNode }) {
   const { pageId, expanded } = useViewer();
   // Keep the panel mounted while it slides out.
   const [shown, setShown] = useState<string | null>(pageId);
@@ -86,7 +91,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="workspace" data-viewer={pageId ? (expanded ? "wide" : "open") : "closed"}>
       <SideNav />
-      <div className="main">{children}</div>
+      <div className="main"><TaskBar projectId={id} />{children}</div>
       <aside className="viewer" aria-label="Page viewer" inert={!pageId}>
         {shown && <ViewerPanel key="viewer" pageId={shown} />}
       </aside>
@@ -99,7 +104,7 @@ export default function ProjectShell({ id, children }: { id: string; children: R
     <ProjectDataProvider id={id}>
       <QueueProvider>
         <ViewerProvider>
-          <Frame>{children}</Frame>
+          <Frame id={id}>{children}</Frame>
         </ViewerProvider>
       </QueueProvider>
     </ProjectDataProvider>

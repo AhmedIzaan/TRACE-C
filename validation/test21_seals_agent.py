@@ -33,6 +33,7 @@ sys.path.insert(0, str(REPO))
 from pipeline import agents, signatures  # noqa: E402
 from pipeline.agents import seals  # noqa: E402
 
+
 API = os.environ.get("API", "http://localhost:8002")
 TONE = {"red": "issue", "yellow": "possible"}
 
@@ -92,8 +93,10 @@ def _node_modules():
 def ts_part(project_id, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(REPO / "scripts"))
+    from devlogin import get_json    # logs in as the dev admin (scripts/seed_dev.py); `ts` runs on the host
     modules = _node_modules()
-    sheets = json.load(urllib.request.urlopen(f"{API}/projects/{project_id}/sheets"))
+    sheets = get_json(API, f"/projects/{project_id}/sheets")
     (out / "sheets_api.json").write_text(json.dumps(sheets))
     js = out / "js"
     subprocess.run(["node", str(modules / "typescript/bin/tsc"), str(REPO / "frontend/lib/findings.ts"), "--outDir", str(js),
@@ -269,7 +272,8 @@ def test_dates(directory):
 
 def stack_part(project_id, directory):
     from sqlalchemy import select
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import Version
     from app.context import Context
     directory = Path(directory)

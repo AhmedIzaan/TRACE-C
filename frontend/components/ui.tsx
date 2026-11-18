@@ -5,6 +5,7 @@ import {
 } from "@carbon/icons-react";
 import { useEffect, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { Confidence } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 type IconType = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
 export type TagTone = "green" | "yellow" | "red" | "blue" | "gray";
@@ -18,35 +19,35 @@ export function Tag({ tone = "gray", icon: Icon, children, title }: { tone?: Tag
   );
 }
 
-const CONFIDENCE: Record<Confidence, { tone: TagTone; icon: IconType; label: string }> = {
-  high: { tone: "green", icon: CheckmarkFilled, label: "High" },
-  medium: { tone: "yellow", icon: WarningAltFilled, label: "Medium" },
-  low: { tone: "red", icon: ErrorFilled, label: "Low" },
+const CONFIDENCE: Record<Confidence, { tone: TagTone; icon: IconType; label: () => string }> = {
+  high: { tone: "green", icon: CheckmarkFilled, label: () => t("ui.confidence.high") },
+  medium: { tone: "yellow", icon: WarningAltFilled, label: () => t("ui.confidence.medium") },
+  low: { tone: "red", icon: ErrorFilled, label: () => t("ui.confidence.low") },
 };
 
 export function ConfidenceTag({ level }: { level: Confidence }) {
   const c = CONFIDENCE[level];
-  return <Tag tone={c.tone} icon={c.icon}>{c.label}</Tag>;
+  return <Tag tone={c.tone} icon={c.icon}>{c.label()}</Tag>;
 }
 
 export const Resolved = ({ ok }: { ok: boolean }) =>
-  ok ? <Tag tone="green" icon={CheckmarkFilled}>Resolved</Tag> : <Tag tone="red" icon={ErrorFilled}>Unresolved</Tag>;
+  ok ? <Tag tone="green" icon={CheckmarkFilled}>{t("ui.resolved")}</Tag> : <Tag tone="red" icon={ErrorFilled}>{t("ui.unresolved")}</Tag>;
 
-const STATUS: Record<string, { tone: TagTone; icon: IconType; label: string }> = {
-  idle: { tone: "gray", icon: CircleDash, label: "Not run" },
-  queued: { tone: "gray", icon: Time, label: "Queued" },
-  running: { tone: "blue", icon: InProgress, label: "Running" },
-  done: { tone: "green", icon: CheckmarkFilled, label: "Done" },
-  failed: { tone: "red", icon: ErrorFilled, label: "Failed" },
-  ok: { tone: "green", icon: CheckmarkFilled, label: "Passed" },
-  warnings: { tone: "yellow", icon: WarningAltFilled, label: "Warnings" },
-  blocked: { tone: "red", icon: ErrorFilled, label: "Blocked" },
-  checking: { tone: "blue", icon: InProgress, label: "Checking" },
+const STATUS: Record<string, { tone: TagTone; icon: IconType; label: () => string }> = {
+  idle: { tone: "gray", icon: CircleDash, label: () => t("ui.status.idle") },
+  queued: { tone: "gray", icon: Time, label: () => t("ui.status.queued") },
+  running: { tone: "blue", icon: InProgress, label: () => t("ui.status.running") },
+  done: { tone: "green", icon: CheckmarkFilled, label: () => t("ui.status.done") },
+  failed: { tone: "red", icon: ErrorFilled, label: () => t("ui.status.failed") },
+  ok: { tone: "green", icon: CheckmarkFilled, label: () => t("ui.status.ok") },
+  warnings: { tone: "yellow", icon: WarningAltFilled, label: () => t("ui.status.warnings") },
+  blocked: { tone: "red", icon: ErrorFilled, label: () => t("ui.status.blocked") },
+  checking: { tone: "blue", icon: InProgress, label: () => t("ui.status.checking") },
 };
 
 export function StatusTag({ status }: { status: string }) {
   const s = STATUS[status] ?? STATUS.idle;
-  return <Tag tone={s.tone} icon={s.icon}>{s.label}</Tag>;
+  return <Tag tone={s.tone} icon={s.icon}>{s.label()}</Tag>;
 }
 
 export function Skeleton({ w, h = 14, style }: { w?: number | string; h?: number | string; style?: CSSProperties }) {
@@ -55,7 +56,7 @@ export function Skeleton({ w, h = 14, style }: { w?: number | string; h?: number
 
 export function TableSkeleton({ rows = 8, cols = 4 }: { rows?: number; cols?: number }) {
   return (
-    <div className="skel-table" role="status" aria-label="Loading">
+    <div className="skel-table" role="status" aria-label={t("ui.loading")}>
       {Array.from({ length: rows }, (_, r) => (
         <div className="skel-table__row" key={r} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {Array.from({ length: cols }, (_, c) => <Skeleton key={c} w={`${55 + ((r * 7 + c * 13) % 40)}%`} />)}
@@ -173,9 +174,9 @@ export function Notice({ tone, title, children, action }: { tone: "red" | "yello
 /** A list that failed to load: say what happened and offer the retry. */
 export function LoadError({ what, message, onRetry }: { what: string; message: string; onRetry: () => void }) {
   return (
-    <Notice tone="red" title={`Could not load ${what}`}
-      action={<button className="btn btn--tertiary btn--sm" onClick={onRetry}>Try again</button>}>
-      {message}. Check that the backend is running, then try again.
+    <Notice tone="red" title={t("ui.load_failed", { what })}
+      action={<button className="btn btn--tertiary btn--sm" onClick={onRetry}>{t("edit.try_again")}</button>}>
+      {message}. {t("ui.load_failed.help")}
     </Notice>
   );
 }
@@ -184,9 +185,9 @@ export function LoadError({ what, message, onRetry }: { what: string; message: s
 export function TickNote({ count, onExport }: { count: number; onExport: () => void }) {
   return (
     <div className="tick-note helper">
-      <span>Ticks are saved in this browser only.</span>
+      <span>{t("ui.ticks")}</span>
       <button className="btn btn--ghost btn--sm" onClick={onExport} disabled={count === 0}>
-        Export {count} checked as CSV <Download size={16} aria-hidden />
+        {t("ui.ticks.export", { n: count })} <Download size={16} aria-hidden />
       </button>
     </div>
   );

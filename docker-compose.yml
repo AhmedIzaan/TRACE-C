@@ -12,25 +12,33 @@ services:
   storage:
     # S3-compatible object storage (SeaweedFS; MinIO images are no longer published). Any S3 store works.
     image: chrislusf/seaweedfs:latest
-    command: server -dir=/data -s3 -s3.port=8333
+    # Signed requests only (T3.4: browsers upload straight to it with signed URLs). The dev keys are the ones in backend/dev.env.
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     ports: ["8333:8333"]
-    volumes: [objects:/data]
+    volumes: [objects:/data, ./config/storage/s3.dev.json:/etc/seaweedfs/s3.json:ro]
   api:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /code/backend/app --reload-dir /code/pipeline"
     env_file: [backend/dev.env]
     ports: ["8000:8000"]
-    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline"]
+    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./config:/code/config:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
   worker:
     build: {context: ., dockerfile: backend/Dockerfile}
-    command: rq worker --url redis://redis:6379/0 intake extraction
+    command: rq worker --url redis://redis:6379/0 outbox intake extraction workflow
     # Two workers share the queues and the Gemini rate limit (GEMINI_RPM in backend/dev.env). No container_name, so replicas work.
     deploy: {replicas: 2}
     env_file: [backend/dev.env]
     # The Gemini key file is mounted read-only (never baked into the image); answers are cached in ./cache.
-    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./cache:/code/cache", "./.env:/code/.env:ro"]
+    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./cache:/code/cache", "./config:/code/config:ro", "./.env:/code/.env:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
+  scheduler:
+    # Every 30 s enqueues send_outbox (app/scheduler.py), so no outbox row is ever stuck; later tickets add timeouts and due dates.
+    build: {context: ., dockerfile: backend/Dockerfile}
+    command: python -m app.scheduler
+    env_file: [backend/dev.env]
+    volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline"]
+    depends_on: {redis: {condition: service_started}}
   backup:
     # Hourly check; backs up when the newest backup is over 24 h old. By hand: docker compose run --rm backup once
     build: {context: ., dockerfile: scripts/backup.Dockerfile}

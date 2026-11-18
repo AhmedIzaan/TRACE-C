@@ -8,7 +8,7 @@ Stack part (Oaks): through the API (FastAPI TestClient, not the shared server) c
 a seal name, and the `seals` agent is run in memory through `Context` each time (nothing is written):
   - the seal finding changes (one sheet fewer, then the finding is gone, then "read differently" has one reading fewer);
   - the extraction rows (sheets, facts, regions, pages, documents) are byte for byte what they were;
-  - bad requests are refused (field not on the allow-list, wrong type, unknown row, no change, empty `who`);
+  - bad requests are refused (field not on the allow-list, wrong type, unknown row, no change);
   - withdrawing every correction brings back exactly the first findings;
   - the corrections are deleted at the end (also when a check fails).
 Across versions: inside one transaction that is rolled back, the version's files, documents, pages, sheets, facts and
@@ -206,15 +206,17 @@ def summary(findings):
 
 
 def stack_part(project_id):
-    from fastapi.testclient import TestClient
     from sqlalchemy import delete, func, select, text
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.context import Context
     from app.main import app
     from app.models import Correction, Sheet, Version
     from pipeline.agents.seals import SealsAgent, seals_of
 
-    client = TestClient(app)
+    from authkit import admin_client
+    client = admin_client()       # the seeded dev admin (scripts/seed_dev.py)
+    me = client.get("/auth/me").json()["name"]
     agent = SealsAgent()
     checks = []
 
@@ -253,7 +255,7 @@ def stack_part(project_id):
     made = []
 
     def post(**body):
-        body.setdefault("who", "test24")
+        body.setdefault("who", "test24")      # ignored by the API since T1.7: the author is the logged-in user
         return client.post(f"/projects/{project_id}/corrections", json={"target": "sheets", **body})
 
     try:
@@ -267,7 +269,6 @@ def stack_part(project_id):
                                      ("a seal the sheet does not have", dict(seal="Nobody"), 404),
                                      ("a row that is not in the version", dict(row_id="nope"), 404),
                                      ("a value equal to the extracted one", dict(new_value="5/31/2021"), 422),
-                                     ("an empty `who`", dict(who=""), 422),
                                      ("an unknown version", dict(version=9), 404)]:
             r = post(**{**good, **change})
             check(r.status_code == status, f"refused: {what} ({r.status_code})")
@@ -278,12 +279,13 @@ def stack_part(project_id):
         assert r.status_code == 201, r.text
         first = r.json()
         made.append(first["id"])
+        check(first["who"] == me, f"`who` is the logged-in user ({me}), not the one in the body")
         check(first["old_value"] == "5/31/2021" and first["new_value"] == "5/31/2027" and first["version"] == v1.number, "old value taken from the row")
         check(first["match_key"]["number"] == row["number"].upper() and first["match_key"]["seal"] == "LYNNE DWYER", f"match key: {first['match_key']}")
         with Session() as session:
             s = next(x for x in Context(session, v1.id).sheets() if x["id"] == row["id"])
             note = s["corrected"]["seals[LYNNE DWYER].expiry"]
-            check(note["old"] == "5/31/2021" and note["new"] == "5/31/2027" and note["by"] == "test24" and note["at"], "the sheet dict says what was corrected, by whom, when")
+            check(note["old"] == "5/31/2021" and note["new"] == "5/31/2027" and note["by"] == me and note["at"], "the sheet dict says what was corrected, by whom, when")
             check([x["expiry"] for x in seals_of(s) if x["name"].upper() == "LYNNE DWYER"] == ["5/31/2027"], "the sheet dict has the new date")
             check(extraction(session, v1.id) == base, "extraction rows unchanged (5 tables, byte for byte)")
             findings1 = run(session, v1.id)

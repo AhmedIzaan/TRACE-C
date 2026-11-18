@@ -21,13 +21,16 @@ sys.path.insert(0, str(ROOT))
 from pipeline.gemini import Gemini  # noqa: E402
 from pipeline.sheet_read import read_sheet  # noqa: E402
 
-API = os.environ.get("API", "http://localhost:8001")
+sys.path.insert(0, str(ROOT / "scripts"))
+from devlogin import get_json  # noqa: E402  logs in as the dev admin (scripts/seed_dev.py)
+
+API = os.environ.get("API", "http://localhost:8002")
 COLOURS = {"view": (0, 0.4, 1), "notes": (0, 0.6, 0), "table": (0.6, 0, 0.8), "legend": (0.9, 0.5, 0),
            "title_block": (0.8, 0, 0), "seal": (1, 0, 0.5), "image": (0, 0.7, 0.7)}
 
 
 def get(path):
-    return json.load(urllib.request.urlopen(API + path))
+    return get_json(API, path)
 
 
 def norm(s):

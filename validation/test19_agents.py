@@ -77,7 +77,8 @@ def test_dummy_agent_fake_ctx():
 def test_stack(project_id):
     from sqlalchemy import func, select
     from app import jobs
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import (Block, Document, Fact, Finding as Row, Link, Page, Project, Region, Section, Sheet, Statement,
                             Version)
     tables = [Page, Block, Document, Sheet, Region, Section, Statement, Link, Fact]

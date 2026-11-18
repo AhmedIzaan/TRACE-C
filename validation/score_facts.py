@@ -10,13 +10,14 @@ the key are listed as extras (the key is not complete, so they are not counted w
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+from devlogin import get_json  # noqa: E402  logs in as the dev admin (scripts/seed_dev.py)
 from pipeline.fact_read import text_key  # noqa: E402  same folding of code names as the compare
 
 
@@ -37,7 +38,7 @@ def same(f, value):
 def main(project, pid, api="http://localhost:8002", version=None):
     ver = f"?version={version}" if version else ""   # default: the newest extracted version
     key = yaml.safe_load((ROOT / "fixtures" / "answer_keys" / f"{project}.yaml").read_text(encoding="utf-8"))
-    facts = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/facts{ver}"))
+    facts = get_json(api, f"/projects/{pid}/facts{ver}")
     total = {"key": 0, "found": 0, "wrong": 0}
     for name, k in key["files"].items():
         if not k.get("facts"):
@@ -69,8 +70,8 @@ def main(project, pid, api="http://localhost:8002", version=None):
             print(f"  check  p{f['page']} {f['topic']} {f['value_text']!r}: {f['info'].get('checks')}")
     print(f"TOTAL found {total['found']}/{total['key']}, wrong {total['wrong']}")
     print("\nDRAWINGS vs REPORTS")
-    docs = {d["id"]: d for d in json.load(urllib.request.urlopen(f"{api}/projects/{pid}/documents{ver}"))}
-    for c in json.load(urllib.request.urlopen(f"{api}/projects/{pid}/facts/compare{ver}")):
+    docs = {d["id"]: d for d in get_json(api, f"/projects/{pid}/documents{ver}")}
+    for c in get_json(api, f"/projects/{pid}/facts/compare{ver}"):
         dv = ", ".join(sorted({f["value_text"] for f in c["drawing"]})) or "-"
         rv = "  ".join(f"{docs[r['document']]['date']}: {', '.join(sorted({f['value_text'] for f in r['facts']}))}"
                        for r in c["reports"])

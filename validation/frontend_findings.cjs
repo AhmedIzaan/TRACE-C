@@ -1,3 +1,4 @@
+// (Set API_HEADERS to a JSON object of request headers, for a logged-in API.)
 // Runs the real frontend findings code (frontend/lib/findings.ts) on a project's data from the API and prints the
 // result as JSON. Used by test20 to prove an agent gives the same findings as the page did.
 //
@@ -23,7 +24,7 @@ const { buildFindings } = require(path.join(tmp, "findings.js"));
 
 (async () => {
   const get = async (p) => {
-    const r = await fetch(`${api}/projects/${projectId}/${p}`);
+    const r = await fetch(`${api}/projects/${projectId}/${p}`, { headers: JSON.parse(process.env.API_HEADERS || "{}") });
     if (!r.ok) throw new Error(`${p}: ${r.status}`);
     return r.json();
   };

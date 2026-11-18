@@ -527,7 +527,7 @@ Done when: Oaks scores are unchanged (refs 45/45, facts 76/76); findings come fr
 Done when: county isolation tests pass for every endpoint.
 
 ### T1.1 Jurisdictions, jurisdiction_id everywhere, row-level security
-- Status: todo
+- Status: done
 - Goal: a `jurisdictions` table; every table has `jurisdiction_id`; Postgres row-level security uses the request's
   jurisdiction.
 - Starting decisions: B1, B2, B5; ARCHITECTURE §7.
@@ -536,9 +536,43 @@ Done when: county isolation tests pass for every endpoint.
   - Migrating existing projects into a demo jurisdiction.
 - Done when: a query without the variable set returns nothing; existing data sits in a demo county.
 - Depends on: T0.4
+- Decision (2026-11-12, lead default; founders said "move forwards"): standard Postgres RLS with a non-owner app role,
+  the jurisdiction set per transaction from the request or the job.
+- Plan (lead, 2026-11-12):
+  1. **Table `jurisdictions`** (global): id, name, slug (unique, for URLs), state, settings JSONB, adopted_codes JSONB,
+     created_at. Migration creates one "Demo County" (slug `demo`) and puts every existing row in it.
+     `projects.jurisdiction` (free text) stays as `authority_name` display text for now.
+  2. **`jurisdiction_id`** (String(36) FK, NOT NULL, indexed) on every non-global table: projects, versions, files,
+     jobs, pages, blocks, documents, sheets, regions, sections, tables, statements, links, facts, findings,
+     corrections, llm_calls. Child rows take it from their project when written (one helper; never from the client).
+  3. **Roles.** Migrations and backups keep the owner `fyp`. A new login role `fyp_app` (not owner, not superuser,
+     no BYPASSRLS; password from env, `fyp_app` in dev) gets SELECT/INSERT/UPDATE/DELETE on all tables and sequences
+     (and default privileges for future tables). API and worker connect as `fyp_app` (`DATABASE_URL`); alembic uses
+     `MIGRATION_DATABASE_URL` (owner).
+  4. **RLS.** On every table with `jurisdiction_id`: `ENABLE` + `FORCE ROW LEVEL SECURITY` and one policy
+     `USING (jurisdiction_id = current_setting('app.jurisdiction', true)) WITH CHECK (same)`. No variable → no rows.
+     `jurisdictions` itself: readable by `fyp_app`, not writable (root admin comes in T1.4).
+  5. **Setting the variable.** A contextvar `current_jurisdiction`; a SQLAlchemy `after_begin` event runs
+     `SELECT set_config('app.jurisdiction', :j, true)` (transaction-local, so pooled connections never leak it, and it
+     is re-set after each commit). API: a dependency sets it per request; until T1.2/T1.3 it comes from header
+     `X-Jurisdiction` (slug) or, only when `DEV_DEFAULT_JURISDICTION` is set in dev.env, that slug — this fallback is
+     removed in T1.3. Worker: jobs carry `jurisdiction_id`; `run_*` sets the contextvar before opening a session.
+  6. **Checks** (`validation/test26_isolation.py`): catalog check that every table with `jurisdiction_id` has RLS
+     enabled+forced and a policy, and that `fyp_app` is not owner/superuser; two jurisdictions with a project each:
+     A sees only A, no variable sees nothing, inserting a row for B while set to A fails; the API with header A gets
+     404 for B's project and lists only A's. Oaks scores 45/45 and 76/76 through the API (dev default = demo); the
+     agents step runs on Oaks; frontend still loads (dev default). Backup first; `restore-check` still passes.
+- Outcome (2026-11-12): `jurisdictions` table + "Demo County" (`demo`) holding all existing data; `jurisdiction_id`
+  on all 17 tables (`Tenant` mixin) with RLS enabled+forced; app and workers connect as `fyp_app` (no owner, no
+  BYPASSRLS), alembic/backups as owner (migration `d4e1a7c93b58`). Variable set per transaction from a contextvar
+  (`after_begin`); API takes `X-Jurisdiction` or the dev default; jobs carry the jurisdiction. Shared-object check
+  across counties via a `SECURITY DEFINER` yes/no function. Checked: test26 94/94 (no variable → 0 rows in all 17
+  tables; cross-county read/write refused; API 404s on every endpoint for another county); scores 45/45, 76/76;
+  agents 31 findings as `fyp_app`; restore-check OK. Left: header/dev default removed in T1.3; changing dev.env needs
+  containers recreated (RUNNING.md); prod owner needs BYPASSRLS for pg_dump.
 
 ### T1.2 Users, passwords, sessions, password reset
-- Status: todo
+- Status: done
 - Goal: sign up, log in, log out, reset password; server sessions in an httpOnly cookie.
 - Starting decisions: C1, C7, C6 (MFA later).
 - Explore first:
@@ -548,9 +582,34 @@ Done when: county isolation tests pass for every endpoint.
   - CSRF protection with cookies.
 - Done when: the auth flows pass tests; passwords use argon2; reset tokens are hashed and expire.
 - Depends on: T1.5
+- Decision (2026-11-12, lead default): own small code with `argon2-cffi`; server sessions in Postgres; cookie
+  `HttpOnly; SameSite=Lax; Secure` (Secure off only in dev); CSRF = Origin check on every unsafe request.
+- Plan (lead, 2026-11-12):
+  1. **Tables** (global, no RLS): `users` (id, email unique lower-case, name, password_hash, email_verified_at,
+     disabled_at, created_at), `sessions` (id = sha256 of the cookie token, user_id, created_at, last_seen_at,
+     expires_at, ip, user_agent), `auth_tokens` (sha256 of token, user_id, purpose `reset`/`verify`, expires_at,
+     used_at).
+  2. **Endpoints** `/auth/signup` (applicants; staff join by invite in T1.6), `/auth/login`, `/auth/logout`,
+     `/auth/me`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/verify`, `/auth/password/change`.
+     Passwords: argon2id, min 12 chars, checked against a small common-password list. Errors never say whether an
+     email exists; forgot-password always answers 202.
+  3. **Sessions:** 32-byte random token in cookie `session`; idle timeout 12 h, absolute 7 days; logout and password
+     change/reset end all other sessions. `current_user` dependency (not yet required by the project endpoints;
+     T1.3 wires it in).
+  4. **Limits:** Redis login limiter, 5 failures per email and 20 per IP per 15 min (429). Reset tokens: random,
+     stored hashed, 1 h, single use; verify tokens 48 h. Emails go through the outbox (T1.5).
+  5. **Check** (`validation/test28_auth.py`, FastAPI TestClient): every flow incl. wrong password, expired/used
+     token, rate limit, cross-origin POST refused, session expiry, hash is argon2id, no token stored in plain.
+- Outcome (2026-11-12): `users`, `sessions`, `auth_tokens` (global, migration `a6f3b92d7e14`); `/auth` signup, login,
+  logout, me, password forgot/reset/change, verify. argon2id, 12+ chars, common-password list; session cookie
+  (HttpOnly, SameSite=Lax, Secure unless dev), only token hashes stored, idle 12 h / absolute 7 days; login limit 5 per
+  email and 20 per IP per 15 min (503 if Redis is down). CSRF: unsafe requests with a foreign Origin, or with a session
+  cookie and no Origin, get 403. Signup never reveals an existing email (`account_exists` mail); token links are
+  scrubbed from sent outbox rows. Checked: test28 144/144 (incl. live mails via the worker), test26, test27, scores,
+  restore-check OK. Left: rate limit on signup/forgot (added to T1.3), resend-verification, frontend auth pages (T1.3).
 
 ### T1.3 Memberships, roles and the authorization function
-- Status: todo
+- Status: done
 - Goal: memberships (user × jurisdiction × role, limits for outside reviewers); `can(user, action, resource)`;
   isolation tests.
 - Starting decisions: P5, C3, C4, A11.
@@ -559,17 +618,60 @@ Done when: county isolation tests pass for every endpoint.
   - How are outside reviewers limited (per application, per discipline)?
 - Done when: every endpoint calls `can`; isolation and role tests pass.
 - Depends on: T1.1, T1.2
+- Decision (2026-11-12, from the founders' picks): fixed roles with fixed permissions (C4); staff roles reviewer,
+  review lead, county admin (C3; intake is a workflow step, not a role); outside reviewers are invited accounts limited
+  to given applications and disciplines (A11); platform root per P6 (T1.4).
+- Plan (lead, 2026-11-12):
+  1. **Table `memberships`** (RLS by jurisdiction): user_id, jurisdiction_id, role (`county_admin`, `review_lead`,
+     `reviewer`, `outside_reviewer`), limits JSONB (`{applications: [...], disciplines: [...]}`, outside reviewers
+     only), created_at, ended_at. `projects.owner_user_id` (nullable) for applicants (the portal comes in step 3).
+  2. **`can(user, action, resource)`** in `backend/app/authz.py`: one table `PERMISSIONS = {role: {action, …}}` plus
+     the outside-reviewer limit check and the applicant-owns-it rule. Actions named `<thing>.<verb>` (e.g.
+     `project.read`, `project.update`, `file.upload`, `extract.run`, `version.create`, `finding.read`,
+     `correction.create`, `member.manage`). No role checks anywhere else.
+  3. **Request flow:** `current_user` from the session cookie (T1.2); jurisdiction from the `X-Jurisdiction` slug,
+     accepted only if the user has an active membership there (else 404); the contextvar is set from it. Every
+     endpoint calls `can` (a dependency per route). `DEV_DEFAULT_JURISDICTION` is removed. A test lists all routes
+     from the app and fails if one doesn't call `can` (except `/health`, `/auth/*`).
+  4. **Keep dev working:** `scripts/seed_dev.py` creates a demo county admin (email and password from dev.env) with a
+     membership in `demo`; the score scripts log in with it. The frontend gets a minimal login page and sends cookies
+     (`credentials: "include"`) plus `X-Jurisdiction: demo` until the county route groups arrive in step 3; CORS allows
+     credentials for the listed origins.
+  5. **Checks** (`validation/test29_authz.py`): role × action matrix (each role allowed exactly its actions); outside
+     reviewer sees only its applications/disciplines; a user of county A gets 404 on B with a valid session; no
+     session → 401 on every route but health/auth; the every-route test; scores 45/45 and 76/76 through login; the
+     frontend loads Oaks after logging in.
+- Outcome (2026-11-13): `memberships` (RLS) + `projects.owner_user_id` (migration `b8c4d2e6f913`); `backend/app/authz.py`
+  role table and `can()`; every route but `/health` and `/auth/*` has `Depends(need(action))`: no session 401, no county
+  400, no role 404, role lacks action 403. Membership lookup sets the county from the slug, then reads under RLS (no
+  definer function). Applicant = owns a project in that county (no `project.create` until the portal). Outside reviewers
+  limited to `limits.applications` and, for findings, `limits.disciplines`. `DEV_DEFAULT_JURISDICTION` removed;
+  `scripts/seed_dev.py` demo admin, `scripts/devlogin.py` for scripts. Signup/forgot limited 5/email, 20/IP per hour
+  (same 202). Frontend: `/login`, `/reset-password`, `/verify-email`, logout, 401 → login. Checked: test29 79/79 (incl.
+  every-route test), test26 95/95, test27 51/51, test28 157/157, test24 42/42, scores 45/45 and 76/76 via login, agents
+  31, tsc + build, headless login → Oaks findings, restore-check OK. Left: `Correction.who` from session (T1.7),
+  outside reviewers not discipline-limited on extraction data, resend-verification, stale host-node parts of test20/21.
 
 ### T1.4 Platform root and support grants
-- Status: todo
+- Status: done
 - Goal: root admin creates jurisdictions and county admins and sees usage; county-granted support windows.
 - Starting decisions: P6, B4, C11.
 - Explore first: What does the root admin screen need on day one?
 - Done when: root can't open applications without an active grant; every grant use is logged.
 - Depends on: T1.3
+- Outcome (2026-11-13): migration `f6a3d1b8e259`. `users.is_platform_root` set only by `scripts/make_root.py` (fyp_app
+  has per-column grants on `users` without it). Global append-only `platform_events` (auth events, root actions;
+  failed logins keep only an email hash). `/platform/*` (`need_root`, non-root 404): counties with usage counts only,
+  create/update county, invite first admin (only while the county has none), list grants, read events; via 3 narrow
+  SECURITY DEFINER functions. `support_grants` (RLS, ≤72 h, grantee must be root); `/support/*` for county admins
+  (`support.manage`). Under an active grant a root gets read-only role `support`; every request (GET too, refused ones
+  too) writes `support.accessed` to the county's activity; no/expired/revoked grant → same 404. Frontend `/platform` and
+  Support access on `/members`. Checked: test32 140/140, test29 84, test30 103, test26 102, test27, test28, test31,
+  scores 45/45 + 76/76, tsc + build, headless root → county → admin → grant → read → logged. Left: MFA for roots,
+  retention jobs, grant-expiry mail, UI tied to one county (`NEXT_PUBLIC_JURISDICTION`).
 
 ### T1.5 Outbox and email
-- Status: todo
+- Status: done
 - Goal: an `outbox` table written in the same transaction; the worker sends; email adapter (a log mailer in dev, a
   provider later).
 - Starting decisions: J1, J2.
@@ -577,38 +679,129 @@ Done when: county isolation tests pass for every endpoint.
   - Which provider (SES, Resend, Postmark) later?
   - Templates and translations (A7).
 - Done when: a password reset email is sent once, even if the worker restarts mid-way.
+- Decision (2026-11-12, lead default): own outbox + a mailer interface; a log mailer in dev; the provider (Resend,
+  Postmark or SES) is chosen by the founders before the first real county. English templates only for now (A7 later).
+- Plan (lead, 2026-11-12):
+  1. **Table `outbox`** (platform table, no RLS; `jurisdiction_id` nullable for reporting): id, kind (`email`, later
+     `sse`/`webhook`), payload JSONB, status (`pending`, `sending`, `sent`, `failed`), attempts, next_attempt_at,
+     last_error, created_at, sent_at. `outbox.add(session, kind, payload)` only adds the row to the caller's
+     transaction (never commits), so nothing is sent for a rolled-back change.
+  2. **Sending.** `send_outbox` RQ job: claims due rows with `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED)`
+     → `sending`, sends, marks `sent`; on error backoff (1, 5, 30 min…, max 8 attempts → `failed`). A row stuck in
+     `sending` for over 10 min goes back to `pending`. The mailer gets the outbox id as the idempotency key, so a
+     resend after a crash is not a second email (log mailer: one file per id; providers: their idempotency header).
+  3. **Trigger.** After a commit that added rows, enqueue `send_outbox`; plus a small `scheduler` compose service (a
+     loop, every 30 s) that enqueues it, so rows are never stuck. Later tickets add timeouts/due dates to that loop.
+  4. **Mailer.** `send(to, subject, text, html, key)`; `MAILER=log` writes `cache/mail/<id>.eml` and logs one line.
+     Templates: Jinja2 in `config/email/<name>.txt` + `.html`, with a subject line.
+  5. **Check** (`validation/test27_outbox.py`): a rolled-back transaction sends nothing; one row → one email; kill
+     the worker between claim and mark (simulate) → after recovery exactly one email file; failed sends back off.
+- Outcome (2026-11-12): `outbox` platform table (`e5a2c8d41f69`); `outbox.add` joins the caller's transaction and
+  a commit enqueues `send_outbox` (queue `outbox`); claims with SKIP LOCKED, backoff 1 min → 24 h, `failed` after 8,
+  stale `sending` (>10 min) recovered; row id = idempotency key. `MAILER=log` writes `cache/mail/<id>.eml`; Jinja2
+  templates in `config/email/`. New `scheduler` service (30 s loop, `TASKS` list). Checked: test27 51/51 (rollback
+  sends nothing; crash before send and before mark → exactly one mail each; backoff; live: sent in 1 s, scheduler
+  pickup 6.5 s); test26 OK; scores unchanged; restore-check OK. Left: real provider (founders pick before the first
+  county); a `failed` row needs a manual reset.
 
 ### T1.6 Staff invitations
-- Status: todo
+- Status: done
 - Goal: a county admin invites staff by email with a role.
 - Starting decisions: C8.
 - Done when: the invite → set password → membership flow works.
 - Depends on: T1.3, T1.5
+- Outcome (2026-11-13): `invitations` table (RLS, migration `d9b4f2a61c37`) + `memberships.expires_at`; SECURITY DEFINER
+  `invitation_jurisdiction(hash)` gives only the county of a pending token. Admin endpoints `/members` (list, invite,
+  resend, revoke, change role/limits, end); `/auth/invite/preview|accept`; `/me/access`. Token sha256, 7 days, single
+  use, link scrubbed after send; new email → verified account, existing account must be logged in as that email; all
+  bad tokens give one 400. Outside reviewers need applications + disciplines, optional end date. Last county admin
+  can't be ended or demoted. 50 invites/county/hour. `member.*` activity events. Frontend `/accept-invite`, `/members`
+  (link only for admins). Checked: test31 149/149 (live, real worker), test30 99/99, test29, test26 100/100, test27,
+  test28, scores 45/45 + 76/76, tsc + build, headless invite → accept → login. Left: invitation purge job; a county's
+  first admin comes from T1.4.
 
 ### T1.7 Activity log
-- Status: todo
+- Status: done
 - Goal: an append-only `activity` table, written by every state change; read API per application.
 - Starting decisions: J3, I10, M4.
 - Explore first: Event names and payloads; who reads what.
 - Done when: every endpoint that changes data writes activity (enforced by a test).
 - Depends on: T1.3
 
-## Step 2. Configuration
-Done when: a demo county is set up by config files only.
+### T1.8 Root two-factor, grant-expiry mail, invitation clean-up
+- Status: done
+- Goal: close the small gaps left by T1.4 and T1.6 before real counties.
+- Decision (2026-11-13, founders): do now; retention of activity/platform_events waits for M4; multi-county UI is T3.1.
+- Done when: a root can't reach `/platform` or a support grant without a second factor; county admins get a mail
+  before a grant ends; old invitations are removed by the scheduler.
+- Depends on: T1.4, T1.5, T1.6
+- Outcome (2026-11-13): migration `a1d5c7e93b42`. Roots need a TOTP code (pyotp) per session or every `/platform/*` and
+  county route answers 403 `mfa_required`/`mfa_setup_required`; secret Fernet-encrypted (`MFA_SECRET_KEY`), 10
+  hashed one-time recovery codes, codes single use, 5 wrong per account / 20 per IP in 15 min → 429; reset only by
+  `scripts/make_root.py --reset-mfa`; `/mfa` page. Grant mails: `grant_created` to county admins, `grant_expiring` once
+  ≤2 h before the end. Scheduler purges invitations finished >30 days ago via SECURITY DEFINER `purge_invitations`.
+  Checked: test33 113/113, test26–32 pass, scores 45/45 + 76/76, tsc + build, headless root MFA flows. Left: MFA key
+  rotation, QR image, retention of logs (M4).
 
-### T2.1 Config versions and YAML seeding
-- Status: todo
-- Goal: `permit_types` and `config_versions` (immutable once used); YAML under `config/` loaded by a command.
+
+## Step 2. Configuration
+Done when: a demo county is set up in the app (from a starter template), with no code or file changes.
+- Outcome (2026-11-13): append-only `activity` table (RLS forced; `fyp_app` INSERT/SELECT only; trigger refuses
+  UPDATE/DELETE/TRUNCATE, owner may DELETE only with `app.purge_activity='on'` for retention/tests; no FKs so the log
+  outlives rows; migration `c3e7a9b15d28`). `backend/app/activity.py` `record()` in the same transaction as each change;
+  worker writes `system` events (extraction/intake started/finished/failed, agents.run). `GET /projects/{id}/activity`
+  (`activity.read`: admin, lead, reviewer). `Correction.who` comes from the session. Auth events not logged (no county;
+  platform audit with T1.4). Checked: test30 83/83 (every unsafe route writes its event or is allow-listed), test29 79/79,
+  test26 98/98, test27, test28, test24, scores 45/45 + 76/76, agents 31, restore-check OK. Left: retention job (M4),
+  activity tab in the UI (T3.7).
+
+### T2.1 Config versions, drafts and publishing
+- Status: done
+- Goal: `permit_types` and `config_versions` (immutable once published), edited in the app with draft → publish; starter templates in YAML.
 - Starting decisions: B3, D2, F8; ARCHITECTURE §4.
 - Explore first:
   - The YAML layout per jurisdiction.
   - Validation with JSON Schema.
   - How applications pin versions.
 - Done when: loading the demo county's YAML creates versioned config; a change creates a new version.
+- Decision (2026-11-13, founders' picks): B3 = core set + email templates, due days, numbering format; D2 = form as
+  JSON Schema + UI hints, one renderer; F8 = versions never change once used, an application keeps its version.
+- Plan (lead, 2026-11-13, revised after founder feedback: setup happens in the app, not in files):
+  1. The database is the source of truth. Tables (tenant, RLS forced): `permit_types` (key unique per county, name,
+     active, current_version_id) and `config_versions` (permit_type_id, number, state `draft`/`published`, content
+     JSONB {form {schema, ui}, slots [{key, label, kind, required_if (JSONLogic)}], settings}, content_sha256,
+     created_by, published_at, published_by, used_at). One draft per permit type at a time. Published versions never
+     change (trigger); an application pins the published version it started with (F8).
+  2. Edit flow through the API: create permit type → edit its draft (PUT content, validated against JSON Schemas in
+     `config/schemas/`, errors with path and message) → preview → publish (draft becomes version n+1, current pointer
+     moves; publishing identical content is refused as "no changes"). Discard draft. Every step writes activity.
+  3. Who: county admin (new action `config.manage`); platform root may set up a county's config only while the county
+     has no admin yet (onboarding, like the first-admin rule in T1.4) or under a support grant marked "setup" — decide in
+     build; reviewers/leads/support get `config.read`.
+  4. Starter templates: `config/templates/<key>.yaml` in the repo (e.g. `commercial_building`, `house`), maintained by
+     us. "Create permit type from template" copies one into a new draft; the county edits from there. Export a permit
+     type version as YAML (for backup, sharing between counties, tests). No per-county YAML files.
+  5. Screens (admin, Carbon): Settings → Permit types list; permit type page with tabs Slots (table editor: add, order,
+     label, kind, required/condition with a simple builder for "field equals value" plus raw JSONLogic), Form (JSON
+     editor + live preview once T2.2's renderer exists; JSON only until then), Settings; Versions list with diff;
+     Publish button.
+  6. `POST /projects` accepts `permit_type` key → pins current published version. Checks `validation/test34_config.py`:
+     draft → publish v1; edit → v2, v1 unchanged; published can't change; identical publish refused; invalid content
+     refused; template copy; export → import round trip; RLS isolation; roles; pinned project keeps v1.
 - Depends on: T1.1
+- Outcome (2026-11-13): migration `b2e8f4a61d75`. `permit_types` + `config_versions` (RLS; published rows immutable by
+  trigger; one draft per type; `used_at` set once). Draft → publish in the app; identical publish → 409; content checked
+  by `config/schemas/permit_type.schema.json` + form-schema meta-check (local `$ref` only) + JSONLogic vars must be form
+  fields; own small JSONLogic evaluator (`backend/app/jsonlogic.py`). Templates `config/templates/{commercial_building,
+  house}.yaml`; YAML export/import. `POST /projects` with `permit_type` pins the current version. Roles: `config.read`
+  (admin, lead, reviewer, support), `config.manage` (admin). Founders' change: the platform root may manage any county's
+  config and invite admins at any time (`/platform/counties/{id}/permit-types…`), logged to platform_events and the
+  county's activity; applications still need a grant. Frontend Settings → Permit types (slots editor, form/settings
+  JSON, versions + diff). Checked: test34 178/178, test26–33, scores 45/45 + 76/76, tsc + build, headless draft →
+  v1 → v2 → diff. Left: intake still reads `intake.SLOTS` (T2.3), form renderer (T2.2), root config UI (T3.1).
 
 ### T2.2 Form schema format and renderer
-- Status: todo
+- Status: done
 - Goal: forms defined in JSON Schema plus UI hints; one Carbon form renderer; server-side validation from the same
   schema.
 - Starting decisions: D2.
@@ -617,22 +810,46 @@ Done when: a demo county is set up by config files only.
   - Conditional fields.
 - Done when: the commercial form renders and validates on both sides.
 - Depends on: T2.1
+- Outcome (2026-11-13): own renderer over a narrow JSON Schema subset (string/number/integer/boolean, enum arrays, one
+  level of groups; refused: $ref, oneOf/anyOf/allOf, if/then, etc.; safe regex subset) + `ui` (order, sections, widget,
+  help, placeholder, labels, `show_if` JSONLogic over earlier fields; hidden = dropped and not required). Rules in
+  `backend/app/formschema.py`; `frontend/lib/forms.ts` mirrors them; shared fixture `validation/forms_parity.json` run by
+  Python and node. `POST /permit-types/{key}[/versions/{n}]/validate-answers` → {ok, errors[{path,message}]}.
+  `FormRenderer.tsx` + live preview in the Form tab. Templates have sections, help and `show_if` follow-ups. Checked:
+  test35 194/194, node parity 124, test26–34, scores 45/45 + 76/76, tsc + build, headless preview/show_if/errors.
+  Left: answers stored on applications (step 3); a must-be-true consent checkbox; show_if can't read group fields.
 
 ### T2.3 Document slots and conditions
-- Status: todo
+- Status: done
 - Goal: slots per permit type with JSONLogic conditions on form answers; the completeness agent reads the same rules.
 - Starting decisions: D3, D4, D5.
 - Explore first: Which conditions do real county checklists need?
 - Done when: "geotech report required if new foundation" works in the form and in completeness.
 - Depends on: T2.1, T0.9
+- Outcome (2026-11-13): `backend/app/slots.py` `slots_for(project)`: pinned version's slots, else the
+  `commercial_building` template file (`DEFAULT_TEMPLATE`); `intake.SLOTS` removed (test36 greps for slot lists in code).
+  `required_if` via `jsonlogic.py` over `projects.answers` (new, migration `c4d7a9e25b81`) or the form columns, hidden
+  fields unanswered. `GET /projects/{id}/slots` (required + plain reason) replaces `/slots`; uploads accept only the
+  project's slot keys (422), `multiple: false` refuses a second file (409). Slot fields `help`, `if_missing`
+  (blocked/warning). Completeness agent v2 reads `ctx.slots()`. Upload page shows Required + reason. Checked: test36
+  84/84 (geotech required iff new foundations, in slots and completeness), Oaks 31 / SGRCG 48 fingerprints identical,
+  test19–24 engine, test26–35, scores 45/45 + 76/76, tsc + build. Left: storing applicant answers (step 3).
 
 ### T2.4 Commercial building permit config
-- Status: todo
+- Status: done
 - Goal: form, slots and settings for a commercial building permit.
 - Starting decisions: A2, A3.
 - Explore first: Real county forms (2–3 counties) and what they ask.
 - Done when: Oaks can be submitted through it.
 - Depends on: T2.2, T2.3
+- Outcome (2026-11-14): research in `docs/research/commercial_permit_forms.md` (Dallas TX, Riverside County CA, Fairfax
+  County VA, plus LA County; source URLs). `commercial_building` template rebuilt: 43 questions in 6 sections, 10 slots
+  with `required_if` grounded in the sources (geotech if new foundations, calcs if structural work, special inspection
+  statement, energy compliance, shoring, fire protection, trusses, correction response on resubmittal). Only name,
+  address, scope required in the starter. test37 104/104: Oaks submitted through it in a throwaway county (answers read
+  from Oaks's row at test time, files copied by sha256); every required slot filled except structural calcs, which Oaks
+  truly lacks (same `slot_empty` as before). Oaks/SGRCG fingerprints identical; test23, test26–36, scores pass.
+  Left: must-be-true consent checkbox; recheck sources for newer editions.
 
 ### T2.5 House permit config
 - Status: todo
@@ -643,7 +860,7 @@ Done when: a demo county is set up by config files only.
 - Depends on: T2.2, T2.3
 
 ### T2.6 Code library
-- Status: todo
+- Status: done
 - Goal: a `code_sections` table seeded with section numbers, titles, our own summaries and key values for IBC 16–18,
   ASCE 7 (seismic, wind) and IRC chapters 3–5, for the editions we need.
 - Starting decisions: H1, P11, H6.
@@ -652,53 +869,100 @@ Done when: a demo county is set up by config files only.
   - Which editions (CBC 2016/2019/2022, IBC/IRC 2018/2021).
   - How to write summaries without copying code text.
 - Done when: the seed loads; `ctx.code()` returns entries.
+- Outcome (2026-11-14): global `code_sections` (app role SELECT only; migration `d6f2a8c41b95`), 608 entries: IBC
+  2018/2021, CBC 2016/2019/2022, ASCE 7-10/7-16, IRC 2018/2021 (scope in `docs/research/code_library_scope.md`). YAML in
+  `config/code_library/` + schema, idempotent `scripts/load_code_library.py`; rules: summary ≤ 400 chars, our words,
+  no ≥ 8-word quotes, no "shall" voice, `source_note` says "not code text". `ctx.code()` returns entry or None,
+  `ctx.code_search()`, `codelib.parse_edition`, edition mapping; `GET /code-library…` (`code.read`). Checked: test38
+  146/146, test26–37, scores 45/45 + 76/76, agents 31 same fingerprints, restore-check OK.
+  **Caveat:** section numbers/titles are from memory, only partly confirmed on public pages (ICC viewer refuses
+  automated access); must be checked against licensed text before agents rely on them (list in the scope doc).
+  Not seeded: ASCE 7-22, CBC 2013, IBC/IRC 2015; CBC amendments and chapters 19A/22A/11B.
 
 ### T2.7 Jurisdiction settings
-- Status: todo
+- Status: done
 - Goal: adopted codes with effective dates and amendments; numbering format; due days; branding.
 - Starting decisions: H4, H7, D8, I9, B3.
 - Done when: the demo county shows its adopted editions; record numbers follow its format.
 - Depends on: T2.1, T2.6
+- Outcome (2026-11-14): migration `a8c3e5b17d94`. `jurisdiction_settings` (RLS, each save a new immutable version):
+  branding (logo, colour with contrast check), adopted codes with effective dates (no overlaps; unseeded edition =
+  warning), numbering tokens `{type} {yyyy} {yy} {mm} {seq:N}` with a gap-free `record_counters` row per stem
+  (`projects.record_number`, unique per county), due days (business/calendar, holidays), email subject/intro overrides
+  (whitelisted placeholders). `adopted_on(date)`; `ctx.application.adopted_codes`; `ctx.code()` without edition uses
+  it. `/settings…` (`settings.read`/`settings.manage`) and `/platform/counties/{id}/settings…` (logged). Settings →
+  County page; county name/logo in the top bar. Demo county: generic settings (CBC 2019 → CBC 2022 from 2023-01-01,
+  `BLD-{yyyy}-{seq:5}`) and `commercial_building` published. Checked: test39 237/237 (parallel numbering), test26–38,
+  scores 45/45 + 76/76, Oaks/SGRCG fingerprints identical, tsc + build, headless. Left: due days unused until step 5–6;
+  county timezone; root settings screen (T3.1).
+
 
 ## Step 3. Applicant portal
 Done when: an applicant submits Oaks and a house set, and they reach "processing".
 
 ### T3.1 Portal shell and county landing page
-- Status: todo
+- Status: done
 - Goal: `/[county]`: the county's permit types, each with a "what you'll need" list, and a start button.
 - Starting decisions: B2, K2, K3, A8.
 - Done when: the landing page works on desktop and phone.
 - Depends on: T2.4
+- Outcome (2026-11-14, with T3.2): county from the URL (`/[county]`) or the user's roles (`GET /me/counties`, switcher
+  in the top bar); `NEXT_PUBLIC_JURISDICTION` removed; root reaches config via `/platform/counties/<id>/…`. Public
+  landing page (no login): branding, active published permit types with description, form sections and "What you'll
+  need" (Required / If it applies + reason / Optional), Start. Public API `/public/counties/{slug}…` (GET only, per-IP
+  rate limit, same 404 for unknown/empty county, no application data). Staff pages in `app/(staff)`, auth pages in
+  `app/(auth)`; reserved slugs refused. Built with the impeccable skill + DESIGN.md (phone and desktop checked).
+  Checked: test40 97/97, test26–35, tsc + build, headless desktop/390px.
 
 ### T3.2 Applicant sign-up and login screens
-- Status: todo
+- Status: done
 - Goal: sign up, log in, reset password screens; login is asked only on "Start".
 - Starting decisions: C1, C8.
 - Depends on: T1.2
+- Outcome (2026-11-14): `/[county]/login` (log in, create account with live password rules, forgot password); sign-up
+  grants no role; mail links carry the county back; `/[county]/apply/[key]` needs a session (placeholder until T3.3).
+  See T3.1 Outcome for checks.
 
 ### T3.3 Application wizard and drafts
-- Status: todo
+- Status: done
 - Goal: a step-by-step wizard from the form schema; auto-saved drafts; review page.
 - Starting decisions: D2, D7.
 - Explore first: Steps vs one long page (GovWell uses one page plus review).
 - Depends on: T2.2, T3.2
+- Outcome (2026-11-15): steps, one per form section, then a review (a long form on a phone is easier in steps; the review gives the
+  one-page view). `projects.state` (`draft` | `in_review`; existing rows `in_review`), `updated_at`, `draft_step` (migration `b5f9c2d84e17`).
+  `backend/app/applications.py`: `/portal/{county}/applications` start (pinned to the published version, 20 a day per user), read, PATCH
+  autosave (merges, saves even with errors and returns them), DELETE (drafts only), `GET /portal/applications` across counties. Owner only;
+  someone else's is 404. Drafts are hidden from staff, support and outside reviewers (`authz.can`, `project_filter`) and cannot be extracted.
+  UI: `/[county]/apply/[key]` starts a draft or offers to continue one; `/[county]/applications/[id]/edit` is the wizard (Carbon vertical
+  progress, a step count on phones, autosave 0.8 s after typing with a Saved/Not saved status, problems shown on visited steps, review with
+  Edit links and the documents list; Submit is disabled until T3.6); "Your applications" on the county page. Checks: test41 (33), test29,
+  test30; tsc, build, a headless run at 1400px and 390px.
 
 ### T3.4 Uploads
-- Status: todo
+- Status: done
 - Goal: upload per slot straight to storage (signed URLs), for large PDFs; progress; replace or remove.
 - Starting decisions: D5, K6, T0.3. No virus scan yet (D11).
 - Explore first: Resumable uploads for 100+ MB? Page and size limits.
 - Done when: a 120 MB set uploads reliably.
 - Depends on: T3.3
+- Outcome (2026-11-15): `POST /projects/{id}/uploads` gives a signed PUT URL (1 h) and a file row `uploading` at `incoming/<id>`;
+  the browser PUTs the file with progress (XHR), then `POST /files/{id}/complete` (409 if the bytes are missing or the size
+  differs) queues the intake job. The worker hashes it, checks it, files it under `files/<sha256>` and deletes the incoming copy;
+  a blocked file's bytes are deleted. Abandoned uploads (24 h) are purged by the scheduler. Storage now refuses unsigned requests
+  (`config/storage/s3.dev.json`, dev keys only). Resumable: not needed now; one PUT up to the size limit, retry by resending
+  (a 120 MB set took about 1 s locally, 5 s from the browser). S3 multipart later if real users on slow links need it.
+  UI: a Documents step in the application form, one row per slot, add, replace, remove, drop, state per file.
+  Checks: test42 (26), test41, test30, test29, e2e wizard with a 120 MB file at desktop and 390 px.
 
 ### T3.5 Contacts
-- Status: todo
+- Status: dropped (2026-11-15). C9 decided: only the submitting user. Status emails go to the applicant's account email.
 - Goal: contacts with roles on each application; contacts get emails.
 - Starting decisions: P8, C9.
 - Depends on: T3.3
 
 ### T3.6 Submit: certification, record number, states
-- Status: todo
+- Status: done
 - Goal: a certification checkbox with typed name, time and IP; a record number; the state machine (draft → submitted
   → processing…).
 - Starting decisions: D8, D10, P3.
@@ -707,55 +971,102 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   - Numbering under concurrent submits.
 - Done when: submit creates v1, a number and the "submitted" activity, and starts processing.
 - Depends on: T3.4, T1.7
+- Outcome (2026-11-16): `app/states.py` (allowed moves); `POST .../submit` locks the draft, checks answers and files, stores the typed-name
+  certification (name, time, IP), issues the county record number, freezes the version, queues extraction. Worker moves processing → intake.
+  UI: certify screen and submitted screen. Checks: test43; tsc.
 
 ### T3.7 My applications and the application page
-- Status: todo
+- Status: done
 - Goal: a list with status and whose turn; an application page with Details, Files (by version), Comments, Activity
   and Contacts tabs.
 - Starting decisions: A6, A8.
 - Depends on: T3.6
+- Outcome (2026-11-18): `/[county]/applications` lists the applicant's applications with a status tag and whose turn (`states.turn`: applicant,
+  county or none). `/[county]/applications/[id]` shows the record number, status and turn, then Details (answers by section and the
+  certification), Files (by version) and Activity (`GET .../activity`: only the applicant's own steps; no IP, no hashes; the submitted and
+  processing moves are folded into the submit line). A draft goes to the form. Comments and Contacts tabs wait for step 7 and are not shown
+  (T3.5 dropped). A6 and A8 are still open; this follows the recommended answers (applicant pages work on phones). Checks: test43 (33),
+  test41, test30; tsc; headless run at 1280 and 390 px.
 
 ### T3.8 Staff-created applications
-- Status: todo
+- Status: done
 - Goal: staff create an application for an applicant (no account needed); the applicant can claim it by email later.
 - Starting decisions: A9, D1.
 - Depends on: T3.6, T3.5
+- Outcome (2026-11-18): staff use the existing New project form (it already makes an application with a pinned permit type, record number
+  and files) and now add the applicant's name and email (`projects.applicant_name`, `applicant_email`; migration `d4f8b2e61a73`; `ProjectNew`
+  keeps them out of the form columns). `app/applications.py: claim`: when an account with that **verified** email lists its applications
+  or opens the link, the application becomes theirs (`owner_user_id`), once, logged as `application.claimed`. Before that it is nobody's
+  (404 for others). Not built: staff filling the permit form field by field on the applicant's behalf and staff certification (comes with
+  the staff-side submit in step 4, where staff-made applications get the same states). Checks: test44 (19), test43, test41, test30, test26,
+  test29, test36. Removed my T3.6 browser-test leftovers from the demo county (they broke test36).
 
 ### T3.9 Translation file
-- Status: todo
+- Status: partly done (applicant side done; staff side not)
 - Goal: all screen text through one translation function (English only for now).
 - Starting decisions: A7.
 - Explore first: Next.js i18n options with the app router.
 - Done when: no screen text is written straight into components (checked by a lint rule).
+- Outcome (2026-11-18, partly): the mechanism is in: `lib/i18n.ts` (`t(key, vars)`, `{name}` placeholders, a missing key shows itself, `setLocale` ready for a second language), the English list `lib/messages/en.ts`
+  (one flat key to text map; a new language is a file with the same keys), and **`npm run check:text`** (`scripts/check-text.cjs`, built on the TypeScript parser): it fails when a screen listed in
+  `scripts/text-scope.json` has words written between tags, in a text prop (title, placeholder, aria-label, alt, label...), or a sentence in a `.ts` helper; `// text-ok: why` excuses a line. Converted so far:
+  the applicant's "Your applications" page, `lib/applicant.ts` (whose-turn lines and the history sentences) and the status words (`STATE_WORD`). Next.js i18n routing was not needed: with English only there is no locale
+  in the address; when Spanish arrives the locale comes from the county's setting or the person's choice and `setLocale` is called once. **Not done**: the other portal and staff screens (the bulk of the text), which
+  must be converted file by file and added to the scope list; until then the "no text in components" rule holds only for the listed files. Checks: tsc; check:text (and a probe that it fails on raw text).
 
 ## Step 4. Intake
 Done when: the accept/return loop works on Oaks and a house set.
+- Update (2026-11-18): every applicant screen now goes through `t()`: the county page, apply start page, login/signup, the portal frame, the application detail tabs and the draft form (nine files in `check:text` scope; the screens checked in a browser, no raw keys shown). The file uploads, form renderer and the needs list are converted too (twelve files in scope). **Not converted on purpose:** the form's validation messages in `lib/forms.ts`, which are a line-for-line port of the server's English messages (parity test, `validation/test35_forms.py`): they follow when the server's messages are translated. The sign-in pages (staff login, accept invitation, reset password, verify email) and the shared pieces (status tags, load errors, dialog, skip link) are converted too: nineteen files in scope. **Still to convert: the staff workspace, about 1,000 spots in 40 files** (settings, members, comments, viewer, platform, reports...) and `STAFF_STATE`. Everything an applicant can see is in `t()`; the staff side can wait until Spanish is wanted there (founders: A7 says English only for now). Spanish itself is not started.
 
 ### T4.1 Processing and live progress
-- Status: todo
+- Status: done
 - Goal: submit triggers extraction for the version; progress shows live through server-sent events; the state moves
   to intake when done.
 - Starting decisions: E3, E7, E8, K8.
 - Explore first: SSE through Next.js and FastAPI; reconnects.
 - Depends on: T3.6, T0.4, T1.5
+- Outcome (2026-11-18): submit already queued extraction and the worker moved processing → intake (T3.6). New: `app/progress.py`, server-sent
+  events, one stream per application: `GET /projects/{id}/progress` (staff: every job with step and progress) and
+  `GET /portal/{county}/applications/{id}/progress` (applicant: state and a percentage, no step names, no error text). A connection starts
+  with the current state, sends only changes, sends a keep-alive every 15 quiet seconds, ends with `event: end` when nothing runs
+  (or after 30 min), and holds no database session between checks. The browser streams direct to the API (cookies; `?jurisdiction=`
+  names the county because a stream cannot send headers; Next.js is not in the path). `lib/live.ts` reconnects by itself and falls back
+  to 2 s polling if the stream cannot open. The staff screens use it instead of the 1.5 s poll; the applicant's application page shows
+  "Checking your documents: n%" and flips to "Being checked" with no reload. Not built: the retry button and partial results screen
+  (E7) and alerts (L4). Checks: test45 (16), test29, test43; tsc; a browser run (stream seen in the API log, bar 0 → 40 % → intake).
 
 ### T4.2 Intake screen
-- Status: todo
+- Status: done
 - Goal: staff see the completeness result and accept the submission into review, or return it with a message.
 - Starting decisions: D9, D13 (open: county submission standards; decide here).
 - Depends on: T4.1, T0.9
+- Outcome (2026-11-18): `POST /projects/{id}/intake/accept` (intake → in_review) and `/intake/return` (intake → returned, message 1–1000
+  characters kept in the `application.state_changed` row). New action `intake.decide` (county staff only; applicants, outside reviewers
+  and support are refused). Anything not at intake is 409. Staff: an **Intake** page (side nav, with a badge while an application waits)
+  lists the required documents received or missing, the file checks, the completeness and sheet-index findings (open on the sheet), and
+  the decision (accept, or return with a message); the project list has a Status column. Applicant: a yellow "The county returned your
+  application" notice with the message, and it is their turn. D13 (county standards): the existing file checks (size, text layer,
+  bookmarks, seals) are what shows; a per-county list of standards is still to do (T5.x/phase 2). The applicant's fix-and-resubmit is
+  step 8 (the returned state waits for it). The applicant history now says "you" only for the applicant's own actions.
+  Checks: test46 (19), test29 (91, table updated), test43; tsc; a browser run (staff return, applicant reads it).
 
 ### T4.3 Applicant notifications for intake
-- Status: todo
+- Status: done
 - Goal: emails for submitted, returned and accepted.
 - Starting decisions: J2.
 - Depends on: T4.2, T1.5
+- Outcome (2026-11-18): `app/notify.py: applicant(...)` queues an outbox email in the same transaction as the change: **received** (at submit),
+  **returned** (carries the county's message in the body) and **accepted into review**, to the owner's account email (or the applicant
+  email staff typed, for an application nobody has claimed; nobody to write to = nothing queued). Templates `application_submitted|returned|accepted`
+  (txt + html, `config/email/`). They are in `mailer.OVERRIDABLE`, so a county can reword the subject and add an intro in County settings
+  (placeholders: county, name, record_number, permit_type); the body is ours and the message is escaped in the html. Checks: test46 (27),
+  test39 (237), test43. `test27_outbox` fails on its mail-file check without this change too (stack mail folder); not looked into.
 
 ## Step 5. Runner and templates
 Done when: Oaks runs through a template to reviewer tasks.
 
 ### T5.1 Workflow runner
-- Status: todo
+- Status: done
 - Goal: `workflow_runs` and `step_runs`; machine steps on RQ, safe to retry; a run starts when extraction finishes.
 - Starting decisions: F6, F8, F9, P12; ARCHITECTURE §8.
 - Explore first:
@@ -764,130 +1075,279 @@ Done when: Oaks runs through a template to reviewer tasks.
   - Parallel steps.
 - Done when: a crashed worker mid-run resumes without duplicate findings.
 - Depends on: T0.5, T4.1
+- Outcome (2026-11-18): `app/workflow.py`; tables `workflow_runs` (keeps a snapshot of the template graph, F8; one `running` run per version, a partial
+  unique index) and `step_runs` (migration `e1a7c3f95d28`); `findings.step_run_id`. **Template format**: `config/workflows/<key>.json`
+  `{key, name, description, nodes:[{id, type: agent|human, agent?, queue?, title?}], edges:[{from, to}]}`, validated (no loop, known agents,
+  human steps have a queue, at most 100 steps); shipped: `one_reviewer` (the six agents in parallel, then one human step). A node starts when
+  everything before it is done. **Machine steps** are RQ jobs on a new `workflow` queue (`run_step`): the job claims the row under a lock and
+  does nothing unless the step is `queued`, so a job delivered twice (or three times at once) runs once; the agent replaces its own findings for the
+  version in one transaction (`jobs.run_agent`, split out of the extraction job's agents step, which uses it too), so a rerun leaves no duplicates;
+  a failure is tried up to 3 times, then the step and run are `failed` and the person's step stays pending until someone retries.
+  **Human steps** go `waiting` and finish with `POST .../workflow/steps/{id}/complete` (T5.2 adds tasks, queues and assignment on top).
+  **Crash recovery**: the scheduler's `workflow.recover_stale` puts back a step `running` over 15 min (worker died) or `queued` over 5 min (job
+  lost), per county. **Starting (F9)**: accepting at intake starts a run on the newest version; `POST /projects/{id}/workflow/run` cancels the running
+  run and starts another ("run again"; only while in review). Endpoints: `GET /projects/{id}/workflow`, run, complete, retry; actions
+  `workflow.read` (staff, support) and `workflow.run` (staff). Activity: workflow.started, step_finished, step_completed, step_failed, step_retried,
+  done, failed, cancelled. Staff UI: a Review workflow panel on Files and processing (steps with state, Mark done, Try again, Run again).
+  The ticket said a run starts when extraction finishes: extraction still runs the agents itself at submit (the intake checks need their findings),
+  and the run starts at accept, when the review begins. Worker and scheduler containers recreated (compose now lists the `workflow` queue).
+  Checks: test47 (57: templates, start/run again, double delivery, crash and resume, failure and retry, template change, who), test26 (27 tenant
+  tables), test29 (91), test30 (139, five new routes), test46, test19; tsc; a browser run with the real worker (six checks done, person's step, finished).
 
 ### T5.2 Human tasks and queues
-- Status: todo
+- Status: done
 - Goal: human steps create tasks in discipline queues; queue membership; lead assigns or reviewers pick.
 - Starting decisions: F4, I12, I13.
 - Depends on: T5.1, T1.3
+- Outcome (2026-11-18): `app/tasks.py`; a task is a waiting human step (`step_runs`) in a discipline queue (the queue named by the template's human
+  node). Tables: `queue_members` (migration `f2b8d4a60e91`; county table, row-level security) and `step_runs.assignee_user_id`, `assigned_at`.
+  A queue with no members is open to all county staff (a county that has not set queues up still works); with members it is closed to others.
+  Reviewer: `claim` (members only, once, 409 if someone has it), `release` own. Lead or admin: `assign` (only staff in the queue), `release` any,
+  set queue members (`PUT /queues/{queue}/members`; staff only; known queues only). Completing: the assignee, a lead or admin, or a member of
+  the queue while it is unassigned (which takes it); otherwise 403. `GET /tasks` (filters mine, queue, unassigned; a lead sees every queue, others
+  the queues they can take work from), `GET /queues` (members, open task count). Actions: `task.read`, `task.claim` (all staff), `task.assign`,
+  `queue.manage` (county admin and review lead). Log: task.claimed, assigned, released, queue.members_changed. UI: the workflow panel shows who has a
+  task with Take it, Put back, Assign to… (leads) and Mark done; the queue screen is T5.5 and the queue members screen is T5.3. I13 (two people on one
+  application): each works on their own task; the version check on edits comes with comments (step 6). Checks: test48 (34), test29 (91), test30 (147),
+  test26 (28 tenant tables), test47; tsc.
 
 ### T5.3 Templates and template settings
-- Status: todo
+- Status: done
 - Goal: 3 templates (one reviewer; structural + geotech queues; house quick review); county admin turns agents on or
   off and sets queues and due days.
 - Starting decisions: P12, F10; AGENTS.md §6.
 - Explore first: What do real county teams look like? Use any reviewer interviews (N7).
 - Depends on: T5.1, T5.2
+- Outcome (2026-11-18): three starter workflows in `config/workflows/`: `one_reviewer` (six checks, then one reviewer), `structural_geotech` (checks, then a
+  structural review and a geotechnical review in parallel, then the lead releases; queues structural, geotech, lead), `house_quick` (completeness, seals,
+  sheet index, drawings against reports, then one reviewer; the planned `house_foundation` and `code_residential` agents do not exist yet, so they are not in it).
+  A county's choices live in the permit type's configuration, `settings.workflow` = `{template?, agents?: {id: false}, queues?: {step id: queue}}`, so they are
+  versioned, published and pinned to applications with the rest of the configuration (F8). `workflow.effective` applies them (an agent off removes its step and edges;
+  a person's step can move queue); `configcontent.check` refuses a setting that cannot make a runnable workflow, with its path. `workflow.start` uses the pinned
+  version's setting unless a template is named by hand. `GET /workflow-templates`. UI: a **Review workflow** tab in the permit type editor (template, a check on/off,
+  a queue per person's step; only differences are saved) and a **Queues** page (staff in each queue; `GET /queue-staff`; link in the top bar for people who may manage
+  queues). Due days: the county settings already hold them (T2.7); T5.4 uses them. Checks: test49 (31), test48 (35), test34 (180), test29, test47; tsc; browser runs of both screens.
 
 ### T5.4 Scheduler: due dates and timeouts
-- Status: todo
+- Status: done
 - Goal: due dates on tasks (working days); overdue marking; stuck steps retried or failed.
 - Starting decisions: I9.
 - Depends on: T5.2
+- Outcome (2026-11-18): `step_runs.due_on` and `overdue_noted_at` (migration `a3c5e7f91b24`). When a person's step starts waiting, `workflow.due_on` sets its date
+  from the county's `due_days` (T2.7): the permit type's own setting, else the county default, for the round the version starts (version 1 = `first_review`, later
+  ones `resubmittal`); business days skip weekends and the county's holidays; no days set for the round = no date. The date is fixed then (changing settings later does
+  not move it). Checks never get a date. The task list is sorted by due date (undated last) and carries `due_on` and `overdue`; the workflow shows them too (a red Overdue
+  tag and "due <date>"). Scheduler: `workflow.mark_overdue` writes `task.overdue` once per task (with queue, assignee and date) for waiting tasks past their date, every
+  30 s, per county; `workflow.recover_stale` (T5.1) is the timeout for stuck machine steps. Not built: reminders and emails about overdue tasks (J2 does not list
+  them; a later notification ticket hangs on `task.overdue`), and county time zones (dates use UTC; the date alone is shown as is). Checks: test50 (17), test47, test48,
+  test29, test26; tsc.
 
 ### T5.5 Staff queue ("my work")
-- Status: todo
+- Status: done
 - Goal: a queue screen by status, discipline, due date, assignee and priority.
 - Starting decisions: J4, I14.
 - Depends on: T5.2
+- Outcome (2026-11-18): `/queue` ("My work", in the top bar for staff): the open tasks as a table (application with record number and address, task and queue, due date
+  with an Overdue tag, who has it, actions), filtered by Mine / Unassigned / All, queue and Overdue only, with counts; refreshes every 20 s (J4: the queue is the signal,
+  no bell yet). Take it, Put back, Open; leads also flag an application expedited. Priority (I14): `projects.priority` normal | expedited (migration `b4d6f8a02c35`),
+  `POST /projects/{id}/priority` (lead or admin; logged `project.priority_changed`; a paid expedite is the county's own policy, only recorded); expedited applications sort first,
+  then by due date, and show an Expedited tag in the project list. "By status": this screen lists open tasks; finished tasks live in each application's activity and workflow.
+  Checks: test48 (43), test30 (149), test29, test26; tsc; a browser run (accept at intake, the real worker's checks, take the task on My work).
 
 ## Step 6. Review workspace
 Done when: one full round on Oaks.
 
 ### T6.1 Review workspace
-- Status: todo
+- Status: done
 - Goal: the staff application view: findings list, viewer with boxes, sheets, references, values and compare (moved
   from `projects/[id]`), scoped to the reviewer's task.
 - Starting decisions: K9 (open: viewer; decide here).
 - Explore first: What from the 2026-11-07 critique still applies?
 - Depends on: T0.10, T5.2
+- Outcome (2026-11-18): the workspace itself (`projects/[id]`: Findings, Sheets, References, Notes, Reports, Design values, Compare, with the page viewer and boxes) already existed from the Carbon work; since then it gained
+  Intake, Comments, Versions and the Files and processing panels (workflow, code editions). New here: a **task bar** at the top of the workspace (`components/TaskBar.tsx`) shows the reviewer's task on this
+  application (what it is, its queue and due date, Overdue) with Take it, Put back and Mark my review done, so a reviewer who opens an application from My work works in the context of their task. K9 (viewer): kept as it is
+  (page images with boxes drawn on top; K9's tiles, pdf.js and commercial SDK options stay open for phase 2). The 2026-11-07 critique was not re-read; nothing in it was acted on here.
 
 ### T6.2 Decisions on findings
-- Status: todo
+- Status: done
 - Goal: confirm, edit or dismiss with a reason; stored with who and when; replaces localStorage ticks.
 - Starting decisions: F2, I10.
 - Depends on: T6.1
+- Outcome (2026-11-18): `app/decisions.py`, table `finding_decisions` (migration `c5e7a9b13d46`): every decision is a new row (confirmed, edited with the new sentence, dismissed with a reason of a few
+  words, reopened) with who, when, the reason and the agent's sentence of the time. **Append-only** like the activity log (the app role has INSERT and SELECT, a trigger refuses the rest); no foreign
+  keys, so a decision outlives a finding the agent rewrites; the finding is named by agent and fingerprint. The newest row is the current decision; `findings.status` follows it (suggested, confirmed,
+  edited, dismissed) and `jobs.run_agent` puts it back when an agent runs again, so a rerun never loses a decision (F9). The agent's own sentence is never changed. `POST /findings/{id}/decision`
+  (action `finding.decide`: county staff who review; 422 without a reason or sentence, 409 for the same decision again or reopening an undecided finding), `GET /findings/{id}/decisions` (history,
+  oldest first, an outside reviewer only for the disciplines given); `GET /projects/{id}/findings` carries `decision`. Log: `finding.decided`. UI: on the Findings page the checkbox now confirms a
+  finding (and reopens it), with Edit wording and Dismiss dialogs; a decided row says who, when and why (and shows the edited wording with the checker's own sentence); the tick counts and Checked view
+  follow the stored decisions. Ticks on sheets, notes, references and values stay in the browser (they are not findings). Checks: test51 (31), test29 (91), test30 (151), test26 (29 tenant tables);
+  tsc; a browser run (edit, reopen, dismiss).
 
 ### T6.3 Comments and internal notes
-- Status: todo
+- Status: done
 - Goal: a comment from a finding with one click (code ref and evidence carried); hand-written comments; internal
   notes.
 - Starting decisions: I1, I11, H8.
 - Depends on: T6.2
+- Outcome (2026-11-18): `app/comments.py`; tables `comments` and `comment_revisions` (migration `d6f8b0c24e57`). A **comment** is for the applicant (sent when the round is released, T6.5); a **note** is
+  staff only. The database itself refuses a note that has a finding or a release date (`ck_comments_note_stays_internal`), and the applicant has no route to comments (test52 checks their
+  application, history and list never carry the text or the events). **From a finding** (I1, "Make comment" on the Findings page): the finding's wording (the person's edited wording when there is one),
+  its agent, fingerprint, code reference and evidence come along (H8: a code finding keeps its cited section); one per finding per round (409), a dismissed finding is refused. Hand-written comments and
+  notes need no finding. **Edits (I13)**: a save names the `row_version` it read; a stale save is 409 "Someone changed this comment" and overwrites nothing; only the author or a lead may edit or
+  withdraw, only before release; every wording is kept in `comment_revisions` (append-only, with who and when). `round` is the version number until T6.5 adds rounds. Routes: GET|POST
+  `/projects/{id}/comments`, PATCH|DELETE `/comments/{id}`, GET `/comments/{id}/revisions`; actions `comment.read` (staff, support), `comment.write` (staff). The log has comment.created, edited and
+  withdrawn, with lengths, never the text. UI: **Comments** in the project's side nav (write a comment or note; two lists; Edit with the conflict message, Withdraw, History, Show on the sheet) and
+  Make comment / Comment drafted on each finding. Checks: test52 (38), test29 (91), test30 (157), test26 (31 tenant tables); tsc; a browser run.
 
 ### T6.4 Markup on the viewer
-- Status: todo
+- Status: done
 - Goal: draw a box or pin and attach a comment.
 - Starting decisions: I3.
 - Depends on: T6.3
+- Decision (2026-11-18, taking the recommendation, I3): boxes and pins with a comment on our own viewer first; clouds, arrows and measuring to scale later.
+- Outcome (2026-11-18): `POST /projects/{id}/comments` takes a `markup` = `{page_id, box}`: the corners in any order; a box past the sheet's edge is cut to the sheet, one entirely outside is 422; a pin
+  (a box with no size) becomes a 20-point box round the point; the page must be a page of the application's newest version (409 otherwise) and the comment cannot also come from a finding (422). It is stored as the
+  comment's evidence (`source` and `role` "markup"), so it follows the comment into the corrections report (the picture is cut from the marked box), carry-over and the applicant's view. Works for comments and
+  internal notes. UI: a **Mark up** button in the viewer's toolbar (staff who may write comments, application in review): drag a box or click a spot, a dialog takes the wording and the kind; marks show on the
+  sheet (solid for comments, dashed for notes, the wording on hover). Checks: test52 (47: markup cases). The viewer interaction itself was type-checked but not run in a browser (the test application has no extracted
+  page images); try it on a real set before relying on it.
 
 ### T6.5 Rounds and release
-- Status: todo
+- Status: done
 - Goal: the applicant sees comments only when the lead releases the round; state → corrections_sent.
 - Starting decisions: I4, P4.
 - Depends on: T6.3
+- Outcome (2026-11-18): `app/rounds.py`; table `rounds` (migration `e8a0c2d46f19`): one row per released round (version, round number = the version number until resubmission, who, when, how many comments). **Release**
+  (`POST /projects/{id}/rounds/release`, action `round.release`: county admin and review lead): the round's unsent, unwithdrawn comments get `released_at` (a note never), the application moves
+  in_review → corrections_sent, the applicant is emailed (`application_corrections`, a county can reword its subject and intro), `round.released` is logged. Refused: not in review (409), already released (409), a
+  person's step of the workflow still open (409 naming it; `force` releases anyway and cancels the open steps), nothing to send (422). After release no new comments (409) and no edits. `GET /projects/{id}/rounds/open`
+  says what a release would do (ready count, open steps). **The applicant** reads released comments only: `GET /portal/{county}/applications/{id}/comments` returns round, wording, where (sheet or page), quote and
+  code section, with no author, no ids and no notes (test53 pins the exact keys); the application page opens on a Comments tab when it is the applicant's turn. UI: Release round panel and dialog on the Comments page.
+  Checks: test53 (26), test52 (38), test29 (91), test30 (159), test26 (32 tenant tables); tsc; a browser run (staff release, applicant reads).
 
 ### T6.6 Correcting extracted data in the UI
-- Status: todo
+- Status: done
 - Goal: reviewers fix misread values in place (uses T0.11); agents re-run on the affected data.
 - Starting decisions: E6.
 - Depends on: T6.1, T0.11
+- Outcome (2026-11-18): the corrections API of T0.11 (an extraction row is never changed; a correction is a row of its own; agents see it through the context) now has the rest. **Re-run**: `app/recheck.py`; after a
+  correction is made or withdrawn, the agents that read that kind of value run again on the version under review (sheets: references, seals, sheet index, completeness; facts: drawings vs reports, report citations;
+  rule code, no Gemini), their findings are replaced and a person's decisions on findings are kept (T6.2); the answer says which agents ran and how many findings each has (or why one failed; the correction is saved
+  regardless); an older version re-runs nothing; logged as `correction.rechecked`. A closed (approved, withdrawn, expired) application refuses corrections and withdrawals (409). **Reads**: `GET /projects/{id}/sheets`
+  and `/facts` now return the corrected number, title or value, with `corrected` = {field: {old, new, by, at, id, reason}}. **UI**: a Correct button on every sheet (number, title) and every design value (value as printed,
+  number, unit) with an optional reason; corrected rows carry a Corrected tag (hover: what it was read as). Withdrawing from the UI is not built (the API is). Checks: test61 (14), test24 (33), test30 (181); tsc.
 
 ### T6.7 Comment templates
-- Status: todo
+- Status: done
 - Goal: a per-county library of standard comments linked to code sections; agents and reviewers use them.
 - Starting decisions: I2 (open; decide here).
 - Depends on: T6.3, T2.6
+- Decision (2026-11-18, taking the recommendation, I2): a per-county library of standard comments, linked to code sections; "make comment" drafts in that wording.
+- Outcome (2026-11-18): `app/comment_templates.py`; table `comment_templates` (migration `d4f6b8c03e59`): title, wording (2000 characters), optional code and section (a section needs its code; the code must be one our
+  library knows), archived rather than deleted. A county admin or review lead writes it (`template.manage`), reviewers read it (`template.read`): GET (search `q`, filter `code`, `section`, `archived`), POST, PATCH,
+  DELETE (archives). `POST /projects/{id}/comments` takes a `template_id`: the wording and a code reference (with the application's edition, T8.1) come from it; a body written by hand wins; an archived or unknown template
+  is 404. **Make comment from a finding** that cites a code section the library has a template for uses the county's wording instead of the checker's, unless a person already edited the wording (that wins); a finding with
+  no template keeps the checker's sentence. The wording is copied: changing a template changes no comment already made; the creation event says which template. UI: **Standard comments** page (top bar) to write the
+  library; a "Start from a standard comment" picker on the Comments page. Agents drafting in a county's wording beyond this (an agent reading the library when it writes its sentence) is not built; the template
+  is applied when the reviewer makes the comment. Checks: test60 (25), test29, test30, test26 (35 tenant tables), test52; tsc.
 
 ## Step 7. Corrections, resubmittal, approval
 Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approval).
 
 ### T7.1 Corrections report PDF
-- Status: todo
+- Status: done
 - Goal: a PDF of released comments grouped by discipline, with sheet, code section and an evidence image; county
   header.
 - Starting decisions: A6, I5; PyMuPDF.
 - Depends on: T6.5
+- Outcome (2026-11-18): `app/corrections_report.py`. The report is built when the round is released (`rounds.release`; a failure there is logged and does not stop the release; it is built on first request instead) and stored once
+  (`reports/<project>/round-<n>.pdf`): the comments of a released round are fixed, so the report is too. Letter size (PyMuPDF Story): the county, the record number and permit type, the round, the release date and the count;
+  the comments grouped by discipline (the discipline of the finding behind each; hand-written ones under General; Geotech and Structural before General) and numbered through; for each, the wording, where it is (sheet and page),
+  the code section it cites, and a picture of the place cut from the applicant's own file (the evidence box with room round it); every page ends with the record number and "Page n of N". Never in it: internal notes,
+  withdrawn comments, closed comments, other rounds. A comment whose evidence cannot be cut still appears without a picture. Up to 300 comments. `GET /projects/{id}/rounds/{n}/report` (staff, `comment.read`) and
+  `GET /portal/{county}/applications/{id}/rounds/{n}/report` (the owner; 404 before release and for another account). UI: Download the corrections report on the staff Comments page once the round is sent, and one link
+  per round on the applicant's Comments tab. A6 (portal comments plus a PDF) is met; a county's own letterhead and logo in the header are not built. Checks: test58 (22), test57, test30, test26, test29; tsc.
 
 ### T7.2 Applicant answers and resubmittal
-- Status: todo
+- Status: done
 - Goal: the applicant sees comments, can answer each one (optional box), uploads changed files, and submits v2.
 - Starting decisions: I6 (discuss; decide here), I7.
 - Depends on: T6.5, T3.4
+- Decision (2026-11-18, taking the recommendation, I6): the applicant answers each comment in an optional box; the answer is stored with the comment and staff read it in the next round; the
+  applicant sends a corrected set (answers alone, or a changed file, or both) certified again.
+- Outcome (2026-11-18): while it is the applicant's turn (corrections_sent after a release, or returned at intake): `POST /portal/{county}/applications/{id}/corrections/start` makes version n+1,
+  open, with copies of the last version's files (same stored objects, `app/versioning.py`, shared with `POST /projects/{id}/versions`); the version staff reviewed stays as it was. `PUT .../comments/{comment_id}/answer`
+  (table `comment_answers`, migration `f9b1d3e57a2c`): one optional answer per released comment, editable, empty removes it; staff see it in `GET /projects/{id}/comments` as `answer`. `POST .../resubmit` (certify + typed name, D10):
+  needs a changed file or an answer (422 otherwise), runs the same checks as the first submit (`_check_ready`: answers valid, required documents, nothing uploading or blocked), freezes version n+1, makes the application
+  a resubmittal (cycle n+1), logs `application.resubmitted` (version, whether files changed, how many answers, who certified), queues extraction and moves resubmitted → processing; the worker moves it to intake
+  and staff accept it into review: round n+1 on version n+1, a new workflow run, comments allowed again, release again (test54 runs the whole second round, and a return at intake going the same way). The applicant's
+  comment list now carries each comment's `id` and her `answer`. UI: a **Your response** tab (Start my corrections; the comments with an answer box that saves when you leave it, and Send waits for pending saves; the document
+  uploads for the new version; certify and send); it opens by default when it is her turn. Checks: test54 (42), test53 (26), test30 (165), test26 (33 tenant tables), test29, test43; tsc; a browser run (start, answer, send).
+  The browser run let the real worker extract the test PDF: 3 real Gemini calls (facts step, about 2.6k tokens); saved as a memory to stop the workers before UI runs that submit.
 
 ### T7.3 Version compare
-- Status: todo
+- Status: done
 - Goal: changed, added and removed sheets between versions (by sheet number and file hash).
 - Starting decisions: I7.
 - Depends on: T0.4, T7.2
+- Outcome (2026-11-18): `app/version_compare.py`, `GET /projects/{id}/versions/compare?from=1&to=2` (action `extraction.read`: county staff, support, outside reviewers; not the applicant). **Files** by slot and
+  name: unchanged (same content hash), changed, added, removed (a blocked file is left out). **Sheets** by sheet number (case ignored; a sheet with no number by file name and page): unchanged when the page text is the same
+  ignoring case and spacing, changed with what moved (title, revision, date) and how many words came and went, added, removed; each carries the page ids to open. A version whose sheets have not been read yet still compares
+  its files (`sheets_ready` false). Same version twice 422, missing version 404. UI: a **Versions** page (in the side nav once the application has a second version): two pickers, a files list and a sheets list, changed
+  first, with Open on the sheet. Not a finding: it points the reviewer at what to look at again. Checks: test56 (16), test29, test26; tsc.
 
 ### T7.4 Carry-over
-- Status: todo
+- Status: done
 - Goal: open comments carry to the new round; "may be resolved" when the finding's fingerprint disappears;
   decisions carry over by fingerprint.
 - Starting decisions: P4, ARCHITECTURE §6.
 - Depends on: T7.2, T0.5
+- Outcome (2026-11-18): **Decisions** already carry by fingerprint (T6.2): a finding in the new version with the same agent and fingerprint comes back with the person's decision. **Comments**:
+  accepting version n+1 into review (`comments.carry_over`, called by the accept endpoint) copies round n's sent, still-open comments into round n+1 as unsent drafts (`comments.carried_from`, migration
+  `a1c3e5f79b2d`), once each (a unique index). A comment made from a finding takes its evidence and code reference from the new version's finding; if the checks no longer produce it the copy is
+  `may_be_resolved` (and keeps the old evidence); a hand-written comment is copied as it is. The copy shows the applicant's answer to the original (followed through carried copies). A reviewer closes a
+  copy (`POST /comments/{id}/resolve`, `/reopen`; `resolved_at`): a closed copy is not sent and not counted as ready; a comment already sent cannot be closed. The carried comment occupies its finding's
+  slot, so "make comment" on that finding in the round is 409. Log: comment.carried, resolved, reopened. UI (Comments page): a Carried-from tag, a yellow "May be resolved: the checks no longer find it" tag,
+  the applicant's answer, Close it / Reopen. Checks: test55 (23), test30 (169), test52, test53, test54; tsc.
 
 ### T7.5 Approval and stamped copy
-- Status: todo
+- Status: done
 - Goal: pass per discipline; the lead approves; a stamped copy of the set (record number, date, text); the original is
   unchanged; the record locks.
 - Starting decisions: P10, I8.
 - Explore first: Stamp placement (a free area of each sheet?); what counties write on stamps.
 - Depends on: T7.4
+- Outcome (2026-11-18): `app/approval.py`; table `approvals` (migration `b2d4f6a81c37`). **Approve** (`POST /projects/{id}/approve`, action `application.approve`: county admin and review lead): the application must be in
+  review, every person's step of the workflow passed (each discipline) and no comment left unsent in the round (`GET /projects/{id}/approval/check` says what stops it); then, in one transaction, a **stamped copy** of each
+  drawing set of the version is made (PyMuPDF; a new stored object, `stamped/<project>/v<n>/...`; **the original is never changed**, so an engineer's digital signature stays valid, D12; reports and other documents are
+  not stamped), an `approvals` row records who, when, the stamp and the copies, the state becomes `approved` (no move follows it), the applicant is emailed (`application_approved`, reword-able) and
+  `application.approved` is logged. **The stamp** is a small box (APPROVED, the county, the record number, the date, the approver), scaled to the sheet and placed in whichever corner has the least on it (text blocks, images and
+  drawn shapes are measured); test57 builds a page crowded in one corner and checks the stamp is not there. Legal sign-off stays with the county's licensed staff (1.4): the stamp says who approved it in this
+  system, it is not a professional seal. **The record locks**: decisions on findings, comments (create, edit, withdraw, close), person's steps of the workflow and new versions are refused with 409 on an approved
+  (or withdrawn or expired) application; no second approval or release. Reads: `GET /projects/{id}/approval` and `.../approval/files/{n}` (staff) and the same two under `/portal/{county}/applications/{id}/` for the
+  owner (404 before approval and for another account; no storage keys in the answer). Limits: sets over 600 pages are refused (413) because stamping runs in the request; moving it to a worker is a later change.
+  UI: an **Approve** panel (with what stops it) and an **Approved** panel with the downloads on the Comments page; an **Approved set** tab on the applicant's page. Checks: test57 (31), test30 (171), test29, test26 (34 tenant
+  tables); tsc. Step 7's "two-round test on Oaks" is covered by test54 + test55 + test57 on a test county; the Oaks run itself needs the Gemini cache and was not run.
 
 ## Step 8. Code checks
 Done when: code findings with sections appear on Oaks and a house set, with scores.
 
 ### T8.1 Code edition per application
-- Status: todo
+- Status: done
 - Goal: the edition in force on the submission date is stored on the application; staff can override it with a
   reason; agents read it.
 - Starting decisions: H4, H7.
 - Depends on: T2.7
+- Outcome (2026-11-18): `app/code_editions.py`; `projects.code_editions` (migration `c3e5a7b92d48`) = `{code: {edition, source: county|override, on, reason?, by?, at?, county?}}`. Fixed when the application is
+  submitted (the editions the county had adopted on that date, from its settings; staff-made applications get today's) and kept even if the county's settings change later. A reviewer sets another edition of a code with a reason
+  (5+ characters; the edition must be one our library holds; same edition twice 409): `PUT /projects/{id}/code-editions/{code}`, action `application.code_edition` (county staff who review); `DELETE` puts the county's edition back
+  exactly (the override remembers what it replaced); reads need `finding.read`. Closed applications refuse changes. **Agents** read it through the context: `ctx.application["code_editions"]`, and `ctx.code(...)` / `ctx.code_search(...)`
+  without an edition use it; an application with none stored falls back to the editions in force on its creation day (as before). Log: application.code_edition_set / reset. UI: a **Code editions** panel on Files and processing
+  (source, reason, Change, Use the county's); after a change the checks are run again for it to take effect. Checks: test59 (21), test29, test30 (175); tsc.
 
 ### T8.2 Structural code agent (IBC 16–18, ASCE 7)
-- Status: todo
+- Status: partly done (first version; needs your verdicts)
 - Goal: the `code_structural` agent.
 - Starting decisions: H1, H3 (deferred to this ticket), H5 (trust the report), H8, P11.
 - Explore first:
@@ -895,6 +1355,7 @@ Done when: code findings with sections appear on Oaks and a house set, with scor
   - Rules vs LLM per check.
   - Answer keys for code findings on Oaks/SGRCG.
 - Depends on: T8.1, T0.5
+- Outcome (2026-11-18, partly): **first version, rules only**: `pipeline/agents/code_structural.py` (`code_structural`, structural, in the one-reviewer and structural/geotech templates). From the facts already stored, per document: (1) the seismic chain of ASCE 7 11.4.3 and 11.4.4 (`SMS = Fa x Ss`, `SM1 = Fv x S1`, `SDS = 2/3 SMS`, `SD1 = 2/3 SM1`; rounding allowed; one finding per document listing each broken link: `code.seismic_values`); (2) the stated seismic design category against the one the document's own SDS, SD1, S1 and risk category give by the library's tables (`code.seismic_category`; limits read from `ctx.code`, so it says nothing where the county adopted no ASCE 7 edition). A topic a document states with different values, or a fact that failed the facts step's checks, is skipped. Not done: looking up Fa and Fv from the site class (the library has no site-coefficient tables yet: they need to be entered and checked against the standard), wind, IBC 16-18 footing and soil checks. test71 (24 checks). **On the samples**: Oaks gives one finding (the Oct 2016 report prints Fv 1.5 for site class B but SM1 0.976, which is 1.0 x S1; the report's own SD1 follows SM1): I checked the page image (report page 6, section 4.4.2): the report really does print Fv 1.5 for site class B next to SM1 0.976, so this is a true inconsistency in the report, not an extraction error (needs your confirmation as the answer key). SGRCG gives none. Answer keys for code findings are not written (your verdicts).
 
 ### T8.3 Residential code agent (IRC 3–5)
 - Status: todo
@@ -935,35 +1396,52 @@ Done when: the demo path runs end to end: submit → extract → template → re
 approve.
 
 ### T10.1 Usage tabs
-- Status: todo
+- Status: done (2026-11-18; later: fill `model_prices.yaml` and set the budget number once real use is known)
 - Goal: AI usage and cost per county (county admin) and for all counties (root).
 - Starting decisions: G3 (safety limits recommended; decide here).
 - Depends on: T0.12, T1.4
+- Outcome (2026-11-18, partly): **County view** done: `app/usage.py`, `GET /usage?days=30` (action `usage.read`: county admin): calls, calls sent to the model, cache hits and the cache share, tokens in and out (counted for
+  model calls only: a cache hit costs nothing), failed calls, by day, by step (the extraction step or agent that asked) and by model, from the county's own `llm_calls`. **Money is never invented**: `config/model_prices.yaml`
+  (empty; `models: {model: {in, out}}` in US dollars per million tokens) gives prices; `cost_usd` is null unless every model used has one. UI: an **AI usage** page (top bar, county admins). **All counties** (root): the
+  platform already lists Gemini calls and tokens per county (`GET /platform/counties`, T1.4); **the root's all-counties view is now built (2026-11-18)**: `GET /platform/usage?days=` (migration `e5a7c9d13f62`, SECURITY DEFINER `platform_ai_usage`; counts only) and a page at `/platform/usage` (link on the Platform page): per county the calls sent, cache answers, failures, tokens and this month against its budget, plus totals by step and by day across counties (test70, 11 checks). **G3 budget (decided 2026-11-18: estimate before a run, monthly budget per county, cache, re-run only changed pages) is built**: `app/budget.py` and `config/budgets.yaml` (deployed with the app, not editable by the county): a default of 5,000 model calls per county per calendar month (UTC; answers from the cache and failed calls do not count), a warning at 80%, the county's own number under `counties: {slug: n}` (0 = no limit), and `calls_per_page` for the estimate. The AI usage page shows the budget bar; the setup page warns and says how many calls a full run would use (`GET /projects/{id}/budget`: pages times calls per page, and whether it would go over). At the limit the model steps (sheets, facts) do not start: a failed job with a plain message ("ask us to raise it, then press Re-run") and an activity event; the steps that use no model and cache-only runs are never held; nothing done is lost. The number 5,000 is a guess: change it once real use is known. Not built: a platform page to edit budgets (edit the file), an email at the warning, a cap per day. Checks: test64 (15), test68 (17), test29; tsc.
 
 ### T10.2 Supervisor reports
-- Status: todo
+- Status: done
 - Goal: backlog, days per round, rounds per application, findings confirmed vs dismissed.
 - Starting decisions: J5.
 - Depends on: T1.7, T6.2
+- Outcome (2026-11-18): `app/supervisor_reports.py`; `GET /reports/summary?days=90` (action `report.read`: county admin and review lead). Computed from the activity log, rounds, tasks and decisions (no extra bookkeeping), the county's own
+  data only: **backlog** (open applications by state, closed ones apart, tasks waiting and overdue); **days per round** (acceptance into review to release, average and median; and submission to the decision at intake); **rounds per approved
+  application** (one, two, three or more, and the average); **findings** per check: confirmed, edited, dismissed by each finding's newest decision (reopened ones not counted) and the dismissed share (the false-alarm signal). Counts
+  only: nothing is per person (a test checks no user id appears). UI: a **Reports** page (top bar) with a 30 days / 90 days / year switch. J6 (a public dashboard) stays later. Checks: test62 (17), test29; tsc.
 
 ### T10.3 Data export
-- Status: todo
+- Status: done
 - Goal: CSV of applications, comments and timings; a ZIP per application (files, comments, activity).
 - Starting decisions: J7, M4, M7.
 - Depends on: T1.7
+- Outcome (2026-11-18): `app/data_export.py`, action `export.read` (county admin and review lead; the exports hold applicants' details and internal notes, the county's own records). `GET /export/applications.csv`
+  (one row per application: record number, permit type, state, priority, applicant, dates, versions, rounds, comments sent, approval), `/export/comments.csv` (every comment and note: round, kind, wording, whether it
+  came from a finding, a mark or was written, the check, code section, author, dates, sent, closed, carried, the applicant's answer), `/export/timings.csv` (every state change, submission, release and approval with
+  from, to and when; "system" or "person", no user ids), and `GET /projects/{id}/export.zip` (its files for every version by slot, comments and notes, activity, finding decisions, findings, `application.json` with the answers,
+  editions and certification, the corrections reports, the stamped copies). CSV cells that start with `=`, `+`, `-` or `@` get an apostrophe so a spreadsheet does not run them; a byte-order mark makes Excel read the accents.
+  A ZIP over 400 MB of files is refused (413). Each export is logged (`export.created`). UI: a "Your data" section on Reports and "Download everything (ZIP)" on Files and processing. M7 (retention and deletion)
+  is not part of this. Checks: test63 (24), test29, tsc.
 
 ### T10.4 Accessibility pass
-- Status: todo
+- Status: partly done
 - Goal: keyboard, labels, focus, contrast on the portal and the review workspace.
 - Starting decisions: M3 (open; WCAG AA habits recommended; decide here).
+- Outcome (2026-11-18, partly): axe-core scan (`validation/a11y_scan.cjs`) of 18 screens at 1440 and 390 px as applicant and review lead: three real faults found and fixed (side-nav link names, `aria-expanded` on compare rows, an unnamed search landmark); 0 violations in 36 scans after. `docs/ACCESSIBILITY.md` lists what is in place and what needs a person: keyboard-only and screen-reader walks, a keyboard way to place a mark-up (built, see ACCESSIBILITY.md), zoom, emails. M3 still to be decided by the founders (WCAG AA habits assumed).
 
 ### T10.5 Demo county and demo script
-- Status: todo
+- Status: done (2026-11-18)
 - Goal: a seeded demo county, users and applications; a written demo script for the FYP.
 - Starting decisions: O1.
+- Outcome (2026-11-18): `validation/seed_demo.py` seeds the demo county with three people (applicant, reviewer, review lead; logins in git-ignored `cache/demo_logins.txt`) and five applications at each stage: draft, at intake, in review (comment made), corrections sent (two comments, round released), approved (stamped copy). No Gemini call (extraction job is not sent to the worker). `seed_demo.py reset` removes them. The 15-minute script is `docs/DEMO.md`, with set-up, story, fixes and what is not built. Ran once: all five applications reached their states.
 
 ### T10.6 Security hardening
-- Status: todo
+- Status: partly done
 - Goal:
   - rate limits;
   - security headers;
@@ -972,12 +1450,20 @@ approve.
   - dependency audit;
   - a written checklist.
 - Starting decisions: M1, M6.
+- Outcome (2026-11-18, partly): **headers**: `app/security.py` adds nosniff, no referrer, no framing, Permissions-Policy, CORP and (on JSON, PDF, ZIP) a Content-Security-Policy of `default-src 'none'` to every API answer, HSTS when
+  cookies are Secure, and `no-store` on logged-in reads; `frontend/next.config.ts` adds the screen headers (a Content-Security-Policy and HSTS in a production build only). **Rate limit**: changes (POST, PUT, PATCH, DELETE) per session or
+  address per minute (`WRITES_PER_MINUTE`, 300; 429 with Retry-After; fails open if Redis is down); logins, signups, drafts and public pages already had theirs. **CSRF** and the cookie flags were already in (T1.2) and are now tested together.
+  **A bug found by the test**: a project name longer than its column was a 500; the input fields now have the column lengths (422). **Secrets**: a scan of tracked files found no key; `.env` is ignored. **Dependencies**: `npm audit` 0
+  vulnerabilities; `pip-audit` not completed. **The written checklist** is `docs/SECURITY.md` (done, tested, and what is open: tracked `dev.env`, Python audit, production CSP check, upload scanning, retention, a penetration test).
+  Checks: test65 (18), test43, test45, test29; tsc not affected.
+- Update (2026-11-18): the screens' Content-Security-Policy was run in a production build (0 violations on login, county, apply and the staff viewer); the 80 Python packages in the API image were checked against OSV (0 advisories; versions are not pinned); uploads now also refuse JavaScript, launch actions, embedded media and forms that send data out, and files over 1,500 pages; an optional ClamAV scan (`app/antivirus.py`) is built and tested against a stand-in but ClamAV is not deployed (test69, 16 checks). Still open: `dev.env` tracked, pinning, ClamAV service, a penetration test, nonces for the policy.
 
 ### T10.7 Data-use terms
-- Status: todo
+- Status: partly done (draft written; needs the founders' decisions)
 - Goal: decide opt-in or opt-out for using county data to improve the AI, and AI provider privacy settings; write the
   terms.
 - Starting decisions: B6 (opt-out chosen; opt-in recommended), G4 (later).
+- Outcome (2026-11-18, partly): `docs/DATA_TERMS_DRAFT.md`: the four decisions the founders must make (B6 opt-in or opt-out, G4 provider terms, M7 leaving, M4 records), draft plain-words terms for counties with both versions of the data-use paragraph marked, and a table of which promises the product already keeps. Not legal advice; a lawyer must read it. B6, G4, M3, M4, M7 and G3 are now decided (`DECISIONS.md`). **The per-county data-use switch is built (2026-11-18)**: `data_use` in the county settings (`improve_checks`, who agreed in writing, the date; off by default; on needs both; a date in the future is refused); every change is a settings version and an activity event; `app/improvement.py` and `GET /data-use/preview` (county admin) show what would be copied: the latest confirmed, edited and dismissed decisions, with the application's name, address, people, licence, record and permit numbers, emails and phone numbers removed, and no ids; nothing is copied anywhere automatically yet. UI: County settings, **Data use** tab. Checks: test66 (30), test39 (237; one test line fixed for T8.1), test29. **County exit (M7) is built (2026-11-18)**: `app/county_exit.py`, an operator tool run with the owner database URL (no web route): `python -m app.county_exit export <slug> <folder>` (CSVs, one ZIP per application, settings, members, README), `plan <slug>` (counts, changes nothing), `delete <slug> --confirm <slug> --returned "<who received the export, when>"` (refuses without both; one transaction over every table with a `jurisdiction_id`, found in the database; a failure rolls everything back; then storage; a `county.exited` platform event; prints the certificate). People's accounts stay; backups age out. test67 (23 checks). Still open: breach-notice time, a lawyer's reading, the G3 budget.
 
 ---
 

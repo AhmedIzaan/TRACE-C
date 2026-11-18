@@ -119,7 +119,8 @@ def dump(project_id, out, number=None):
     """Inside the api container. Reads only. Runs both agents twice on one version."""
     from sqlalchemy import select
     from app.context import Context
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import Version
     with Session() as session:
         query = select(Version).where(Version.project_id == project_id, Version.status == "frozen")

@@ -6,37 +6,37 @@ from images, seals and the sheet index have their own agents). This agent keeps 
 package and are still true once extraction is done, and reads them from stored data only:
 
 | kind                          | severity            | keys                     | when |
-| complete.slot_empty           | issue / possible    | slot                     | a slot the application requires (`intake.required_slots`) has no usable file. issue when intake would block, possible when it only warns |
+| complete.slot_empty           | issue / possible    | slot                     | a slot the application requires (`ctx.slots()`: its `required_if` is true for the answers) has no usable file. issue when the slot's `if_missing` is blocked, possible when it is warning |
 | complete.wrong_type           | possible            | slot, file name          | most pages of a file are the wrong kind for its slot (a drawing set where reports go, or reports where drawings go) |
 | complete.duplicate_file       | possible            | file sha256              | two files of the version have identical bytes |
 | complete.report_not_submitted | possible            | the word REPORT          | the drawings mention a report without naming it and no report is in the set at all |
 
-Which slots are required, and why, is `intake.required_slots` / `intake.REQUIRED_BECAUSE` (one place for the rules).
-Evidence: a missing slot has no page, so its evidence is the application answer that requires it
+Which slots exist, which are required and why comes from `ctx.slots()` (the slots of the config version the application pins, else the
+default template: `backend/app/slots.py`); this agent holds no slot list. The kind of document a slot takes is the slot's `kind`
+(`drawings`, `report`, `other`).
+Evidence: a missing slot has no page, so its evidence is the application answer(s) its condition reads, named by form field
 (`source: "form"`, no document or page). The others point at the first page of the file, or at the notes.
 
 What this agent leaves to others (so a reviewer sees each problem once):
 - a report the drawings name (date or project number) that was not submitted, or whose number differs: `report_citations`;
 - expired seals: `seals`; duplicate or missing sheet numbers and the sheet index: `sheet_index`;
 - `report_not_submitted` is skipped when `report_citations` already has a named citation with no report, and when the
-  geotechnical report slot is already reported empty.
+  report slot (kind `report`) is already reported empty.
 
 "Right document type" is as fine as step 2 can tell: a drawing set or a report (by page size). Whether a report is
 geotechnical or a calculation is not stored.
 
 Fingerprint keys are upper-cased by `fingerprint`; never ids, pages or boxes.
 """
-from pipeline import intake
-
 from .base import Agent, Finding
 from .report_citations import page_source
 
 WRONG_SHARE = 0.5   # more than this share of a file's pages of the wrong kind: wrong slot
 NOTES_SHOWN = 10    # notes kept as evidence of an unnamed report mention
 
-# slot -> the kind of document step 2 makes from the pages that belong in it.
-# "drawing_set" or "report" (everything that is not a drawing set); slots not listed take anything.
-SLOT_KIND = {"drawings": "drawing_set", "geotech_report": "report", "structural_calcs": "report", "correction_response": "report"}
+# slot kind -> the kind of document step 2 makes from the pages that belong in it ("drawing_set" or "report", which is everything that
+# is not a drawing set); a slot of kind `other` takes anything.
+DOCUMENT_KIND = {"drawings": "drawing_set", "report": "report"}
 
 LEVEL_SEVERITY = {"blocked": "issue", "warning": "possible"}
 
@@ -48,7 +48,7 @@ def _evidence(page, quote):
 
 class CompletenessAgent(Agent):
     id = "completeness"
-    version = "1"
+    version = "2"          # 2: slots from ctx.slots() (T2.3); sentences name the condition in words
     discipline = "completeness"
     config_schema = {}
 
@@ -59,33 +59,36 @@ class CompletenessAgent(Agent):
         first_page = {}
         for p in pages:
             first_page.setdefault(p["file_id"], p)
-        empty = self._slots(ctx.application, files)
-        geotech_empty = any(f.keys == ["geotech_report"] for f in empty)
-        return (empty + self._types(files, docs, first_page) + self._duplicates(files, first_page)
-                + self._unnamed_report(ctx, docs, pages, geotech_empty))
+        slots = ctx.slots()
+        empty = self._slots(slots, files)
+        empty_keys = {f.keys[0] for f in empty}
+        report_slot_empty = any(s["kind"] == "report" and s["key"] in empty_keys for s in slots)
+        return (empty + self._types(slots, files, docs, first_page) + self._duplicates(files, first_page)
+                + self._unnamed_report(ctx, docs, pages, report_slot_empty))
 
     # a required slot with nothing in it
-    def _slots(self, application, files):
+    def _slots(self, slots, files):
         have = {f["slot"] for f in files if f["status"] != "blocked"}
         out = []
-        for slot, level in intake.required_slots(application).items():
-            if slot in have:
+        for slot in slots:
+            if not slot["required"] or slot["key"] in have:
                 continue
-            field, label, because = intake.REQUIRED_BECAUSE[slot]
-            value = application.get(field) if field else None
-            quote = f"{label}: {'Yes' if value is True else value}" if field else because[0].upper() + because[1:]
-            sentence = f"Required document missing: {intake.SLOTS[slot]} ({because})."
+            answers = [f"{f['label']}: {f['shown']}" for f in slot["fields"]]
+            quote = "; ".join(answers) or slot["reason"]
+            because = slot["reason"][0].lower() + slot["reason"][1:]
             out.append(Finding(
-                "complete.slot_empty", LEVEL_SEVERITY[level], sentence,
+                "complete.slot_empty", LEVEL_SEVERITY[slot["if_missing"]], f"Required document missing: {slot['label']} ({because}).",
                 [{"document_id": None, "page_id": None, "box": None, "quote": quote, "source": "form", "role": "application"}],
-                [slot], info={"slot": slot, "slot_name": intake.SLOTS[slot], "because": because}))
+                [slot["key"]], info={"slot": slot["key"], "slot_name": slot["label"], "because": because,
+                                     "fields": [f["name"] for f in slot["fields"]]}))
         return out
 
     # a file whose pages are mostly the wrong kind for its slot
-    def _types(self, files, docs, first_page):
+    def _types(self, slots, files, docs, first_page):
         out = []
         for f in files:
-            want = SLOT_KIND.get(f["slot"])
+            slot = next((s for s in slots if s["key"] == f["slot"]), None)
+            want = DOCUMENT_KIND.get(slot["kind"]) if slot else None
             mine = [d for d in docs if d["file_id"] == f["id"]]
             total = sum(d["last_page"] - d["first_page"] + 1 for d in mine)
             if f["status"] == "blocked" or not want or not total:
@@ -93,7 +96,7 @@ class CompletenessAgent(Agent):
             wrong = sum(d["last_page"] - d["first_page"] + 1 for d in mine if (d["kind"] == "drawing_set") != (want == "drawing_set"))
             if wrong / total <= WRONG_SHARE:
                 continue
-            slot_name = intake.SLOTS[f["slot"]]
+            slot_name = slot["label"]
             if want == "drawing_set":
                 sentence = f"\"{f['name']}\" is in the {slot_name} slot but {wrong} of its {total} pages are not drawing size (11x17 or larger). Is this the right slot?"
             else:

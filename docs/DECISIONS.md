@@ -109,7 +109,7 @@ Rules that follow from this:
 | A4 | Disciplines covered first | ⬜ |  |
 | A5 | Applicant self-check before submitting | ⬜ |  |
 | A6 | What the applicant receives after review | ⬜ |  |
-| A7 | Languages | ⬜ |  |
+| A7 | Languages | ✅ | English only for now; every screen text in the translation file (applicant side done). Staff screens converted only if a county asks; Spanish later (founders, 2026-11-18) |
 | A8 | Devices | ⬜ |  |
 | A9 | Applications not made through the portal | ⬜ |  |
 | A10 | Deferred submittals and changes after approval | ⬜ |  |
@@ -120,7 +120,7 @@ Rules that follow from this:
 | B3 | What a county can configure | ⬜ |  |
 | B4 | Who sets up a new county | ⬜ |  |
 | B5 | Cities inside counties, and several departments | ⬜ |  |
-| B6 | Who owns the data, and can we use it to improve the AI | ⬜ |  |
+| B6 | Who owns the data, and can we use it to improve the AI | ✅ | Opt-in only; never for AI-provider training |
 | B7 | Bringing in a county's old applications | ⬜ |  |
 | **C** | **Users, login and access** | | |
 | C1 | Login method | ✅ | Email + password |
@@ -131,7 +131,7 @@ Rules that follow from this:
 | C6 | Second factor for staff | ⬜ |  |
 | C7 | How sessions are kept | ⬜ |  |
 | C8 | Invitations | ⬜ |  |
-| C9 | People on an application | ⬜ |  |
+| C9 | People on an application | ✅ | Only the submitting user |
 | C10 | Checking engineer licences | ⬜ |  |
 | C11 | Our staff's access to county data | ⬜ |  |
 | **D** | **Input layer (application and intake)** | | |
@@ -176,20 +176,20 @@ Rules that follow from this:
 | **G** | **AI models and cost** | | |
 | G1 | LLM provider | ⬜ |  |
 | G2 | Model per task | ⬜ |  |
-| G3 | Cost control | ⬜ |  |
-| G4 | Data privacy with the AI provider | ⬜ |  |
+| G3 | Cost control | ✅ | Estimate before run; monthly budget per county; cache; 5,000 calls per county per month to start (decided 2026-11-18), tune with real use |
+| G4 | Data privacy with the AI provider | ✅ | Paid-tier providers now; move to private models later |
 | G5 | How we measure accuracy | ⬜ |  |
 | G6 | Prompts and agent versions | ⬜ |  |
 | G7 | Model changes and outages | ⬜ |  |
 | **H** | **Building-code checks** | | |
-| H1 | Which codes first | ⬜ |  |
+| H1 | Which codes first | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
 | H2 | How we get code text | ⬜ |  |
-| H3 | How code checks work | ⬜ |  |
+| H3 | How code checks work | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
 | H4 | Adopted code edition per county | ⬜ |  |
-| H5 | Site hazard values (seismic and wind) | ⬜ |  |
+| H5 | Site hazard values (seismic and wind) | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
 | H6 | Local amendments | ⬜ |  |
 | H7 | Which code edition applies to an application | ⬜ |  |
-| H8 | How sure a code check must be to be shown | ⬜ |  |
+| H8 | How sure a code check must be to be shown | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
 | **I** | **Review layer** | | |
 | I1 | Findings into comments | ⬜ |  |
 | I2 | Comment templates | ⬜ |  |
@@ -234,12 +234,12 @@ Rules that follow from this:
 | **M** | **Security, compliance and legal** | | |
 | M1 | Security basics | ⬜ |  |
 | M2 | Compliance targets | ⬜ |  |
-| M3 | Accessibility | ⬜ |  |
-| M4 | Records retention and public records | ⬜ |  |
-| M5 | AI liability | ⬜ |  |
+| M3 | Accessibility | ✅ | WCAG 2.1 AA |
+| M4 | Records retention and public records | ✅ | Never delete; county-set retention; ZIP export |
+| M5 | AI liability | ⏸ | Deferred to the very end, with the lawyer (founders, 2026-11-18) |
 | M6 | Security testing | ⬜ |  |
-| M7 | When a county leaves | ⬜ |  |
-| M8 | Insurance | ⬜ |  |
+| M7 | When a county leaves | ✅ | Return all data in 30 days, then delete |
+| M8 | Insurance | ⏸ | Deferred to the very end, with the lawyer (founders, 2026-11-18) |
 | **N** | **Business (for the startup)** | | |
 | N1 | Pricing model | ⬜ |  |
 | N2 | First customers | ⬜ |  |
@@ -337,7 +337,7 @@ Rules that follow from this:
   - Portal comments only.
   - PDF only (emailed).
 
-**A7. ⬜ Languages**
+**A7. ✅ Languages** (decided 2026-11-18: everything English for now; Spanish later)
 - What it is: many US applicants and owners speak Spanish; counties often must offer it.
 - Context: Spanish is widely spoken in many US counties. Agencies that receive federal funds must give meaningful access to people with limited English, so public portals are often expected to offer Spanish.
 - Implications:
@@ -473,7 +473,7 @@ Rules that follow from this:
   - Nested tenants (county → cities → departments).
 - Why: nesting adds a lot of permission work for a case we can cover with queues and invitations.
 
-**B6. ⬜ Who owns the data, and can we use it to improve the AI**
+**B6. ✅ Who owns the data, and can we use it to improve the AI** (decided: county owns it; written opt-in only; never for provider training)
 - What it is: submissions and reviewer decisions are county records. Using them to improve our checks needs permission.
 - Context: Submissions and staff decisions are public records owned by the county. Counties are sensitive about vendors training AI on their data. This often appears in contracts.
 - Implications:
@@ -595,7 +595,7 @@ Rules that follow from this:
   - **The county admin invites staff by email; applicants sign up themselves.** *(Recommended)*
   - Anyone signs up and the admin approves.
 
-**C9. ⬜ People on an application**
+**C9. ✅ People on an application** (decided: only the submitting user; T3.5 dropped)
 - What it is: an application involves an owner, an applicant, an engineer of record, an architect and a contractor,
   not always the same person.
 - Context: Owners often must authorise applications. The engineer of record answers structural comments.
@@ -946,6 +946,8 @@ Rules that follow from this:
   - Temporal: durable workflows, strong retries; one more service to run and learn.
   - Prefect / Airflow: built for data pipelines, not human waits.
 - Why: our workflows are small graphs (tens of steps). If retries and timers grow complex, move to Temporal.
+- Added 2026-11-15: LangGraph (in the early plan, left out of these options by mistake) is used **inside each AI agent**
+  for its reasoning loop (read, look, decide, flag, with tool calls). The runner above runs the county workflow and the human waits.
 
 **F7. ⬜ What agents may do (agent design)**
 - Context: Drawings and reports contain text that could be read as instructions to the AI (prompt injection).
@@ -1072,7 +1074,7 @@ Rules that follow from this:
     agents), chosen per block. *(Recommended)*
   - One model for everything.
 
-**G3. ⬜ Cost control**
+**G3. ✅ Cost control** (decided: estimate before a run, monthly budget per county, cache, re-run only changed pages)
 - Context: One set can need from dozens to hundreds of calls.
 - Implications:
   - Budget counters per county; the cache makes resubmittals cheap.
@@ -1082,7 +1084,7 @@ Rules that follow from this:
     changed pages.** *(Recommended; today's rule)*
   - No limits.
 
-**G4. ⬜ Data privacy with the AI provider**
+**G4. ✅ Data privacy with the AI provider** (decided 2026-11-18: paid-tier providers (no training, zero retention where offered) now; move to private/self-hosted models later)
 - Context: Paid API tiers (Gemini included) state they do not train on customer data. Counties ask about this in procurement.
 - Implications:
   - Paid tier only; check retention and US-region options.
@@ -1129,7 +1131,7 @@ Rules that follow from this:
 
 ### H. Building-code checks
 
-**H1. ⬜ Which codes first**
+**H1. ⏸ Which codes first**
 - What it is: US counties adopt model codes (IBC for buildings, IRC for houses, ASCE 7 for loads), sometimes as a
   state code (California CBC, Texas uses IBC/IRC by city), plus local amendments.
 - Context: The IBC structural chapters are 16 (loads), 17 (special inspections) and 18 (soils and foundations); ASCE 7 gives seismic and wind loads. The CBC is California's IBC-based code. Most states use the IBC with amendments.
@@ -1156,7 +1158,7 @@ Rules that follow from this:
   - License the code text from ICC or a vendor (UpCodes and others) to show and search full sections.
   - Scrape the full text. *(Not allowed; copyright)*
 
-**H3. ⬜ How code checks work**
+**H3. ⏸ How code checks work**
 - Context: Numeric limits suit rules; wording-based requirements suit an LLM.
 - Implications:
   - Rules: exact and testable, but each must be written.
@@ -1182,7 +1184,7 @@ Rules that follow from this:
     edition on the drawings with the edition the county had adopted on the submission date. *(Recommended)*
   - One national edition for everyone.
 
-**H5. ⬜ Site hazard values (seismic and wind)**
+**H5. ⏸ Site hazard values (seismic and wind)**
 - Context: The USGS seismic design web services return design values for a location, code edition and site class.
 - Implications:
   - A dependency on an outside API (with caching). An independent check of both the drawings and the geotech report is a strong finding.
@@ -1215,7 +1217,7 @@ Rules that follow from this:
     *(Recommended)*
   - Always the current edition.
 
-**H8. ⬜ How sure a code check must be to be shown**
+**H8. ⏸ How sure a code check must be to be shown**
 - Context: Code findings are the most likely to be wrong.
 - Implications:
   - A trade-off between precision and recall; reviewer trust is lost quickly to false findings.
@@ -1653,7 +1655,7 @@ Rules that follow from this:
   - SOC 2 from day one.
 - Note: CJIS (police data) does not apply.
 
-**M3. ⬜ Accessibility**
+**M3. ✅ Accessibility** (decided: WCAG 2.1 AA)
 - Context: The DOJ's 2024 ADA Title II rule sets WCAG 2.1 AA for state and local government web content, with dates from 2026 (larger governments) and 2027 (smaller); check for changes. Procurement often asks for an accessibility report (VPAT).
 - Implications:
   - Testing with screen readers and keyboard-only use; the VPAT document.
@@ -1664,7 +1666,7 @@ Rules that follow from this:
     *(Recommended)*
   - Later.
 
-**M4. ⬜ Records retention and public records**
+**M4. ✅ Records retention and public records** (decided: never delete, county-set retention, ZIP export)
 - Context: Building records are often kept for the life of the building under state retention schedules.
 - Implications:
   - Storage grows forever; legal holds; export tools.
@@ -1674,7 +1676,7 @@ Rules that follow from this:
     (files + comments + activity) for records requests.** *(Recommended)*
   - Decide later.
 
-**M5. ⬜ AI liability**
+**M5. ⏸ AI liability**
 - Context: Engineers and counties carry legal responsibility; AI mistakes must not shift onto us silently.
 - Implications:
   - Terms, UI labels and insurance (M8).
@@ -1693,7 +1695,7 @@ Rules that follow from this:
     county.** *(Recommended)*
   - Only when a county asks.
 
-**M7. ⬜ When a county leaves**
+**M7. ✅ When a county leaves** (decided: give back all data within 30 days, then delete)
 - Context: Exit terms are standard in government contracts.
 - Implications:
   - Export and deletion tooling.
@@ -1703,7 +1705,7 @@ Rules that follow from this:
     confirmation.** *(Recommended)*
   - Keep the data.
 
-**M8. ⬜ Insurance**
+**M8. ⏸ Insurance**
 - What it is: county contracts usually require cyber liability and errors-and-omissions (E&O) insurance.
 - Context: Government contracts often require general liability, cyber and E&O cover, often $1–2M each.
 - Implications:

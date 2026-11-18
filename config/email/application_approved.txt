@@ -1,0 +1,8 @@
+Subject: {{ county }} approved application {{ record_number }}
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ county }} approved your {{ permit_type }} application ({{ record_number }}). A stamped copy of your drawing sets is ready to download.
+
+See your approved application: {{ link }}

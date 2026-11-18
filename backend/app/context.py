@@ -7,7 +7,7 @@ Reviewer corrections (T0.11, `corrections.py`) are applied to sheets and facts: 
 `Context(session, version_id, apply_corrections=False)` gives the extraction as it was read."""
 from sqlalchemy import select
 
-from . import corrections
+from . import codelib, corrections, county_settings, slots
 from .models import Correction, Document, Fact, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version
 
 PAGE_NUMBERS = {"page_id": "page", "to_page_id": "to_page", "last_page_id": "last_page"}
@@ -29,8 +29,17 @@ class Context:
         version = session.get(Version, version_id)
         self.version = {"id": version.id, "number": version.number, "status": version.status}
         self._project_id = version.project_id
-        project = _plain(session.get(Project, version.project_id))
-        project.pop("created_at")
+        self._project = session.get(Project, version.project_id)
+        project = _plain(self._project)
+        created = project.pop("created_at")
+        # The editions in force on the day the application was created, by the county's settings (T2.7, H4/H7): `{code: {edition,
+        # effective_from, effective_to, amendments_note, amendments_url}}`, e.g. `application["adopted_codes"]["CBC"]["edition"]`.
+        project["adopted_codes"] = county_settings.adopted_codes_for(session, created)
+        # The editions this application is reviewed against (T8.1): fixed at submit from the county's settings, or a reviewer's override (with `source` and `reason`);
+        # older applications without them use the editions in force when they were created.
+        stored = project.get("code_editions")
+        project["code_editions"] = stored if stored is not None else {c: {"edition": i["edition"], "source": "county", "on": created.date().isoformat()} for c, i in project["adopted_codes"].items()}
+        self._adopted = {code: info["edition"] for code, info in project["code_editions"].items()}
         self.application = project
         files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version_id)).all()
         self._files = {f.id: (f.uploaded_at.isoformat(), f.id, f.name) for f in files}
@@ -89,6 +98,12 @@ class Context:
             d["file_name"] = d["name"]
         return sorted(rows, key=lambda d: (d["uploaded_at"].isoformat(), d["id"]))
 
+    def slots(self):
+        """The application's document slots with `required` and `reason` for its answers now (`app/slots.py`): the slots of the config
+        version it pins, else the default template's. `[{key, label, kind (drawings|report|other), multiple, help, if_missing
+        (blocked|warning), required, reason, condition, fields: [{name, label, answer, shown}]}]`, in the config's order."""
+        return slots.slots_for(self.session, self._project)
+
     def documents(self):
         return self._rows(Document)
 
@@ -117,5 +132,20 @@ class Context:
             .order_by(Version.number.desc())).first()
         return Context(self.session, found.id) if found else None
 
-    def code(self, code, edition, section):
-        raise NotImplementedError("The code library arrives with T2.6.")
+    def code(self, code, edition=None, section=None):
+        """The code library entry `{code, edition, section, title, summary, key_values, related, source_note}`, or None when we hold none
+        (T2.6; `code` is IBC, CBC, ASCE7 or IRC; `edition` "2021" or "7-16"; `section` as numbered, e.g. "1613.2.5"). No code text: only our
+        summaries and key values. `codelib.parse_edition` / `adopted_asce7` / `entry_for` map a stated edition to the entry.
+        Without `edition` (`ctx.code("CBC", section="1613.2.5")`) the edition the county had adopted when the application was created is used
+        (`application["adopted_codes"]`, T2.7); None when it adopted none of that code."""
+        if section is None:
+            raise TypeError("code() needs a section")
+        edition = edition or self._adopted.get(code)
+        return codelib.get(self.session, code, edition, section) if edition else None
+
+    def code_search(self, code, edition=None, prefix=None):
+        """The library's entries of one edition whose section number starts with `prefix` (all of it when None), in section order:
+        `ctx.code_search("IBC", "2021", "1613")` is the earthquake loads section and its parts. Without `edition`, the adopted one (see `code`);
+        an empty list when there is none."""
+        edition = edition or self._adopted.get(code)
+        return codelib.search(self.session, code, edition, prefix) if edition else []

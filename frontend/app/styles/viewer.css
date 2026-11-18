@@ -131,3 +131,9 @@ kbd { font: 400 12px var(--mono); padding: 1px 5px; border: 1px solid #a8a8a8; b
 @media (pointer: coarse), (max-width: 640px) {
   .chip { height: 40px; padding: 0 12px; }
 }
+
+/* The keyboard cursor of the mark-up mode (T10.4): a crosshair that follows the arrow keys. */
+.markcross { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.markcross::before, .markcross::after { content: ""; position: absolute; background: var(--primary); box-shadow: 0 0 0 1px #fff; }
+.markcross::before { width: 28px; height: 2px; left: -14px; top: -1px; }
+.markcross::after { width: 2px; height: 28px; left: -1px; top: -14px; }

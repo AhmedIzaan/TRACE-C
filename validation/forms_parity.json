@@ -1,0 +1,7637 @@
+{
+ "note": "Cases run by validation/test35_forms.py (Python) and validation/test35_forms_ts.cjs (frontend/lib/forms.ts). 'shown' and 'errors' are what the rules in backend/app/formschema.py give; they were reviewed by hand. Change them only on purpose, and change both implementations.",
+ "cases": [
+  {
+   "name": "nothing answered",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {},
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "name",
+     "message": "This field is required."
+    },
+    {
+     "path": "agree",
+     "message": "This field is required."
+    }
+   ]
+  },
+  {
+   "name": "a good set of answers",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "wrong types",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": 5,
+    "email": 1,
+    "floors": "3",
+    "area": true,
+    "has_basement": "yes",
+    "services": "water",
+    "contact": "x",
+    "agree": 1
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "name",
+     "message": "Must be text."
+    },
+    {
+     "path": "email",
+     "message": "Must be text."
+    },
+    {
+     "path": "floors",
+     "message": "Must be a whole number."
+    },
+    {
+     "path": "area",
+     "message": "Must be a number."
+    },
+    {
+     "path": "has_basement",
+     "message": "Must be yes or no."
+    },
+    {
+     "path": "agree",
+     "message": "Must be yes or no."
+    },
+    {
+     "path": "services",
+     "message": "Must be a list of choices."
+    },
+    {
+     "path": "contact",
+     "message": "Must be a group of answers."
+    }
+   ]
+  },
+  {
+   "name": "text rules",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "A",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "email": "no-at-sign",
+    "start": "2026-02-30",
+    "code": "ab123"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "contact/fax",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "name",
+     "message": "Use at least 2 characters."
+    },
+    {
+     "path": "email",
+     "message": "Enter an email address, like name@example.com."
+    },
+    {
+     "path": "start",
+     "message": "Enter a date as YYYY-MM-DD, for example 2026-03-31."
+    },
+    {
+     "path": "code",
+     "message": "Does not match the expected format."
+    }
+   ]
+  },
+  {
+   "name": "text too long",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "xxxxxxxxxxxxxxxxxxxxx",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "name",
+     "message": "Use at most 20 characters."
+    }
+   ]
+  },
+  {
+   "name": "good text",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "email": "a@b.co",
+    "start": "2026-02-28",
+    "code": "AB123",
+    "notes": "anything"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "contact/fax",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "a leap day",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "start": "2024-02-29"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "not a leap year",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "start": "2025-02-29"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "start",
+     "message": "Enter a date as YYYY-MM-DD, for example 2026-03-31."
+    }
+   ]
+  },
+  {
+   "name": "date shapes",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "start": "2026-1-5"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "start",
+     "message": "Enter a date as YYYY-MM-DD, for example 2026-03-31."
+    }
+   ]
+  },
+  {
+   "name": "number rules",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "floors": 0,
+    "area": 0.4
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "floors",
+     "message": "Must be at least 1."
+    },
+    {
+     "path": "area",
+     "message": "Must be at least 0.5."
+    }
+   ]
+  },
+  {
+   "name": "number rules, high",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "floors": 201,
+    "area": 1000.5
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "floors",
+     "message": "Must be at most 200."
+    },
+    {
+     "path": "area",
+     "message": "Must be at most 1000."
+    }
+   ]
+  },
+  {
+   "name": "whole numbers",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "floors": 2.5
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "floors",
+     "message": "Must be a whole number."
+    }
+   ]
+  },
+  {
+   "name": "a whole number written 3.0",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "floors": 3.0,
+    "area": 1
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "choices: an empty list is not answered",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "choices: not offered",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water",
+     "bogus"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "services/1",
+     "message": "Choose only from the listed options."
+    }
+   ]
+  },
+  {
+   "name": "choices: repeated",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water",
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "services",
+     "message": "Each option can be chosen only once."
+    }
+   ]
+  },
+  {
+   "name": "choices: too many",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water",
+     "sewer",
+     "gas",
+     "electric"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "gas_pressure",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "services",
+     "message": "Choose at most 3."
+    }
+   ]
+  },
+  {
+   "name": "choices: wrong item type",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     1
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "services/0",
+     "message": "Must be text."
+    }
+   ]
+  },
+  {
+   "name": "hidden field is dropped, not checked",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "basement_use": "bogus"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "shown field is required",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": true,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "basement_use",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "basement_use",
+     "message": "This field is required."
+    }
+   ]
+  },
+  {
+   "name": "shown field is checked",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": true,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "basement_use": "bogus"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "basement_use",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "basement_use",
+     "message": "Choose one of the listed options."
+    }
+   ]
+  },
+  {
+   "name": "shown field answered",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": true,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "basement_use": "living"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "basement_use",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "a condition on a list answer",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "gas"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "gas_pressure": -1
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "gas_pressure",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "gas_pressure",
+     "message": "Must be at least 0."
+    }
+   ]
+  },
+  {
+   "name": "same field hidden when the list has no gas",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    },
+    "gas_pressure": -1
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "group: required child",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {}
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "contact/phone",
+     "message": "This field is required."
+    }
+   ]
+  },
+  {
+   "name": "group: child checks",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "111111111111111111111",
+     "note": 4
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "contact/phone",
+     "message": "Use at most 20 characters."
+    },
+    {
+     "path": "contact/note",
+     "message": "Must be text."
+    }
+   ]
+  },
+  {
+   "name": "group: child hidden by a condition",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "5",
+     "fax": 7
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "group: child shown by a condition",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "5",
+     "fax": 7
+    },
+    "email": "a@b.co"
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "contact/fax",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "contact/fax",
+     "message": "Must be text."
+    }
+   ]
+  },
+  {
+   "name": "group hidden: its required child is not needed",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ]
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "name",
+     "message": "This field is required."
+    }
+   ]
+  },
+  {
+   "name": "unknown fields",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": true,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "5",
+     "zzz": 1
+    },
+    "zzz": 1
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "contact/zzz",
+     "message": "Not a field of this form."
+    },
+    {
+     "path": "zzz",
+     "message": "Not a field of this form."
+    }
+   ]
+  },
+  {
+   "name": "empty answers count as not answered",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "",
+    "agree": null,
+    "services": [],
+    "contact": {
+     "phone": ""
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "notes"
+   ],
+   "errors": [
+    {
+     "path": "name",
+     "message": "This field is required."
+    },
+    {
+     "path": "agree",
+     "message": "This field is required."
+    }
+   ]
+  },
+  {
+   "name": "yes/no: false is an answer",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "name": "Ada",
+    "agree": false,
+    "has_basement": false,
+    "services": [
+     "water"
+    ],
+    "contact": {
+     "phone": "555"
+    }
+   },
+   "shown": [
+    "name",
+    "email",
+    "start",
+    "floors",
+    "area",
+    "has_basement",
+    "agree",
+    "services",
+    "code",
+    "contact",
+    "contact/phone",
+    "contact/note",
+    "notes"
+   ],
+   "errors": []
+  },
+  {
+   "name": "answers that are not an object",
+   "form": {
+    "schema": {
+     "type": "object",
+     "required": [
+      "name",
+      "agree",
+      "basement_use"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "title": "Name",
+       "minLength": 2,
+       "maxLength": 20
+      },
+      "email": {
+       "type": "string",
+       "format": "email"
+      },
+      "start": {
+       "type": "string",
+       "format": "date"
+      },
+      "code": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}[0-9]{3}$",
+       "maxLength": 5
+      },
+      "floors": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "area": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 1000
+      },
+      "has_basement": {
+       "type": "boolean",
+       "default": false
+      },
+      "basement_use": {
+       "type": "string",
+       "enum": [
+        "storage",
+        "living",
+        "parking"
+       ]
+      },
+      "services": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "water",
+         "sewer",
+         "gas",
+         "electric"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 3
+      },
+      "contact": {
+       "type": "object",
+       "required": [
+        "phone"
+       ],
+       "properties": {
+        "phone": {
+         "type": "string",
+         "maxLength": 20
+        },
+        "note": {
+         "type": "string",
+         "maxLength": 50
+        },
+        "fax": {
+         "type": "string"
+        }
+       }
+      },
+      "gas_pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "agree": {
+       "type": "boolean"
+      },
+      "notes": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {
+     "sections": [
+      {
+       "title": "Basics",
+       "fields": [
+        "name",
+        "email",
+        "start"
+       ]
+      },
+      {
+       "title": "Building",
+       "fields": [
+        "floors",
+        "area",
+        "has_basement",
+        "basement_use"
+       ]
+      }
+     ],
+     "order": [
+      "agree",
+      "services"
+     ],
+     "fields": {
+      "basement_use": {
+       "widget": "radio",
+       "show_if": {
+        "==": [
+         {
+          "var": "has_basement"
+         },
+         true
+        ]
+       }
+      },
+      "gas_pressure": {
+       "show_if": {
+        "in": [
+         "gas",
+         {
+          "var": "services"
+         }
+        ]
+       }
+      },
+      "contact.fax": {
+       "show_if": {
+        "!=": [
+         {
+          "var": "email"
+         },
+         null
+        ]
+       }
+      },
+      "contact": {
+       "show_if": {
+        "or": [
+         {
+          "var": "name"
+         },
+         {
+          "var": "email"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": [
+    1,
+    2
+   ],
+   "shown": [],
+   "errors": [
+    {
+     "path": "",
+     "message": "The answers must be an object of field: answer."
+    }
+   ]
+  },
+  {
+   "name": "a chain: first answer hides the rest",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "c": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "c"
+     ]
+    },
+    "ui": {
+     "fields": {
+      "b": {
+       "show_if": {
+        "==": [
+         {
+          "var": "a"
+         },
+         "x"
+        ]
+       }
+      },
+      "c": {
+       "show_if": {
+        "==": [
+         {
+          "var": "b"
+         },
+         "y"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "a": "z",
+    "b": "y",
+    "c": "q"
+   },
+   "shown": [
+    "a"
+   ],
+   "errors": []
+  },
+  {
+   "name": "a chain: middle hidden",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "c": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "c"
+     ]
+    },
+    "ui": {
+     "fields": {
+      "b": {
+       "show_if": {
+        "==": [
+         {
+          "var": "a"
+         },
+         "x"
+        ]
+       }
+      },
+      "c": {
+       "show_if": {
+        "==": [
+         {
+          "var": "b"
+         },
+         "y"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "a": "x",
+    "b": "n"
+   },
+   "shown": [
+    "a",
+    "b"
+   ],
+   "errors": []
+  },
+  {
+   "name": "a chain: all shown",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "c": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "c"
+     ]
+    },
+    "ui": {
+     "fields": {
+      "b": {
+       "show_if": {
+        "==": [
+         {
+          "var": "a"
+         },
+         "x"
+        ]
+       }
+      },
+      "c": {
+       "show_if": {
+        "==": [
+         {
+          "var": "b"
+         },
+         "y"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {
+    "a": "x",
+    "b": "y",
+    "c": "q"
+   },
+   "shown": [
+    "a",
+    "b",
+    "c"
+   ],
+   "errors": []
+  },
+  {
+   "name": "a chain: nothing",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "a": {
+       "type": "string"
+      },
+      "b": {
+       "type": "string"
+      },
+      "c": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "a",
+      "b",
+      "c"
+     ]
+    },
+    "ui": {
+     "fields": {
+      "b": {
+       "show_if": {
+        "==": [
+         {
+          "var": "a"
+         },
+         "x"
+        ]
+       }
+      },
+      "c": {
+       "show_if": {
+        "==": [
+         {
+          "var": "b"
+         },
+         "y"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "answers": {},
+   "shown": [
+    "a"
+   ],
+   "errors": [
+    {
+     "path": "a",
+     "message": "This field is required."
+    }
+   ]
+  },
+  {
+   "name": "text length counts characters, not code units",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "n": {
+       "type": "string",
+       "maxLength": 3
+      },
+      "t": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {}
+   },
+   "answers": {
+    "n": "\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+   },
+   "shown": [
+    "n",
+    "t"
+   ],
+   "errors": []
+  },
+  {
+   "name": "text length over, in characters",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "n": {
+       "type": "string",
+       "maxLength": 3
+      },
+      "t": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {}
+   },
+   "answers": {
+    "n": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+   },
+   "shown": [
+    "n",
+    "t"
+   ],
+   "errors": [
+    {
+     "path": "n",
+     "message": "Use at most 3 characters."
+    }
+   ]
+  },
+  {
+   "name": "no ui at all",
+   "form": {
+    "schema": {
+     "type": "object",
+     "properties": {
+      "n": {
+       "type": "string",
+       "maxLength": 3
+      },
+      "t": {
+       "type": "string"
+      }
+     }
+    },
+    "ui": {}
+   },
+   "answers": {
+    "t": "x"
+   },
+   "shown": [
+    "n",
+    "t"
+   ],
+   "errors": []
+  }
+ ],
+ "rules": [
+  {
+   "rule": true,
+   "answers": {},
+   "result": true
+  },
+  {
+   "rule": false,
+   "answers": {},
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     1
+    ]
+   },
+   "answers": {
+    "a": 1
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     1
+    ]
+   },
+   "answers": {
+    "a": 1.0
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     1
+    ]
+   },
+   "answers": {
+    "a": true
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     1
+    ]
+   },
+   "answers": {
+    "a": "1"
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     true
+    ]
+   },
+   "answers": {
+    "a": true
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     true
+    ]
+   },
+   "answers": {
+    "a": 1
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     null
+    ]
+   },
+   "answers": {},
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     null
+    ]
+   },
+   "answers": {
+    "a": 0
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     "x"
+    ]
+   },
+   "answers": {
+    "a": "x"
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     "x"
+    ]
+   },
+   "answers": {
+    "a": [
+     "x"
+    ]
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": [
+     1,
+     "x"
+    ],
+    "b": [
+     1,
+     "x"
+    ]
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": [
+     1
+    ],
+    "b": [
+     true
+    ]
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": {
+     "k": 1
+    },
+    "b": {
+     "k": 1
+    }
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "==": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": {
+     "k": 1
+    },
+    "b": {
+     "k": 2
+    }
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "!=": [
+     {
+      "var": "a"
+     },
+     "x"
+    ]
+   },
+   "answers": {
+    "a": "y"
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "!=": [
+     {
+      "var": "a"
+     },
+     "x"
+    ]
+   },
+   "answers": {
+    "a": "x"
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "!=": [
+     {
+      "var": "a"
+     },
+     "x"
+    ]
+   },
+   "answers": {},
+   "result": true
+  },
+  {
+   "rule": {
+    "in": [
+     {
+      "var": "a"
+     },
+     [
+      "x",
+      "y"
+     ]
+    ]
+   },
+   "answers": {
+    "a": "y"
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "in": [
+     {
+      "var": "a"
+     },
+     [
+      "x",
+      "y"
+     ]
+    ]
+   },
+   "answers": {
+    "a": "z"
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "in": [
+     {
+      "var": "a"
+     },
+     [
+      "x",
+      "y"
+     ]
+    ]
+   },
+   "answers": {},
+   "result": false
+  },
+  {
+   "rule": {
+    "in": [
+     1,
+     [
+      1,
+      2
+     ]
+    ]
+   },
+   "answers": {},
+   "result": true
+  },
+  {
+   "rule": {
+    "in": [
+     true,
+     [
+      1,
+      2
+     ]
+    ]
+   },
+   "answers": {},
+   "result": false
+  },
+  {
+   "rule": {
+    "in": [
+     "ell",
+     {
+      "var": "a"
+     }
+    ]
+   },
+   "answers": {
+    "a": "hello"
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "in": [
+     "xyz",
+     {
+      "var": "a"
+     }
+    ]
+   },
+   "answers": {
+    "a": "hello"
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "in": [
+     1,
+     {
+      "var": "a"
+     }
+    ]
+   },
+   "answers": {
+    "a": "1"
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "in": [
+     "gas",
+     {
+      "var": "a"
+     }
+    ]
+   },
+   "answers": {
+    "a": [
+     "gas",
+     "water"
+    ]
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "and": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": 1,
+    "b": "x"
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "and": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": 1,
+    "b": ""
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "and": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": 1
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "or": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "b": [
+     0
+    ]
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "or": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": 0,
+    "b": []
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "or": [
+     {
+      "var": "a"
+     },
+     {
+      "var": "b"
+     }
+    ]
+   },
+   "answers": {
+    "a": {}
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "or": [
+     {
+      "var": "a"
+     }
+    ]
+   },
+   "answers": {
+    "a": {
+     "k": 1
+    }
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "!": {
+     "var": "a"
+    }
+   },
+   "answers": {},
+   "result": true
+  },
+  {
+   "rule": {
+    "!": {
+     "var": "a"
+    }
+   },
+   "answers": {
+    "a": false
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "!": {
+     "var": "a"
+    }
+   },
+   "answers": {
+    "a": "x"
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "!": [
+     {
+      "var": "a"
+     }
+    ]
+   },
+   "answers": {
+    "a": 0
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "var": "a"
+   },
+   "answers": {
+    "a": 5
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "var": "a"
+   },
+   "answers": {
+    "a": 0
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "var": "a"
+   },
+   "answers": {
+    "a": []
+   },
+   "result": false
+  },
+  {
+   "rule": {
+    "var": "a"
+   },
+   "answers": {},
+   "result": false
+  },
+  {
+   "rule": {
+    "and": [
+     {
+      "==": [
+       {
+        "var": "a"
+       },
+       1
+      ]
+     },
+     {
+      "or": [
+       {
+        "!": {
+         "var": "b"
+        }
+       },
+       {
+        "in": [
+         {
+          "var": "c"
+         },
+         [
+          "p"
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "answers": {
+    "a": 1,
+    "b": 1,
+    "c": "p"
+   },
+   "result": true
+  },
+  {
+   "rule": {
+    "and": [
+     {
+      "==": [
+       {
+        "var": "a"
+       },
+       1
+      ]
+     },
+     {
+      "or": [
+       {
+        "!": {
+         "var": "b"
+        }
+       },
+       {
+        "in": [
+         {
+          "var": "c"
+         },
+         [
+          "p"
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "answers": {
+    "a": 1,
+    "b": 1,
+    "c": "q"
+   },
+   "result": false
+  }
+ ]
+}

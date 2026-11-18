@@ -1,0 +1,14 @@
+Subject: You are invited to {{ county }} on Plan Review
+Hello,
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ inviter }} invited you to join {{ county }} on Plan Review as {{ role }}.
+{% if outside %}
+You will see only the applications and disciplines you are given{% if ends %}, until {{ ends }}{% endif %}.
+{% endif %}
+Open this link to accept (you choose a password, or log in if you already have an account):
+
+{{ link }}
+
+The link works once and expires in {{ days }} days. If you did not expect this invitation, ignore this email.

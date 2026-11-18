@@ -1,28 +1,52 @@
+import re
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
-
-Slot = Literal["drawings", "geotech_report", "structural_calcs", "correction_response", "other"]
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProjectIn(BaseModel):
-    name: str
-    jurisdiction: str
-    address: str | None = None
-    parcel: str | None = None
-    permit_type: str | None = None
-    permit_numbers: list[str] = []
-    scope: str | None = None
-    occupancy: str | None = None
-    risk_category: str | None = None
-    code_edition: str | None = None
-    engineer_name: str | None = None
-    engineer_license: str | None = None
+    # Lengths match the columns: a longer value is a 422 with the field named, not a database error.
+    name: str = Field(max_length=300)
+    jurisdiction: str = Field(max_length=200)
+    address: str | None = Field(default=None, max_length=300)
+    parcel: str | None = Field(default=None, max_length=100)
+    permit_type: str | None = Field(default=None, max_length=100)
+    permit_numbers: list[str] = Field(default=[], max_length=50)
+    scope: str | None = Field(default=None, max_length=20000)
+    occupancy: str | None = Field(default=None, max_length=50)
+    risk_category: str | None = Field(default=None, max_length=10)
+    code_edition: str | None = Field(default=None, max_length=100)
+    engineer_name: str | None = Field(default=None, max_length=200)
+    engineer_license: str | None = Field(default=None, max_length=50)
     submission_type: Literal["initial", "resubmittal"] = "initial"
     cycle: int = 1
     new_foundations: bool = True
     structural_work: bool = True
+    # Answers to the form of the permit type the application pins (T2.3); checked against it. The form columns above are the
+    # answers of an application that has none.
+    answers: dict | None = None
+
+
+class SlotFieldOut(BaseModel):
+    name: str
+    label: str
+    answer: Any = None
+    shown: str
+
+
+class SlotOut(BaseModel):
+    """A document slot of one application (backend/app/slots.py): `required` is for its answers now, `reason` says why."""
+    key: str
+    label: str
+    kind: Literal["drawings", "report", "other"]
+    multiple: bool
+    help: str
+    if_missing: Literal["blocked", "warning"]
+    required: bool
+    reason: str | None
+    condition: str | None
+    fields: list[SlotFieldOut]
 
 
 class FileOut(BaseModel):
@@ -38,6 +62,22 @@ class FileOut(BaseModel):
     checks: list
     info: dict
     uploaded_at: datetime
+
+
+class UploadIn(BaseModel):
+    """A direct upload (T3.4): the slot and the file the browser is about to send to storage."""
+    slot: str
+    name: str = Field(min_length=1, max_length=255)
+    size: int = Field(gt=0)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class UploadTicket(BaseModel):
+    """Where to send the bytes: PUT `url` with the `headers`, then POST /files/{file.id}/complete."""
+    file: FileOut
+    url: str
+    headers: dict
+    expires_in: int
 
 
 class VersionOut(BaseModel):
@@ -64,10 +104,38 @@ class JobOut(BaseModel):
     finished_at: datetime | None
 
 
+class ProjectNew(ProjectIn):
+    """What staff send to create an application. The applicant fields are not part of the application's form (T3.8)."""
+    applicant_name: str | None = Field(default=None, max_length=200)
+    applicant_email: str | None = Field(default=None, max_length=254)
+
+    @field_validator("applicant_email")
+    @classmethod
+    def _email(cls, v):
+        if v is None or not v.strip():
+            return None
+        v = v.strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+            raise ValueError("That is not an email address.")
+        return v
+
+    @field_validator("applicant_name")
+    @classmethod
+    def _name(cls, v):
+        return v.strip() or None if v else None
+
+
 class ProjectOut(ProjectIn):
+    applicant_name: str | None = None
+    applicant_email: str | None = None
     model_config = ConfigDict(from_attributes=True)
     id: str
     warnings_accepted: bool
+    permit_type_id: str | None = None          # the permit type and published config version the application pinned (T2.1); null if none
+    config_version_id: str | None = None
+    record_number: str | None = None           # the county's number for it (T2.7), given when a permit type is pinned
+    state: str = "in_review"                   # draft | in_review (T3.3; T3.6 adds the rest)
+    priority: str = "normal"                   # normal | expedited (T5.5)
     created_at: datetime
 
 
@@ -168,6 +236,7 @@ class SheetOut(BaseModel):
     sources: dict
     confidence: str
     flags: list
+    corrected: dict = {}      # what a reviewer corrected, {field: {old, new, by, at, id, reason}} (T6.6); number and title above are already the corrected ones
 
 
 class LinkOut(BaseModel):
@@ -219,6 +288,7 @@ class FactOut(BaseModel):
     source: str
     ok: bool
     info: dict
+    corrected: dict = {}      # as for sheets (T6.6): value_text, value_num and unit above are already the corrected ones
 
 
 class RegionOut(BaseModel):
@@ -265,6 +335,19 @@ class FindingOut(BaseModel):
     status: str
     info: dict
     created_at: datetime
+    decision: dict | None = None          # the newest decision on it by a person (T6.2): {decision, reason, edited_sentence, by, by_name, at}
+
+
+class CodeSectionOut(BaseModel):
+    """A code library entry (T2.6): number, title, our own summary, key values that are facts, related refs ("<CODE> <edition> <section>"). No code text."""
+    code: str
+    edition: str
+    section: str
+    title: str
+    summary: str
+    key_values: dict
+    related: list[str]
+    source_note: str
 
 
 class CorrectionIn(BaseModel):
@@ -276,8 +359,8 @@ class CorrectionIn(BaseModel):
     field: str
     new_value: Any
     seal: str | None = None
-    who: str = Field(min_length=1, max_length=200)
     reason: str | None = None
+    # The author is the logged-in user (T1.7). A `who` in the body is accepted and ignored (older scripts send one).
 
 
 class CorrectionOut(BaseModel):
@@ -295,3 +378,26 @@ class CorrectionOut(BaseModel):
     reason: str | None
     created_at: datetime
     withdrawn_at: datetime | None
+    rechecked: dict = {}           # the agents run again after this change and how many findings each has now (T6.6)
+
+
+class ActivityOut(BaseModel):
+    id: str
+    project_id: str | None
+    version_id: str | None
+    version: int | None
+    actor_user_id: str | None
+    actor_name: str | None
+    actor_kind: str
+    event: str
+    target_type: str | None
+    target_id: str | None
+    payload: dict
+    created_at: datetime
+
+
+class ActivityPage(BaseModel):
+    items: list[ActivityOut]
+    total: int
+    limit: int
+    offset: int

@@ -9,12 +9,13 @@ detail_missing) and to_page. On complete pages any stored sheet ref not in the k
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from devlogin import get_json  # noqa: E402  logs in as the dev admin (scripts/seed_dev.py)
 
 
 def norm(s):
@@ -33,7 +34,7 @@ def status(r):
 def main(project, pid, api="http://localhost:8002", version=None):
     key = yaml.safe_load((ROOT / "fixtures" / "answer_keys" / f"{project}.yaml").read_text(encoding="utf-8"))
     name, k = next((n, f) for n, f in key["files"].items() if f.get("refs"))
-    links = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/links?kind=reference" + (f"&version={version}" if version else "")))
+    links = get_json(api, f"/projects/{pid}/links?kind=reference" + (f"&version={version}" if version else ""))
     links = [r for r in links if r["file_name"] == name]
     sheet_refs = [r for r in links if r["info"].get("drawn_as") != "discipline" and r["target"]]
     used, out = set(), []

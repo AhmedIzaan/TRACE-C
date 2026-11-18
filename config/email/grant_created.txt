@@ -1,0 +1,13 @@
+Subject: Platform support can now open {{ county }} on Plan Review
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ granted_by }} gave {{ grantee_name }} ({{ grantee_email }}) read-only support access to {{ county }} for {{ left }}.
+
+Reason given: {{ reason }}
+The access ends at {{ ends }}. Every request made under it is written to your activity log.
+
+You can end it earlier at any time: {{ link }} (Members, Support access, End now).
+
+If you did not expect this, end the access now and contact the platform team.

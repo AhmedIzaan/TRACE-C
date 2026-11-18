@@ -1,0 +1,8 @@
+Subject: {{ county }} has comments on application {{ record_number }}
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+{{ county }} reviewed your {{ permit_type }} application ({{ record_number }}) and has {{ count }} comment{{ "" if count == 1 else "s" }} for you. Please read them, make the changes and send the corrected set.
+
+See the comments: {{ link }}

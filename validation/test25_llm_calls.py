@@ -150,7 +150,8 @@ def stack_part(project_id, number, delete):
     from sqlalchemy import func, select, text
 
     from app import config
-    from app.db import Session
+    from app.db import Session, use_dev_default
+    use_dev_default()
     from app.models import Job, LlmCall, Version
 
     with Session() as session:

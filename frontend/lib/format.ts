@@ -4,7 +4,8 @@ export const fmtBytes = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` 
 
 export function fmtDate(value: string | null | undefined) {
   if (!value) return "";
-  const d = new Date(value);
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);                // a calendar date (a due date) has no time zone: do not shift it
+  const d = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 

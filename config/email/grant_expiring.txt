@@ -1,0 +1,10 @@
+Subject: Platform support access to {{ county }} ends in {{ left }}
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+The support access that {{ grantee_name }} ({{ grantee_email }}) has to {{ county }} ends at {{ ends }}, in about {{ left }}.
+
+Reason given: {{ reason }}
+
+Nothing to do if that is fine: access stops by itself. To end it now: {{ link }} (Members, Support access, End now).

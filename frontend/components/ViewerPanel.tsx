@@ -1,12 +1,15 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ChevronDown, Close, Keyboard, Launch, Maximize, Minimize, WarningAlt, ZoomArea, ZoomFit, ZoomIn, ZoomOut,
+  AddComment, ArrowLeft, ArrowRight, ChevronDown, Close, Keyboard, Launch, Maximize, Minimize, WarningAlt, ZoomArea, ZoomFit, ZoomIn, ZoomOut,
 } from "@carbon/icons-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, Box, LinkRow, Sheet } from "@/lib/api";
+import MarkupDialog from "@/components/MarkupDialog";
+import { useCounty } from "@/lib/county";
 import { useProjectData } from "@/lib/data";
+import { useApi } from "@/lib/useApi";
 import { describeFlag, sheetFlags } from "@/lib/flags";
 import { sourceLabel } from "@/lib/format";
 import { useQueue } from "@/lib/queue";
@@ -73,6 +76,24 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   const stage = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  // Mark up (T6.4, I3): draw a box or click a pin on the sheet and write a comment about that spot.
+  const { active } = useCounty();
+  const access = useApi(active ? `access:${active.slug}` : null, api.access);
+  const mayMark = !!access.data?.actions.includes("comment.write") && data.project.data?.state === "in_review";
+  const [marking, setMarking] = useState(false);
+  const [draft, setDraft] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [marked, setMarked] = useState<Box | null>(null);
+  const markDrag = useRef<{ x: number; y: number } | null>(null);
+  // The same mark-up with the keyboard (T10.4): arrows move a cursor (Shift: ten times as far), Enter starts a box and Enter again ends it (twice in a row marks a single spot), Escape cancels.
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [said, setSaid] = useState("");
+  const spot = (e: React.PointerEvent) => {
+    const r = inner.current?.getBoundingClientRect();
+    if (!r || !page || r.width === 0) return null;
+    return { x: ((e.clientX - r.left) / r.width) * page.width, y: ((e.clientY - r.top) / r.height) * page.height };
+  };
+  const here = (data.comments.data ?? []).filter((c) => !c.resolved_at && c.evidence.some((x) => x.source === "markup" && x.page_id === pageId));
 
   const aspect = page ? (page.preview_width ?? page.width) / (page.preview_height ?? page.height) : 1.5;
 
@@ -234,9 +255,19 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   const onPointerDown = (e: React.PointerEvent) => {
     const el = stage.current;
     if (!el || e.button !== 0) return;
+    if (marking) {
+      const p = spot(e);
+      if (p) { markDrag.current = p; setDraft({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); el.setPointerCapture(e.pointerId); }
+      return;
+    }
     drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (marking) {
+      const p = spot(e);
+      if (markDrag.current && p) setDraft({ x0: markDrag.current.x, y0: markDrag.current.y, x1: p.x, y1: p.y });
+      return;
+    }
     const d = drag.current;
     const el = stage.current;
     if (!d || !el) return;
@@ -246,13 +277,45 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
     if (d.moved) el.scrollTo({ left: d.left - dx, top: d.top - dy });
   };
   const onPointerUp = () => {
+    if (marking) {
+      if (draft) setMarked([Math.min(draft.x0, draft.x1), Math.min(draft.y0, draft.y1), Math.max(draft.x0, draft.x1), Math.max(draft.y0, draft.y1)]);
+      markDrag.current = null;
+      setDraft(null);
+      return;
+    }
     const d = drag.current;
     if (stage.current) delete stage.current.dataset.panning;
     window.setTimeout(() => { if (drag.current === d) drag.current = null; }, 0);
   };
+  const markKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!page) return;
+    const at = cursor ?? { x: page.width / 2, y: page.height / 2 };
+    const unit = (e.shiftKey ? 10 : 1) * (page.width / 100);
+    const dir: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+    if (dir[e.key]) {
+      const next = { x: clamp(at.x + dir[e.key][0] * unit, page.width), y: clamp(at.y + dir[e.key][1] * unit, page.height) };
+      setCursor(next);
+      if (anchor) setDraft({ x0: anchor.x, y0: anchor.y, x1: next.x, y1: next.y });
+      setSaid(`Cursor at ${Math.round((next.x / page.width) * 100)} percent across, ${Math.round((next.y / page.height) * 100)} percent down`);
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (!anchor) {
+        setCursor(at); setAnchor(at); setDraft({ x0: at.x, y0: at.y, x1: at.x, y1: at.y });
+        setSaid("Box started here. Move the arrow keys to size it, then press Enter to finish.");
+      } else {
+        setMarked([Math.min(anchor.x, at.x), Math.min(anchor.y, at.y), Math.max(anchor.x, at.x), Math.max(anchor.y, at.y)]);
+        setAnchor(null); setDraft(null); setSaid("");
+      }
+    } else if (e.key === "Escape") {
+      if (anchor) { setAnchor(null); setDraft(null); setSaid("Box cancelled."); } else { setMarking(false); setCursor(null); setSaid("Mark-up off."); }
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   const onStageKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const el = stage.current;
     if (!el || (e.target as HTMLElement) !== el) return;
+    if (marking) return markKey(e);
     const d = 80;
     const move: Record<string, [number, number]> = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
     if (move[e.key]) { el.scrollBy({ left: move[e.key][0], top: move[e.key][1] }); e.preventDefault(); }
@@ -277,6 +340,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
 
   return (
     <div className="viewer__inner">
+      {marked && page && <MarkupDialog projectId={data.id} pageId={pageId} box={marked} onClose={() => setMarked(null)} onDone={() => { setMarked(null); data.comments.reload(); }} />}
       <div className="viewer__head">
         <div className="viewer__line">
           <div className="viewer__heading">
@@ -310,6 +374,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
           <button className="btn btn--icon" onClick={() => goZoom(zoom * 1.25)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in (+)" title="Zoom in  +"><ZoomIn size={16} /></button>
           <button className="btn btn--icon" onClick={() => { goZoom(1); stage.current?.scrollTo({ left: 0, top: 0, behavior: glide() }); }} aria-label="Fit whole sheet (0)" title="Fit whole sheet  0"><ZoomFit size={16} /></button>
           <button className="btn btn--icon" onClick={zoomToItem} disabled={!selected} aria-label="Zoom to the selected box (z)" title="Zoom to the selected box  z"><ZoomArea size={16} /></button>
+          {mayMark && <button className="btn btn--icon" aria-pressed={marking} onClick={() => { setMarking((m) => !m); setAnchor(null); setDraft(null); setCursor(null); stage.current?.focus(); }} aria-label="Mark up this sheet" title="Mark up: draw a box or click a spot, then write a comment"><AddComment size={16} /></button>}
           <button className="btn btn--icon" aria-pressed={showKey} onClick={() => setShowKey((s) => !s)} aria-label="Key and shortcuts (?)" title="Key and shortcuts  ?"><Keyboard size={16} /></button>
         </div>
         <div className="viewer__layers" role="group" aria-label="Show on page">
@@ -350,13 +415,14 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
         </div>
       )}
 
-      <div className="stage" ref={stage} tabIndex={0} role="region" aria-label="Page image. Arrow keys scroll."
+      <p className="sr-only" role="status" aria-live="polite">{said}</p>
+      <div className="stage" ref={stage} tabIndex={0} role="region" aria-label={marking ? "Page image, mark-up on. Arrow keys move the cursor, Shift moves it faster. Enter starts a box and Enter again finishes it. Escape cancels." : "Page image. Arrow keys scroll."} data-marking={marking}
         onKeyDown={onStageKey}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
         {page ? (
           <div className="stage__inner" ref={inner} style={{ width: fitW ? `${fitW * zoom}px` : "100%", aspectRatio: `${aspect}` }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${api.previewUrl(pageId)}${retry ? `?retry=${retry}` : ""}`} alt={`${fileName} page ${page.number}`} draggable={false}
+            <img src={`${api.previewUrl(pageId)}${retry ? `&retry=${retry}` : ""}`} alt={`${fileName} page ${page.number}`} draggable={false}
               className="stage__img" data-loaded={loaded} onLoad={() => setLoaded(true)} onError={() => setFailed(retry + 1)} />
             {!loaded && !failed && <div className="skeleton stage__skel" aria-hidden />}
             {failed > 0 && !loaded && (
@@ -366,6 +432,12 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
                 <button className="btn btn--tertiary btn--sm" onClick={() => { setFailed(0); setRetry((n) => n + 1); }}>Try again</button>
               </div>
             )}
+            {loaded && here.map((c) => {
+              const ev = c.evidence.find((x) => x.source === "markup" && x.page_id === pageId)!;
+              return <div key={c.id} className="markbox" data-note={c.kind === "note"} style={pct(ev.box as Box, page.width, page.height)} title={c.body} aria-label={`${c.kind === "note" ? "Note" : "Comment"}: ${c.body}`} />;
+            })}
+            {marking && cursor && <div className="markcross" aria-hidden style={{ left: `${(cursor.x / page.width) * 100}%`, top: `${(cursor.y / page.height) * 100}%` }} />}
+            {draft && <div className="markbox markbox--draft" style={pct([Math.min(draft.x0, draft.x1), Math.min(draft.y0, draft.y1), Math.max(draft.x0, draft.x1), Math.max(draft.y0, draft.y1)], page.width, page.height)} />}
             {loaded && visible.map((o) => (
               <button key={o.key} type="button" className="ov" data-tone={o.tone} data-layer={o.layer}
                 data-selected={o.key === viewer.focus} data-hover={o.key === hover}

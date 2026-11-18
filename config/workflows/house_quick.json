@@ -1,0 +1,55 @@
+{
+  "key": "house_quick",
+  "name": "House quick review",
+  "description": "For a house or an addition: completeness, seals, sheet index and the drawings against the soils report, then one reviewer.",
+  "nodes": [
+    {
+      "id": "seals",
+      "type": "agent",
+      "agent": "seals",
+      "title": "Seals and signatures"
+    },
+    {
+      "id": "drawings_vs_reports",
+      "type": "agent",
+      "agent": "drawings_vs_reports",
+      "title": "Drawings against reports"
+    },
+    {
+      "id": "completeness",
+      "type": "agent",
+      "agent": "completeness",
+      "title": "Completeness"
+    },
+    {
+      "id": "sheet_index",
+      "type": "agent",
+      "agent": "sheet_index",
+      "title": "Sheet index"
+    },
+    {
+      "id": "review",
+      "type": "human",
+      "queue": "reviewer",
+      "title": "Review the findings"
+    }
+  ],
+  "edges": [
+    {
+      "from": "seals",
+      "to": "review"
+    },
+    {
+      "from": "drawings_vs_reports",
+      "to": "review"
+    },
+    {
+      "from": "completeness",
+      "to": "review"
+    },
+    {
+      "from": "sheet_index",
+      "to": "review"
+    }
+  ]
+}

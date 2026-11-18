@@ -1,0 +1,639 @@
+# Code library seed (T2.6). Section numbers, titles and our own summaries only (P11); no code text. Loader: scripts/load_code_library.py.
+code: IBC
+edition: '2021'
+source_note: summary written by us; not code text. Number and title from the model code's numbering; check against the licensed text (P11).
+sections:
+- section: '1603.1'
+  title: 'Construction documents: general'
+  summary: Says the structural drawings must carry the design load data. Each load type has its own sub-section below. Reviewers check that the
+    general notes or a load table actually give these items.
+  key_values:
+    items:
+    - floor live load
+    - roof live load
+    - roof snow load data
+    - wind design data
+    - earthquake design data
+    - geotechnical information
+    - flood design data
+    - special loads
+    - seismic special-inspection systems
+  related:
+  - IBC 2021 1603.1.5
+  - IBC 2021 1603.1.6
+- section: 1603.1.1
+  title: Floor live load
+  summary: Floor design loads belong on the drawings, per floor area, with a flag where a live-load reduction was taken.
+- section: 1603.1.2
+  title: Roof live load
+  summary: The roof live load used in design is stated on the drawings.
+- section: 1603.1.3
+  title: Roof snow load data
+  summary: Snow design data to be shown on the drawings.
+  key_values:
+    items:
+    - ground snow load Pg
+    - flat-roof snow load Pf
+    - snow exposure factor Ce
+    - snow importance factor Is
+    - thermal factor Ct
+- section: 1603.1.4
+  title: Wind design data
+  summary: 'Wind design data to be shown on the drawings: speed, risk category, exposure, internal pressure and cladding pressures.'
+  key_values:
+    items:
+    - ultimate design wind speed
+    - risk category
+    - wind exposure
+    - internal pressure coefficient
+    - components and cladding pressures
+    fact_topics:
+    - wind_speed
+    - wind_exposure
+    - risk_category
+  related:
+  - IBC 2021 1609.3
+  - IBC 2021 1609.4
+- section: 1603.1.5
+  title: Earthquake design data
+  summary: The seismic design inputs and results must be listed on the structural drawings. This is the checklist a reviewer compares with the
+    geotechnical report and the ASCE 7 formulas.
+  key_values:
+    items:
+    - risk category
+    - seismic importance factor Ie
+    - mapped SS and S1
+    - site class
+    - SDS and SD1
+    - seismic design category
+    - seismic force-resisting system
+    - design base shear
+    - seismic response coefficient Cs
+    - response modification coefficient R
+    - analysis procedure
+    fact_topics:
+    - risk_category
+    - ss
+    - s1
+    - site_class
+    - sds
+    - sd1
+    - seismic_design_category
+  related:
+  - IBC 2021 1613.2.5
+  - IBC 2021 1613.2.4
+  - ASCE7 7-16 12.8.1.1
+- section: 1603.1.6
+  title: Geotechnical information
+  summary: The soil design values (such as allowable bearing) used for the foundations must be on the drawings. Compare them with the geotechnical
+    report.
+  key_values:
+    items:
+    - design load-bearing value of soils
+    fact_topics:
+    - allowable_bearing
+  related:
+  - IBC 2021 1803.6
+- section: 1603.1.7
+  title: Flood design data
+  summary: Flood hazard data is shown on the drawings when the site is in a flood hazard area.
+- section: 1603.1.8
+  title: Special loads
+  summary: Unusual loads from equipment, vehicles or similar sources are noted on the drawings with their values.
+- section: 1603.1.9
+  title: Seismic special-inspection systems and components
+  summary: Drawings identify the systems and components that need special inspection for seismic resistance, which feeds the statement of special
+    inspections.
+  related:
+  - IBC 2021 1705.12
+- section: '1604.3'
+  title: Serviceability
+  summary: Deflection and drift limits for members and the structure; the code gives them as span ratios in a table.
+  key_values:
+    table: Table 1604.3
+    floor_live_load_deflection: L/360
+- section: '1604.5'
+  title: Risk category
+  summary: Each building gets a risk category from its use, which sets importance factors and inspection needs. The table gives examples for each
+    category.
+  key_values:
+    table: Table 1604.5
+    categories:
+    - I
+    - II
+    - III
+    - IV
+    fact_topics:
+    - risk_category
+  related:
+  - ASCE7 7-16 1.5.1
+- section: '1605.1'
+  title: 'Load combinations: general'
+  summary: Loads act together in set combinations; the next two sections cover the strength and allowable-stress methods.
+- section: '1605.2'
+  title: Load combinations, strength design
+  summary: Factored load combinations used with strength (LRFD) design.
+  related:
+  - ASCE7 7-16 2.3
+- section: '1605.3'
+  title: Load combinations, allowable stress design
+  summary: Unfactored combinations used with allowable stress design, with basic and alternative sets.
+  related:
+  - ASCE7 7-16 2.4
+- section: '1607.1'
+  title: 'Live loads: general'
+  summary: Minimum floor live loads come from a table by occupancy or use; the engineer may use higher values, never lower ones.
+  key_values:
+    table: Table 1607.1
+  related:
+  - ASCE7 7-16 4.3
+- section: '1608.2'
+  title: Ground snow loads
+  summary: Ground snow load comes from the map or the local authority's value, then feeds the roof snow load.
+  related:
+  - ASCE7 7-16 7.2
+- section: '1609.1'
+  title: 'Wind loads: applications'
+  summary: Scope of the wind provisions and which buildings use them; says which ASCE 7 procedures may be used.
+- section: 1609.1.1
+  title: Determination of wind loads
+  summary: Wind loads are found with ASCE 7 chapters 26 to 30 or the alternative methods the section allows.
+  related:
+  - ASCE7 7-16 26.1
+  - ASCE7 7-16 26.5.1
+- section: '1609.3'
+  title: Basic design wind speed
+  summary: The design wind speed comes from the wind maps by risk category, at the building's site.
+  key_values:
+    design_wind_speed: ultimate speed Vult from the maps by risk category
+    fact_topics:
+    - wind_speed
+    - risk_category
+  related:
+  - IBC 2021 1609.3.1
+  - ASCE7 7-16 26.5.1
+- section: 1609.3.1
+  title: Wind speed conversion
+  summary: Gives the way to turn the ultimate wind speed into the nominal speed for allowable-stress design.
+  key_values:
+    vasd: Vult * sqrt(0.6)
+    fact_topics:
+    - wind_speed
+- section: '1609.4'
+  title: Exposure category
+  summary: Exposure is set by the ground roughness around the site for each wind direction.
+  key_values:
+    categories:
+    - B
+    - C
+    - D
+    fact_topics:
+    - wind_exposure
+  related:
+  - ASCE7 7-16 26.7
+- section: '1610.1'
+  title: Soil lateral loads
+  summary: Foundation, basement and retaining walls must resist soil pressure. Restrained walls use at-rest pressure; free ones use active. The
+    geotechnical report may give its own values.
+  key_values:
+    table: Table 1610.1
+    fact_topics:
+    - active_pressure
+    - at_rest_pressure
+  related:
+  - IBC 2021 1807.2
+- section: '1613.1'
+  title: 'Earthquake loads: scope'
+  summary: Every structure and its parts are designed for earthquake effects unless the exceptions apply; the work follows ASCE 7.
+  related:
+  - ASCE7 7-16 11.4
+- section: '1613.2'
+  title: Seismic ground motion values
+  summary: Heads the steps that take mapped accelerations to a seismic design category. The sub-sections are the pieces a drawing's earthquake
+    data must agree with.
+  related:
+  - IBC 2021 1613.2.1
+  - IBC 2021 1613.2.2
+  - IBC 2021 1613.2.3
+  - IBC 2021 1613.2.4
+  - IBC 2021 1613.2.5
+- section: 1613.2.1
+  title: Mapped acceleration parameters
+  summary: Mapped spectral accelerations SS (short period) and S1 (1 second) for the site, from the maps or the USGS tool.
+  key_values:
+    parameters:
+    - SS at 0.2 s
+    - S1 at 1.0 s
+    fact_topics:
+    - ss
+    - s1
+  related:
+  - ASCE7 7-16 11.4.1
+- section: 1613.2.2
+  title: Site class
+  summary: The soil is classed A to F, normally by the geotechnical engineer. If nothing is known, the code assumes a default class.
+  key_values:
+    classes:
+    - A
+    - B
+    - C
+    - D
+    - E
+    - F
+    default_when_unknown: D
+    fact_topics:
+    - site_class
+  related:
+  - ASCE7 7-16 20.3
+- section: 1613.2.3
+  title: Site coefficients and adjusted MCER accelerations
+  summary: Site coefficients Fa and Fv scale the mapped values to the site class, giving SMS and SM1.
+  key_values:
+    sms: Fa * SS
+    sm1: Fv * S1
+    fact_topics:
+    - fa
+    - fv
+    - sms
+    - sm1
+  related:
+  - ASCE7 7-16 11.4.3
+- section: 1613.2.4
+  title: Design spectral response accelerations
+  summary: Design values are two thirds of the adjusted site values.
+  key_values:
+    sds: 2/3 * SMS
+    sd1: 2/3 * SM1
+    fact_topics:
+    - sds
+    - sd1
+  related:
+  - ASCE7 7-16 11.4.4
+- section: 1613.2.5
+  title: Seismic design category
+  summary: The category (A to F) is read from the SDS table and the SD1 table; the more severe result governs. Risk category IV is stricter. Very
+    high S1 gives E or F.
+  key_values:
+    tables:
+    - SDS table
+    - SD1 table
+    more_severe_governs: true
+    sds_limits_g:
+    - 0.167
+    - 0.33
+    - 0.5
+    sd1_limits_g:
+    - 0.067
+    - 0.133
+    - 0.2
+    category_d_at_or_above_sds_g: 0.5
+    category_d_at_or_above_sd1_g: 0.2
+    e_or_f_if_s1_at_least_g: 0.75
+    fact_topics:
+    - seismic_design_category
+    - sds
+    - sd1
+    - risk_category
+  related:
+  - ASCE7 7-16 11.6
+- section: 1613.2.5.1
+  title: Alternative seismic design category determination
+  summary: Allows a category set from the short-period table alone when stated conditions on period and stiffness are met.
+- section: '1704.1'
+  title: 'Special inspections: general'
+  summary: Opens the rules for special inspections, the statement of special inspections and structural observation.
+- section: '1704.2'
+  title: Special inspections and tests
+  summary: The owner, or the engineer for the owner, engages special inspectors for the work listed in section 1705; the building official may
+    waive it for minor work.
+  related:
+  - IBC 2021 1705.1
+- section: 1704.2.4
+  title: Report requirement
+  summary: Special inspectors report their findings to the building official and the engineer; discrepancies are reported at once.
+- section: 1704.2.5
+  title: Special inspection of fabricated items
+  summary: Fabricated structural items made off site are inspected at the shop unless the shop is approved.
+- section: '1704.3'
+  title: Statement of special inspections
+  summary: The engineer of record submits a statement listing what gets special inspection, by whom and how often. Many counties ask for it with
+    the permit application.
+  key_values:
+    submitted_with: permit application
+  related:
+  - IBC 2021 1705.1
+- section: 1704.3.1
+  title: Content of the statement of special inspections
+  summary: The statement names the materials, systems and components to be inspected, the type and frequency, and the seismic and wind items.
+- section: '1704.4'
+  title: Contractor responsibility
+  summary: Contractors who perform the work acknowledge the special inspection program and send written statements of responsibility.
+- section: '1704.5'
+  title: Submittals to the building official
+  summary: What the special inspection program must hand the building official before and during construction.
+- section: '1704.6'
+  title: Structural observation
+  summary: Site visits by the engineer of record in set cases (risk category, seismic or wind category, height). Separate from special inspection.
+- section: '1705.1'
+  title: 'Required special inspections and tests: general'
+  summary: Lists which parts of the work need special inspection or testing; the sub-sections go by material and system.
+- section: '1705.2'
+  title: Steel construction
+  summary: Special inspection of structural steel, cold-formed steel and steel joists, by reference to the steel standards.
+- section: '1705.3'
+  title: Concrete construction
+  summary: Special inspection of reinforcement, concrete placement, sampling and testing, anchors, formwork; a table gives type and frequency.
+  key_values:
+    table: Table 1705.3
+- section: '1705.4'
+  title: Masonry construction
+  summary: Special inspection of masonry by level, tied to the masonry standard.
+- section: '1705.5'
+  title: Wood construction
+  summary: Special inspection of high-load diaphragms and some prefabricated wood systems.
+- section: '1705.6'
+  title: Soils
+  summary: 'Soil work checked on site: bearing level material, excavation depth, fill materials and compaction. The table sets type and frequency;
+    the geotechnical report is the reference.'
+  key_values:
+    table: Table 1705.6
+    items:
+    - material below shallow foundations is adequate for the design bearing
+    - excavation reaches the proper depth and material
+    - fill materials classified and tested
+    - fill material, density and lift thickness during placement
+    - subgrade observed before fill
+  related:
+  - IBC 2021 1803.6
+- section: '1705.7'
+  title: Driven deep foundations
+  summary: Piles driven on site are inspected continuously, per a table of items.
+  key_values:
+    table: Table 1705.7
+- section: '1705.8'
+  title: Cast-in-place deep foundations
+  summary: Drilled shafts and piers are inspected during drilling and concrete placement, per a table.
+  key_values:
+    table: Table 1705.8
+- section: '1705.9'
+  title: Helical pile foundations
+  summary: Continuous special inspection of helical piles during installation.
+- section: '1705.10'
+  title: Structural integrity of deep foundation elements
+  summary: Deep foundation elements get a check of integrity as installed; added to the code after the 2015 edition.
+- section: '1705.11'
+  title: Special inspections for wind resistance
+  summary: Special inspection of the wind-resisting system where the wind speed and exposure require it.
+  key_values:
+    applies_when: high wind speed and exposure, see the section
+- section: '1705.12'
+  title: Special inspections for seismic resistance
+  summary: Special inspection of the seismic force-resisting system and designated components, depending on the seismic design category and risk
+    category.
+  related:
+  - IBC 2021 1603.1.9
+  - IBC 2021 1705.13
+- section: '1705.13'
+  title: Testing for seismic resistance
+  summary: Tests that go with seismic special inspection, such as reinforcement and connection tests.
+- section: '1803.1'
+  title: 'Geotechnical investigations: general'
+  summary: Opens the rules on when a soils investigation is needed and what it must cover.
+- section: '1803.2'
+  title: Investigations required
+  summary: A geotechnical investigation is required for buildings and structures, with limited waivers where nearby data shows it is not needed.
+  related:
+  - IBC 2021 1803.6
+- section: '1803.3'
+  title: Basis of investigation
+  summary: Soil classification is based on observation and any necessary tests of the materials found.
+- section: '1803.4'
+  title: Qualified representative
+  summary: The investigation is done under the responsible charge of a registered design professional.
+- section: '1803.5'
+  title: Investigated conditions
+  summary: Lists the soil conditions the investigation must address, from soil type to special seismic hazards.
+- section: 1803.5.1
+  title: Classification
+  summary: Soils are classified by a recognised system and described in the report.
+- section: 1803.5.2
+  title: Questionable soil
+  summary: Weak, compressible or unstable soil needs a report on how it will be dealt with.
+- section: 1803.5.3
+  title: Expansive soil
+  summary: 'Tests decide if soil is expansive: all of the listed index conditions must hold. If so, the foundation must be designed for it.'
+  key_values:
+    expansion_index_above: 20
+    plasticity_index_at_least: 15
+    percent_passing_no_200_above: 10
+    percent_finer_than_5_micron_above: 10
+    fact_topics:
+    - expansion_index
+  related:
+  - IBC 2021 1808.6
+  - IRC 2021 R403.1.8
+- section: 1803.5.4
+  title: Ground-water table
+  summary: Where the ground-water table could affect the foundation, its level is investigated and reported.
+- section: 1803.5.5
+  title: Pile and pier foundations
+  summary: For deep foundations, the investigation gives the data needed to design them (capacity, installation limits, settlement).
+- section: 1803.5.6
+  title: Rock strata
+  summary: Where rock is near the surface, its depth and quality are reported.
+- section: 1803.5.11
+  title: Seismic design categories C through F
+  summary: For these categories the investigation must also evaluate seismic hazards, starting with slope stability and liquefaction. Exceptions
+    exist for some small structures.
+  key_values:
+    applies_to_sdc:
+    - C
+    - D
+    - E
+    - F
+    fact_topics:
+    - seismic_design_category
+  related:
+  - ASCE7 7-16 11.8.2
+- section: 1803.5.12
+  title: Seismic design categories D through F
+  summary: Adds site-specific checks for liquefaction and loss of soil strength, with the consequences and what to do about them.
+  key_values:
+    applies_to_sdc:
+    - D
+    - E
+    - F
+    fact_topics:
+    - seismic_design_category
+  related:
+  - ASCE7 7-16 11.8.3
+- section: '1803.6'
+  title: Reporting
+  summary: The geotechnical report must contain the records, the soil profile and foundation recommendations. These are the values the drawings
+    should repeat.
+  key_values:
+    items:
+    - location plot of the borings
+    - boring logs and samples
+    - soil profile
+    - water table if met
+    - foundation type and design criteria including bearing
+    - expansive soil measures
+    - liquefaction measures
+    - expected total and differential settlement
+    - deep foundation data
+    - compacted fill and low-strength fill properties
+    fact_topics:
+    - allowable_bearing
+    - expansion_index
+    - bearing_max
+    - passive_pressure
+  related:
+  - IBC 2021 1603.1.6
+  - IBC 2021 1705.6
+- section: '1804.3'
+  title: Site grading
+  summary: Ground next to the building slopes away so water drains from the foundation; a minimum slope applies for a set distance, with exceptions.
+  key_values:
+    slope_percent_min: 5
+    distance_ft: 10
+  related:
+  - IRC 2021 R401.3
+- section: '1805.2'
+  title: Dampproofing
+  summary: Floors and walls below grade in usable space are dampproofed unless the site conditions call for waterproofing.
+- section: '1805.3'
+  title: Waterproofing
+  summary: Where the water table can rise above the floor level, waterproofing is required in place of dampproofing.
+- section: '1806.2'
+  title: Presumptive load-bearing values
+  summary: Fallback bearing pressure, lateral bearing and sliding values by soil type, usable when no geotechnical report gives better data. A
+    report's own values take priority.
+  key_values:
+    table: Table 1806.2
+    vertical_foundation_pressure_psf:
+      crystalline bedrock: 12000
+      sedimentary and foliated rock: 4000
+      sandy gravel (GW, GP): 3000
+      sand, silty sand, clayey sand, silty gravel, clayey gravel: 2000
+      clay, sandy clay, silty clay, silt (CL, ML, MH, CH): 1500
+    fact_topics:
+    - allowable_bearing
+  related:
+  - IRC 2021 R401.4.1
+- section: '1807.1'
+  title: Foundation walls
+  summary: Rules for concrete and masonry foundation walls, including prescriptive tables and when design is required.
+- section: '1807.2'
+  title: Retaining walls
+  summary: Retaining walls are designed for soil pressure with checks against overturning and sliding; the safety factors are in the sub-section.
+  related:
+  - IBC 2021 1610.1
+- section: 1807.2.3
+  title: Safety factor
+  summary: Minimum safety factors for retaining walls against overturning and sliding.
+  key_values:
+    overturning: 1.5
+    sliding: 1.5
+- section: '1807.3'
+  title: Embedded posts and poles
+  summary: Design of posts and poles set in the ground for lateral loads.
+- section: '1808.1'
+  title: 'Foundations: general'
+  summary: General foundation design rules, including what supports the building and how loads reach the soil.
+- section: '1808.2'
+  title: Design for capacity and settlement
+  summary: Foundations are sized so the soil capacity is not exceeded and settlement stays within limits for the structure.
+  related:
+  - IBC 2021 1803.6
+- section: '1808.3'
+  title: Design loads
+  summary: Which load combinations apply to foundation design and how short-term increases are handled.
+- section: 1808.3.1
+  title: Seismic overturning
+  summary: Foundation overturning from earthquake loads is checked using the code's rules for reducing it.
+- section: '1808.5'
+  title: Shifting or moving soils
+  summary: Where soils shift or move, the foundation must either be designed for it or the soil mitigated.
+- section: '1808.6'
+  title: Design for expansive soils
+  summary: Foundations on expansive soil must resist the movement or isolate the building from it; slabs follow the referenced slab design standards.
+  key_values:
+    refers_to: expansive soil conditions in 1803.5.3
+    fact_topics:
+    - expansion_index
+  related:
+  - IBC 2021 1803.5.3
+  - IRC 2021 R403.1.8
+- section: 1808.6.1
+  title: 'Expansive soil: foundations'
+  summary: Foundation options on expansive soils, such as deepened or reinforced foundations.
+- section: 1808.6.2
+  title: 'Expansive soil: slab-on-ground foundations'
+  summary: Slab, mat and raft foundations on expansive soil are designed with the standards the code names, using soil inputs from the report.
+- section: '1808.7'
+  title: Foundations on slopes
+  summary: Footings on or near slopes need embedment and setback from the slope face and clearance for the building.
+- section: '1808.8'
+  title: Concrete foundations
+  summary: Concrete strength, cover, placement and protection rules for foundation concrete.
+- section: 1808.8.2
+  title: Concrete cover
+  summary: Minimum cover over foundation reinforcement; concrete cast against earth needs the most.
+  key_values:
+    cover_against_earth_in: 3
+- section: '1809.1'
+  title: 'Shallow foundations: general'
+  summary: Shallow foundations bear on soil near the surface and follow the sub-sections on soil, depth, frost and layout.
+- section: '1809.2'
+  title: Supporting soils
+  summary: Shallow foundations sit on undisturbed soil or properly placed compacted fill, not on loose or unsuitable material.
+- section: '1809.3'
+  title: Stepped footings
+  summary: Rules for footings that step down with the ground.
+- section: '1809.4'
+  title: Depth and width of footings
+  summary: Footings have a minimum depth below the ground and a minimum width; the depth is also checked against frost.
+  key_values:
+    min_depth_below_undisturbed_ground_in: 12
+- section: '1809.5'
+  title: Frost protection
+  summary: Foundations are placed below the frost depth or protected from freezing by another accepted method.
+- section: '1809.7'
+  title: Prescriptive footings for light-frame construction
+  summary: A table of minimum footing width and thickness by number of floors, for conventional light-frame buildings. Larger or heavier cases
+    need design.
+  key_values:
+    table: Table 1809.7
+    rows:
+    - floors: 1
+      width_in: 12
+      thickness_in: 6
+    - floors: 2
+      width_in: 15
+      thickness_in: 7
+    - floors: 3
+      width_in: 18
+      thickness_in: 8
+    fact_topics:
+    - min_footing_width
+    - min_footing_depth
+  related:
+  - IRC 2021 R403.1.1
+- section: '1809.13'
+  title: Footing seismic ties
+  summary: In higher seismic categories, spread footings on soft or problem soil are tied together so they do not spread apart in an earthquake.
+  related:
+  - ASCE7 7-16 12.13
+- section: '1810.1'
+  title: 'Deep foundations: general'
+  summary: 'Opens the deep foundation rules (piles and piers): where they apply and how they are classified.'
+- section: '1810.2'
+  title: 'Deep foundations: analysis'
+  summary: Deep foundations are analysed for the loads and soil conditions, including lateral loading and group effects.
+- section: '1810.3'
+  title: 'Deep foundations: design and detailing'
+  summary: Design and detailing rules by pile type, with capacity, spacing and reinforcement requirements.
+- section: '1810.4'
+  title: 'Deep foundations: installation'
+  summary: Installation rules and records for piles and piers.

@@ -9,12 +9,13 @@ text. Tables: the read table on the same page whose title matches; every key row
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from devlogin import get_json  # noqa: E402  logs in as the dev admin (scripts/seed_dev.py)
 
 
 def norm(s):
@@ -24,7 +25,7 @@ def norm(s):
 def main(project, pid, api="http://localhost:8002"):
     key = yaml.safe_load((ROOT / "fixtures" / "answer_keys" / f"{project}.yaml").read_text(encoding="utf-8"))
     name, k = next((n, f) for n, f in key["files"].items() if f.get("index") or f.get("tables"))
-    regions = json.load(urllib.request.urlopen(f"{api}/projects/{pid}/regions?kind=table"))
+    regions = get_json(api, f"/projects/{pid}/regions?kind=table")
     read = [(r["page"], r["info"]["table"]) for r in regions if r["file_name"] == name and r["info"].get("table")]
     if k.get("index"):
         ix = k["index"]

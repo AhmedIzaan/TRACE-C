@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import {
-  api, Box, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
+  api, Box, CommentRow, CompareRow, DocumentRow, Fact, Job, LinkRow, PageRow, ProjectDetail, Region, Section, Sheet, Statement, StepKey, STEP_KEYS,
 } from "./api";
 import { buildFindings, comparedTopics, Finding, findingAt, sealExpiryAt } from "./findings";
 import { sheetFlags } from "./flags";
 import { useChecked } from "./checked";
+import { useLive } from "./live";
 import { invalidate, Resource, useApi } from "./useApi";
 
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -65,6 +66,8 @@ type ProjectData = {
   /** Stored findings (the agents' output), shaped for the list. `findingsApi` is the request: loading, error, reload. */
   findings: Finding[];
   findingsApi: Resource<unknown>;
+  /** Comments and internal notes (T6.3); empty when the person may not read them. */
+  comments: Resource<CommentRow[]>;
   pages: Resource<PageRow[]>;
   sections: Resource<SectionRow[]>;
   steps: StepState[];
@@ -110,6 +113,7 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   const compare = useApi(`p:${id}:compare`, () => api.compare(id));
   const pages = useApi(`p:${id}:pages`, () => api.pages(id));
   const findingRows = useApi(`p:${id}:findings`, () => api.findings(id));
+  const comments = useApi<CommentRow[]>(`p:${id}:comments`, () => api.comments(id).catch(() => []));
 
   const reportIds = (documents.data ?? []).filter((d) => d.kind !== "drawing_set").map((d) => d.id);
   const sections = useApi<SectionRow[]>(
@@ -124,14 +128,11 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   const busy = !!project.data && (project.data.intake.status === "checking" ||
     jobs.some((j) => j.status === "queued" || j.status === "running"));
 
-  // While a job runs, poll the project; when it finishes, refresh everything it may have changed.
+  // While a job runs, the server tells us when something changes (server-sent events; it falls back to polling if the stream cannot open);
+  // when it finishes, refresh everything it may have changed.
   const wasBusy = useRef(false);
   const reloadProject = project.reload;
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(() => reloadProject(), 1500);
-    return () => clearInterval(timer);
-  }, [busy, reloadProject]);
+  useLive(busy ? api.progressUrl(id) : null, { onEvent: () => { reloadProject(); }, onEnd: () => { reloadProject(); }, onTick: () => { reloadProject(); } });
   useEffect(() => {
     if (wasBusy.current && !busy) invalidate(`p:${id}:`);
     wasBusy.current = busy;
@@ -187,6 +188,15 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
     }),
     [findingRows.data, links.data, facts.data, sheets.data, regions.data, documents.data, index],
   );
+  // A finding's tick is a person's decision, stored with who and when (T6.2); every other tick (sheets, notes...) stays in this browser.
+  const findingIds = useMemo(() => new Set(findings.map((f) => f.id)), [findings]);
+  const checkedAll = useMemo(() => new Set([...checked].filter((k) => !findingIds.has(k)).concat(findings.filter((f) => f.decided).map((f) => f.id))), [checked, findings, findingIds]);
+  const reloadFindings = findingRows.reload;
+  const toggleAll = useCallback((key: string) => {
+    const f = findings.find((x) => x.id === key);
+    if (!f) { toggle(key); return; }
+    api.decideFinding(f.rowId, { decision: f.decided ? "reopened" : "confirmed" }).catch(() => {}).finally(() => { reloadFindings(); });
+  }, [findings, toggle, reloadFindings]);
   const lookups = useMemo(() => {
     const sealFlag = (pageId: string, box?: Box | null) => sealExpiryAt(findings, pageId, box);
     const topics = comparedTopics(findings);
@@ -200,8 +210,8 @@ export function ProjectDataProvider({ id, children }: { id: string; children: Re
   }, [findings]);
 
   const value: ProjectData = {
-    id, project, documents, sheets, links, notes, regions, facts, compare, findings, findingsApi: findingRows, pages, sections,
-    steps: stepStates(jobs), busy, checked, toggleChecked: toggle,
+    id, project, documents, sheets, links, notes, regions, facts, compare, findings, findingsApi: findingRows, comments, pages, sections,
+    steps: stepStates(jobs), busy, checked: checkedAll, toggleChecked: toggleAll,
     refresh: () => invalidate(`p:${id}:`),
     ...index, ...lookups,
   };

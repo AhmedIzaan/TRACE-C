@@ -14,14 +14,10 @@ import pymupdf
 from . import seals, sheets
 from .text import text_pieces
 
-SLOTS = {
-    "drawings": "Drawing set",
-    "geotech_report": "Geotechnical report or addendum",
-    "structural_calcs": "Structural calculations",
-    "correction_response": "Response to corrections",
-    "other": "Other",
-}
 MAX_MB = 250
+MAX_PAGES = 1500              # pages in one file; a larger file is split by the applicant (D11)
+ACTIVE = {"/JavaScript": "JavaScript", "/Launch": "a program-launch action", "/RichMedia": "embedded media", "/SubmitForm": "a form that sends data out", "/ImportData": "a form import action"}
+MAX_XREF_SCAN = 300_000      # objects looked at when searching for active content
 DRAWING_MIN_IN = 17          # shorter side of a drawing sheet, inches (11x17 and up)
 TEXT_WORDS = 30              # a page with fewer words is treated as having no text layer
 
@@ -62,7 +58,32 @@ def open_upload(data, name, max_mb=MAX_MB):
     if len(doc) == 0:
         checks.append(check("blocked", "empty", "The PDF has no pages."))
         return None, digest, checks
+    if len(doc) > MAX_PAGES:
+        checks.append(check("blocked", "too_many_pages", f"The PDF has {len(doc):,} pages; the limit is {MAX_PAGES:,}. Please split it into parts."))
+        return None, digest, checks
+    found = active_content(doc)
+    if found:
+        checks.append(check("blocked", "active_content", f"The PDF contains {', '.join(sorted(found))}, which we do not accept in plans. Please save or print it to a new PDF and upload that."))
+        return None, digest, checks
     return doc, digest, checks
+
+
+def active_content(doc):
+    """The kinds of active content in the PDF's objects (scripts, launch actions, embedded media, forms that send data), as readable names. The file is only ever rendered
+    here, never run; this keeps what a county's staff download out of the plan set too. Embedded file attachments are noted by `profile` but not refused."""
+    found = set()
+    try:
+        for xref in range(1, min(doc.xref_length(), MAX_XREF_SCAN)):
+            try:
+                body = doc.xref_object(xref, compressed=False)
+            except Exception:
+                continue
+            for key, name in ACTIVE.items():
+                if key in body or (key == "/JavaScript" and "/JS" in body and "/S" in body):
+                    found.add(name)
+    except Exception:
+        found.add("content we could not read safely")
+    return found
 
 
 def profile(doc):
@@ -95,8 +116,9 @@ def sheet_numbers(doc, pages):
     return found, index_page, listed
 
 
-def file_checks(doc, slot, info, today=None):
-    """Warnings and info for one stored file. Adds sheet details to info for drawing sets."""
+def file_checks(doc, kind, info, today=None):
+    """Warnings and info for one stored file. `kind` is the kind of its slot (`drawings`, `report`, `other`; None when the slot is
+    unknown). Adds sheet details to info for drawing sets."""
     today = today or date.today().isoformat()
     out = []
     n = info["pages"]
@@ -110,7 +132,7 @@ def file_checks(doc, slot, info, today=None):
         sizes = ", ".join(f"{k} in ({v})" for k, v in sorted(info["sizes_in"].items(), key=lambda kv: -kv[1]))
         out.append(check("info", "mixed_sizes", f"Mixed page sizes: {sizes}."))
 
-    if slot == "drawings":
+    if kind == "drawings":
         pages = drawing_pages(doc)
         big = {p.number for p in pages}
         small = [p.number + 1 for p in doc if p.number not in big]
@@ -148,7 +170,7 @@ def file_checks(doc, slot, info, today=None):
             kinds = sorted({f"{label(d)} (expired {e})" for _, d, e in expired})
             out.append(check("warning", "expired_seal", f"Seal renewal date has passed on {len(expired)} sheets: {', '.join(kinds)}.", sorted({p for p, _, _ in expired})))
         out.append(check("info", "seals_text_only", "Seals printed as images are not checked at intake; they are read during extraction."))
-    elif slot in ("geotech_report", "structural_calcs", "correction_response"):
+    elif kind == "report":
         big = drawing_pages(doc)
         if len(big) > n / 2:
             out.append(check("warning", "looks_like_drawings", "Most pages are drawing size. Is this the right slot?"))
@@ -157,38 +179,19 @@ def file_checks(doc, slot, info, today=None):
 
 # ---------- per project ----------
 
-# Why a slot is required: (application field that makes it so, its label on the form, how to say it).
-# Field None: every submission.
-REQUIRED_BECAUSE = {
-    "drawings": (None, None, "every submission needs a drawing set"),
-    "geotech_report": ("new_foundations", "New foundations", "the application says there are new foundations"),
-    "structural_calcs": ("structural_work", "Structural work", "the application says there is structural work"),
-    "correction_response": ("submission_type", "Submission type", "this is a resubmittal"),
-}
-
-
-def required_slots(project):
-    """{slot: level when missing}. Calcs are a warning for now; a county can make it blocking."""
-    need = {"drawings": "blocked"}
-    if project.get("new_foundations"):
-        need["geotech_report"] = "blocked"
-    if project.get("structural_work"):
-        need["structural_calcs"] = "warning"
-    if project.get("submission_type") == "resubmittal":
-        need["correction_response"] = "warning"
-    return need
-
-
-def project_checks(project, files):
-    """files: [{id, slot, name, sha256, status}]. Checks that need the whole package."""
+def project_checks(files, slots):
+    """files: [{id, slot, name, sha256, status}]; slots: the application's slots with `required` (`app/slots.py`). Checks that need the
+    whole package. A required slot with no usable file is blocked or a warning, as the slot's `if_missing` says."""
     out = []
     usable = [f for f in files if f["status"] != "blocked"]
     have = Counter(f["slot"] for f in usable)
-    for slot, level in required_slots(project).items():
-        if not have[slot]:
-            out.append(check(level, f"missing_{slot}", f"Required document missing: {SLOTS[slot]}."))
+    for slot in slots:
+        if slot["required"] and not have[slot["key"]]:
+            out.append(check(slot["if_missing"], f"missing_{slot['key']}", f"Required document missing: {slot['label']}."))
     seen = {}
     for f in files:
+        if not f["sha256"]:
+            continue                       # still uploading (T3.4): not hashed yet
         if f["sha256"] in seen:
             out.append(check("warning", "duplicate_file", f"\"{f['name']}\" is the same file as \"{seen[f['sha256']]}\"."))
         seen.setdefault(f["sha256"], f["name"])

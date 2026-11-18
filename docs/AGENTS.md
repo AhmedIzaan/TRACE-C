@@ -32,12 +32,13 @@ class Agent:
 ```
 **`Context`** is read-only and scoped to one jurisdiction, application and version. It returns extraction data with
 reviewer corrections applied (sheets and facts):
-- `ctx.application`: form answers, permit type, address, adopted code editions (today: the project's form fields as a dict);
+- `ctx.application`: form answers, permit type, address (the project's form fields as a dict, with `answers` the stored answers or null, and `record_number`), and **`adopted_codes`** (T2.7): the code editions the county had adopted on the day the application was created, `{code: {edition, effective_from, effective_to, amendments_note, amendments_url}}`, e.g. `ctx.application["adopted_codes"]["CBC"]["edition"]`; `{}` when the county adopted none. A code agent compares it with the edition the drawings state; storing it on the application with a staff override is T8.1;
+- `ctx.slots()` (T2.3): the application's document slots, `[{key, label, kind (drawings|report|other), multiple, help, if_missing (blocked|warning), required, reason, condition, fields: [{name, label, answer, shown}]}]`, in the config's order: the slots of the config version the application pins, else the default template's. `required` and `reason` are for the application's answers now (JSONLogic over `projects.answers`, else the form columns; hidden fields count as unanswered). An agent never names a slot: it reads `kind`, `required` and `if_missing`;
 - `ctx.pages()`, `ctx.files()` (the version's uploaded files: slot, name, sha256, status), `ctx.documents()`, `ctx.sheets()`, `ctx.regions(kind=…)`, `ctx.links(kind=…)`, `ctx.facts(topic=…)`,
   `ctx.statements(kind=…)`, `ctx.sections(document_id)`. All return plain dicts (every column, plus `page` as the page
   number, `file_name`), never database rows, in a fixed order (upload order, page, id). `ctx.tables()` is not built yet;
 - `ctx.version`: `{id, number, status}`;
-- `ctx.code(code, edition, section)`: code library lookups (raises until T2.6);
+- `ctx.code(code, edition=None, section=...)` (T2.6; T2.7): without `edition` the county's adopted one (`application["adopted_codes"]`) is used, `None` if it adopted none of that code; `ctx.code_search` likewise. One entry of the code library, `{code, edition, section, title, summary, key_values, related, source_note}`, or `None` when we hold none (never raises). `code` is `IBC`, `CBC`, `ASCE7` or `IRC`; `edition` `"2021"` or `"7-16"`; `section` as numbered (`"1613.2.5"`, `"Table 1.5-2"`). Entries hold section numbers, titles, our own short summaries and key values that are facts (thresholds, table references, formulas); **no code text** (P11), so an agent cites the section and compares the values, it never quotes the code. `ctx.code_search(code, edition=None, prefix=None)` lists a chapter in section order (`ctx.code_search("IBC", "2021", "1613")`). Pick the edition from the drawing's stated code with `codelib.parse_edition("2019 CBC")` -> `("CBC", "2019")` (`None` when unclear), then `codelib.adopted_asce7(code, edition)` for the ASCE 7 edition it adopts; `codelib.entry_for(session, code, edition, section)` falls back from a state code to the model code it is based on. A CBC entry's first `related` ref is that IBC section; section numbers differ between editions (e.g. seismic design category is 1613.2.5 in IBC 2018 and 2021 and 1613.3.5 in the 2015 numbering behind CBC 2016), so always look up by the edition in force. `key_values.fact_topics` names the fact topics (`fact_topics.yaml`) a section's values should be compared with;
 - `ctx.previous()`: the previous version's context, for agents that compare versions;
 - `ctx.llm`: the Gemini adapter (logged, rate-limited, cached). Only LLM agents use it. `None` until the first LLM agent.
 - Reviewer corrections (T0.11) are applied to `sheets` and `facts` rows: the dict holds the corrected values and
@@ -92,18 +93,19 @@ agents, plus new ones.
 
 | Agent | Checks | From | Discipline |
 |---|---|---|---|
-| `completeness` | Required slots filled (conditions met), right kind of document in each slot (drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9**) | completeness |
+| `completeness` | Required slots filled (`ctx.slots()`: `required_if` met; `issue` when the slot's `if_missing` is blocked, `possible` when it is warning), right kind of document in each slot (the slot's `kind`: drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9; slots from the config, T2.3**) | completeness |
 | `sheet_index` | Sheets not on the index, index rows with no sheet (unless the row says omitted), one number on several pages, pages with no number. Not checked: gaps in numbering (sets leave numbers out), index titles that differ. Needs the stored index table | sheets step (**built, T0.9**) | building |
 | `references` | Callouts to sheets/details not in the set, missing details, numbers written wrong, discipline not in set | `grounding.py`, `refs.ts` | structural |
 | `seals` | Missing seal, expired when signed, lapsed since, readings that differ, **PDF digital signatures** (P9; read during extraction as `signature` regions, read not verified) | `seals.ts`, `signatures.py` (**built, T0.7**) | structural |
 | `report_citations` | Reports cited by the drawings but not submitted; cited number/date differs | reports step | geotech |
 | `drawings_vs_reports` | Design values on drawings vs the latest geotech report (match, older report, differs, drawing only) | `fact_read.compare` | geotech |
-| `code_structural` | IBC 16–18 and ASCE 7 values and requirements (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
+| `code_structural` | IBC 16–18 and ASCE 7 values and requirements (library entries exist since T2.6: 1603.1.5 earthquake data, 1613.2.x, 1704.3, 1705.x, 1803.x, 1806.2, 1809.7; ASCE 7 11.4, 11.6, 11.8, 12.8.1.1, 20, 26) (e.g. edition on drawings vs adopted; seismic values present and consistent; special inspections listed) | new | structural |
 | `code_residential` | IRC chapters 3–5: foundation and design-criteria checks for houses | new | structural |
 | `house_foundation` | House foundation design values (PVR, edge/centre lift, bearing, beam/pier sizes) vs the soils report | new fact topics + compare | geotech |
 
-Evidence of a finding about a missing document (`complete.slot_empty`) is the application answer that requires it
-(`source: "form"`, no document or page): there is no page to point at.
+Evidence of a finding about a missing document (`complete.slot_empty`) is the application answer(s) that require it, named by form field
+(`quote` "New foundations: Yes", `source: "form"`, no document or page; `info.fields` lists the field names): there is no page to point at.
+Its key is the slot key.
 
 Each new agent's ticket decides its exact checks after exploring the data (see `TICKETS.md`).
 

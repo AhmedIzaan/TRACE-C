@@ -1,0 +1,8 @@
+Subject: You already have an account
+Hello {{ name }},
+
+Someone, probably you, tried to sign up with this email address, but it already has an account. You can log in here:
+
+{{ link }}
+
+If you forgot your password, use "Forgot password" on that page. If this was not you, ignore this email.

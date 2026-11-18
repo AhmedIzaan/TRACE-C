@@ -1,24 +1,191 @@
 """API: projects (application form), versions (file sets), slot uploads with intake checks, intake report, jobs,
 and the extracted map (pages, text blocks, search). Extraction reads take `?version=n`; the default is the newest
-frozen (extracted) version."""
+frozen (extracted) version.
+
+Every route except /health, /auth/*, /platform/*, /public/*, /me/counties (app/portal.py) and /portal/* (app/applications.py) needs a login (cookie `session`), a county (`X-Jurisdiction` header) in
+which the user has a role, and `need("<action>")`, the call to `authz.can` (app/authz.py). /platform/* is the platform root's
+(`need_root()`, app/platform_root.py)."""
 import re
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import config, corrections, jobs, storage
+from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
-from .db import get_session
-from .models import Block, Correction, Document, Fact, Finding, Job, Link, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
-from .schemas import (BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
-                      ProjectIn, ProjectOut, RegionOut, SearchHit, SheetOut, Slot, StatementOut, VersionOut)
+from .db import Session, current_jurisdiction, jurisdiction_id_for
+from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+                     SubmittedFile, User, Version, now)
+from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
+                      ProjectIn, ProjectNew, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
 
 app = FastAPI(title="Plan review platform")
-app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+async def csrf_origin_check(request: Request, call_next):
+    """CSRF protection for the session cookie (T1.2). An unsafe request (POST/PUT/PATCH/DELETE) is refused with 403 when
+    - it has an `Origin` header that is not in CORS_ORIGINS (a page on another site; browsers always send Origin on these), or
+    - it has no `Origin` but carries the session cookie (a browser that hid it, or a script replaying a cookie: it must say
+      `Origin: <an allowed origin>`).
+    A request with no Origin and no session cookie is allowed: only a browser can be tricked into a cross-site request, and
+    it sends Origin; scripts and tests without a login (the score scripts, /auth/login) work unchanged. Safe methods are
+    never checked."""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in config.CORS_ORIGINS:
+            return JSONResponse({"detail": "Cross-origin request refused"}, status_code=403)
+        if origin is None and auth.COOKIE in request.cookies:
+            return JSONResponse({"detail": "Origin header required with a session cookie"}, status_code=403)
+    return await call_next(request)
+
+
+# Added first so it runs inside CORS (the last one added is the outermost). Credentials are allowed only for the listed origins.
+app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
+app.add_middleware(BaseHTTPMiddleware, dispatch=security.write_limit)          # T10.6: changes per minute, refused with 429
+app.add_middleware(BaseHTTPMiddleware, dispatch=security.security_headers)     # T10.6: headers on every answer, outermost but for CORS
+app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# The platform root's permit-type routes (T2.1: any county, always), added to its router before it is included.
+_root_guard = platform_root.need_root()
+permit_config.register(platform_root.router, "/counties/{county_id}", permit_config.platform_ctx(_root_guard), dependencies=[Depends(_root_guard)])
+county_settings.register(platform_root.router, "/counties/{county_id}", permit_config.platform_ctx(_root_guard), dependencies=[Depends(_root_guard)])
+app.include_router(auth.router)
+app.include_router(platform_root.router)
+app.include_router(portal.router)          # /public/* (no login) and /me/counties (login, no county): app/portal.py
+app.include_router(applications.router)    # /portal/*: the applicant's own drafts (login, no county role; owner only): app/applications.py
+
+
+def _session_user(token):
+    """(user, second-factor state) of a session cookie, or (None, None). The state is `auth.mfa_status`."""
+    with Session() as session:
+        user, row = auth.session_user(session, token)
+        return (user, auth.mfa_status(session, user, row)) if user is not None else (None, None)
+
+
+def _role_in_county(user_id):
+    """(role, limits) of the user in the current jurisdiction (the contextvar is set, so row-level security shows only this
+    county's memberships; an ended or expired one gives nothing), else "applicant" when the user owns a project here, else None."""
+    with Session() as session:
+        found = session.execute(select(Membership.role, Membership.limits).where(Membership.user_id == user_id, members.ACTIVE)).first()
+        if found:
+            return found.role, found.limits
+        if session.scalar(select(Project.id).where(Project.owner_user_id == user_id).limit(1)):
+            return "applicant", {}
+    return None
+
+
+def _support_access(user, request):
+    """For a platform root: the support grant that gives it access to the current county now (None: no access), after writing
+    the activity row `support.accessed` for this request (every request under a grant is logged, T1.4)."""
+    with Session() as session:
+        grant = support.active_grant(session, user.id)
+        if grant is None:
+            return None
+        who = authz.Access(user=user, jurisdiction_id=current_jurisdiction.get(), role="support")
+        support.record_access(session, request, who, grant, RESOURCES)
+        return grant
+
+
+async def access(request: Request):
+    """Who is asking and in which county. Needs the session cookie (401) and the county slug in the `X-Jurisdiction` header
+    (or, for an image tag that cannot send headers, `?jurisdiction=`): 400 without, 404 for an unknown county or one where
+    the user has no role (so a county's existence is not shown to its outsiders). A platform root has no role by itself: it
+    is `support` (read only) in a county whose admin gave it a grant that is active now, and each request is logged there;
+    without one the answer is the same 404. A root whose session has not passed the second factor (T1.8) gets 403
+    `mfa_required` / `mfa_setup_required` first, so nothing is logged for it. Keeps the county in
+    `db.current_jurisdiction` so the database session sees only its rows (row-level security). This is `async` so the value
+    reaches the endpoint's thread."""
+    user, second_factor = await run_in_threadpool(_session_user, request.cookies.get(auth.COOKIE))
+    if user is None:
+        raise HTTPException(401, "Not logged in")
+    auth.need_mfa(second_factor)        # a platform root that has not passed the second factor (T1.8) gets 403 before anything else, and nothing is logged
+    slug = request.headers.get("X-Jurisdiction") or request.query_params.get("jurisdiction")
+    if not slug:
+        raise HTTPException(400, "No jurisdiction: send the X-Jurisdiction header")
+    found = await run_in_threadpool(jurisdiction_id_for, slug)
+    if found is None:
+        raise HTTPException(404, "Unknown jurisdiction")
+    current_jurisdiction.set(found)
+    if user.is_platform_root:
+        if await run_in_threadpool(_support_access, user, request) is None:
+            current_jurisdiction.set(None)
+            raise HTTPException(404, "Unknown jurisdiction")
+        return authz.Access(user=user, jurisdiction_id=found, role="support")
+    role = await run_in_threadpool(_role_in_county, user.id)
+    if role is None:
+        current_jurisdiction.set(None)
+        raise HTTPException(404, "Unknown jurisdiction")
+    return authz.Access(user=user, jurisdiction_id=found, role=role[0], limits=role[1])
+
+
+def get_session(_=Depends(access)):
+    with Session() as session:
+        yield session
+
+
+# The path parameter that names a thing, the table it is in. Each leads to its project, which `can` is asked about.
+RESOURCES = {"project_id": Project, "finding_id": Finding, "comment_id": Comment, "file_id": SubmittedFile, "page_id": Page, "document_id": Document,
+             "correction_id": Correction, "job_id": Job}
+
+
+def need(action):
+    """A dependency that allows the route only if `authz.can` allows `action` for this user, county and (when the path
+    names one) project. Every route but /health, /auth/* and /platform/* has one (test29 checks). Not allowed: 404 when the user may not
+    even read that project, else 403."""
+    def check(request: Request, who=Depends(access), session=Depends(get_session)):
+        project = None
+        for name, model in RESOURCES.items():
+            if name in request.path_params:
+                row = session.get(model, request.path_params[name])
+                if row is None:
+                    raise HTTPException(404, "Not found")
+                project = row if model is Project else session.get(Project, row.project_id)
+                break
+        if not authz.can(who, action, project):
+            if project is not None and not authz.can(who, "project.read", project):
+                raise HTTPException(404, "Not found")
+            raise HTTPException(403, "Not allowed")
+        return who
+    check.authz_action = action
+    return check
+
+
+# What may be copied to improve our checks (B6; app/improvement.py): settings.manage.
+improvement.register(app, need, get_session)
+# AI usage (T10.1; app/usage.py): usage.read.
+usage.register(app, need, get_session)
+# The county's data out (T10.3; app/data_export.py): export.read.
+data_export.register(app, need, get_session)
+# Reports for supervisors (T10.2; app/supervisor_reports.py): report.read.
+supervisor_reports.register(app, need, get_session)
+# A county's standard comments (T6.7; app/comment_templates.py): template.read, template.manage.
+comment_templates.register(app, need, get_session)
+# Code editions per application (T8.1; app/code_editions.py): application.code_edition.
+code_editions.register(app, need, get_session)
+# The corrections report (T7.1; app/corrections_report.py): comment.read.
+corrections_report.register(app, need, get_session)
+# Approval and the stamped copy (T7.5; app/approval.py): application.approve.
+approval.register(app, need, get_session)
+# What changed between two versions (T7.3; app/version_compare.py): extraction.read.
+version_compare.register(app, need, get_session)
+# Rounds and release (T6.5; app/rounds.py): round.release.
+rounds.register(app, need, get_session)
+# Comments and internal notes (T6.3; app/comments.py): comment.read, comment.write.
+comments.register(app, need, get_session)
+# Decisions on findings (T6.2; app/decisions.py): finding.decide.
+decisions.register(app, need, get_session)
+# Human tasks and discipline queues (T5.2; app/tasks.py): task.read, task.claim, task.assign, queue.manage.
+tasks.register(app, need, get_session)
+# The county's permit types and configuration versions (T2.1; app/permit_config.py): config.read / config.manage.
+permit_config.register(app, "", permit_config.county_ctx(need, get_session))
+# The county's settings (T2.7; app/county_settings.py): settings.read / settings.manage.
+county_settings.register(app, "", permit_config.county_ctx(need, get_session))
 
 
 def get_project(session, project_id):
@@ -59,12 +226,10 @@ def open_version(session, project_id):
     return version
 
 
-def report(project, files):
-    form = {"new_foundations": project.new_foundations, "structural_work": project.structural_work,
-            "submission_type": project.submission_type}
-    checks = intake.project_checks(form, [{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files])
+def report(project, files, project_slots):
+    checks = intake.project_checks([{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files], project_slots)
     levels = {f.status for f in files} | {c["level"] for c in checks}
-    status = ("checking" if "checking" in levels else "blocked" if "blocked" in levels
+    status = ("checking" if levels & {"checking", "uploading"} else "blocked" if "blocked" in levels
               else "warnings" if levels & {"warning", "warnings"} else "ok")
     can = status == "ok" or (status == "warnings" and project.warnings_accepted)
     return IntakeReport(status=status, can_extract=can, project_checks=checks,
@@ -76,7 +241,7 @@ def detail(session, project):
     files = version_files(session, newest_version(session, project.id))
     return ProjectDetail(**ProjectOut.model_validate(project).model_dump(),
                          files=[FileOut.model_validate(f) for f in files],
-                         jobs=[JobOut.model_validate(j) for j in project.jobs], intake=report(project, files))
+                         jobs=[JobOut.model_validate(j) for j in project.jobs], intake=report(project, files, slots.slots_for(session, project)))
 
 
 @app.get("/health")
@@ -84,46 +249,74 @@ def health():
     return {"ok": True}
 
 
-@app.get("/slots")
-def slots():
-    return intake.SLOTS
+@app.get("/me/access")
+def my_access(who=Depends(need("access.read")), session=Depends(get_session)):
+    """The caller's role in this county, its limits and the actions it may do (the frontend shows only what the user may do;
+    the server decides every request again). `branding` is the county's display name, logo (its sha256), colour and contact details (T2.7)."""
+    jurisdiction = session.get(Jurisdiction, who.jurisdiction_id)
+    return {"county": {"slug": jurisdiction.slug, "name": jurisdiction.name}, "role": who.role, "limits": who.limits,
+            "actions": sorted(authz.PERMISSIONS[who.role]), "branding": county_settings.branding_public(session)}
+
+
+def _check_answers(session, project, answers):
+    """422 with the problems when `answers` do not fit the form the project pins (or it pins none)."""
+    problems = slots.check_answers(session, project, answers)
+    if problems:
+        raise HTTPException(422, {"message": "The answers do not fit the permit type's form.", "errors": problems})
 
 
 @app.post("/projects", response_model=ProjectDetail, status_code=201)
-def create_project(body: ProjectIn, session=Depends(get_session)):
+def create_project(body: ProjectNew, who=Depends(need("project.create")), session=Depends(get_session)):
     project = Project(**body.model_dump())
+    pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
+    if pinned:
+        project.permit_type_id, project.config_version_id = pinned[0].id, pinned[1].id
+        project.record_number = county_settings.next_record_number(session, who.jurisdiction_id, pinned[0])     # the county's numbering format (T2.7, D8)
+    if body.answers is not None:
+        _check_answers(session, project, body.answers)
     session.add(project)
     session.flush()
+    code_editions.fix(session, project, now())
     session.add(Version(project_id=project.id, number=1))
+    activity.record(session, who, "project.created", project_id=project.id, target=("project", project.id),
+                    payload={"name": activity.clip(project.name), **({"for": activity.clip(project.applicant_email)} if project.applicant_email else {}), **({"permit_type": pinned[0].key, "config_version": pinned[1].number, "record_number": project.record_number} if pinned else {})})
     session.commit()
     session.refresh(project)
     return detail(session, project)
 
 
 @app.get("/projects", response_model=list[ProjectOut])
-def list_projects(session=Depends(get_session)):
-    return session.scalars(select(Project).order_by(Project.created_at.desc())).all()
+def list_projects(who=Depends(need("project.list")), session=Depends(get_session)):
+    """The projects this user may see: all of the county's for staff, the assigned ones for an outside reviewer, the owned ones
+    for an applicant."""
+    query = select(Project).order_by(Project.created_at.desc())
+    scope = authz.project_filter(who)
+    return session.scalars(query if scope is None else query.where(scope)).all()
 
 
 @app.get("/projects/{project_id}", response_model=ProjectDetail)
-def read_project(project_id: str, session=Depends(get_session)):
+def read_project(project_id: str, who=Depends(need("project.read")), session=Depends(get_session)):
     return detail(session, get_project(session, project_id))
 
 
 @app.patch("/projects/{project_id}", response_model=ProjectDetail)
-def update_project(project_id: str, body: dict, session=Depends(get_session)):
+def update_project(project_id: str, body: dict, who=Depends(need("project.update")), session=Depends(get_session)):
     project = get_project(session, project_id)
     allowed = set(ProjectIn.model_fields) | {"warnings_accepted"}
     for key, value in body.items():
         if key not in allowed:
             raise HTTPException(422, f"Unknown field: {key}")
         setattr(project, key, value)
+    if body.get("answers") is not None:
+        _check_answers(session, project, body["answers"])
+    activity.record(session, who, "project.updated", project_id=project_id, target=("project", project_id),
+                    payload={"fields": sorted(body), **({"warnings_accepted": body["warnings_accepted"]} if "warnings_accepted" in body else {})})
     session.commit()
     return detail(session, project)
 
 
 @app.get("/projects/{project_id}/versions", response_model=list[VersionOut])
-def list_versions(project_id: str, session=Depends(get_session)):
+def list_versions(project_id: str, who=Depends(need("version.read")), session=Depends(get_session)):
     get_project(session, project_id)
     rows = session.execute(select(Version, func.count(SubmittedFile.id)).outerjoin(SubmittedFile, SubmittedFile.version_id == Version.id)
                            .where(Version.project_id == project_id).group_by(Version.id).order_by(Version.number)).all()
@@ -132,32 +325,31 @@ def list_versions(project_id: str, session=Depends(get_session)):
 
 
 @app.post("/projects/{project_id}/versions", response_model=VersionOut, status_code=201)
-def create_version(project_id: str, session=Depends(get_session)):
+def create_version(project_id: str, who=Depends(need("version.create")), session=Depends(get_session)):
     """Version n+1, open, with copies of the files of version n (same stored objects: unchanged files cost nothing)."""
     get_project(session, project_id)
-    last = newest_version(session, project_id)
-    if last.status == "open":
-        raise HTTPException(409, f"Version {last.number} is still open; change its files or extract it first.")
-    version = Version(project_id=project_id, number=last.number + 1)
-    session.add(version)
-    session.flush()
-    files = version_files(session, last)
-    for f in files:
-        session.add(SubmittedFile(project_id=project_id, version_id=version.id, slot=f.slot, note=f.note, name=f.name,
-                                  object_key=f.object_key, sha256=f.sha256, size=f.size, pages=f.pages, status=f.status,
-                                  checks=f.checks, info=f.info, uploaded_at=f.uploaded_at))
+    version, copied = versioning.next_version(session, who, project_id)
     session.commit()
     return VersionOut(id=version.id, number=version.number, status=version.status, created_at=version.created_at,
-                      frozen_at=None, files=len(files))
+                      frozen_at=None, files=copied)
+
+
+@app.get("/projects/{project_id}/slots", response_model=list[SlotOut])
+def project_slots(project_id: str, who=Depends(need("slots.read")), session=Depends(get_session)):
+    """The document slots this application may upload into, in the config's order: label, kind, whether more than one file is allowed,
+    whether the slot is required now for its answers and why (`reason`, `condition`; backend/app/slots.py)."""
+    return slots.slots_for(session, get_project(session, project_id))
 
 
 @app.post("/projects/{project_id}/files", response_model=FileOut, status_code=201)
-async def upload(project_id: str, slot: Slot = Form(...), note: str | None = Form(None),
-                 file: UploadFile = File(...), session=Depends(get_session)):
+async def upload(project_id: str, slot: str = Form(...), note: str | None = Form(None),
+                 file: UploadFile = File(...), who=Depends(need("file.upload")), session=Depends(get_session)):
     project = get_project(session, project_id)
     version = open_version(session, project_id)
+    _slot_for_upload(session, project, version, slot)
     data = await file.read()
     doc, digest, checks = intake.open_upload(data, file.filename or "upload", config.MAX_UPLOAD_MB)
+    checks += antivirus.checks(data)
     blocked = intake.status(checks) == "blocked"
     row = SubmittedFile(project_id=project.id, version_id=version.id, slot=slot, note=note, name=file.filename or "upload", sha256=digest,
                         size=len(data), checks=checks, status="blocked" if blocked else "checking",
@@ -171,42 +363,113 @@ async def upload(project_id: str, slot: Slot = Form(...), note: str | None = For
         job = Job(project_id=project.id, version_id=version.id, file_id=row.id, kind="intake")
         session.add(job)
     project.warnings_accepted = False
+    activity.record(session, who, "file.uploaded", project_id=project.id, version_id=version.id, target=("file", row.id),
+                    payload={"slot": slot, "name": activity.clip(row.name), "size": row.size, "version": version.number, "blocked": blocked})
     session.commit()
     if not blocked:
         jobs.enqueue(job)
     return row
 
 
+def _slot_for_upload(session, project, version, slot):
+    mine = slots.slots_for(session, project)
+    chosen = slots.find(mine, slot)
+    if chosen is None:
+        raise HTTPException(422, f"Unknown slot {slot!r} for this application; use one of: {', '.join(s['key'] for s in mine)}")
+    if not chosen["multiple"] and any(f.slot == slot and f.status != "blocked" for f in version_files(session, version)):
+        raise HTTPException(409, f"{chosen['label']} takes one file. Remove the earlier one before uploading another.")
+    return chosen
+
+
+@app.post("/projects/{project_id}/uploads", response_model=UploadTicket, status_code=201)
+def start_upload(project_id: str, body: UploadIn, who=Depends(need("file.upload")), session=Depends(get_session)):
+    """A direct upload (T3.4), for large files: the browser sends the bytes straight to storage with the signed URL returned here, then
+    calls POST /files/{id}/complete. The file is listed as `uploading` until then. The size the browser states is checked against the limit
+    now and against the stored object at completion."""
+    project = get_project(session, project_id)
+    version = open_version(session, project_id)
+    _slot_for_upload(session, project, version, body.slot)
+    if body.size > config.MAX_UPLOAD_MB * 1_000_000:
+        raise HTTPException(413, f"The file is {body.size / 1e6:.0f} MB; the limit is {config.MAX_UPLOAD_MB} MB.")
+    row = SubmittedFile(project_id=project.id, version_id=version.id, slot=body.slot, note=body.note, name=body.name, sha256="",
+                        size=body.size, checks=[], status="uploading")
+    session.add(row)
+    session.flush()
+    row.object_key = storage.incoming_key(row.id)
+    project.warnings_accepted = False
+    activity.record(session, who, "file.upload_started", project_id=project.id, version_id=version.id, target=("file", row.id),
+                    payload={"slot": body.slot, "name": activity.clip(row.name), "size": row.size, "version": version.number})
+    session.commit()
+    session.refresh(row)
+    return UploadTicket(file=FileOut.model_validate(row), url=storage.upload_url(row.object_key), headers={"Content-Type": "application/pdf"},
+                        expires_in=config.UPLOAD_URL_SECONDS)
+
+
+@app.post("/files/{file_id}/complete", response_model=FileOut)
+def complete_upload(file_id: str, who=Depends(need("file.upload")), session=Depends(get_session)):
+    """The browser has sent the bytes: check they are all there and queue the checks (the worker hashes the file, runs the intake checks
+    and files it under its content). 409 when nothing or a different size arrived; the browser can send again with a new URL from
+    the same URL again while it is valid, or remove the file and start over."""
+    row = session.get(SubmittedFile, file_id)
+    if row.status != "uploading":
+        raise HTTPException(409, "This upload is already complete.")
+    version = session.get(Version, row.version_id)
+    if version.status == "frozen":
+        raise HTTPException(409, "This version was frozen while the file was uploading. Upload it to the new version.")
+    stored = storage.size_of(row.object_key)
+    if stored is None:
+        raise HTTPException(409, "The file has not arrived. Send it again.")
+    if stored != row.size:
+        raise HTTPException(409, f"Only {stored / 1e6:.1f} of {row.size / 1e6:.1f} MB arrived. Send it again.")
+    row.status = "checking"
+    job = Job(project_id=row.project_id, version_id=row.version_id, file_id=row.id, kind="intake")
+    session.add(job)
+    activity.record(session, who, "file.uploaded", project_id=row.project_id, version_id=row.version_id, target=("file", row.id),
+                    payload={"slot": row.slot, "name": activity.clip(row.name), "size": row.size, "version": version.number, "blocked": False, "direct": True})
+    session.commit()
+    jobs.enqueue(job)
+    session.refresh(row)
+    return row
+
+
 @app.delete("/files/{file_id}", status_code=204)
-def delete_file(file_id: str, session=Depends(get_session)):
+def delete_file(file_id: str, who=Depends(need("file.delete")), session=Depends(get_session)):
     row = session.get(SubmittedFile, file_id)
     if row is None:
         raise HTTPException(404, "File not found")
-    if session.get(Version, row.version_id).status == "frozen":
+    version = session.get(Version, row.version_id)
+    if version.status == "frozen":
         raise HTTPException(409, "This file belongs to a frozen version and cannot be deleted.")
-    if row.object_key:
-        shared = session.scalar(select(SubmittedFile.id).where(SubmittedFile.sha256 == row.sha256,
-                                                               SubmittedFile.id != row.id).limit(1))
-        if shared is None:   # the object and its previews are shared by every file with the same bytes
+    if row.object_key and row.object_key.startswith("incoming/"):
+        storage.delete(row.object_key)          # a direct upload not yet checked: only its own object exists
+    elif row.object_key:
+        # The object and its previews are shared by every file with the same bytes, in any jurisdiction (this one
+        # question is answered across jurisdictions by a database function; row security hides other counties' files).
+        shared = session.scalar(select(func.file_hash_in_use(row.sha256, row.id)))
+        if not shared:
             storage.delete(row.object_key)
             storage.delete_prefix(f"previews/{row.sha256}/")
+    activity.record(session, who, "file.deleted", project_id=row.project_id, version_id=row.version_id, target=("file", row.id),
+                    payload={"slot": row.slot, "name": activity.clip(row.name), "version": version.number})
     session.delete(row)
     session.commit()
 
 
 @app.get("/projects/{project_id}/intake", response_model=IntakeReport)
-def intake_report(project_id: str, session=Depends(get_session)):
+def intake_report(project_id: str, who=Depends(need("project.read")), session=Depends(get_session)):
     project = get_project(session, project_id)
-    return report(project, version_files(session, newest_version(session, project_id)))
+    return report(project, version_files(session, newest_version(session, project_id)), slots.slots_for(session, project))
 
 
 @app.post("/projects/{project_id}/extract", response_model=JobOut, status_code=202)
-def extract(project_id: str, steps: list[str] = Query(default=[]), session=Depends(get_session)):
+def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(need("extract.run")), session=Depends(get_session)):
     """Queue extraction of the newest version, which freezes it. `steps` (repeatable) reruns only those steps;
     their inputs must exist."""
     project = get_project(session, project_id)
+    if project.state == "draft":
+        raise HTTPException(409, "This application is still a draft: it is extracted after it is submitted.")
     version = newest_version(session, project_id)
-    result = report(project, version_files(session, version))
+    result = report(project, version_files(session, version), slots.slots_for(session, project))
     if not result.can_extract:
         raise HTTPException(409, f"Intake is '{result.status}'. Fix blocked items or accept warnings first.")
     unknown = [s for s in steps if s not in jobs.STEP_KEYS]
@@ -218,13 +481,16 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), session=Depen
     if version.status == "open":
         version.status, version.frozen_at = "frozen", now()
     session.add(job)
+    session.flush()
+    activity.record(session, who, "extraction.requested", project_id=project.id, version_id=version.id, target=("job", job.id),
+                    payload={"version": version.number, "steps": steps})
     session.commit()
     jobs.enqueue(job)
     return job
 
 
 @app.get("/projects/{project_id}/pages", response_model=list[PageOut])
-def list_pages(project_id: str, file_id: str | None = None, version: int | None = None, session=Depends(get_session)):
+def list_pages(project_id: str, file_id: str | None = None, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     query = select(Page).join(SubmittedFile).where(Page.version_id == read_version(session, project_id, version).id)
     if file_id:
         query = query.where(Page.file_id == file_id)
@@ -232,7 +498,7 @@ def list_pages(project_id: str, file_id: str | None = None, version: int | None 
 
 
 @app.get("/projects/{project_id}/documents", response_model=list[DocumentOut])
-def list_documents(project_id: str, version: int | None = None, session=Depends(get_session)):
+def list_documents(project_id: str, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Documents found in each file (step 2), with their parts."""
     rows = session.execute(select(Document, SubmittedFile.name).join(SubmittedFile)
                            .where(Document.version_id == read_version(session, project_id, version).id)
@@ -244,7 +510,7 @@ def list_documents(project_id: str, version: int | None = None, session=Depends(
 
 
 @app.get("/projects/{project_id}/sheets", response_model=list[SheetOut])
-def list_sheets(project_id: str, version: int | None = None, session=Depends(get_session)):
+def list_sheets(project_id: str, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Drawing sheets (step 3) in page order, with what each source said and flags."""
     v = read_version(session, project_id, version).id
     seals = {}
@@ -253,14 +519,17 @@ def list_sheets(project_id: str, version: int | None = None, session=Depends(get
     rows = session.execute(select(Sheet, Page.number, SubmittedFile.name).join(Page, Sheet.page_id == Page.id)
                            .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Sheet.version_id == v)
                            .order_by(SubmittedFile.uploaded_at, Page.number)).all()
-    return [SheetOut(id=s.id, page_id=s.page_id, file_name=name, page=n, number=s.number, title=s.title,
+    fixed = {r["id"]: r for r in Context(session, v).sheets()}        # reviewer corrections applied (T6.6): the corrected number and title, and what changed
+    return [SheetOut(id=s.id, page_id=s.page_id, file_name=name, page=n, number=fixed[s.id]["number"] if s.id in fixed else s.number,
+                     title=fixed[s.id]["title"] if s.id in fixed else s.title,
                      number_box=s.number_box, title_box=s.title_box, seal=True if s.page_id in seals else None,
-                     seal_box=seals.get(s.page_id), sources=s.sources or {}, confidence=s.confidence, flags=s.flags or [])
+                     seal_box=seals.get(s.page_id), sources=s.sources or {}, confidence=s.confidence, flags=s.flags or [],
+                     corrected=fixed[s.id]["corrected"] if s.id in fixed else {})
             for s, n, name in rows]
 
 
 @app.get("/projects/{project_id}/links", response_model=list[LinkOut])
-def list_links(project_id: str, kind: str | None = None, version: int | None = None, session=Depends(get_session)):
+def list_links(project_id: str, kind: str | None = None, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Cross-references between sheets and citations of reports (step 3)."""
     v = read_version(session, project_id, version).id
     to_page = aliased(Page)
@@ -282,7 +551,7 @@ def list_links(project_id: str, kind: str | None = None, version: int | None = N
 
 
 @app.get("/projects/{project_id}/statements", response_model=list[StatementOut])
-def list_statements(project_id: str, kind: str | None = None, version: int | None = None, session=Depends(get_session)):
+def list_statements(project_id: str, kind: str | None = None, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Notes on drawings (step 3) and, later, report recommendations (step 4)."""
     v = read_version(session, project_id, version).id
     query = (select(Statement, Page.number, SubmittedFile.name).join(Page, Statement.page_id == Page.id)
@@ -296,7 +565,7 @@ def list_statements(project_id: str, kind: str | None = None, version: int | Non
 
 @app.get("/projects/{project_id}/regions", response_model=list[RegionOut])
 def list_regions(project_id: str, kind: str | None = None, page_id: str | None = None, version: int | None = None,
-                 session=Depends(get_session)):
+                 who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Regions of drawing sheets (step 3): views with id, title, scale and description; notes blocks,
     tables, legends, images, title blocks, seals."""
     v = read_version(session, project_id, version).id
@@ -323,13 +592,20 @@ def _facts(session, version_id, topic=None):
 
 
 @app.get("/projects/{project_id}/facts", response_model=list[FactOut])
-def list_facts(project_id: str, topic: str | None = None, version: int | None = None, session=Depends(get_session)):
+def list_facts(project_id: str, topic: str | None = None, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Design values (step 5), each with the quote that states it. ok = passed every check."""
-    return _facts(session, read_version(session, project_id, version).id, topic)
+    v = read_version(session, project_id, version).id
+    fixed = {r["id"]: r for r in Context(session, v).facts()}         # reviewer corrections applied (T6.6)
+    out = _facts(session, v, topic)
+    for f in out:
+        r = fixed.get(f.id)
+        if r and r["corrected"]:
+            f.value_text, f.value_num, f.unit, f.corrected = r["value_text"], r["value_num"], r["unit"], r["corrected"]
+    return out
 
 
 @app.get("/projects/{project_id}/facts/compare")
-def compare_facts(project_id: str, version: int | None = None, session=Depends(get_session)):
+def compare_facts(project_id: str, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Drawing values next to each report's values, per topic (rules only): match, matches_latest,
     matches_older, differs, drawing_only, report_only."""
     v = read_version(session, project_id, version).id
@@ -341,14 +617,53 @@ def compare_facts(project_id: str, version: int | None = None, session=Depends(g
 
 @app.get("/projects/{project_id}/findings", response_model=list[FindingOut])
 def list_findings(project_id: str, agent: str | None = None, kind: str | None = None, version: int | None = None,
-                  session=Depends(get_session)):
+                  who=Depends(need("finding.read")), session=Depends(get_session)):
     """What the agents found in the version (the `agents` step), grouped by agent and kind."""
     query = select(Finding).where(Finding.version_id == read_version(session, project_id, version).id)
     if agent:
         query = query.where(Finding.agent == agent)
     if kind:
         query = query.where(Finding.kind == kind)
-    return session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+    disciplines = authz.finding_disciplines(who)       # an outside reviewer sees only the disciplines it was given
+    if disciplines is not None:
+        query = query.where(Finding.discipline.in_(disciplines))
+    rows = session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+    made = decisions.latest(session, project_id)
+    names = decisions.names_of(session, made.values())
+    out = []
+    for f in rows:
+        item = FindingOut.model_validate(f)
+        row = made.get((f.agent, f.fingerprint))
+        item.decision = decisions.shown(row, names) if row else None
+        out.append(item)
+    return out
+
+
+# The code library (T2.6, decision P11): global reference data, the same in every county; needs a login and a county like any route.
+@app.get("/code-library/editions")
+def code_library_editions(who=Depends(need("code.read")), session=Depends(get_session)):
+    """The codes and editions we hold entries for: `[{code, label, edition, sections, asce7, based_on}]`."""
+    counts = {f"{c} {e}": n for c, e, n in session.execute(select(CodeSection.code, CodeSection.edition, func.count()).group_by(CodeSection.code, CodeSection.edition))}
+    return [{"code": code, "label": info["label"], "edition": edition, "sections": counts[f"{code} {edition}"],
+             "asce7": e.get("asce7"), "based_on": e.get("based_on")}
+            for code, info in codelib.editions().items() for edition, e in info["editions"].items() if f"{code} {edition}" in counts]
+
+
+@app.get("/code-library", response_model=list[CodeSectionOut])
+def search_code_library(code: str | None = None, edition: str | None = None, q: str | None = Query(None, max_length=100),
+                        prefix: str | None = Query(None, max_length=40), who=Depends(need("code.read")), session=Depends(get_session)):
+    """Entries by `code` (IBC, CBC, ASCE7, IRC), `edition`, section-number `prefix` and/or text `q` in the number, title or summary."""
+    if code and code not in codelib.editions():
+        raise HTTPException(404, "Unknown code")
+    return codelib.search(session, code, edition, prefix, q, limit=200)
+
+
+@app.get("/code-library/{code}/{edition}/{section}", response_model=CodeSectionOut)
+def get_code_section(code: str, edition: str, section: str, who=Depends(need("code.read")), session=Depends(get_session)):
+    found = codelib.get(session, code, edition, section)
+    if found is None:
+        raise HTTPException(404, "No such code section")
+    return found
 
 
 def _correction_out(correction, number):
@@ -356,10 +671,11 @@ def _correction_out(correction, number):
 
 
 @app.post("/projects/{project_id}/corrections", response_model=CorrectionOut, status_code=201)
-def add_correction(project_id: str, body: CorrectionIn, session=Depends(get_session)):
+def add_correction(project_id: str, body: CorrectionIn, who=Depends(need("correction.create")), session=Depends(get_session)):
     """Correct one extracted value (backend/app/corrections.py: what may be corrected, and the match key). The old value
     is the extraction's. The extraction row is not changed; agents see the corrected value through `Context`."""
     version = read_version(session, project_id, body.version)
+    states.need_open(get_project(session, project_id))
     try:
         new = corrections.check(body.target, body.field, body.new_value)
     except ValueError as e:
@@ -384,14 +700,17 @@ def add_correction(project_id: str, body: CorrectionIn, session=Depends(get_sess
     doc = next((d for d in ctx.documents() if d["id"] == row.get("document_id")), None)
     correction = Correction(project_id=project_id, version_id=version.id, target=body.target, row_id=row["id"],
                             match_key=corrections.match_key(body.target, row, doc, seal), field=body.field,
-                            old_value=old, new_value=new, who=body.who.strip(), reason=body.reason)
+                            old_value=old, new_value=new, who=who.user.name or who.user.email, reason=body.reason)
     session.add(correction)
+    session.flush()
+    activity.record(session, who, "correction.created", project_id=project_id, version_id=version.id, target=("correction", correction.id),
+                    payload={"table": body.target, "field": body.field, "old": activity.clip(old), "new": activity.clip(new), "version": version.number})
     session.commit()
-    return _correction_out(correction, version.number)
+    return {**_correction_out(correction, version.number), "rechecked": recheck.run(session, who, project_id, version.id, body.target, body.field)}
 
 
 @app.get("/projects/{project_id}/corrections", response_model=list[CorrectionOut])
-def list_corrections(project_id: str, version: int | None = None, session=Depends(get_session)):
+def list_corrections(project_id: str, version: int | None = None, who=Depends(need("correction.read")), session=Depends(get_session)):
     """The corrections that count for the version: made on it or on an earlier version (withdrawn ones included,
     with `withdrawn_at`), oldest first."""
     v = read_version(session, project_id, version)
@@ -402,20 +721,24 @@ def list_corrections(project_id: str, version: int | None = None, session=Depend
 
 
 @app.post("/corrections/{correction_id}/withdraw", response_model=CorrectionOut)
-def withdraw_correction(correction_id: str, session=Depends(get_session)):
+def withdraw_correction(correction_id: str, who=Depends(need("correction.withdraw")), session=Depends(get_session)):
     """Withdraw a correction (it is never edited). Agents stop seeing it from their next run."""
     correction = session.get(Correction, correction_id)
     if correction is None:
         raise HTTPException(404, "Correction not found")
     if correction.withdrawn_at:
         raise HTTPException(409, "Already withdrawn")
+    states.need_open(get_project(session, correction.project_id))
     correction.withdrawn_at = now()
+    number = session.get(Version, correction.version_id).number
+    activity.record(session, who, "correction.withdrawn", project_id=correction.project_id, version_id=correction.version_id,
+                    target=("correction", correction.id), payload={"table": correction.target, "field": correction.field, "version": number})
     session.commit()
-    return _correction_out(correction, session.get(Version, correction.version_id).number)
+    return {**_correction_out(correction, number), "rechecked": recheck.run(session, who, correction.project_id, correction.version_id, correction.target, correction.field)}
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])
-def list_sections(document_id: str, session=Depends(get_session)):
+def list_sections(document_id: str, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """A report's outline (step 4), in reading order; parent_id gives the tree."""
     last = aliased(Page)
     query = (select(Section, Page.number, last.number).join(Page, Section.page_id == Page.id)
@@ -426,7 +749,7 @@ def list_sections(document_id: str, session=Depends(get_session)):
 
 
 @app.get("/pages/{page_id}", response_model=PageDetail)
-def read_page(page_id: str, session=Depends(get_session)):
+def read_page(page_id: str, who=Depends(need("extraction.read")), session=Depends(get_session)):
     page = session.get(Page, page_id)
     if page is None:
         raise HTTPException(404, "Page not found")
@@ -437,7 +760,7 @@ def read_page(page_id: str, session=Depends(get_session)):
 
 
 @app.get("/pages/{page_id}/preview")
-def page_preview(page_id: str, session=Depends(get_session)):
+def page_preview(page_id: str, who=Depends(need("extraction.read")), session=Depends(get_session)):
     page = session.get(Page, page_id)
     if page is None or not page.preview_key:
         raise HTTPException(404, "Preview not found")
@@ -480,8 +803,8 @@ ORDER BY rank DESC LIMIT :limit""")
 
 
 @app.get("/projects/{project_id}/search", response_model=list[SearchHit])
-def search(project_id: str, q: str, slot: Slot | None = None, limit: int = 30, version: int | None = None,
-           session=Depends(get_session)):
+def search(project_id: str, q: str, slot: str | None = None, limit: int = 30, version: int | None = None,
+           who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Full-text search over every page of the version (PDF text, annotations and OCR)."""
     params = {"version": read_version(session, project_id, version).id, "q": q, "slot": slot, "limit": min(limit, 200)}
     stems = _stems(session, q)
@@ -498,8 +821,227 @@ def search(project_id: str, q: str, slot: Slot | None = None, limit: int = 30, v
 
 
 @app.get("/jobs/{job_id}", response_model=JobOut)
-def read_job(job_id: str, session=Depends(get_session)):
+def read_job(job_id: str, who=Depends(need("job.read")), session=Depends(get_session)):
     job = session.get(Job, job_id)
     if job is None:
         raise HTTPException(404, "Job not found")
     return job
+
+
+class ReturnIn(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+
+def _at_intake(session, who, project_id):
+    project = get_project(session, project_id)
+    if project.state != "intake":
+        raise HTTPException(409, "This application is not waiting at intake.")
+    return project
+
+
+@app.post("/projects/{project_id}/intake/accept", response_model=ProjectOut)
+def accept_intake(project_id: str, who=Depends(need("intake.decide")), session=Depends(get_session)):
+    """Staff accept the submission into review (T4.2, D9). A person decides; the checks only inform."""
+    project = _at_intake(session, who, project_id)
+    states.move(session, who, project, "in_review", decision="accepted")
+    notify.applicant(session, project, "application_accepted")
+    version = newest_version(session, project_id)
+    _, queued = workflow.start(session, who, project, version.id)      # the review begins (F9)
+    comments.carry_over(session, who, project, version)               # the previous round's open comments come along (T7.4)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    return project
+
+
+@app.post("/projects/{project_id}/intake/return", response_model=ProjectOut)
+def return_intake(project_id: str, body: ReturnIn, who=Depends(need("intake.decide")), session=Depends(get_session)):
+    """Staff return the submission with a message the applicant sees (T4.2, D9). The message is kept in the activity row."""
+    project = _at_intake(session, who, project_id)
+    message = body.message.strip()
+    if not message:
+        raise HTTPException(422, "Write what the applicant should fix.")
+    states.move(session, who, project, "returned", decision="returned", message=message)
+    notify.applicant(session, project, "application_returned", message=message)
+    session.commit()
+    return project
+
+
+class RunIn(BaseModel):
+    template: str | None = None          # none: the workflow the permit type is configured with
+
+
+def _shown(session, run):
+    """A run as the API shows it, with the names of the people who have its tasks."""
+    out = workflow.describe(run)
+    people = tasks.staff_ids(session)
+    for step in out["steps"]:
+        step["assignee_name"] = people[step["assignee_user_id"]][0] if step["assignee_user_id"] in people else None
+    return out
+
+
+@app.get("/workflow-templates")
+def workflow_templates(who=Depends(need("config.read"))):
+    """The workflows a county can choose for a permit type (T5.3): each with its steps, so the choices (agents on or off, queues) can be shown."""
+    out = []
+    for key in workflow.template_keys():
+        g = workflow.template(key)
+        out.append({"key": key, "name": g.get("name", key), "description": g.get("description", ""),
+                    "steps": [{"id": n["id"], "type": n["type"], "agent": n.get("agent"), "queue": n.get("queue"), "title": n.get("title", n["id"])} for n in g["nodes"]]})
+    return out
+
+
+@app.get("/projects/{project_id}/workflow")
+def read_workflow(project_id: str, who=Depends(need("workflow.read")), session=Depends(get_session)):
+    """The application's newest workflow run with each step's state (T5.1), or null before one started."""
+    get_project(session, project_id)
+    run = workflow.latest(session, project_id)
+    return _shown(session, run) if run else None
+
+
+@app.post("/projects/{project_id}/workflow/run", status_code=201)
+def run_workflow(project_id: str, body: RunIn, who=Depends(need("workflow.run")), session=Depends(get_session)):
+    """Run the workflow again on the newest version (F9). The running run, if any, is cancelled and the agents' findings are replaced."""
+    project = get_project(session, project_id)
+    if project.state != "in_review":
+        raise HTTPException(409, "A workflow runs while the application is in review.")
+    run, queued = workflow.start(session, who, project, newest_version(session, project_id).id, body.template, replace=True)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    return _shown(session, run)
+
+
+def _step(session, project_id, step_id):
+    step = session.get(StepRun, step_id)
+    run = session.get(WorkflowRun, step.run_id) if step else None
+    if run is None or run.project_id != project_id:
+        raise HTTPException(404, "Step not found")
+    return step, run
+
+
+@app.post("/projects/{project_id}/workflow/steps/{step_id}/complete")
+def complete_step(project_id: str, step_id: str, who=Depends(need("workflow.run")), session=Depends(get_session)):
+    """A person finishes a human step (T5.1); the steps after it start."""
+    step, run = _step(session, project_id, step_id)
+    if step.kind == "human" and step.status == "waiting":
+        if not tasks.may_complete(session, who, step):
+            raise HTTPException(403, "This task belongs to someone else or to a queue you are not in.")
+        if not step.assignee_user_id and who.role in tasks.STAFF:           # finishing an open task takes it
+            step.assignee_user_id, step.assigned_at = who.user.id, now()
+    queued = workflow.complete_human(session, who, step)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    session.refresh(run)
+    return _shown(session, run)
+
+
+@app.post("/projects/{project_id}/workflow/steps/{step_id}/retry")
+def retry_step(project_id: str, step_id: str, who=Depends(need("workflow.run")), session=Depends(get_session)):
+    """Try a failed step again."""
+    step, run = _step(session, project_id, step_id)
+    queued = workflow.retry(session, who, step)
+    session.commit()
+    workflow.dispatch(who.jurisdiction_id, queued)
+    session.refresh(run)
+    return _shown(session, run)
+
+
+@app.get("/projects/{project_id}/progress")
+def project_progress(project_id: str, who=Depends(need("job.read"))):
+    """Live progress of the application's jobs as server-sent events (T4.1, K8). Ends when nothing is running.
+    No database session is held open for the length of the stream: each check opens its own."""
+    with Session() as session:
+        get_project(session, project_id)
+    return StreamingResponse(progress.stream(who.jurisdiction_id, project_id, progress.staff), media_type="text/event-stream", headers=progress.HEADERS)
+
+
+@app.get("/projects/{project_id}/activity", response_model=ActivityPage)
+def list_activity(project_id: str, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                  who=Depends(need("activity.read")), session=Depends(get_session)):
+    """The application's activity log (T1.7), newest first: `limit` rows from `offset`, and the `total`. `actor_name` is the
+    user's name today (null for the system); `version` is the number of the version the event is about, when it names one."""
+    get_project(session, project_id)
+    where = Activity.project_id == project_id
+    rows = session.execute(select(Activity, User.name, Version.number).outerjoin(User, User.id == Activity.actor_user_id)
+                           .outerjoin(Version, Version.id == Activity.version_id).where(where)
+                           .order_by(Activity.created_at.desc(), Activity.id.desc()).limit(limit).offset(offset)).all()
+    items = [{**{c.name: getattr(a, c.name) for c in Activity.__table__.columns}, "actor_name": name, "version": number}
+             for a, name, number in rows]
+    return {"items": items, "total": session.scalar(select(func.count(Activity.id)).where(where)), "limit": limit, "offset": offset}
+
+
+# ---------- members and invitations (T1.6; app/members.py) ----------
+
+@app.get("/members")
+def list_members(who=Depends(need("member.manage")), session=Depends(get_session)):
+    """The county's members (not ended; an expired outside reviewer is flagged) and its pending invitations."""
+    return members.listing(session)
+
+
+@app.post("/members/invitations", status_code=201)
+def invite_member(body: members.InviteIn, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """Invite an email to a role. An outside reviewer needs `limits` (applications and disciplines) and may have `expires_at`.
+    A pending invitation for the same email is replaced. The mail goes out through the outbox."""
+    out = members.invite(session, who, body)
+    session.commit()
+    return out
+
+
+@app.post("/members/invitations/{invitation_id}/resend")
+def resend_invitation(invitation_id: str, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """A new link, valid 7 days again; the old link stops working."""
+    out = members.resend(session, who, invitation_id)
+    session.commit()
+    return out
+
+
+@app.delete("/members/invitations/{invitation_id}", status_code=204)
+def revoke_invitation(invitation_id: str, who=Depends(need("member.manage")), session=Depends(get_session)):
+    members.revoke(session, who, invitation_id)
+    session.commit()
+
+
+@app.patch("/members/{membership_id}")
+def change_member(membership_id: str, body: members.MemberPatch, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """Change a member's role, limits or end date. The county's last admin cannot be demoted (409)."""
+    out = members.change(session, who, membership_id, body)
+    session.commit()
+    return out
+
+
+@app.post("/members/{membership_id}/end")
+def end_member(membership_id: str, who=Depends(need("member.manage")), session=Depends(get_session)):
+    """End a membership (access stops at once). The county's last admin cannot be ended (409)."""
+    members.end(session, who, membership_id)
+    session.commit()
+    return {"ok": True}
+
+
+# ---------- support grants (T1.4; app/support.py) ----------
+
+@app.get("/support/grants")
+def list_support_grants(who=Depends(need("support.manage")), session=Depends(get_session)):
+    """The grants this county gave to platform staff (active, expired, revoked), with how often each was used."""
+    return support.listing(session)
+
+
+@app.post("/support/grants", status_code=201)
+def create_support_grant(body: support.GrantIn, who=Depends(need("support.manage")), session=Depends(get_session)):
+    """Give a platform root read-only access to this county for 1-72 hours. The reason is kept in the activity log."""
+    out = support.create(session, who, body)
+    session.commit()
+    return out
+
+
+@app.post("/support/grants/{grant_id}/revoke")
+def revoke_support_grant(grant_id: str, who=Depends(need("support.manage")), session=Depends(get_session)):
+    """End a grant now: the next request of that person is refused."""
+    out = support.revoke(session, who, grant_id)
+    session.commit()
+    return out
+
+
+@app.get("/support/log")
+def support_log(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                who=Depends(need("support.manage")), session=Depends(get_session)):
+    """Every support visit (one row per request) and grant, newest first: what platform staff opened in this county."""
+    return support.access_log(session, limit, offset)

@@ -12,14 +12,16 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import config, storage
+from . import activity, antivirus, budget, config, decisions, slots, states, storage
 from .context import Context
-from .db import Session
-from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, now
+from .db import Session, use_jurisdiction
+from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
 
 
 def enqueue(job):
-    Queue(job.kind, connection=Redis.from_url(config.REDIS_URL)).enqueue(f"app.jobs.run_{job.kind}", job.id, job_timeout=6 * 3600)
+    # The worker needs the jurisdiction before it can read the job row (row-level security), so it travels with the id.
+    Queue(job.kind, connection=Redis.from_url(config.REDIS_URL)).enqueue(f"app.jobs.run_{job.kind}", job.id, job.jurisdiction_id,
+                                                                         job_timeout=6 * 3600)
 
 
 def _update(session, job, **fields):
@@ -28,31 +30,68 @@ def _update(session, job, **fields):
     session.commit()
 
 
-def _run(job_id, body):
-    with Session() as session:
-        job = session.get(Job, job_id)
+def _run(job_id, jurisdiction_id, body):
+    """Run `body` as the jurisdiction the job belongs to. The jurisdiction is set before any session opens; a job that
+    is not in that jurisdiction is not found (row-level security)."""
+    with use_jurisdiction(jurisdiction_id), Session() as session:
+        job = session.scalars(select(Job).where(Job.id == job_id)).one()
+
+        def log(event, **payload):    # the system's entry for this job, saved with the job's own state change
+            version = session.get(Version, job.version_id)
+            file = session.get(SubmittedFile, job.file_id) if job.file_id else None
+            activity.record(session, None, event, project_id=job.project_id, version_id=job.version_id, target=("job", job.id),
+                            payload={"kind": job.kind, "version": version.number, **({"file": activity.clip(file.name)} if file else {}), **payload})
+
+        if job.kind == "extraction":      # an intake job per file would only add noise
+            log("extraction.started", steps=job.steps)
         _update(session, job, status="running", started_at=now(), progress=0.0)
         try:
             body(session, job)
+            if job.kind == "intake":
+                log("intake.finished", status=session.get(SubmittedFile, job.file_id).status)
+            else:
+                log("extraction.finished", steps=job.steps, gemini_calls=job.gemini_calls)
+                project = session.get(Project, job.project_id)
+                if project.state == "processing":        # a submitted application is ready for staff (T3.6)
+                    states.move(session, None, project, "intake")
             _update(session, job, status="done", progress=1.0, step=None, finished_at=now())
         except Exception as error:
             session.rollback()
-            _update(session, job, status="failed", error="".join(traceback.format_exception_only(error)).strip(), finished_at=now())
+            message = str(error) if isinstance(error, budget.BudgetReached) else "".join(traceback.format_exception_only(error)).strip()     # the budget message is for people: no class name
+            log(f"{job.kind}.failed", error=activity.clip(message, 300))
+            _update(session, job, status="failed", error=message, finished_at=now())
             raise
 
 
-def run_intake(job_id):
+def run_intake(job_id, jurisdiction_id):
     """Deeper checks on one stored file: text layer, page sizes, bookmarks, sheet numbers, seals."""
     def body(session, job):
         file = session.get(SubmittedFile, job.file_id)
         _update(session, job, step="Reading file")
-        doc, _, _ = intake.open_upload(storage.get(file.object_key), file.name, config.MAX_UPLOAD_MB)
+        data = storage.get(file.object_key)
+        doc, digest, first = intake.open_upload(data, file.name, config.MAX_UPLOAD_MB)
+        first += antivirus.checks(data)               # D11: a virus scan when ClamAV is configured
+        if file.object_key.startswith("incoming/"):
+            # A direct upload (T3.4): the cheap checks run here, not in the request; then it is filed under its content like any upload.
+            incoming, file.sha256, file.size = file.object_key, digest, len(data)
+            if intake.status(first) == "blocked":
+                file.checks, file.status, file.object_key = first, "blocked", None
+                storage.delete(incoming)
+                session.commit()
+                return
+            key = storage.file_key(digest)
+            if not storage.exists(key):
+                storage.copy(incoming, key)
+            file.object_key = key
+            session.commit()
+            storage.delete(incoming)
         _update(session, job, step="Checking pages", progress=0.3)
         info = intake.profile(doc)
-        checks = [c for c in file.checks if c["level"] == "blocked"] + intake.file_checks(doc, file.slot, info)
+        slot = slots.find(slots.slots_for(session, session.get(Project, file.project_id)), file.slot)
+        checks = [c for c in file.checks if c["level"] == "blocked"] + intake.file_checks(doc, (slot or {}).get("kind"), info)
         file.info, file.pages, file.checks, file.status = info, info["pages"], checks, intake.status(checks)
         session.commit()
-    _run(job_id, body)
+    _run(job_id, jurisdiction_id, body)
 
 
 def preview_key(file, number):
@@ -141,8 +180,9 @@ def step_documents(session, job, project, share):
     """Step 2: documents in each file (drawing set, report) and the parts of each report."""
     session.execute(delete(Document).where(Document.version_id == job.version_id))
     summary = {"documents": 0, "kinds": {}, "parts": 0, "flags": 0}
+    project_slots = slots.slots_for(session, project)
     for file in stored_files(session, job.version_id):
-        for found in doctype.documents(load_pages(session, file), file.slot):
+        for found in doctype.documents(load_pages(session, file), slots.find(project_slots, file.slot)):
             doc = Document(project_id=project.id, version_id=job.version_id, file_id=file.id, **found)
             session.add(doc)
             session.flush()
@@ -166,9 +206,10 @@ def _gemini(job, step):
     from pipeline.gemini import Gemini
     from pipeline.ratelimit import RateLimiter
     project_id, version_id, job_id = job.project_id, job.version_id, job.id
+    jurisdiction_id = job.jurisdiction_id
 
-    def log(record):
-        with Session() as session:
+    def log(record):   # called from the Gemini worker threads, which do not inherit the contextvar
+        with use_jurisdiction(jurisdiction_id), Session() as session:
             session.add(LlmCall(project_id=project_id, version_id=version_id, job_id=job_id, step=step, **{**record, "label": record["label"][:200]}))
             session.commit()
     return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1", on_call=log,
@@ -428,37 +469,50 @@ def step_facts(session, job, project, share):
     return summary
 
 
+def run_agent(session, project_id, version_id, agent_id, step_run_id=None):
+    """Run one registered agent on a version and store its findings (the same for the extraction job's agents step and a workflow step).
+    The agent's earlier findings for the version are replaced in one transaction, so running it again never duplicates a finding.
+    A finding without evidence is dropped (docs/AGENTS.md rule 3); two with one fingerprint become one.
+    Returns {"version", "findings", "dropped_no_evidence"}; an agent that raises propagates (the caller decides what a failure means)."""
+    agent = agents.REGISTRY[agent_id]()
+    found = agent.run(Context(session, version_id), {})
+    rows, dropped = {}, 0
+    for f in found:
+        if not f.evidence:
+            dropped += 1
+        elif f.fingerprint in rows:
+            rows[f.fingerprint].evidence += [e for e in f.evidence if e not in rows[f.fingerprint].evidence]
+        else:
+            rows[f.fingerprint] = f
+    session.execute(delete(Finding).where(Finding.version_id == version_id, Finding.agent == agent_id))
+    made = decisions.latest(session, project_id)       # a person's decision on a finding stays when the agent runs again (T6.2)
+    for fingerprint, f in rows.items():
+        session.add(Finding(project_id=project_id, version_id=version_id, agent=agent_id, agent_version=agent.version,
+                            kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
+                            evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info,
+                            step_run_id=step_run_id, status=decisions.status_for(made, agent_id, fingerprint)))
+    session.commit()
+    return {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
+
+
 def step_agents(session, job, project, share):
-    """Step 6: run every registered agent on the version and store its findings. An agent's earlier findings for
-    the version are replaced; an agent that fails keeps its old findings and is named under `errors`.
-    A finding without evidence is dropped (docs/AGENTS.md rule 3); two with one fingerprint become one."""
-    ctx = Context(session, job.version_id)
+    """Step 6: run every registered agent on the version and store its findings. An agent that fails keeps its old findings and is
+    named under `errors`."""
     summary = {"agents": {}, "findings": 0, "dropped_no_evidence": 0, "errors": {}}
-    for agent_id, cls in sorted(agents.REGISTRY.items()):
-        agent = cls()
+    for agent_id in sorted(agents.REGISTRY):
         try:
-            found = agent.run(ctx, {})
+            done = run_agent(session, project.id, job.version_id, agent_id)
         except Exception as error:
             session.rollback()
             summary["errors"][agent_id] = "".join(traceback.format_exception_only(error)).strip()
             continue
-        rows, dropped = {}, 0
-        for f in found:
-            if not f.evidence:
-                dropped += 1
-            elif f.fingerprint in rows:
-                rows[f.fingerprint].evidence += [e for e in f.evidence if e not in rows[f.fingerprint].evidence]
-            else:
-                rows[f.fingerprint] = f
-        session.execute(delete(Finding).where(Finding.version_id == job.version_id, Finding.agent == agent_id))
-        for fingerprint, f in rows.items():
-            session.add(Finding(project_id=project.id, version_id=job.version_id, agent=agent_id, agent_version=agent.version,
-                                kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
-                                evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info))
-        session.commit()
-        summary["agents"][agent_id] = {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
-        summary["findings"] += len(rows)
-        summary["dropped_no_evidence"] += dropped
+        summary["agents"][agent_id] = done
+        summary["findings"] += done["findings"]
+        summary["dropped_no_evidence"] += done["dropped_no_evidence"]
+    activity.record(session, None, "agents.run", project_id=project.id, version_id=job.version_id, target=("job", job.id),
+                    payload={"agents": {a: v["findings"] for a, v in summary["agents"].items()}, "findings": summary["findings"],
+                             "failed_agents": sorted(summary["errors"])})
+    session.commit()
     return summary
 
 
@@ -471,9 +525,10 @@ STEPS = [("pages", "Pages, text and OCR", step_pages),
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]
+MODEL_STEPS = {"sheets", "facts"}          # the steps that send pages to the model provider (the rest read PDFs and run rule code)
 
 
-def run_extraction(job_id):
+def run_extraction(job_id, jurisdiction_id):
     """Run the asked steps in order (all when none were asked). Each step replaces only its own rows,
     so a later step can be rerun without repeating OCR."""
     def body(session, job):
@@ -481,8 +536,10 @@ def run_extraction(job_id):
         chosen = [s for s in STEPS if not job.steps or s[0] in job.steps]
         summary = {}
         for n, (key, label, step) in enumerate(chosen):
+            if key in MODEL_STEPS and os.environ.get("GEMINI_VISION") == "1" and os.environ.get("GEMINI_OFFLINE") != "1":
+                budget.check_before_run(session)          # G3: the county's monthly model calls; a cache-only or model-free run is never held
             _update(session, job, step=label)
             summary[key] = step(session, job, project, (n / len(chosen), (n + 1) / len(chosen)))
             job.summary = dict(summary)
             session.commit()
-    _run(job_id, body)
+    _run(job_id, jurisdiction_id, body)
