@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import AuthCard from "@/components/AuthCard";
 import { Notice } from "@/components/ui";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 function LoginForm() {
   const next = useSearchParams().get("next");
@@ -39,30 +40,30 @@ function LoginForm() {
 
   if (mode === "sent") {
     return (
-      <AuthCard title="Check your email">
-        <Notice tone="green" title="If that email has an account, a reset link is on its way.">The link works for one hour.</Notice>
-        <button className="btn btn--ghost" onClick={() => setMode("login")}>Back to log in</button>
+      <AuthCard title={t("login.mail.title")}>
+        <Notice tone="green" title={t("login.reset_sent.title")}>{t("login.reset_sent.text")}</Notice>
+        <button className="btn btn--ghost" onClick={() => setMode("login")}>{t("login.back")}</button>
       </AuthCard>
     );
   }
   return (
-    <AuthCard title={mode === "login" ? "Log in" : "Reset your password"}
-      sub={mode === "login" ? "Plan Review" : "Enter your email and we send you a link."} error={error}>
+    <AuthCard title={mode === "login" ? t("login.submit.login") : t("login.forgot.title")}
+      sub={mode === "login" ? t("staff.login.sub") : t("login.forgot.sub")} error={error}>
       <form className="auth__form" onSubmit={submit}>
         <label className="field">
-          <span className="field__label">Email</span>
+          <span className="field__label">{t("county.contact.email")}</span>
           <input className="input" type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         {mode === "login" && (
           <label className="field">
-            <span className="field__label">Password</span>
+            <span className="field__label">{t("login.password")}</span>
             <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
         )}
         <div className="form-actions auth__actions">
-          <button className="btn btn--primary" disabled={busy}>{mode === "login" ? "Log in" : "Send link"} <ArrowRight size={16} aria-hidden /></button>
+          <button className="btn btn--primary" disabled={busy}>{mode === "login" ? t("login.submit.login") : t("login.submit.forgot")} <ArrowRight size={16} aria-hidden /></button>
           <button type="button" className="btn btn--ghost" onClick={() => { setError(""); setMode(mode === "login" ? "forgot" : "login"); }}>
-            {mode === "login" ? "Forgot password?" : "Back to log in"}
+            {mode === "login" ? t("login.forgot") : t("login.back")}
           </button>
         </div>
       </form>

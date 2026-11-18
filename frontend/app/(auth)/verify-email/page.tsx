@@ -7,13 +7,14 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import AuthCard from "@/components/AuthCard";
 import { Notice } from "@/components/ui";
 import { api, loginHref } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 function Verify() {
   const params = useSearchParams();
   const token = params.get("token") ?? "";
   const login = loginHref(params.get("county"));
   const [state, setState] = useState<{ status: "working" | "ok" | "failed"; message?: string }>(
-    token ? { status: "working" } : { status: "failed", message: "This link has no token." });
+    token ? { status: "working" } : { status: "failed", message: t("auth.no_token") });
   const started = useRef(false);
 
   useEffect(() => {
@@ -26,11 +27,11 @@ function Verify() {
   }, [token]);
 
   return (
-    <AuthCard title="Verify your email">
-      {state.status === "working" && <p className="helper">Checking the link...</p>}
-      {state.status === "ok" && <Notice tone="green" title="Your email is verified." />}
-      {state.status === "failed" && <Notice tone="red" title={state.message ?? "This link is invalid or has expired."}>Log in to ask for a new one.</Notice>}
-      {state.status !== "working" && <Link href={login} className="btn btn--primary">Log in <ArrowRight size={16} aria-hidden /></Link>}
+    <AuthCard title={t("verify.title")}>
+      {state.status === "working" && <p className="helper">{t("verify.checking")}</p>}
+      {state.status === "ok" && <Notice tone="green" title={t("verify.ok")} />}
+      {state.status === "failed" && <Notice tone="red" title={state.message ?? t("verify.invalid")}>{t("verify.again")}</Notice>}
+      {state.status !== "working" && <Link href={login} className="btn btn--primary">{t("login.submit.login")} <ArrowRight size={16} aria-hidden /></Link>}
     </AuthCard>
   );
 }

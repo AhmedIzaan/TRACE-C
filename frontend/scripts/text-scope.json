@@ -3,6 +3,13 @@
   "files": [
     "app/[county]/applications/page.tsx",
     "app/[county]/page.tsx",
+    "components/ui.tsx",
+    "components/Modal.tsx",
+    "app/layout.tsx",
+    "app/(auth)/login/page.tsx",
+    "app/(auth)/verify-email/page.tsx",
+    "app/(auth)/reset-password/page.tsx",
+    "app/(auth)/accept-invite/page.tsx",
     "components/FormRenderer.tsx",
     "components/Needs.tsx",
     "components/SlotUploads.tsx",

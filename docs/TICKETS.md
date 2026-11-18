@@ -1002,7 +1002,7 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   test29, test36. Removed my T3.6 browser-test leftovers from the demo county (they broke test36).
 
 ### T3.9 Translation file
-- Status: partly done
+- Status: partly done (applicant side done; staff side not)
 - Goal: all screen text through one translation function (English only for now).
 - Starting decisions: A7.
 - Explore first: Next.js i18n options with the app router.
@@ -1016,7 +1016,7 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
 
 ## Step 4. Intake
 Done when: the accept/return loop works on Oaks and a house set.
-- Update (2026-11-18): every applicant screen now goes through `t()`: the county page, apply start page, login/signup, the portal frame, the application detail tabs and the draft form (nine files in `check:text` scope; the screens checked in a browser, no raw keys shown). The file uploads, form renderer and the needs list are converted too (twelve files in scope). **Not converted on purpose:** the form's validation messages in `lib/forms.ts`, which are a line-for-line port of the server's English messages (parity test, `validation/test35_forms.py`): they follow when the server's messages are translated. Still to convert: **all staff screens** and `STAFF_STATE`. Spanish itself is not started.
+- Update (2026-11-18): every applicant screen now goes through `t()`: the county page, apply start page, login/signup, the portal frame, the application detail tabs and the draft form (nine files in `check:text` scope; the screens checked in a browser, no raw keys shown). The file uploads, form renderer and the needs list are converted too (twelve files in scope). **Not converted on purpose:** the form's validation messages in `lib/forms.ts`, which are a line-for-line port of the server's English messages (parity test, `validation/test35_forms.py`): they follow when the server's messages are translated. The sign-in pages (staff login, accept invitation, reset password, verify email) and the shared pieces (status tags, load errors, dialog, skip link) are converted too: nineteen files in scope. **Still to convert: the staff workspace, about 1,000 spots in 40 files** (settings, members, comments, viewer, platform, reports...) and `STAFF_STATE`. Everything an applicant can see is in `t()`; the staff side can wait until Spanish is wanted there (founders: A7 says English only for now). Spanish itself is not started.
 
 ### T4.1 Processing and live progress
 - Status: done

@@ -7,6 +7,7 @@ import { Suspense, useState } from "react";
 import AuthCard from "@/components/AuthCard";
 import { Notice } from "@/components/ui";
 import { api, loginHref } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 function ResetForm() {
   const params = useSearchParams();
@@ -20,7 +21,7 @@ function ResetForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (password !== again) return setError("The two passwords are not the same.");
+    if (password !== again) return setError(t("login.mismatch"));
     setBusy(true);
     setError("");
     try {
@@ -34,33 +35,33 @@ function ResetForm() {
 
   if (!token) {
     return (
-      <AuthCard title="Reset your password">
-        <Notice tone="red" title="This link has no token.">Open the link from the email again, or ask for a new one.</Notice>
-        <Link href={login} className="btn btn--ghost">Log in</Link>
+      <AuthCard title={t("login.forgot.title")}>
+        <Notice tone="red" title={t("auth.no_token")}>{t("reset.no_token.text")}</Notice>
+        <Link href={login} className="btn btn--ghost">{t("login.submit.login")}</Link>
       </AuthCard>
     );
   }
   if (done) {
     return (
-      <AuthCard title="Password changed">
-        <Notice tone="green" title="Your password is changed.">You were logged out everywhere. Log in with the new one.</Notice>
-        <Link href={login} className="btn btn--primary">Log in <ArrowRight size={16} aria-hidden /></Link>
+      <AuthCard title={t("reset.done.title")}>
+        <Notice tone="green" title={t("reset.done")}>{t("reset.done.text")}</Notice>
+        <Link href={login} className="btn btn--primary">{t("login.submit.login")} <ArrowRight size={16} aria-hidden /></Link>
       </AuthCard>
     );
   }
   return (
-    <AuthCard title="Choose a new password" sub="At least 12 characters." error={error}>
+    <AuthCard title={t("reset.title")} sub={t("reset.sub")} error={error}>
       <form className="auth__form" onSubmit={submit}>
         <label className="field">
-          <span className="field__label">New password</span>
+          <span className="field__label">{t("reset.new")}</span>
           <input className="input" type="password" autoComplete="new-password" required minLength={12} autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <label className="field">
-          <span className="field__label">New password again</span>
+          <span className="field__label">{t("reset.again")}</span>
           <input className="input" type="password" autoComplete="new-password" required minLength={12} value={again} onChange={(e) => setAgain(e.target.value)} />
         </label>
         <div className="form-actions auth__actions">
-          <button className="btn btn--primary" disabled={busy}>Change password <ArrowRight size={16} aria-hidden /></button>
+          <button className="btn btn--primary" disabled={busy}>{t("reset.submit")} <ArrowRight size={16} aria-hidden /></button>
         </div>
       </form>
     </AuthCard>
