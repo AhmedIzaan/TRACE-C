@@ -12,7 +12,7 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import activity, config, decisions, slots, states, storage
+from . import activity, budget, config, decisions, slots, states, storage
 from .context import Context
 from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -57,7 +57,7 @@ def _run(job_id, jurisdiction_id, body):
             _update(session, job, status="done", progress=1.0, step=None, finished_at=now())
         except Exception as error:
             session.rollback()
-            message = "".join(traceback.format_exception_only(error)).strip()
+            message = str(error) if isinstance(error, budget.BudgetReached) else "".join(traceback.format_exception_only(error)).strip()     # the budget message is for people: no class name
             log(f"{job.kind}.failed", error=activity.clip(message, 300))
             _update(session, job, status="failed", error=message, finished_at=now())
             raise
@@ -524,6 +524,7 @@ STEPS = [("pages", "Pages, text and OCR", step_pages),
 
 
 STEP_KEYS = [key for key, _, _ in STEPS]
+MODEL_STEPS = {"sheets", "facts"}          # the steps that send pages to the model provider (the rest read PDFs and run rule code)
 
 
 def run_extraction(job_id, jurisdiction_id):
@@ -534,6 +535,8 @@ def run_extraction(job_id, jurisdiction_id):
         chosen = [s for s in STEPS if not job.steps or s[0] in job.steps]
         summary = {}
         for n, (key, label, step) in enumerate(chosen):
+            if key in MODEL_STEPS and os.environ.get("GEMINI_VISION") == "1" and os.environ.get("GEMINI_OFFLINE") != "1":
+                budget.check_before_run(session)          # G3: the county's monthly model calls; a cache-only or model-free run is never held
             _update(session, job, step=label)
             summary[key] = step(session, job, project, (n / len(chosen), (n + 1) / len(chosen)))
             job.summary = dict(summary)

@@ -604,3 +604,9 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .markbox { position: absolute; border: 2px solid var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); pointer-events: auto; }
 .markbox[data-note="true"] { border-style: dashed; border-color: var(--ink-muted); background: color-mix(in srgb, var(--ink-muted) 10%, transparent); }
 .markbox--draft { pointer-events: none; }
+
+/* A bar for how much of a monthly allowance is used (AI usage, G3). Colour is never alone: the sentence under it says the same. */
+.meter { height: 8px; background: var(--layer-02, #e0e0e0); }
+.meter__bar { height: 100%; background: var(--primary); }
+.meter__bar[data-state="warn"] { background: var(--yellow-ink, #8e6a00); }
+.meter__bar[data-state="over"] { background: var(--red-ink, #a2191f); }

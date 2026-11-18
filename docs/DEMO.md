@@ -33,7 +33,7 @@ The demo county also has the real **Oaks** and **SGRCG** projects (staff-made, w
 **4. The county's view (2 min), as the demo admin or Lee.**
 - **Reports**: backlog, days per round, rounds per application, and how often reviewers dismiss each check's findings (the false-alarm rate). Counts only, never per person.
 - **Queues**, **Standard comments**, **Permit types** (**Review workflow** tab: which checks run, which queue each person's step goes to), **County settings** (adopted code editions, numbering, due days, email wording).
-- **AI usage**: calls, tokens, how much the cache answered. **Your data**: CSV and a ZIP per application.
+- **AI usage**: calls, tokens, how much the cache answered, and the monthly budget bar. **Your data**: CSV and a ZIP per application.
 
 **5. Trust (2 min).** Every change is in an append-only activity log; each county's data is separated in the database itself (row-level security); an approved record is locked; internal notes cannot reach an applicant (a database constraint). `docs/SECURITY.md` lists what is done and what is open.
 
@@ -45,4 +45,4 @@ The demo county also has the real **Oaks** and **SGRCG** projects (staff-made, w
 
 ## What is not built (say so before you are asked)
 
-Code-compliance checks against IBC, ASCE 7 and IRC (agents for them are the next phase), the house-foundation check (waiting for the founders' house sets), Spanish, a visual workflow builder, AI usage limits, and an upload virus scan.
+Code-compliance checks against IBC, ASCE 7 and IRC (agents for them are the next phase), the house-foundation check (waiting for the founders' house sets), Spanish, a visual workflow builder, a platform page to edit AI budgets (they are in a config file), and an upload virus scan.

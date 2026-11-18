@@ -5,14 +5,14 @@
 Counts the county's own `llm_calls` rows (row-level security): calls and tokens by day, by step (the extraction step or the agent that asked), by model; the share answered from the cache
 (a cache hit costs nothing); failed calls. Money is not stored (prices change): `config/model_prices.yaml` may give a price per million tokens for a model
 (`{model: {in: 0.0, out: 0.0}}`, in US dollars); a model without one shows tokens only, and `cost_usd` is null, so we never show an invented number. The platform's all-counties totals are
-`GET /platform/counties` (calls and tokens per county). Safety limits per county (G3) are not built: this is the view that shows when one is needed.
+`GET /platform/counties` (calls and tokens per county). The monthly budget (G3) is `app/budget.py` and `config/budgets.yaml`; `budget` in the answer is its status.
 """
 from datetime import timedelta
 
 import yaml
 from sqlalchemy import text
 
-from . import config
+from . import budget, config
 from .models import now
 
 
@@ -71,14 +71,25 @@ def summary(session, days=30):
     total["cost_usd"] = round(money, 4) if priced and not unpriced else None       # a total only when every call's model has a price
     total["cost_known_for"] = {"priced_calls": priced, "unpriced_calls": unpriced}
     listed = lambda d, key: [{key: k, **v} for k, v in sorted(d.items())]
-    return {"days": days, "since": since, "total": total, "by_day": listed(by_day, "day"), "by_step": sorted(listed(by_step, "step"), key=lambda r: -r["api_calls"]),
+    return {"days": days, "since": since, "budget": budget.status(session), "total": total, "by_day": listed(by_day, "day"), "by_step": sorted(listed(by_step, "step"), key=lambda r: -r["api_calls"]),
             "by_model": listed(by_model, "model")}
 
 
 def register(app, need, get_session):
-    from fastapi import Depends, Query
+    from fastapi import Depends, HTTPException, Query
 
     @app.get("/usage")
     def county_usage(days: int = Query(30, ge=1, le=365), who=Depends(need("usage.read")), session=Depends(get_session)):
         """This county's AI usage: calls, tokens, cache share, failures, by day, step and model."""
         return summary(session, days)
+
+    @app.get("/projects/{project_id}/budget")
+    def project_budget(project_id: str, who=Depends(need("extract.run")), session=Depends(get_session)):
+        """The county's AI budget for the month and a rough estimate of the model calls a full run of this application's newest version would send (G3)."""
+        from .models import Project, Version
+        if session.get(Project, project_id) is None:
+            raise HTTPException(404, "Project not found")
+        version = session.query(Version).filter_by(project_id=project_id).order_by(Version.number.desc()).first()
+        est = budget.estimate(session, version.id) if version else {"pages": 0, "calls": 0}
+        st = budget.status(session)
+        return {**est, "budget": st, "would_exceed": st["reached"] or (bool(st["limit"]) and st["used"] + est["calls"] > st["limit"])}

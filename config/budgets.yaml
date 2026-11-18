@@ -1,0 +1,7 @@
+# AI budget per county per month (G3, T10.1). The unit is model calls sent to the provider (answers from the cache do not count).
+# One drawing set can need from dozens to a few hundred calls, so the default allows roughly 25 to 50 full sets a month.
+# Raise a county here (counties: {slug: calls}); 0 means no limit for that county. Who may edit this: us (it is deployed with the app), not the county.
+default_calls_per_month: 5000
+warn_at: 0.8                 # the AI usage page warns from this share of the budget
+calls_per_page: 1.0          # rough estimate before a run: model calls per page of the version (the sheets step reads each drawing page once)
+counties: {}

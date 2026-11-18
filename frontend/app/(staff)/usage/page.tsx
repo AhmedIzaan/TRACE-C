@@ -21,6 +21,17 @@ export default function UsagePage() {
       {data.loading && !d && <TableSkeleton rows={5} cols={4} />}
       {d && (
         <>
+          <section className="section" aria-labelledby="us-budget">
+            <div className="section__head"><h2 id="us-budget" className="section__title">Budget for {d.budget.month}</h2></div>
+            {d.budget.limit === 0 ? <p className="helper">No limit is set for this county.</p> : (
+              <>
+                <div className="meter" role="img" aria-label={`${d.budget.used} of ${d.budget.limit} model calls used`}><div className="meter__bar" style={{ width: `${Math.min(100, Math.round((d.budget.share ?? 0) * 100))}%` }} data-state={d.budget.reached ? "over" : d.budget.warn ? "warn" : "ok"} /></div>
+                <p className="helper" style={{ marginTop: 8 }}>
+                  {num(d.budget.used)} of {num(d.budget.limit)} model calls used this month ({num(d.budget.remaining ?? 0)} left). {d.budget.reached ? "The limit is reached: steps that read pages with the model will not start. Ask us to raise it." : d.budget.warn ? "Most of the budget is used." : "Answers from the cache do not count."}
+                </p>
+              </>
+            )}
+          </section>
           <section className="section" aria-labelledby="us-total">
             <div className="section__head"><h2 id="us-total" className="section__title">Totals</h2><span className="section__aside">{plural(d.total.calls, "call")}</span></div>
             <ul className="applist">

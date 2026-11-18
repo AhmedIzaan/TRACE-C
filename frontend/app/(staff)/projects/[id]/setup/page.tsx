@@ -5,11 +5,12 @@ import { useState } from "react";
 import FilesPanel from "@/components/FilesPanel";
 import CodeEditionsPanel from "@/components/CodeEditionsPanel";
 import WorkflowPanel from "@/components/WorkflowPanel";
-import { Empty, Mono, PageHead, Skeleton, StatusTag, Tag } from "@/components/ui";
+import { Empty, Mono, Notice, PageHead, Skeleton, StatusTag, Tag } from "@/components/ui";
 import { api, StepKey } from "@/lib/api";
 import { StepState, useProjectData } from "@/lib/data";
 import { fmtBytes, fmtDate, fmtDateTime, kindLabel, pageRange } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
+import { useApi } from "@/lib/useApi";
 import { useViewer } from "@/lib/viewer";
 
 const STEP_NOTE: Record<StepKey, string> = {
@@ -74,17 +75,24 @@ function StepRow({ step }: { step: StepState }) {
 
 export default function SetupPage() {
   const data = useProjectData();
-  const { project, documents, steps, pageIdAt } = data;
+  const { id, project, documents, steps, pageIdAt } = data;
   const viewer = useViewer();
   const p = project.data;
   const anyDone = steps.some((s) => s.status === "done");
 
+  const budget = useApi(`project-budget:${id}:${steps.map((s) => s.status).join("")}`, () => api.projectBudget(id));
+  const b = budget.data;
   const extraction = (
     <section className="section" key="steps" style={anyDone ? undefined : { marginTop: 0 }}>
       <div className="section__head">
         <h2 className="section__title">Extraction</h2>
         <span className="section__aside">A re-run replaces only that step&apos;s results.</span>
       </div>
+      {b && (b.budget.reached || b.budget.warn) && (
+        <Notice tone={b.budget.reached ? "red" : "yellow"} title={b.budget.reached ? "The county's AI budget for this month is used." : "The county has used most of its AI budget for this month."}>
+          {b.budget.used.toLocaleString()} of {b.budget.limit.toLocaleString()} model calls. {b.budget.reached ? "Steps that read pages with the model will not start until the budget is raised; the others still run." : `A full run of this application would use up to about ${b.calls.toLocaleString()} calls.`}
+        </Notice>
+      )}
       <ul className="stepstrip">{steps.map((st) => <StepRow key={st.key} step={st} />)}</ul>
     </section>
   );
