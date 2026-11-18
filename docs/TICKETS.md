@@ -1456,10 +1456,11 @@ approve.
   Checks: test65 (18), test43, test45, test29; tsc not affected.
 
 ### T10.7 Data-use terms
-- Status: todo
+- Status: partly done (draft written; needs the founders' decisions)
 - Goal: decide opt-in or opt-out for using county data to improve the AI, and AI provider privacy settings; write the
   terms.
 - Starting decisions: B6 (opt-out chosen; opt-in recommended), G4 (later).
+- Outcome (2026-11-18, partly): `docs/DATA_TERMS_DRAFT.md`: the four decisions the founders must make (B6 opt-in or opt-out, G4 provider terms, M7 leaving, M4 records), draft plain-words terms for counties with both versions of the data-use paragraph marked, and a table of which promises the product already keeps. Not legal advice; a lawyer must read it. The per-county data-use switch and county data deletion are not built until B6 and M7 are decided.
 
 ---
 
