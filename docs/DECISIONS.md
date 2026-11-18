@@ -120,7 +120,7 @@ Rules that follow from this:
 | B3 | What a county can configure | ⬜ |  |
 | B4 | Who sets up a new county | ⬜ |  |
 | B5 | Cities inside counties, and several departments | ⬜ |  |
-| B6 | Who owns the data, and can we use it to improve the AI | ⬜ |  |
+| B6 | Who owns the data, and can we use it to improve the AI | ✅ | Opt-in only; never for AI-provider training |
 | B7 | Bringing in a county's old applications | ⬜ |  |
 | **C** | **Users, login and access** | | |
 | C1 | Login method | ✅ | Email + password |
@@ -176,8 +176,8 @@ Rules that follow from this:
 | **G** | **AI models and cost** | | |
 | G1 | LLM provider | ⬜ |  |
 | G2 | Model per task | ⬜ |  |
-| G3 | Cost control | ⬜ |  |
-| G4 | Data privacy with the AI provider | ⬜ |  |
+| G3 | Cost control | ✅ | Estimate before run; monthly budget per county; cache |
+| G4 | Data privacy with the AI provider | ✅ | Paid-tier providers now; move to private models later |
 | G5 | How we measure accuracy | ⬜ |  |
 | G6 | Prompts and agent versions | ⬜ |  |
 | G7 | Model changes and outages | ⬜ |  |
@@ -234,11 +234,11 @@ Rules that follow from this:
 | **M** | **Security, compliance and legal** | | |
 | M1 | Security basics | ⬜ |  |
 | M2 | Compliance targets | ⬜ |  |
-| M3 | Accessibility | ⬜ |  |
-| M4 | Records retention and public records | ⬜ |  |
+| M3 | Accessibility | ✅ | WCAG 2.1 AA |
+| M4 | Records retention and public records | ✅ | Never delete; county-set retention; ZIP export |
 | M5 | AI liability | ⬜ |  |
 | M6 | Security testing | ⬜ |  |
-| M7 | When a county leaves | ⬜ |  |
+| M7 | When a county leaves | ✅ | Return all data in 30 days, then delete |
 | M8 | Insurance | ⬜ |  |
 | **N** | **Business (for the startup)** | | |
 | N1 | Pricing model | ⬜ |  |
@@ -473,7 +473,7 @@ Rules that follow from this:
   - Nested tenants (county → cities → departments).
 - Why: nesting adds a lot of permission work for a case we can cover with queues and invitations.
 
-**B6. ⬜ Who owns the data, and can we use it to improve the AI**
+**B6. ✅ Who owns the data, and can we use it to improve the AI** (decided: county owns it; written opt-in only; never for provider training)
 - What it is: submissions and reviewer decisions are county records. Using them to improve our checks needs permission.
 - Context: Submissions and staff decisions are public records owned by the county. Counties are sensitive about vendors training AI on their data. This often appears in contracts.
 - Implications:
@@ -1074,7 +1074,7 @@ Rules that follow from this:
     agents), chosen per block. *(Recommended)*
   - One model for everything.
 
-**G3. ⬜ Cost control**
+**G3. ✅ Cost control** (decided: estimate before a run, monthly budget per county, cache, re-run only changed pages)
 - Context: One set can need from dozens to hundreds of calls.
 - Implications:
   - Budget counters per county; the cache makes resubmittals cheap.
@@ -1084,7 +1084,7 @@ Rules that follow from this:
     changed pages.** *(Recommended; today's rule)*
   - No limits.
 
-**G4. ⬜ Data privacy with the AI provider**
+**G4. ✅ Data privacy with the AI provider** (decided 2026-11-18: paid-tier providers (no training, zero retention where offered) now; move to private/self-hosted models later)
 - Context: Paid API tiers (Gemini included) state they do not train on customer data. Counties ask about this in procurement.
 - Implications:
   - Paid tier only; check retention and US-region options.
@@ -1655,7 +1655,7 @@ Rules that follow from this:
   - SOC 2 from day one.
 - Note: CJIS (police data) does not apply.
 
-**M3. ⬜ Accessibility**
+**M3. ✅ Accessibility** (decided: WCAG 2.1 AA)
 - Context: The DOJ's 2024 ADA Title II rule sets WCAG 2.1 AA for state and local government web content, with dates from 2026 (larger governments) and 2027 (smaller); check for changes. Procurement often asks for an accessibility report (VPAT).
 - Implications:
   - Testing with screen readers and keyboard-only use; the VPAT document.
@@ -1666,7 +1666,7 @@ Rules that follow from this:
     *(Recommended)*
   - Later.
 
-**M4. ⬜ Records retention and public records**
+**M4. ✅ Records retention and public records** (decided: never delete, county-set retention, ZIP export)
 - Context: Building records are often kept for the life of the building under state retention schedules.
 - Implications:
   - Storage grows forever; legal holds; export tools.
@@ -1695,7 +1695,7 @@ Rules that follow from this:
     county.** *(Recommended)*
   - Only when a county asks.
 
-**M7. ⬜ When a county leaves**
+**M7. ✅ When a county leaves** (decided: give back all data within 30 days, then delete)
 - Context: Exit terms are standard in government contracts.
 - Implications:
   - Export and deletion tooling.
