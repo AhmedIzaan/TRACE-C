@@ -728,8 +728,8 @@ def agents(w):
     pid = admin.post("/projects", json={"name": "ctx-old", "jurisdiction": "x", "permit_type": "commercial_building"}).json()["id"]
     new_pid = admin.post("/projects", json={"name": "ctx-new", "jurisdiction": "x", "permit_type": "commercial_building"}).json()["id"]
     with owner.begin() as c:
-        c.execute(text("update projects set created_at = '2022-06-01 12:00+00' where id = :p"), {"p": pid})
-        c.execute(text("update projects set created_at = '2023-01-01 00:00+00' where id = :p"), {"p": new_pid})
+        c.execute(text("update projects set created_at = '2022-06-01 12:00+00', code_editions = null where id = :p  -- T8.1 fixes the editions when an application is made: backdating it means clearing them"), {"p": pid})
+        c.execute(text("update projects set created_at = '2023-01-01 00:00+00', code_editions = null where id = :p"), {"p": new_pid})
     with use_jurisdiction(a), Session() as s:
         vid = s.query(Version).filter_by(project_id=pid).one().id
         nid = s.query(Version).filter_by(project_id=new_pid).one().id

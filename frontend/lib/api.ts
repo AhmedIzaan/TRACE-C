@@ -296,7 +296,11 @@ export type SettingsContent = {
   numbering?: { format?: string; types?: Record<string, { prefix?: string; format?: string }> };
   due_days?: { default?: DueRounds; types?: Record<string, DueRounds>; holidays?: { date: string; name?: string }[] };
   emails?: Record<string, { subject?: string; intro?: string }>;
+  data_use?: { improve_checks?: boolean; agreed_by?: string; agreed_on?: string };
 };
+/** What would be copied to improve our checks, and whether the county allowed it (B6). */
+export type DataUsePreview = { enabled: boolean; decisions: number; by_decision: Record<string, number>;
+  examples: { agent: string; kind: string | null; severity: string | null; discipline: string | null; decision: string; sentence: string; reason: string | null; edited_sentence: string | null }[] };
 export type SettingsVersion = { number: number; created_at: string; created_by: string | null; actor_kind: "user" | "platform"; changed: string[]; content_sha256: string };
 export type SettingsMeta = {
   permit_types: { key: string; name: string }[];
@@ -487,6 +491,7 @@ export const api = {
   },
   settings: () => call<SettingsState>(cfg("/settings")),
   saveSettings: (content: SettingsContent, baseVersion: number) => call<SettingsState>(cfg("/settings"), { ...json({ content, base_version: baseVersion }), method: "PUT" }),
+  dataUsePreview: () => call<DataUsePreview>("/data-use/preview"),
   settingsHistory: () => call<SettingsVersion[]>(cfg("/settings/history")),
   adoptedOn: (date: string) => call<AdoptedOn>(cfg(`/settings/adopted?date=${encodeURIComponent(date)}`)),
   numberPreview: (permitType: string, format?: string, prefix?: string) => {

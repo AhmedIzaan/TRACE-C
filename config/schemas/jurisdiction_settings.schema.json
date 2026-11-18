@@ -129,6 +129,16 @@
           "intro": {"type": "string", "maxLength": 500}
         }
       }
+    },
+    "data_use": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Whether we may reuse this county's staff decisions, with names and addresses removed, to improve our checks (B6). Off unless the county agreed in writing: improve_checks true needs who agreed and when. It never covers sending data to an AI provider for training; that is never done.",
+      "properties": {
+        "improve_checks": {"type": "boolean"},
+        "agreed_by": {"type": "string", "maxLength": 200, "description": "Who at the county agreed, in writing."},
+        "agreed_on": {"$ref": "#/$defs/date"}
+      }
     }
   }
 }

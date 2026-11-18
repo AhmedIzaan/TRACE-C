@@ -1,9 +1,9 @@
 """The content of a county's settings (T2.7; B3, H4, H7, D8, I9): checking it, its hash, and the pure functions that read it. No database
 code here; `app/county_settings.py` stores and serves what this module accepts.
 
-Content is an object with up to five optional parts, described by `config/schemas/jurisdiction_settings.schema.json`:
+Content is an object with up to six optional parts, described by `config/schemas/jurisdiction_settings.schema.json`:
 `branding`, `codes` (adopted codes), `numbering` (record numbers), `due_days` (review due days and holidays), `emails` (subject and intro
-of the email templates). `check(content, ...)` returns `(errors, warnings)`, each a list of `{path, message}`: the schema, then what a schema
+of the email templates), `data_use` (B6: whether we may reuse the county's decisions to improve our checks; off unless agreed in writing). `check(content, ...)` returns `(errors, warnings)`, each a list of `{path, message}`: the schema, then what a schema
 cannot say (real dates, overlapping editions, editions the code library knows, format tokens, colour contrast, email placeholders).
 Errors refuse the save; warnings are shown and the save goes through.
 
@@ -28,7 +28,7 @@ from . import codelib, config, mailer
 
 MAX_CONTENT_BYTES = 200_000
 MAX_ERRORS = 30
-SECTIONS = ("branding", "codes", "numbering", "due_days", "emails")
+SECTIONS = ("branding", "codes", "numbering", "due_days", "emails", "data_use")
 DEFAULT_FORMAT = "{type}-{yy}-{seq:4}"          # D8's recommendation: BLD-26-0001
 MAX_NUMBER_LENGTH = 40                          # projects.record_number
 ROUNDS = ("first_review", "resubmittal")
@@ -247,6 +247,7 @@ def check(content, permit_type_keys=None, current_logo=None):
     _check_numbering(content.get("numbering") or {}, permit_type_keys, err, warn)
     _check_due(content.get("due_days") or {}, permit_type_keys, err, warn)
     _check_emails(content.get("emails") or {}, err)
+    _check_data_use(content.get("data_use") or {}, err)
     return errors[:MAX_ERRORS], warnings[:MAX_ERRORS]
 
 
@@ -330,6 +331,24 @@ def _check_due(due, keys, err, warn):
             err(f"due_days/holidays/{i}/date", f"{h['date']} is listed twice (line {seen[d] + 1}).")
         else:
             seen[d] = i
+
+
+def improve_checks_allowed(content):
+    """True only when the county has switched on reuse of its decisions to improve our checks (B6). Off by default: a county with no `data_use` is off."""
+    d = (content or {}).get("data_use") or {}
+    return d.get("improve_checks") is True
+
+
+def _check_data_use(data_use, err):
+    # Switching it on is a record of an agreement: who agreed, and when. The date cannot be in the future.
+    if data_use.get("improve_checks") is True:
+        if not (data_use.get("agreed_by") or "").strip():
+            err("data_use/agreed_by", "Say who at the county agreed to this, in writing.")
+        agreed = parse_date(data_use.get("agreed_on"))
+        if agreed is None:
+            err("data_use/agreed_on", "Give the date of the written agreement.")
+        elif agreed > date.today():
+            err("data_use/agreed_on", "The date of the agreement cannot be in the future.")
 
 
 def _check_emails(emails, err):

@@ -2,14 +2,14 @@
 
 import { Add, TrashCan, Upload } from "@carbon/icons-react";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
+import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
 import {
   api, ApiError, type AdoptedCode, type ConfigProblem, type DueRound, type DueRounds, type NumberPreview, type SettingsContent, type SettingsMeta,
 } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 
-type Tab = "codes" | "numbering" | "due" | "branding" | "emails" | "history";
+type Tab = "codes" | "numbering" | "due" | "branding" | "emails" | "data" | "history";
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -411,9 +411,59 @@ function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
   );
 }
 
+// ---------- Data use (B6) ----------
+
+/** The switch for reuse of the county's decisions to improve our checks. Off unless the county agreed in writing; says who and when; shows exactly what would be copied. */
+function DataUseTab({ c, set, disabled, bad }: EditorProps) {
+  const d = c.data_use ?? {};
+  const preview = useApi("data-use/preview", api.dataUsePreview);
+  const patch = (p: Partial<NonNullable<SettingsContent["data_use"]>>) => set((x) => { x.data_use = { ...x.data_use, ...p }; });
+  return (
+    <>
+      <p className="muted" style={{ maxWidth: 720 }}>
+        By default we do not use anything from your county to improve our checks. If your county agrees, in writing, staff decisions on findings (confirmed, edited, dismissed) can be copied into our
+        test sets with the application&apos;s name, address, people, licence, record number, emails and phone numbers removed. Nothing is ever sent to an AI provider for training. You can switch this off at any
+        time: nothing new is copied after that, and every change is kept in the history.
+      </p>
+      <div className="rowcard">
+        <Checkbox label="Our county agrees that staff decisions, with identifying details removed, may be used to improve the checks"
+          checked={d.improve_checks === true} onChange={() => { if (!disabled) patch({ improve_checks: d.improve_checks !== true }); }} />
+        {d.improve_checks && (
+          <div className="form-row" style={{ marginTop: 16 }}>
+            <Field label="Who at the county agreed, in writing" invalid={bad("data_use/agreed_by")}>
+              <input className="input" value={d.agreed_by ?? ""} disabled={disabled} maxLength={200} onChange={(e) => patch({ agreed_by: e.target.value })} />
+            </Field>
+            <Field label="Date of the written agreement" invalid={bad("data_use/agreed_on")} className="field--narrow">
+              <input className="input" type="date" max={today()} value={d.agreed_on ?? ""} disabled={disabled} onChange={(e) => patch({ agreed_on: e.target.value })} />
+            </Field>
+          </div>
+        )}
+      </div>
+      <h3 className="section__title" style={{ marginTop: 32 }}>What would be copied</h3>
+      {preview.error && !preview.data && <LoadError what="the preview" message={preview.error} onRetry={preview.reload} />}
+      {preview.data && (
+        <>
+          <p className="helper" style={{ margin: "8px 0 16px" }}>
+            {preview.data.enabled ? "The switch is on (as last saved)." : "The switch is off (as last saved): nothing is copied."} Your staff have made {preview.data.decisions} decision{preview.data.decisions === 1 ? "" : "s"} so far
+            {Object.keys(preview.data.by_decision).length > 0 && <> ({Object.entries(preview.data.by_decision).map(([k, n]) => `${n} ${k}`).join(", ")})</>}.
+          </p>
+          {preview.data.enabled && preview.data.examples.length === 0 && <p className="muted">No decisions yet.</p>}
+          {preview.data.examples.map((e, i) => (
+            <div className="rowcard" key={i}>
+              <div><Tag tone={e.decision === "dismissed" ? "gray" : "green"}>{e.decision}</Tag> <span className="mono helper">{e.agent}{e.kind ? ` · ${e.kind}` : ""}</span></div>
+              <p style={{ marginTop: 8 }}>{e.edited_sentence ?? e.sentence}</p>
+              {e.reason && <p className="helper">Reason: {e.reason}</p>}
+            </div>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
 // ---------- History ----------
 
-const PART: Record<string, string> = { branding: "Branding", codes: "Adopted codes", numbering: "Numbering", due_days: "Due days", emails: "Emails" };
+const PART: Record<string, string> = { branding: "Branding", codes: "Adopted codes", numbering: "Numbering", due_days: "Due days", emails: "Emails", data_use: "Data use" };
 
 function History() {
   const list = useApi("settings/history", api.settingsHistory);
@@ -478,6 +528,7 @@ function CountySettings() {
       const saved = await api.saveSettings(clean(content), loaded.version?.number ?? 0);
       invalidate("settings");
       invalidate("access");
+      invalidate("data-use/preview");
       setNotice(`Saved as version ${saved.version?.number}.`);
     } catch (e) {
       setProblems((e as ApiError).errors ?? []);
@@ -532,7 +583,7 @@ function CountySettings() {
         <>
           <Tabs<Tab> label="County settings" value={tab} onChange={setTab} options={[
             { value: "codes", label: `Codes (${content!.codes?.length ?? 0})` }, { value: "numbering", label: "Numbering" }, { value: "due", label: "Due days" },
-            { value: "branding", label: "Branding" }, { value: "emails", label: "Emails" }, { value: "history", label: "History" }]} />
+            { value: "branding", label: "Branding" }, { value: "emails", label: "Emails" }, { value: "data", label: "Data use" }, { value: "history", label: "History" }]} />
           <div style={{ marginTop: 24 }}>
             {tab === "codes" && <CodesTab {...props} />}
             {tab === "numbering" && <NumberingTab {...props} />}
@@ -542,6 +593,7 @@ function CountySettings() {
                 onUploaded={() => { invalidate("settings"); invalidate("access"); setError(""); setNotice("Logo saved as a new version."); }} />
             )}
             {tab === "emails" && <EmailsTab {...props} />}
+            {tab === "data" && <DataUseTab {...props} />}
             {tab === "history" && <History />}
           </div>
         </>
