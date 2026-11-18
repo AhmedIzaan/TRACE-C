@@ -110,7 +110,7 @@ export type Sheet = {
 /** One place a finding points at. Findings about a missing document point at the application form: no document, page or box. */
 export type Evidence = {
   document_id: string | null; page_id: string | null; box: Box | null; quote: string;
-  source: "pdf" | "ocr" | "image" | "form"; role: string;
+  source: "pdf" | "ocr" | "image" | "form" | "markup"; role: string;
 };
 /** What an agent put in `info`. Which keys exist depends on the agent; the ones below are the display texts. */
 export type FindingInfo = { status?: string; label?: string; sub?: string; hint?: string; note?: string; where?: string; count?: number } & Record<string, unknown>;
@@ -532,7 +532,7 @@ export const api = {
   applicationComments: (slug: string, id: string) => call<AppComment[]>(`/portal/${slug}/applications/${id}/comments`),
   comments: (id: string) => call<CommentRow[]>(`/projects/${id}/comments`),
   /** A comment or note; with `finding_id` it starts from that finding (its wording, code reference and evidence come along). */
-  addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string; template_id?: string }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
+  addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string; template_id?: string; markup?: { page_id: string; box: number[] } }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
   editComment: (commentId: string, body: string, baseVersion: number) => call<CommentRow>(`/comments/${commentId}`, { ...json({ body, base_version: baseVersion }), method: "PATCH" }),
   resolveComment: (commentId: string) => call<CommentRow>(`/comments/${commentId}/resolve`, { method: "POST" }),
   reopenComment: (commentId: string) => call<CommentRow>(`/comments/${commentId}/reopen`, { method: "POST" }),

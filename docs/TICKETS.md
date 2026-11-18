@@ -1194,10 +1194,17 @@ Done when: one full round on Oaks.
   Make comment / Comment drafted on each finding. Checks: test52 (38), test29 (91), test30 (157), test26 (31 tenant tables); tsc; a browser run.
 
 ### T6.4 Markup on the viewer
-- Status: todo
+- Status: done
 - Goal: draw a box or pin and attach a comment.
 - Starting decisions: I3.
 - Depends on: T6.3
+- Decision (2026-11-18, taking the recommendation, I3): boxes and pins with a comment on our own viewer first; clouds, arrows and measuring to scale later.
+- Outcome (2026-11-18): `POST /projects/{id}/comments` takes a `markup` = `{page_id, box}`: the corners in any order; a box past the sheet's edge is cut to the sheet, one entirely outside is 422; a pin
+  (a box with no size) becomes a 20-point box round the point; the page must be a page of the application's newest version (409 otherwise) and the comment cannot also come from a finding (422). It is stored as the
+  comment's evidence (`source` and `role` "markup"), so it follows the comment into the corrections report (the picture is cut from the marked box), carry-over and the applicant's view. Works for comments and
+  internal notes. UI: a **Mark up** button in the viewer's toolbar (staff who may write comments, application in review): drag a box or click a spot, a dialog takes the wording and the kind; marks show on the
+  sheet (solid for comments, dashed for notes, the wording on hover). Checks: test52 (47: markup cases). The viewer interaction itself was type-checked but not run in a browser (the test application has no extracted
+  page images); try it on a real set before relying on it.
 
 ### T6.5 Rounds and release
 - Status: done

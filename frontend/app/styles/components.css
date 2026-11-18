@@ -598,3 +598,9 @@ fieldset.fr-field > legend { padding: 0; margin-bottom: 8px; }
 .taskbar__item { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .taskbar__title { font-weight: 600; }
 .taskbar__spacer { flex: 1; }
+
+/* ---------- Mark up on the viewer (T6.4) ---------- */
+.stage[data-marking="true"] { cursor: crosshair; }
+.markbox { position: absolute; border: 2px solid var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); pointer-events: auto; }
+.markbox[data-note="true"] { border-style: dashed; border-color: var(--ink-muted); background: color-mix(in srgb, var(--ink-muted) 10%, transparent); }
+.markbox--draft { pointer-events: none; }

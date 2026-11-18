@@ -115,10 +115,37 @@ def main():
         check(r1.post(f"/projects/{other}/comments", json={"finding_id": c_id}).status_code == 404, "another application's finding: 404")
         check(r1.post(f"/projects/{pid}/comments", json={"finding_id": "nope"}).status_code == 404, "an unknown finding: 404")
 
+        print("markup")
+        import uuid as _uuid
+        file_id = t.scalar("select id from files where project_id = :p limit 1", p=pid)
+        page_id = str(_uuid.uuid4())
+        with t.owner.begin() as c:
+            c.execute(text("insert into pages (id, jurisdiction_id, project_id, version_id, file_id, number, width, height, rotation, pdf_words, ocr, ocr_words, image_cover, notes, unread, text) "
+                           "values (:i, :j, :p, :v, :f, 1, 1728, 1152, 0, 0, 'none', 0, 0, '[]', '[]', '')"), {"i": page_id, "j": w.id, "p": pid, "v": version, "f": file_id})
+        r = r1.post(f"/projects/{pid}/comments", json={"body": "Show the footing depth here.", "markup": {"page_id": page_id, "box": [300, 200, 100, 120]}})
+        ev = r.json()["evidence"][0]
+        check(r.status_code == 201 and ev["box"] == [100, 120, 300, 200] and ev["source"] == "markup" and ev["page_id"] == page_id and r.json()["finding_agent"] is None, "a box drawn on a sheet (corners in any order) becomes a comment with that evidence")
+        r = r1.post(f"/projects/{pid}/comments", json={"body": "This corner.", "markup": {"page_id": page_id, "box": [500, 500, 500, 500]}})
+        check(r.json()["evidence"][0]["box"] == [490, 490, 510, 510], "a pin becomes a small box round the point")
+        r = r1.post(f"/projects/{pid}/comments", json={"body": "Near the edge.", "markup": {"page_id": page_id, "box": [1700, 1100, 1800, 1200]}})
+        check(r.json()["evidence"][0]["box"] == [1700, 1100, 1728, 1152], "a box past the sheet's edge is cut to the sheet")
+        check(r1.post(f"/projects/{pid}/comments", json={"body": "Off.", "markup": {"page_id": page_id, "box": [2000, 100, 2100, 200]}}).status_code == 422, "a mark entirely outside the sheet: 422")
+        check(r1.post(f"/projects/{pid}/comments", json={"body": "x", "markup": {"page_id": "nope", "box": [1, 1, 5, 5]}}).status_code == 404, "an unknown page: 404")
+        check(r1.post(f"/projects/{pid}/comments", json={"body": "x", "markup": {"page_id": page_id, "box": [1, 1, 5, 5]}, "finding_id": found["fake.x"]["id"]}).status_code == 422, "from a finding and a mark both: 422")
+        check(r1.post(f"/projects/{pid}/comments", json={"kind": "note", "body": "Internal mark.", "markup": {"page_id": page_id, "box": [10, 10, 50, 50]}}).status_code == 201, "an internal note can be marked on a sheet too")
+        check(r1.post(f"/projects/{pid}/comments", json={"body": "x", "markup": {"page_id": page_id, "box": [1, 1]}}).status_code == 422, "a box needs four numbers: 422")
+        with t.owner.begin() as c:       # a page of an older version is not the one under review
+            old_v = str(_uuid.uuid4())
+            c.execute(text("insert into versions (id, jurisdiction_id, project_id, number, status, created_at) values (:v, :j, :p, 0, 'frozen', now())"), {"v": old_v, "j": w.id, "p": pid})
+            old_page = str(_uuid.uuid4())
+            c.execute(text("insert into pages (id, jurisdiction_id, project_id, version_id, file_id, number, width, height, rotation, pdf_words, ocr, ocr_words, image_cover, notes, unread, text) "
+                           "values (:i, :j, :p, :v, :f, 2, 100, 100, 0, 0, 'none', 0, 0, '[]', '[]', '')"), {"i": old_page, "j": w.id, "p": pid, "v": old_v, "f": file_id})
+        check(r1.post(f"/projects/{pid}/comments", json={"body": "x", "markup": {"page_id": old_page, "box": [1, 1, 5, 5]}}).status_code == 409, "a page of another version: 409")
+
         print("list")
         listing = admin.get(f"/projects/{pid}/comments").json()
-        check(len(listing) == 5 and [x["kind"] for x in listing].count("note") == 1, "staff see all five, oldest first")
-        check(len(admin.get(f"/projects/{pid}/comments", params={"kind": "note"}).json()) == 1, "filter by kind")
+        check(len(listing) == 5 + 4 and [x["kind"] for x in listing].count("note") == 2, "staff see all of them, oldest first (five and the four marks)")
+        check(len(admin.get(f"/projects/{pid}/comments", params={"kind": "note"}).json()) == 2, "filter by kind")
 
         print("editing")
         cid = hand.json()["id"]

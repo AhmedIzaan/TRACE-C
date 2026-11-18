@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import activity, comment_templates, decisions, states
 from . import states as _states  # noqa: F401
-from .models import Comment, CommentAnswer, CommentRevision, Finding, Project, User, Version, now
+from .models import Comment, CommentAnswer, CommentRevision, Finding, Page, Project, User, Version, now
 
 LEADS = ("county_admin", "review_lead")
 MAX_BODY = 2000
@@ -31,6 +31,13 @@ class CommentIn(BaseModel):
     body: str | None = Field(default=None, max_length=MAX_BODY)
     finding_id: str | None = Field(default=None, max_length=36)
     template_id: str | None = Field(default=None, max_length=36)       # start from one of the county's standard comments (T6.7)
+    markup: Markup | None = None                                        # a box or pin drawn on a sheet (T6.4)
+
+
+class Markup(BaseModel):
+    """A spot on a sheet the reviewer marked (T6.4, I3): a box, or a pin (a box of no size). Points, origin top-left, on the page as shown."""
+    page_id: str = Field(max_length=36)
+    box: list[float] = Field(min_length=4, max_length=4)
 
 
 class EditIn(BaseModel):
@@ -96,6 +103,23 @@ def create(session, who, project_id, body):
         version = session.get(Version, finding.version_id)
         round_ = version.number
         extra = {"finding_agent": finding.agent, "finding_fingerprint": finding.fingerprint, "code_ref": finding.code_ref, "evidence": finding.evidence or []}
+    if body.markup:
+        if body.finding_id:
+            raise HTTPException(422, "A comment is made from a finding or from a mark on a sheet, not both.")
+        page = session.get(Page, body.markup.page_id)
+        if page is None or page.project_id != project_id:
+            raise HTTPException(404, "Page not found")
+        if page.version_id != newest.id:
+            raise HTTPException(409, "Mark up the version under review (the newest one).")
+        x0, y0, x1, y1 = body.markup.box
+        x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+        if x1 < 0 or y1 < 0 or x0 > page.width or y0 > page.height:
+            raise HTTPException(422, "That mark is outside the sheet.")
+        x0, y0, x1, y1 = max(x0, 0.0), max(y0, 0.0), min(x1, page.width), min(y1, page.height)
+        if x1 - x0 < 4 and y1 - y0 < 4:          # a pin: a small box round the point
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            x0, y0, x1, y1 = max(cx - 10, 0.0), max(cy - 10, 0.0), min(cx + 10, page.width), min(cy + 10, page.height)
+        extra = {"evidence": [{"document_id": page.document_id, "page_id": page.id, "box": [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)], "quote": "", "source": "markup", "role": "markup"}]}
     if body.template_id:
         tpl = comment_templates.active(session, body.template_id)
         used_template = tpl.id
@@ -117,7 +141,7 @@ def create(session, who, project_id, body):
         raise HTTPException(409, "This finding already has a comment in this round.") from None
     session.add(CommentRevision(comment_id=c.id, row_version=1, body=text_in, edited_by=who.user.id))
     activity.record(session, who, "comment.created", project_id=project_id, version_id=version.id, target=("comment", c.id),
-                    payload={"kind": c.kind, "round": round_, "from_finding": bool(finding), "length": len(text_in), **({"template_id": used_template} if used_template else {})})
+                    payload={"kind": c.kind, "round": round_, "from_finding": bool(finding), "length": len(text_in), "markup": bool(body.markup), **({"template_id": used_template} if used_template else {})})
     return c
 
 

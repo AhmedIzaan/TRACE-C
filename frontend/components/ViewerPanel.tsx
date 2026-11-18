@@ -1,12 +1,15 @@
 "use client";
 
 import {
-  ArrowLeft, ArrowRight, ChevronDown, Close, Keyboard, Launch, Maximize, Minimize, WarningAlt, ZoomArea, ZoomFit, ZoomIn, ZoomOut,
+  AddComment, ArrowLeft, ArrowRight, ChevronDown, Close, Keyboard, Launch, Maximize, Minimize, WarningAlt, ZoomArea, ZoomFit, ZoomIn, ZoomOut,
 } from "@carbon/icons-react";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, Box, LinkRow, Sheet } from "@/lib/api";
+import MarkupDialog from "@/components/MarkupDialog";
+import { useCounty } from "@/lib/county";
 import { useProjectData } from "@/lib/data";
+import { useApi } from "@/lib/useApi";
 import { describeFlag, sheetFlags } from "@/lib/flags";
 import { sourceLabel } from "@/lib/format";
 import { useQueue } from "@/lib/queue";
@@ -73,6 +76,20 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   const stage = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  // Mark up (T6.4, I3): draw a box or click a pin on the sheet and write a comment about that spot.
+  const { active } = useCounty();
+  const access = useApi(active ? `access:${active.slug}` : null, api.access);
+  const mayMark = !!access.data?.actions.includes("comment.write") && data.project.data?.state === "in_review";
+  const [marking, setMarking] = useState(false);
+  const [draft, setDraft] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [marked, setMarked] = useState<Box | null>(null);
+  const markDrag = useRef<{ x: number; y: number } | null>(null);
+  const spot = (e: React.PointerEvent) => {
+    const r = inner.current?.getBoundingClientRect();
+    if (!r || !page || r.width === 0) return null;
+    return { x: ((e.clientX - r.left) / r.width) * page.width, y: ((e.clientY - r.top) / r.height) * page.height };
+  };
+  const here = (data.comments.data ?? []).filter((c) => !c.resolved_at && c.evidence.some((x) => x.source === "markup" && x.page_id === pageId));
 
   const aspect = page ? (page.preview_width ?? page.width) / (page.preview_height ?? page.height) : 1.5;
 
@@ -234,9 +251,19 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   const onPointerDown = (e: React.PointerEvent) => {
     const el = stage.current;
     if (!el || e.button !== 0) return;
+    if (marking) {
+      const p = spot(e);
+      if (p) { markDrag.current = p; setDraft({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); el.setPointerCapture(e.pointerId); }
+      return;
+    }
     drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (marking) {
+      const p = spot(e);
+      if (markDrag.current && p) setDraft({ x0: markDrag.current.x, y0: markDrag.current.y, x1: p.x, y1: p.y });
+      return;
+    }
     const d = drag.current;
     const el = stage.current;
     if (!d || !el) return;
@@ -246,6 +273,12 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
     if (d.moved) el.scrollTo({ left: d.left - dx, top: d.top - dy });
   };
   const onPointerUp = () => {
+    if (marking) {
+      if (draft) setMarked([Math.min(draft.x0, draft.x1), Math.min(draft.y0, draft.y1), Math.max(draft.x0, draft.x1), Math.max(draft.y0, draft.y1)]);
+      markDrag.current = null;
+      setDraft(null);
+      return;
+    }
     const d = drag.current;
     if (stage.current) delete stage.current.dataset.panning;
     window.setTimeout(() => { if (drag.current === d) drag.current = null; }, 0);
@@ -277,6 +310,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
 
   return (
     <div className="viewer__inner">
+      {marked && page && <MarkupDialog projectId={data.id} pageId={pageId} box={marked} onClose={() => setMarked(null)} onDone={() => { setMarked(null); data.comments.reload(); }} />}
       <div className="viewer__head">
         <div className="viewer__line">
           <div className="viewer__heading">
@@ -310,6 +344,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
           <button className="btn btn--icon" onClick={() => goZoom(zoom * 1.25)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in (+)" title="Zoom in  +"><ZoomIn size={16} /></button>
           <button className="btn btn--icon" onClick={() => { goZoom(1); stage.current?.scrollTo({ left: 0, top: 0, behavior: glide() }); }} aria-label="Fit whole sheet (0)" title="Fit whole sheet  0"><ZoomFit size={16} /></button>
           <button className="btn btn--icon" onClick={zoomToItem} disabled={!selected} aria-label="Zoom to the selected box (z)" title="Zoom to the selected box  z"><ZoomArea size={16} /></button>
+          {mayMark && <button className="btn btn--icon" aria-pressed={marking} onClick={() => setMarking((m) => !m)} aria-label="Mark up this sheet" title="Mark up: draw a box or click a spot, then write a comment"><AddComment size={16} /></button>}
           <button className="btn btn--icon" aria-pressed={showKey} onClick={() => setShowKey((s) => !s)} aria-label="Key and shortcuts (?)" title="Key and shortcuts  ?"><Keyboard size={16} /></button>
         </div>
         <div className="viewer__layers" role="group" aria-label="Show on page">
@@ -350,7 +385,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
         </div>
       )}
 
-      <div className="stage" ref={stage} tabIndex={0} role="region" aria-label="Page image. Arrow keys scroll."
+      <div className="stage" ref={stage} tabIndex={0} role="region" aria-label="Page image. Arrow keys scroll." data-marking={marking}
         onKeyDown={onStageKey}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
         {page ? (
@@ -366,6 +401,11 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
                 <button className="btn btn--tertiary btn--sm" onClick={() => { setFailed(0); setRetry((n) => n + 1); }}>Try again</button>
               </div>
             )}
+            {loaded && here.map((c) => {
+              const ev = c.evidence.find((x) => x.source === "markup" && x.page_id === pageId)!;
+              return <div key={c.id} className="markbox" data-note={c.kind === "note"} style={pct(ev.box as Box, page.width, page.height)} title={c.body} aria-label={`${c.kind === "note" ? "Note" : "Comment"}: ${c.body}`} />;
+            })}
+            {draft && <div className="markbox markbox--draft" style={pct([Math.min(draft.x0, draft.x1), Math.min(draft.y0, draft.y1), Math.max(draft.x0, draft.x1), Math.max(draft.y0, draft.y1)], page.width, page.height)} />}
             {loaded && visible.map((o) => (
               <button key={o.key} type="button" className="ov" data-tone={o.tone} data-layer={o.layer}
                 data-selected={o.key === viewer.focus} data-hover={o.key === hover}
