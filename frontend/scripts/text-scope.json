@@ -3,6 +3,9 @@
   "files": [
     "app/[county]/applications/page.tsx",
     "app/[county]/page.tsx",
+    "components/FormRenderer.tsx",
+    "components/Needs.tsx",
+    "components/SlotUploads.tsx",
     "app/[county]/applications/[id]/edit/page.tsx",
     "app/[county]/applications/[id]/page.tsx",
     "components/PortalShell.tsx",

@@ -6,6 +6,7 @@
 // answer, or both). Used by the Form tab's preview now and by the application form (step 3).
 
 import { ErrorFilled } from "@carbon/icons-react";
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   displayOrder, kindOf, layout, resolve, type Answers, type FieldSpec, type FieldUi, type FormDef, type FormError,
@@ -116,7 +117,7 @@ export default function FormRenderer({ form, answers, onChange, errors = [], dis
         if (ui.widget === "radio") return <OptionList path={path} id={id} type="radio" options={options} text={(o) => optionText(path, o)} chosen={typeof v === "string" ? [v] : []} disabled={disabled} onPick={(o) => write(path, o)} />;
         return (
           <select {...common} className="select" value={typeof v === "string" ? v : ""} onChange={(e) => write(path, e.target.value)}>
-            <option value="">{ui.placeholder ?? "Choose an option"}</option>
+            <option value="">{ui.placeholder ?? t("form.choose")}</option>
             {options.map((o) => <option key={o} value={o}>{optionText(path, o)}</option>)}
           </select>
         );
@@ -132,12 +133,12 @@ export default function FormRenderer({ form, answers, onChange, errors = [], dis
           return (
             <button {...common} type="button" role="switch" aria-checked={v === true} className="switch" onClick={() => write(path, v !== true)}>
               <span className="switch__track" aria-hidden><span className="switch__knob" /></span>
-              <span>{v === true ? "Yes" : "No"}</span>
+              <span>{v === true ? t("common.yes") : t("common.no")}</span>
             </button>
           );
         }
         if (ui.widget === "radio") {
-          return <OptionList path={path} id={id} type="radio" options={["yes", "no"]} text={(o) => (o === "yes" ? "Yes" : "No")} chosen={v === true ? ["yes"] : v === false ? ["no"] : []} disabled={disabled} onPick={(o) => write(path, o === "yes")} />;
+          return <OptionList path={path} id={id} type="radio" options={["yes", "no"]} text={(o) => (o === "yes" ? t("common.yes") : t("common.no"))} chosen={v === true ? ["yes"] : v === false ? ["no"] : []} disabled={disabled} onPick={(o) => write(path, o === "yes")} />;
         }
         return (
           <label className="check">
@@ -173,7 +174,7 @@ export default function FormRenderer({ form, answers, onChange, errors = [], dis
     const isRequired = b === undefined ? required.has(a) : (props[a].required ?? []).includes(b);
     const describedBy = [help ? `${id}-help` : "", err ? `${id}-err` : ""].filter(Boolean).join(" ") || undefined;
     const groupLike = kind === "choices" || (kind === "enum" && ui.widget === "radio") || (kind === "boolean" && ui.widget === "radio");
-    const title = <>{label(path)}{!isRequired && <span className="fr-optional"> (optional)</span>}</>;
+    const title = <>{label(path)}{!isRequired && <span className="fr-optional"> {t("edit.review.optional")}</span>}</>;
     const body = (
       <>
         {help && <div id={`${id}-help`} className="helper">{help}</div>}
@@ -198,17 +199,17 @@ export default function FormRenderer({ form, answers, onChange, errors = [], dis
   return (
     <div className="fr">
       {view.problem && (
-        <div className="notice notice--yellow" role="status"><div className="notice__body"><strong>This form cannot be shown yet.</strong><div>{view.problem}</div></div></div>
+        <div className="notice notice--yellow" role="status"><div className="notice__body"><strong>{t("form.cannot")}</strong><div>{view.problem}</div></div></div>
       )}
       {summary.length > 0 && (
         <div ref={summaryRef} tabIndex={-1} className="notice notice--red fr-summary" role="alert" aria-labelledby={`${prefix}-summary-title`}>
           <ErrorFilled size={20} aria-hidden />
           <div className="notice__body">
-            <strong id={`${prefix}-summary-title`}>{summary.length === 1 ? "There is 1 problem with your answers" : `There are ${summary.length} problems with your answers`}</strong>
+            <strong id={`${prefix}-summary-title`}>{summary.length === 1 ? t("form.problems.one") : t("form.problems.many", { n: summary.length })}</strong>
             <ul className="problems">
               {summary.map(([path, message]) => (
                 <li key={path}>
-                  {path ? <a href={`#${idOf(path)}`} onClick={(e) => focusField(path, e)}>{label(path)}</a> : <span>Form</span>}: {message}
+                  {path ? <a href={`#${idOf(path)}`} onClick={(e) => focusField(path, e)}>{label(path)}</a> : <span>{t("form.whole")}</span>}: {message}
                 </li>
               ))}
             </ul>
@@ -222,7 +223,7 @@ export default function FormRenderer({ form, answers, onChange, errors = [], dis
           <div className="fr-fields">{s.fields.map((name) => field(name))}</div>
         </section>
       ))}
-      {!view.problem && view.sections.length === 0 && <p className="helper">This form has no fields yet.</p>}
+      {!view.problem && view.sections.length === 0 && <p className="helper">{t("form.empty")}</p>}
     </div>
   );
 }

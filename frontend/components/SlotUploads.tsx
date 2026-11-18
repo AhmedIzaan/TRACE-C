@@ -7,6 +7,7 @@ import { CheckmarkFilled, Close, Document, ErrorFilled, InProgress, WarningAltFi
 import { useRef, useState, type DragEvent } from "react";
 import { api, type ProjectSlot, type SubmittedFile } from "@/lib/api";
 import { fmtBytes } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { Tag } from "./ui";
 
 type Sending = { key: string; slot: string; name: string; size: number; progress: number; error?: string };
@@ -18,18 +19,18 @@ function put(url: string, headers: Record<string, string>, file: File, onProgres
     xhr.open("PUT", url);
     Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`The upload was refused (${xhr.status}). Try again.`)));
-    xhr.onerror = () => reject(new Error("The connection dropped during the upload. Try again."));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(t("upload.refused", { status: xhr.status }))));
+    xhr.onerror = () => reject(new Error(t("upload.dropped")));
     xhr.send(file);
   });
 }
 
-const STATE: Record<SubmittedFile["status"], { word: string; Icon: typeof CheckmarkFilled; tone: string }> = {
-  uploading: { word: "Not finished", Icon: InProgress, tone: "gray" },
-  checking: { word: "Checking…", Icon: InProgress, tone: "blue" },
-  ok: { word: "Ready", Icon: CheckmarkFilled, tone: "green" },
-  warnings: { word: "Ready, with notes", Icon: WarningAltFilled, tone: "yellow" },
-  blocked: { word: "Cannot be used", Icon: ErrorFilled, tone: "red" },
+const STATE: Record<SubmittedFile["status"], { word: () => string; Icon: typeof CheckmarkFilled; tone: string }> = {
+  uploading: { word: () => t("upload.state.uploading"), Icon: InProgress, tone: "gray" },
+  checking: { word: () => t("upload.state.checking"), Icon: InProgress, tone: "blue" },
+  ok: { word: () => t("upload.state.ok"), Icon: CheckmarkFilled, tone: "green" },
+  warnings: { word: () => t("upload.state.warnings"), Icon: WarningAltFilled, tone: "yellow" },
+  blocked: { word: () => t("upload.state.blocked"), Icon: ErrorFilled, tone: "red" },
 };
 
 export default function SlotUploads({ slug, projectId, slots, files, onChange, disabled }: {
@@ -45,7 +46,7 @@ export default function SlotUploads({ slug, projectId, slots, files, onChange, d
     const chosen = slot.multiple ? list : list.slice(0, 1);
     const notPdf = chosen.filter((f) => !/\.pdf$/i.test(f.name));
     if (notPdf.length) {
-      setProblem((p) => ({ ...p, [slot.key]: `${notPdf.map((f) => f.name).join(", ")}: upload drawings and reports as PDF files.` }));
+      setProblem((p) => ({ ...p, [slot.key]: t("upload.not_pdf", { names: notPdf.map((f) => f.name).join(", ") }) }));
       return;
     }
     if (!slot.multiple) {          // replace: the earlier file goes first (a slot that takes one file refuses a second)
@@ -99,10 +100,10 @@ export default function SlotUploads({ slug, projectId, slots, files, onChange, d
                 {slot.reason && <span className="needs__why">{slot.reason}</span>}
                 {slot.help && <span className="helper">{slot.help}</span>}
               </div>
-              <Tag tone={slot.required ? "blue" : "gray"}>{slot.required ? "Required" : "Optional"}</Tag>
+              <Tag tone={slot.required ? "blue" : "gray"}>{slot.required ? t("upload.required") : t("upload.optional")}</Tag>
             </div>
             {(mine.length > 0 || busy.length > 0) && (
-              <ul className="uploads__files" aria-label={`Files for ${slot.label}`}>
+              <ul className="uploads__files" aria-label={t("upload.files_for", { label: slot.label })}>
                 {mine.map((f) => {
                   const st = STATE[f.status];
                   const notes = f.checks.filter((c) => c.level !== "info");
@@ -111,9 +112,9 @@ export default function SlotUploads({ slug, projectId, slots, files, onChange, d
                       <div className="upfile__row">
                         <Document size={16} aria-hidden className="upfile__doc" />
                         <span className="upfile__name">{f.name}</span>
-                        <span className="upfile__meta">{fmtBytes(f.size)}{f.pages ? ` · ${f.pages} ${f.pages === 1 ? "page" : "pages"}` : ""}</span>
-                        <span className="upfile__state"><st.Icon size={16} aria-hidden className={f.status === "checking" ? "spin" : undefined} /> {st.word}</span>
-                        <button type="button" className="upfile__remove" onClick={() => remove(f)} disabled={disabled} aria-label={`Remove ${f.name}`}><Close size={16} aria-hidden /></button>
+                        <span className="upfile__meta">{fmtBytes(f.size)}{f.pages ? ` · ${f.pages} ${f.pages === 1 ? t("upload.page") : t("upload.pages")}` : ""}</span>
+                        <span className="upfile__state"><st.Icon size={16} aria-hidden className={f.status === "checking" ? "spin" : undefined} /> {st.word()}</span>
+                        <button type="button" className="upfile__remove" onClick={() => remove(f)} disabled={disabled} aria-label={t("upload.remove", { name: f.name })}><Close size={16} aria-hidden /></button>
                       </div>
                       {notes.length > 0 && f.status !== "checking" && (
                         <ul className="upfile__notes">{notes.map((c, i) => <li key={i}>{c.message}</li>)}</ul>
@@ -128,13 +129,13 @@ export default function SlotUploads({ slug, projectId, slots, files, onChange, d
                       <span className="upfile__name">{s.name}</span>
                       <span className="upfile__meta">{fmtBytes(s.size)}</span>
                       <span className="upfile__state">
-                        {s.error ? <><ErrorFilled size={16} aria-hidden /> Not uploaded</> : `Uploading ${Math.round(s.progress * 100)}%`}
+                        {s.error ? <><ErrorFilled size={16} aria-hidden /> {t("upload.failed")}</> : t("upload.progress", { n: Math.round(s.progress * 100) })}
                       </span>
-                      {s.error && <button type="button" className="upfile__remove" aria-label={`Dismiss ${s.name}`} onClick={() => setSending((x) => x.filter((y) => y.key !== s.key))}><Close size={16} aria-hidden /></button>}
+                      {s.error && <button type="button" className="upfile__remove" aria-label={t("upload.dismiss", { name: s.name })} onClick={() => setSending((x) => x.filter((y) => y.key !== s.key))}><Close size={16} aria-hidden /></button>}
                     </div>
                     {s.error
                       ? <p className="upfile__notes" role="alert">{s.error}</p>
-                      : <div className="upfile__bar" role="progressbar" aria-label={`Uploading ${s.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress * 100)}><span style={{ transform: `scaleX(${s.progress})` }} /></div>}
+                      : <div className="upfile__bar" role="progressbar" aria-label={t("upload.uploading", { name: s.name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(s.progress * 100)}><span style={{ transform: `scaleX(${s.progress})` }} /></div>}
                   </li>
                 ))}
               </ul>
@@ -145,9 +146,9 @@ export default function SlotUploads({ slug, projectId, slots, files, onChange, d
                 aria-labelledby={`${inputId}-label ${inputId}-btn`} disabled={disabled || busy.some((b) => !b.error)}
                 onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ""; if (list.length) send(slot, list); }} />
               <button type="button" id={`${inputId}-btn`} className="btn btn--tertiary btn--sm" disabled={disabled || busy.some((b) => !b.error)} onClick={() => inputs.current[slot.key]?.click()}>
-                {!slot.multiple && has ? "Replace file" : slot.multiple && mine.length ? "Add more files" : slot.multiple ? "Add files" : "Add file"}
+                {!slot.multiple && has ? t("upload.replace") : slot.multiple && mine.length ? t("upload.add_more") : slot.multiple ? t("upload.add_files") : t("upload.add_file")}
               </button>
-              <span className="helper uploads__hint">PDF only. You can also drop {slot.multiple ? "files" : "a file"} here.</span>
+              <span className="helper uploads__hint">{slot.multiple ? t("upload.hint.files") : t("upload.hint.file")}</span>
             </div>
           </li>
         );
