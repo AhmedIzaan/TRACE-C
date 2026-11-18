@@ -23,11 +23,12 @@ export default function UsagePage() {
         <>
           <section className="section" aria-labelledby="us-budget">
             <div className="section__head"><h2 id="us-budget" className="section__title">Budget for {d.budget.month}</h2></div>
-            {d.budget.limit === 0 ? <p className="helper">No limit is set for this county.</p> : (
+            {d.budget.limit === 0 && !d.budget.day_limit ? <p className="helper">No limit is set for this county.</p> : d.budget.limit === 0 ? <p className="helper">{num(d.budget.day_used)} of {num(d.budget.day_limit)} model calls used today.</p> : (
               <>
                 <div className="meter" role="img" aria-label={`${d.budget.used} of ${d.budget.limit} model calls used`}><div className="meter__bar" style={{ width: `${Math.min(100, Math.round((d.budget.share ?? 0) * 100))}%` }} data-state={d.budget.reached ? "over" : d.budget.warn ? "warn" : "ok"} /></div>
                 <p className="helper" style={{ marginTop: 8 }}>
                   {num(d.budget.used)} of {num(d.budget.limit)} model calls used this month ({num(d.budget.remaining ?? 0)} left). {d.budget.reached ? "The limit is reached: steps that read pages with the model will not start. Ask us to raise it." : d.budget.warn ? "Most of the budget is used." : "Answers from the cache do not count."}
+                  {d.budget.day_limit > 0 && <> Today: {num(d.budget.day_used)} of {num(d.budget.day_limit)}{d.budget.day_reached ? ". The day's limit is reached; the AI steps start again tomorrow." : "."}</>}
                 </p>
               </>
             )}

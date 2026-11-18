@@ -62,7 +62,14 @@ export type ProjectForm = {
   submission_type: "initial" | "resubmittal"; cycle: number; new_foundations: boolean; structural_work: boolean;
   /** When staff create the application for someone who has no account yet (T3.8): it becomes theirs when they log in with this email. */
   applicant_name?: string | null; applicant_email?: string | null;
+  /** The permit type's form, answered by staff (T3.8); with `permit_type` set to its key. */
+  answers?: Record<string, unknown> | null;
+  /** How the applicant certified an application staff entered for them (T3.8, D10). */
+  certification?: StaffCertification | null;
 };
+export type StaffCertification = { method: "paper" | "email" | "phone" | "in_person" | "other"; received_on: string; note?: string | null };
+/** A permit type's form and documents, for staff entering an application for an applicant (T3.8). */
+export type NewApplicationForm = { key: string; name: string; form: import("./forms").FormDef; slots: PublicSlot[] };
 
 export type Project = ProjectForm & {
   id: string; warnings_accepted: boolean; created_at: string; config_version_id?: string | null; answers?: Record<string, unknown> | null;
@@ -363,12 +370,13 @@ export type CommentRevision = { row_version: number; body: string; edited_by: st
 export type PlatformUsage = {
   days: number; month: string;
   total: { api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number };
-  counties: { slug: string; name: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number; month_calls: number; limit: number; share: number | null; reached: boolean }[];
+  counties: { id: string | null; slug: string; name: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number; month_calls: number; limit: number; day_limit: number; source: "platform" | "file" | "default"; share: number | null; reached: boolean }[];
   by_day: { day: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number }[];
   by_step: { step: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number }[];
 };
 /** The county's monthly AI budget (G3): model calls sent to the provider, cache answers not counted. limit 0 = no limit. */
-export type AiBudget = { month: string; limit: number; used: number; remaining: number | null; share: number | null; warn: boolean; reached: boolean };
+export type AiBudget = { month: string; limit: number; used: number; remaining: number | null; share: number | null; warn: boolean; reached: boolean;
+  day: string; day_limit: number; day_used: number; day_reached: boolean; blocked: boolean; source: "platform" | "file" | "default" };
 export type ProjectBudget = { pages: number; calls: number; budget: AiBudget; would_exceed: boolean };
 export type UsageSummary = {
   days: number;
@@ -479,6 +487,7 @@ export const api = {
   supportGrants: () => call<SupportGrant[]>("/support/grants"),
   createGrant: (input: GrantInput) => call<SupportGrant>("/support/grants", json(input)),
   revokeGrant: (id: string) => call<SupportGrant>(`/support/grants/${id}/revoke`, { method: "POST" }),
+  setCountyBudget: (id: string, calls_per_month: number | null, calls_per_day: number | null) => call<{ slug: string; monthly: number; daily: number; source: string }>(`/platform/counties/${id}/budget`, { ...json({ calls_per_month, calls_per_day }), method: "PUT" }),
   platformUsage: (days = 30) => call<PlatformUsage>(`/platform/usage?days=${days}`),
   platformCounties: () => call<CountyUsage[]>("/platform/counties"),
   createCounty: (slug: string, name: string, state: string) => call<{ id: string; slug: string; name: string }>("/platform/counties", json({ slug, name, state: state || null })),
@@ -591,6 +600,7 @@ export const api = {
   runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
   completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
   retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),
+  newApplicationForm: (key: string) => call<NewApplicationForm>(`/new-application/${key}`),
   createProject: (form: ProjectForm) => call<ProjectDetail>("/projects", json(form)),
   updateProject: (id: string, fields: Partial<Project>) =>
     call<ProjectDetail>(`/projects/${id}`, { ...json(fields), method: "PATCH" }),

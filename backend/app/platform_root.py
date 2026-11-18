@@ -116,15 +116,47 @@ def ai_usage(days: int = Query(30, ge=1, le=365), root=Depends(need_root()), ses
             s[k] += int(v)
         if r.day >= month.date():
             c["month_calls"] += int(r.api_calls)
-    names = {x.slug: x.name for x in session.execute(select(Jurisdiction.slug, Jurisdiction.name)).all()}
+    names = {x.slug: (x.id, x.name, x.settings or {}) for x in session.execute(select(Jurisdiction.id, Jurisdiction.slug, Jurisdiction.name, Jurisdiction.settings)).all()}
+    for x in session.execute(select(Jurisdiction.slug)).scalars():     # a county with no calls yet still shows, so its budget can be set
+        counties.setdefault(x, {"slug": x, "api_calls": 0, "cache_hits": 0, "failed": 0, "tokens_in": 0, "tokens_out": 0, "month_calls": 0})
     out = []
-    for slug, c in sorted(counties.items(), key=lambda kv: -kv[1]["api_calls"]):
-        limit = budget.limit_for(slug)
-        out.append({**c, "name": names.get(slug, slug), "limit": limit, "share": round(c["month_calls"] / limit, 3) if limit else None,
+    for slug, c in sorted(counties.items(), key=lambda kv: (-kv[1]["api_calls"], kv[0])):
+        cid, name, platform = names.get(slug, (None, slug, {}))
+        lim = budget.limits_for(slug, platform)
+        limit = lim["monthly"]
+        out.append({**c, "id": cid, "name": name, "limit": limit, "day_limit": lim["daily"], "source": lim["source"], "share": round(c["month_calls"] / limit, 3) if limit else None,
                     "reached": bool(limit) and c["month_calls"] >= limit})
     total = {k: sum(c[k] for c in out) for k in ("api_calls", "cache_hits", "failed", "tokens_in", "tokens_out")}
     return {"days": days, "month": month.strftime("%Y-%m"), "total": total, "counties": out, "by_day": sorted(by_day.values(), key=lambda x: x["day"]),
             "by_step": sorted(by_step.values(), key=lambda x: -x["api_calls"])}
+
+
+class BudgetIn(BaseModel):
+    calls_per_month: int | None = None        # 0: no limit; null: back to the file's number
+    calls_per_day: int | None = None          # 0 or null: no daily cap
+
+
+@router.put("/counties/{county_id}/budget")
+def set_budget(county_id: str, body: BudgetIn, request: Request, root=Depends(need_root()), session=Depends(auth.db)):
+    """Set a county's AI budget (T10.1, G3): calls per month and per day; both replace what was there (null monthly = the file's number again, null or 0 daily = no cap). Logged in the platform
+    audit log and in the county's activity. A county cannot do this itself."""
+    county = _county(session, county_id)
+    for name, value, top in (("calls_per_month", body.calls_per_month, 10_000_000), ("calls_per_day", body.calls_per_day, 1_000_000)):
+        if value is not None and not 0 <= value <= top:
+            raise HTTPException(422, f"{name} is a number from 0 to {top:,}.")
+    daily = body.calls_per_day or None
+    if daily and body.calls_per_month and daily > body.calls_per_month:
+        raise HTTPException(422, "The daily number cannot be larger than the monthly one.")
+    before = budget.limits_for(county.slug, county.settings or {})
+    session.execute(text("SELECT platform_set_budget(:c, :m, :d)"), {"c": county_id, "m": body.calls_per_month, "d": daily})
+    payload = {"calls_per_month": body.calls_per_month, "calls_per_day": daily, "was_monthly": before["monthly"], "was_daily": before["daily"]}
+    audit.record(session, "budget.updated", actor=root.id, target=("jurisdiction", county_id), ip=auth.client_ip(request), payload=payload)
+    session.commit()
+    with use_jurisdiction(county_id), Session() as s:
+        activity.record(s, authz.Access(user=root, jurisdiction_id=county_id, role="county_admin"), "budget.changed", target=("jurisdiction", county_id), payload=payload, actor_kind="platform")
+        s.commit()
+    session.refresh(county)
+    return {"slug": county.slug, **budget.limits_for(county.slug, county.settings or {})}
 
 
 @router.post("/counties", status_code=201)

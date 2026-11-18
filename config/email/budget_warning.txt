@@ -1,0 +1,9 @@
+Subject: {{ county }} has used most of its AI budget for {{ period }}
+Hello {{ name }},
+
+{{ county }} has used {{ used }} of its {{ limit }} model calls for {{ period }}. These are the calls that read drawings and reports with the AI; answers kept from earlier runs do not count.
+
+Nothing stops yet. If the budget is used up, reading new pages with the AI waits until it is raised; everything else keeps working and nothing already done is lost.
+
+See the details: {{ link }}
+To raise the budget, contact us.

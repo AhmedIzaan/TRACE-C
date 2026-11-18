@@ -18,10 +18,10 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, settingscontent, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+from .models import (ConfigVersion, PermitType, Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectNew, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
@@ -228,6 +228,8 @@ def open_version(session, project_id):
 
 def report(project, files, project_slots):
     checks = intake.project_checks([{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files], project_slots)
+    if (project.applicant_name or project.applicant_email) and not project.certification:     # entered by staff for someone, and nobody certified it (T3.8; applications made in the portal have no applicant fields)
+        checks.append(intake.check("warning", "no_certification", "Staff entered this application for the applicant and no certification is recorded. Record how and when the applicant certified it."))
     levels = {f.status for f in files} | {c["level"] for c in checks}
     status = ("checking" if levels & {"checking", "uploading"} else "blocked" if "blocked" in levels
               else "warnings" if levels & {"warning", "warnings"} else "ok")
@@ -265,9 +267,36 @@ def _check_answers(session, project, answers):
         raise HTTPException(422, {"message": "The answers do not fit the permit type's form.", "errors": problems})
 
 
+def staff_certification(who, project, cert):
+    """The certification of an application staff entered for an applicant (T3.8, D10): who entered it, how and when the applicant certified, and the statement they certified. 422 for a date that is not
+    real or is in the future, or when the application is not for an applicant (nobody to have certified it)."""
+    if not (project.applicant_name or project.applicant_email):
+        raise HTTPException(422, "A certification is recorded for an applicant: give the applicant's name or email.")
+    day = settingscontent.parse_date(cert["received_on"])
+    if day is None or day > now().date():
+        raise HTTPException(422, "The date the applicant certified is not a real date, or is in the future.")
+    return {"by": "staff", "staff_user_id": who.user.id, "staff_name": who.user.name, "method": cert["method"], "received_on": cert["received_on"],
+            "note": (cert.get("note") or "").strip() or None, "name": project.applicant_name, "email": project.applicant_email, "statement": applications.STATEMENT, "at": now().isoformat()}
+
+
+@app.get("/new-application/{key}")
+def new_application_form(key: str, who=Depends(need("project.create")), session=Depends(get_session)):
+    """The form and the documents of a permit type's current published version, for staff entering an application for an applicant (T3.8): `{key, name, form, slots}`. 404 for a permit type
+    that is not open (inactive, or never published)."""
+    pt = session.scalar(select(PermitType).where(PermitType.key == key, PermitType.active.is_(True)))
+    version = session.get(ConfigVersion, pt.current_version_id) if pt is not None and pt.current_version_id else None
+    if version is None:
+        raise HTTPException(404, "That permit type is not open for applications.")
+    return {"key": pt.key, "name": pt.name, "form": version.content["form"], "slots": slots.public_summary(version.content)}
+
+
 @app.post("/projects", response_model=ProjectDetail, status_code=201)
 def create_project(body: ProjectNew, who=Depends(need("project.create")), session=Depends(get_session)):
-    project = Project(**body.model_dump())
+    data = body.model_dump()
+    certification = data.pop("certification")
+    project = Project(**data)
+    if certification is not None:
+        project.certification = staff_certification(who, project, certification)
     pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
     if pinned:
         project.permit_type_id, project.config_version_id = pinned[0].id, pinned[1].id

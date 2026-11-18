@@ -8,11 +8,11 @@ became due), delete expired login sessions and tokens (`auth.purge_expired`), ma
 import logging
 import time
 
-from . import auth, config, members, outbox, storage, support, workflow
+from . import auth, budget, config, members, outbox, storage, support, workflow
 
 log = logging.getLogger("scheduler")
 
-TASKS = [outbox.trigger, auth.purge_expired, support.notify_expiring, members.purge_old_invitations, storage.purge_abandoned_uploads, workflow.recover_stale, workflow.mark_overdue]     # each is a function with no arguments; one that raises is logged and the others still run
+TASKS = [outbox.trigger, auth.purge_expired, support.notify_expiring, members.purge_old_invitations, storage.purge_abandoned_uploads, workflow.recover_stale, workflow.mark_overdue, budget.notify_counties]     # each is a function with no arguments; one that raises is logged and the others still run
 
 
 def tick():

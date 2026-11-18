@@ -89,6 +89,7 @@ NO_ACTIVITY = {
     **{("POST", "/platform/counties"): "the platform root's own writes go to the platform audit log (jurisdiction.created; test32); "
                                        "the county has no activity yet",
        ("PATCH", "/platform/counties/{county_id}"): "platform audit log: jurisdiction.updated (test32)",
+       ("PUT", "/platform/counties/{county_id}/budget"): "platform audit log budget.updated and the county's activity budget.changed (actor_kind platform); test73",
        ("POST", "/platform/counties/{county_id}/admins"): "writes member.invited in the county (actor_kind platform) and admin.invited in the "
                                                           "platform audit log; checked in test32"},
     **{(m, f"/platform/counties/{{county_id}}/permit-types{tail}"): "the platform root's configuration writes go to the platform audit log and to the county's activity "
