@@ -100,10 +100,10 @@ export default function ComparePage() {
                     const expanded = openRow === r.topic;
                     return (
                       <Fragment key={r.topic}>
-                        <tr data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-done={done} aria-expanded={expanded}
+                        <tr data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-done={done}
                           onClick={() => setOpenRow(expanded ? null : r.topic)}>
                           <td className="shrink keep"><Checkbox hideLabel label={`Mark ${topicInfo(r.topic).label} as checked`} checked={done} onChange={() => toggleChecked(id)} /></td>
-                          <td className="keep"><span className="twist" data-open={expanded}><ChevronRight size={16} aria-hidden /></span> {topicInfo(r.topic).label}</td>
+                          <td className="keep"><span className="twist" data-open={expanded}><ChevronRight size={16} aria-hidden /></span> {topicInfo(r.topic).label}<span className="sr-only">{expanded ? ", details shown" : ", details hidden"}</span></td>
                           <td className="val" title={values(r.drawing)}>{r.drawing.length ? cell(r.drawing) : <span className="muted">Not stated</span>}</td>
                           {reports.map((rep) => {
                             const hit = r.reports.find((x) => x.document === rep.id);

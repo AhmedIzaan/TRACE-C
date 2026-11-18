@@ -37,7 +37,7 @@ function ProjectSearch({ id }: { id: string }) {
   useEffect(() => { if (onSearch) setQ(params.get("q") ?? ""); }, [onSearch, params]);
 
   return (
-    <form className="topbar__search" role="search" onSubmit={(e) => {
+    <form className="topbar__search" role="search" aria-label="Search this project" onSubmit={(e) => {
       e.preventDefault();
       if (q.trim()) router.push(`/projects/${id}/search?q=${encodeURIComponent(q.trim())}`);
     }}>

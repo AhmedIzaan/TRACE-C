@@ -57,12 +57,11 @@ function SideNav() {
           const current = href === base ? path === base : path.startsWith(href);
           return (
             <li key={href}>
-              <Link href={href} className="sidenav__link" aria-current={current ? "page" : undefined} title={label}
-                aria-label={todo ? `${label}, ${todo} to check` : label}>
+              <Link href={href} className="sidenav__link" aria-current={current ? "page" : undefined} title={label}>
                 <Icon size={20} aria-hidden />
                 <span className="sidenav__label">{label}</span>
                 {todo !== undefined && (todo > 0
-                  ? <span className="sidenav__count" title={`${todo} to check`}>{todo}</span>
+                  ? <span className="sidenav__count">{todo}<span className="sr-only"> to check</span></span>
                   : <Checkmark size={16} className="sidenav__done" aria-label="Nothing to check" />)}
               </Link>
             </li>

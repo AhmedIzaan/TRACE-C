@@ -1428,9 +1428,10 @@ approve.
   is not part of this. Checks: test63 (24), test29, tsc.
 
 ### T10.4 Accessibility pass
-- Status: todo
+- Status: partly done
 - Goal: keyboard, labels, focus, contrast on the portal and the review workspace.
 - Starting decisions: M3 (open; WCAG AA habits recommended; decide here).
+- Outcome (2026-11-18, partly): axe-core scan (`validation/a11y_scan.cjs`) of 18 screens at 1440 and 390 px as applicant and review lead: three real faults found and fixed (side-nav link names, `aria-expanded` on compare rows, an unnamed search landmark); 0 violations in 36 scans after. `docs/ACCESSIBILITY.md` lists what is in place and what needs a person: keyboard-only and screen-reader walks, a keyboard way to place a mark-up (not built), zoom, emails. M3 still to be decided by the founders (WCAG AA habits assumed).
 
 ### T10.5 Demo county and demo script
 - Status: done (2026-11-18)
