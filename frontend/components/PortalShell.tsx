@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, type Me, type PublicCounty } from "@/lib/api";
+import { t } from "@/lib/i18n";
 import { Empty, LoadError, Skeleton } from "./ui";
 
 /** What every page of a county's public portal knows: which county, its public data, who is logged in (null: nobody; undefined: not known yet). */
@@ -55,7 +56,7 @@ function Shell({ children }: { children: ReactNode }) {
   const b = county?.branding;
   const name = b?.display_name || county?.name;
   useEffect(() => {
-    document.title = name ? `${name} · Permits` : "Permits";
+    document.title = name ? `${name} · ${t("portal.permits")}` : t("portal.permits");
   }, [name]);
   useEffect(() => {
     const root = document.documentElement;
@@ -73,26 +74,26 @@ function Shell({ children }: { children: ReactNode }) {
       <header className="topbar">
         <Link href={`/${slug}`} className="topbar__brand portal__brand">
           {b?.logo && <img className="county__logo county__logo--bar" src={api.publicLogoUrl(slug, b.logo)} alt="" />}
-          <span className="portal__name">{name ?? (load.state === "missing" ? "Permits" : "")}</span>
+          <span className="portal__name">{name ?? (load.state === "missing" ? t("portal.permits") : "")}</span>
         </Link>
         <div className="topbar__spacer" />
         <div className="topbar__user">
-          {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--ghost btn--sm">Log in <UserAvatar size={16} aria-hidden /></Link>}
-          {me && staff && <Link href="/" className="btn btn--ghost btn--sm">Staff workspace</Link>}
+          {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--ghost btn--sm">{t("login.submit.login")} <UserAvatar size={16} aria-hidden /></Link>}
+          {me && staff && <Link href="/" className="btn btn--ghost btn--sm">{t("portal.staff")}</Link>}
           {me && <span title={me.email}>{me.name}</span>}
-          {me && <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>}
+          {me && <button className="btn btn--ghost btn--sm" onClick={logout}>{t("portal.logout")} <Logout size={16} aria-hidden /></button>}
         </div>
       </header>
       <main className="app-body" id="main" tabIndex={-1}>
         {load.state === "loading" && <div className="portal"><Skeleton w="50%" h={40} /><Skeleton w="70%" h={14} style={{ marginTop: 16 }} /></div>}
         {load.state === "missing" && (
           <div className="portal">
-            <Empty title="We could not find that permit page">
-              The address may be mistyped, or this county does not take applications online yet. Check the link you were given, or contact the county&apos;s building department.
+            <Empty title={t("portal.missing.title")}>
+              {t("portal.missing.text")}
             </Empty>
           </div>
         )}
-        {load.state === "error" && <div className="portal"><LoadError what="this page" message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
+        {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
         {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
       </main>
     </>

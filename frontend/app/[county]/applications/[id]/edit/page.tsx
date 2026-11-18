@@ -10,6 +10,7 @@ import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
 import { api, type Application, type ProjectSlot, type SubmittedFile } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { layout, resolve, validate, type Answers, type FormDef, type FormError, type Section } from "@/lib/forms";
 
 type Save = { state: "idle" | "saving" | "saved" | "failed"; at?: string; message?: string };
@@ -154,7 +155,7 @@ export default function EditApplication() {
   }
 
   async function remove() {
-    if (!app || !window.confirm("Delete this application? Your answers will be lost.")) return;
+    if (!app || !window.confirm(t("edit.delete.confirm"))) return;
     setDeleting(true);
     try {
       await api.deleteApplication(slug, app.id);
@@ -171,8 +172,8 @@ export default function EditApplication() {
       <div className="portal portal--narrow enter">
         {back}
         {/not found/i.test(loadError)
-          ? <Empty title="This application was not found">It may have been deleted, or it belongs to another account.</Empty>
-          : <LoadError what="your application" message={loadError} onRetry={load} />}
+          ? <Empty title={t("edit.missing.title")}>{t("edit.missing.text")}</Empty>
+          : <LoadError what={t("edit.what")} message={loadError} onRetry={load} />}
       </div>
     );
   }
@@ -190,28 +191,27 @@ export default function EditApplication() {
         {back}
         <div className="submitted">
           <CheckmarkFilled size={32} aria-hidden className="submitted__icon" />
-          <h1 className="page-title">Application submitted</h1>
-          {app.record_number && <p className="submitted__number">Record number <strong>{app.record_number}</strong></p>}
+          <h1 className="page-title">{t("edit.done.title")}</h1>
+          {app.record_number && <p className="submitted__number">{t("app.record")} <strong>{app.record_number}</strong></p>}
           <p className="page-sub">
-            {app.permit_type?.name ?? "Your application"} was submitted{app.submitted_at ? ` on ${fmtDateTime(app.submitted_at)}` : ""}. The county
-            checks the documents first, then a reviewer is assigned. Keep the record number for anything you send the county.
+            {app.submitted_at ? t("edit.done.text.at", { name: app.permit_type?.name ?? t("app.title.none"), when: fmtDateTime(app.submitted_at) }) : t("edit.done.text", { name: app.permit_type?.name ?? t("app.title.none") })}
           </p>
-          <p className="helper">It can no longer be changed here. If the county needs changes, it will ask for them.</p>
-          <Link href={`/${slug}`} className="btn btn--tertiary" style={{ justifySelf: "start" }}><ArrowLeft size={16} aria-hidden /> Back to {app.county.name}</Link>
+          <p className="helper">{t("edit.done.help")}</p>
+          <Link href={`/${slug}`} className="btn btn--tertiary" style={{ justifySelf: "start" }}><ArrowLeft size={16} aria-hidden /> {t("edit.done.back", { name: app.county.name })}</Link>
         </div>
       </div>
     );
   }
 
-  const titleOf = (i: number) => (i === reviewStep ? "Review" : i === docsStep ? "Documents" : sections[i]?.title || "More details");
-  const status = save.state === "saving" ? "Saving…" : save.state === "failed" ? "Not saved" : save.at ? `Saved ${fmtDateTime(save.at)}` : "";
+  const titleOf = (i: number) => (i === reviewStep ? t("edit.step.review") : i === docsStep ? t("edit.step.documents") : sections[i]?.title || t("app.more"));
+  const status = save.state === "saving" ? t("app.answer.saving") : save.state === "failed" ? t("edit.save.failed") : save.at ? t("edit.save.at", { when: fmtDateTime(save.at) }) : "";
   const onReview = step >= reviewStep;
   const pending = app.files.some((f) => f.status === "uploading" || f.status === "checking");
   const unusable = app.files.some((f) => f.status === "blocked");
   const ready = errors.length === 0 && missing.length === 0 && !pending && !unusable;
-  const blocker = errors.length || missing.length ? "Fix the items listed above first."
-    : pending ? "Wait until every document shows its state."
-    : unusable ? "Remove or replace the documents that cannot be used." : "";
+  const blocker = errors.length || missing.length ? t("edit.blocker.fix")
+    : pending ? t("edit.blocker.wait")
+    : unusable ? t("edit.blocker.remove") : "";
   const current = step < docsStep ? sections[step] : undefined;
 
   return (
@@ -219,26 +219,26 @@ export default function EditApplication() {
       {back}
       <header className="wizard__head">
         <div>
-          <h1 className="page-title">{app.permit_type?.name ?? "Application"}</h1>
-          <p className="page-sub">Draft. Your answers are saved as you type; you can leave and come back.</p>
+          <h1 className="page-title">{app.permit_type?.name ?? t("app.title.none")}</h1>
+          <p className="page-sub">{t("edit.draft")}</p>
         </div>
         <p className={`wizard__save wizard__save--${save.state}`} role="status" aria-live="polite">
           {save.state === "failed" && <WarningAltFilled size={16} aria-hidden />}
           {status}
-          {save.state === "failed" && <button type="button" className="link-btn" onClick={() => flush(answers)}>Try again</button>}
+          {save.state === "failed" && <button type="button" className="link-btn" onClick={() => flush(answers)}>{t("edit.try_again")}</button>}
         </p>
       </header>
-      {save.state === "failed" && save.message && <Notice tone="red" title="Your latest changes are not saved yet">{save.message}</Notice>}
+      {save.state === "failed" && save.message && <Notice tone="red" title={t("edit.save.notice")}>{save.message}</Notice>}
 
       <div className="wizard">
-        <nav aria-label="Application steps" className="steps">
-          <p className="steps__count">Step {Math.min(step, reviewStep) + 1} of {reviewStep + 1}: {titleOf(Math.min(step, reviewStep))}</p>
+        <nav aria-label={t("edit.steps")} className="steps">
+          <p className="steps__count">{t("edit.step.count", { n: Math.min(step, reviewStep) + 1, total: reviewStep + 1, title: titleOf(Math.min(step, reviewStep)) })}</p>
           <ol className="steps__list">
             {[...sections.map((_, i) => i), docsStep, reviewStep].map((i) => {
               const problems = i < docsStep ? problemsAt(i).length : i === docsStep ? missing.length : 0;
               const visited = i <= reached && i !== step;
               const Icon = i === step ? Incomplete : visited && problems ? WarningAltFilled : visited ? CheckmarkOutline : CircleDash;
-              const word = i === step ? "current" : visited && problems ? `${problems} to fix` : visited ? "done" : "not started";
+              const word = i === step ? t("edit.word.current") : visited && problems ? t("edit.word.fix", { n: problems }) : visited ? t("edit.word.done") : t("edit.word.todo");
               return (
                 <li key={i} className={`steps__item${i === step ? " is-current" : ""}${visited && problems ? " is-warn" : ""}`}>
                   <button type="button" className="steps__btn" onClick={() => go(i)} aria-current={i === step ? "step" : undefined}>
@@ -258,7 +258,7 @@ export default function EditApplication() {
             <Review app={app} answers={answers} sections={sections} errors={errors} stepOf={stepOf} onEdit={go} docsStep={docsStep} missing={missing} />
           ) : step === docsStep ? (
             <>
-              <p className="page-sub">Upload each document as a PDF. Large drawing sets are fine; keep this page open until each file shows its state.</p>
+              <p className="page-sub">{t("edit.upload.help")}</p>
               <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={refresh} />
             </>
           ) : current ? (
@@ -266,32 +266,32 @@ export default function EditApplication() {
               errors={step < reached ? problemsAt(step) : []} prefix="app" />
           ) : null}
           <div className="wizard__actions">
-            {step > 0 && <button type="button" className="btn btn--ghost" onClick={() => go(step - 1)}><ArrowLeft size={16} aria-hidden /> Back</button>}
-            {!onReview && <button type="button" className="btn btn--primary wizard__next" onClick={() => go(step + 1)}>{step + 1 === reviewStep ? "Review application" : "Save and continue"} <ArrowRight size={16} aria-hidden /></button>}
+            {step > 0 && <button type="button" className="btn btn--ghost" onClick={() => go(step - 1)}><ArrowLeft size={16} aria-hidden /> {t("edit.back")}</button>}
+            {!onReview && <button type="button" className="btn btn--primary wizard__next" onClick={() => go(step + 1)}>{step + 1 === reviewStep ? t("edit.next.review") : t("edit.next")} <ArrowRight size={16} aria-hidden /></button>}
           </div>
           {onReview && (
             <section className="certify" aria-labelledby="certify-title">
-              <h3 id="certify-title" className="review__title">Certify and submit</h3>
+              <h3 id="certify-title" className="review__title">{t("edit.certify")}</h3>
               <label className="check">
                 <input type="checkbox" checked={certify} onChange={(e) => setCertify(e.target.checked)} disabled={!ready || sending} />
                 <span className="check__box" aria-hidden><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.4 6.6 11.5 12.5 4.8" /></svg></span>
                 <span className="check__label">{app.statement}</span>
               </label>
               <div className="field certify__name">
-                <label className="field__label" htmlFor="signer">Your full name</label>
+                <label className="field__label" htmlFor="signer">{t("edit.signer")}</label>
                 <input id="signer" className="input" autoComplete="name" value={signer} onChange={(e) => setSigner(e.target.value)} disabled={!ready || sending} />
-                <span className="helper">Typing your name signs the application. The time and your network address are recorded with it.</span>
+                <span className="helper">{t("edit.signer.help")}</span>
               </div>
-              {refused && <Notice tone="red" title="The application was not submitted">{refused}</Notice>}
+              {refused && <Notice tone="red" title={t("edit.refused")}>{refused}</Notice>}
               {!ready && <p id="submit-blocker" className="helper">{blocker}</p>}
               <button type="button" className="btn btn--primary certify__go" onClick={submit}
                 disabled={!ready || !certify || !signer.trim() || sending} aria-describedby={!ready ? "submit-blocker" : undefined}>
-                {sending ? "Submitting…" : "Submit application"}
+                {sending ? t("edit.submitting") : t("edit.submit")}
               </button>
             </section>
           )}
           <div className="wizard__danger">
-            <button type="button" className="link-btn link-btn--danger" onClick={remove} disabled={deleting}>{deleting ? "Deleting…" : "Delete this application"}</button>
+            <button type="button" className="link-btn link-btn--danger" onClick={remove} disabled={deleting}>{deleting ? t("edit.deleting") : t("edit.delete")}</button>
           </div>
         </div>
       </div>
@@ -300,8 +300,8 @@ export default function EditApplication() {
 }
 
 function show(v: unknown): string {
-  if (v === true) return "Yes";
-  if (v === false) return "No";
+  if (v === true) return t("common.yes");
+  if (v === false) return t("common.no");
   if (Array.isArray(v)) return v.map(show).join(", ");
   if (v && typeof v === "object") return Object.values(v).map(show).join("; ");
   return String(v).replace(/_/g, " ");
@@ -313,7 +313,7 @@ function missingDocs(slots: ProjectSlot[], files: SubmittedFile[]): ProjectSlot[
   return slots.filter((s) => s.required && !files.some((f) => f.slot === s.key && f.status !== "blocked" && f.status !== "uploading"));
 }
 
-const FILE_WORD: Record<SubmittedFile["status"], string> = { uploading: "not finished", checking: "being checked", ok: "ready", warnings: "ready, with notes", blocked: "cannot be used" };
+const fileWord = (status: SubmittedFile["status"]): string => t(`edit.file.${status}`);
 
 function Review({ app, answers, sections, errors, stepOf, onEdit, docsStep, missing }: {
   app: Application; answers: Answers; sections: Section[]; errors: FormError[]; stepOf: (path: string) => number; onEdit: (step: number) => void;
@@ -325,47 +325,47 @@ function Review({ app, answers, sections, errors, stepOf, onEdit, docsStep, miss
   return (
     <div className="review">
       {errors.length + missing.length > 0 ? (
-        <Notice tone="yellow" title={errors.length + missing.length === 1 ? "1 item needs attention" : `${errors.length + missing.length} items need attention`}>
+        <Notice tone="yellow" title={errors.length + missing.length === 1 ? t("edit.review.attention.one") : t("edit.review.attention.many", { n: errors.length + missing.length })}>
           <ul className="review__problems">
             {errors.map((e, i) => (
               <li key={i}><button type="button" className="link-btn" onClick={() => onEdit(stepOf(e.path))}>{labelOf(e.path)}</button>: {e.message}</li>
             ))}
             {missing.map((s) => (
-              <li key={s.key}><button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>{s.label}</button>: this document is required.</li>
+              <li key={s.key}><button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>{s.label}</button>: {t("edit.review.required")}</li>
             ))}
           </ul>
         </Notice>
       ) : (
-        <Notice tone="green" title="Every answer and required document is in" />
+        <Notice tone="green" title={t("edit.review.ok")} />
       )}
       {sections.map((s, i) => {
         const rows = s.fields.filter((f) => visible[f] !== undefined);
         return (
           <section key={i} className="review__section" aria-labelledby={`rv-${i}`}>
             <div className="review__head">
-              <h3 id={`rv-${i}`} className="review__title">{s.title || "More details"}</h3>
-              <button type="button" className="link-btn" onClick={() => onEdit(i)}>Edit<span className="sr-only"> {s.title}</span></button>
+              <h3 id={`rv-${i}`} className="review__title">{s.title || t("app.more")}</h3>
+              <button type="button" className="link-btn" onClick={() => onEdit(i)}>{t("edit.review.edit")}<span className="sr-only"> {s.title}</span></button>
             </div>
             {rows.length ? (
               <dl className="review__list">
                 {rows.map((f) => <div key={f}><dt>{labelOf(f)}</dt><dd>{show(visible[f])}</dd></div>)}
               </dl>
-            ) : <p className="helper">Nothing answered yet.</p>}
+            ) : <p className="helper">{t("edit.review.none")}</p>}
           </section>
         );
       })}
       <section className="review__section" aria-labelledby="rv-docs">
         <div className="review__head">
-          <h3 id="rv-docs" className="review__title">Documents</h3>
-          <button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>Edit<span className="sr-only"> documents</span></button>
+          <h3 id="rv-docs" className="review__title">{t("edit.step.documents")}</h3>
+          <button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>{t("edit.review.edit")}<span className="sr-only"> {t("edit.step.documents").toLowerCase()}</span></button>
         </div>
         <dl className="review__list">
           {app.slots.map((s) => {
             const mine = app.files.filter((f) => f.slot === s.key);
             return (
               <div key={s.key}>
-                <dt>{s.label}{s.required ? "" : " (optional)"}</dt>
-                <dd>{mine.length ? mine.map((f) => `${f.name} (${FILE_WORD[f.status]})`).join(", ") : s.required ? "Not uploaded yet" : "None"}</dd>
+                <dt>{s.label}{s.required ? "" : ` ${t("edit.review.optional")}`}</dt>
+                <dd>{mine.length ? mine.map((f) => `${f.name} (${fileWord(f.status)})`).join(", ") : s.required ? t("edit.review.not_uploaded") : t("edit.review.no_files")}</dd>
               </div>
             );
           })}

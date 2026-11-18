@@ -3,6 +3,9 @@
   "files": [
     "app/[county]/applications/page.tsx",
     "app/[county]/page.tsx",
+    "app/[county]/applications/[id]/edit/page.tsx",
+    "app/[county]/applications/[id]/page.tsx",
+    "components/PortalShell.tsx",
     "app/[county]/login/page.tsx",
     "app/[county]/apply/[permitType]/page.tsx",
     "lib/applicant.ts",

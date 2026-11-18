@@ -11,14 +11,15 @@ import { api, STATE_WORD, type ApprovalInfo, type AppComment, type AppEvent, typ
 import { eventWords, turnWords } from "@/lib/applicant";
 import { fmtBytes, fmtDateTime, plural } from "@/lib/format";
 import { layout, resolve } from "@/lib/forms";
+import { t } from "@/lib/i18n";
 import { useLive } from "@/lib/live";
 import { useApi } from "@/lib/useApi";
 
 type Tab = "details" | "approved" | "respond" | "comments" | "files" | "activity";
 
 const show = (v: unknown): string => {
-  if (v === true) return "Yes";
-  if (v === false) return "No";
+  if (v === true) return t("common.yes");
+  if (v === false) return t("common.no");
   if (Array.isArray(v)) return v.map(show).join(", ");
   if (v && typeof v === "object") return Object.values(v).map(show).join("; ");
   return String(v).replace(/_/g, " ");
@@ -47,10 +48,10 @@ export default function ApplicationPage() {
     onEvent: (p) => { setLive(p); if (p.state !== a?.state) reload(); }, onEnd: () => { reload(); }, onTick: () => { reload(); },
   });
   useEffect(() => { if (a?.state === "draft") router.replace(`/${slug}/applications/${id}/edit`); }, [a?.state, slug, id, router]);
-  useEffect(() => { document.title = a ? `${a.record_number ?? a.name} · ${county.branding.display_name || county.name}` : "Application"; }, [a, county]);
+  useEffect(() => { document.title = a ? `${a.record_number ?? a.name} · ${county.branding.display_name || county.name}` : t("app.title.none"); }, [a, county]);
 
-  const back = <Link href={`/${slug}/applications`} className="portal__back"><ArrowLeft size={16} aria-hidden /> Your applications</Link>;
-  if (app.error && !a) return <div className="portal portal--narrow enter">{back}<LoadError what="this application" message={app.error} onRetry={app.reload} /></div>;
+  const back = <Link href={`/${slug}/applications`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("applications.title")}</Link>;
+  if (app.error && !a) return <div className="portal portal--narrow enter">{back}<LoadError what={t("app.what")} message={app.error} onRetry={app.reload} /></div>;
   if (!a || a.state === "draft") return <div className="portal portal--narrow">{back}<Skeleton w="50%" h={32} /><Skeleton h={140} style={{ marginTop: 24 }} /></div>;
 
   const tone = a.state === "approved" ? "green" : a.turn === "applicant" ? "yellow" : a.turn === "none" ? "gray" : "blue";
@@ -60,18 +61,18 @@ export default function ApplicationPage() {
       <header className="apphead">
         <h1 className="page-title">{a.permit_type?.name ?? a.name}</h1>
         <p className="apphead__meta">
-          {a.record_number && <span>Record number <strong>{a.record_number}</strong></span>}
+          {a.record_number && <span>{t("app.record")} <strong>{a.record_number}</strong></span>}
           {a.record_number && a.submitted_at && " · "}
-          {a.submitted_at && <span>Submitted {fmtDateTime(a.submitted_at)}</span>}
+          {a.submitted_at && <span>{t("app.submitted", { when: fmtDateTime(a.submitted_at) })}</span>}
         </p>
         <div className="apphead__state"><Tag tone={tone}>{STATE_WORD[a.state]}</Tag><span className="helper">{turnWords(a.state, a.turn)}</span></div>
         {working && (
           <div className="apphead__live" aria-live="polite">
             {live?.failed
-              ? <span className="helper">Something went wrong while checking your documents. Please contact the county and give them your record number.</span>
+              ? <span className="helper">{t("app.live.failed")}</span>
               : <>
-                  <span className="helper">Checking your documents{live?.progress != null ? `: ${Math.round(live.progress * 100)}%` : "…"}</span>
-                  <div className="progress" role="progressbar" aria-label="Checking your documents" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((live?.progress ?? 0) * 100)}>
+                  <span className="helper">{live?.progress != null ? t("app.live.percent", { n: Math.round(live.progress * 100) }) : t("app.live")}</span>
+                  <div className="progress" role="progressbar" aria-label={t("app.live.label")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((live?.progress ?? 0) * 100)}>
                     <i style={{ transform: `scaleX(${live?.progress ?? 0})` }} />
                   </div>
                 </>}
@@ -80,25 +81,25 @@ export default function ApplicationPage() {
       </header>
 
       {a.state === "returned" && (
-        <Notice tone="yellow" title="The county returned your application">
-          <p className="intake__said">{a.return_message ?? "Contact the county for what to fix."}</p>
+        <Notice tone="yellow" title={t("app.returned")}>
+          <p className="intake__said">{a.return_message ?? t("app.returned.default")}</p>
         </Notice>
       )}
 
-      <Tabs label="Application" value={tab} onChange={setTab} options={[
-        { value: "details", label: "Details" }, ...(approvedInfo.data ? [{ value: "approved" as const, label: "Approved set" }] : []), ...(responding ? [{ value: "respond" as const, label: "Your response" }] : []), ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
-        { value: "files", label: "Files" }, { value: "activity", label: "Activity" },
+      <Tabs label={t("app.tabs")} value={tab} onChange={setTab} options={[
+        { value: "details", label: t("app.tab.details") }, ...(approvedInfo.data ? [{ value: "approved" as const, label: t("app.tab.approved") }] : []), ...(responding ? [{ value: "respond" as const, label: t("app.tab.respond") }] : []), ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
+        { value: "files", label: t("app.tab.files") }, { value: "activity", label: t("app.tab.activity") },
       ]} />
       <div role="tabpanel" className="apptab">
         {tab === "details" && <Details app={a} />}
         {tab === "approved" && approvedInfo.data && (
           <div className="respond">
-            <p>The county approved this application on {approvedInfo.data.stamp.date}. These are your drawing sets with the county&apos;s stamp. Your own files are unchanged.</p>
+            <p>{t("app.approved.text", { date: approvedInfo.data.stamp.date })}</p>
             <ul className="applist">
               {approvedInfo.data.files.map((f) => (
                 <li key={f.n} className="applist__item">
                   <div className="applist__text"><span className="applist__name">{f.name}</span><span className="applist__meta">{plural(f.pages, "page")} · {fmtBytes(f.size)}</span></div>
-                  <a className="btn btn--tertiary btn--sm" href={api.applicationApprovalFileUrl(slug, id, f.n)} download>Download</a>
+                  <a className="btn btn--tertiary btn--sm" href={api.applicationApprovalFileUrl(slug, id, f.n)} download>{t("app.download")}</a>
                 </li>
               ))}
             </ul>
@@ -108,7 +109,7 @@ export default function ApplicationPage() {
         {tab === "comments" && <Comments rows={sentComments.data ?? []} reportHref={(round) => api.applicationReportUrl(slug, id, round)} />}
         {tab === "files" && <Files app={a} />}
         {tab === "activity" && (
-          history.error && !history.data ? <LoadError what="the activity" message={history.error} onRetry={history.reload} />
+          history.error && !history.data ? <LoadError what={t("app.what.activity")} message={history.error} onRetry={history.reload} />
             : !history.data ? <Skeleton h={120} />
             : <Activity events={history.data} slotLabel={(k) => a.slots.find((s) => s.key === k)?.label ?? k} />
         )}
@@ -131,13 +132,13 @@ function Details({ app }: { app: Application }) {
         if (!rows.length) return null;
         return (
           <section key={i} className="review__section" aria-labelledby={`d-${i}`}>
-            <h3 id={`d-${i}`} className="review__title">{s.title || "More details"}</h3>
+            <h3 id={`d-${i}`} className="review__title">{s.title || t("app.more")}</h3>
             <dl className="review__list">{rows.map((f) => <div key={f}><dt>{props[f]?.title ?? f}</dt><dd>{show(visible[f])}</dd></div>)}</dl>
           </section>
         );
       })}
       <section className="review__section" aria-labelledby="d-cert">
-        <h3 id="d-cert" className="review__title">Certification</h3>
+        <h3 id="d-cert" className="review__title">{t("app.certification")}</h3>
         <p className="helper">{app.statement}</p>
       </section>
     </div>
@@ -147,13 +148,13 @@ function Details({ app }: { app: Application }) {
 function Files({ app }: { app: Application }) {
   const label = (key: string) => app.slots.find((s) => s.key === key)?.label ?? key;
   const withFiles = app.versions.filter((v) => v.files.length);
-  if (!withFiles.length) return <Empty title="No files">No documents were uploaded.</Empty>;
+  if (!withFiles.length) return <Empty title={t("app.files.none.title")}>{t("app.files.none.text")}</Empty>;
   return (
     <div className="review">
       {withFiles.map((v) => (
         <section key={v.number} className="review__section" aria-labelledby={`v-${v.number}`}>
-          <h3 id={`v-${v.number}`} className="review__title">Version {v.number}{v.number === app.versions[0].number ? " (latest)" : ""}</h3>
-          <p className="helper">{v.frozen_at ? `Sent ${fmtDateTime(v.frozen_at)}` : "Not sent yet"}</p>
+          <h3 id={`v-${v.number}`} className="review__title">{t("app.version", { n: v.number })}{v.number === app.versions[0].number ? ` ${t("app.version.latest")}` : ""}</h3>
+          <p className="helper">{v.frozen_at ? t("app.sent", { when: fmtDateTime(v.frozen_at) }) : t("app.not_sent")}</p>
           <ul className="applist">
             {v.files.map((f) => (
               <li key={f.id} className="applist__item">
@@ -171,10 +172,10 @@ function Files({ app }: { app: Application }) {
 }
 
 function Activity({ events, slotLabel }: { events: AppEvent[]; slotLabel: (key: string) => string }) {
-  if (!events.length) return <Empty title="Nothing yet">Steps appear here as the application moves.</Empty>;
+  if (!events.length) return <Empty title={t("app.activity.none.title")}>{t("app.activity.none.text")}</Empty>;
   const rows = [...events].reverse();
   return (
-    <ol className="timeline" aria-label="Activity, newest first">
+    <ol className="timeline" aria-label={t("app.activity.label")}>
       {rows.map((e) => (
         <li key={e.id} className="timeline__item">
           <span className="timeline__what">{eventWords(e, slotLabel)}</span>
@@ -187,18 +188,18 @@ function Activity({ events, slotLabel }: { events: AppEvent[]; slotLabel: (key: 
 
 
 function Comments({ rows, reportHref }: { rows: AppComment[]; reportHref: (round: number) => string }) {
-  if (!rows.length) return <Empty title="No comments">The county has not sent any.</Empty>;
+  if (!rows.length) return <Empty title={t("app.comments.none.title")}>{t("app.comments.none.text")}</Empty>;
   const rounds = [...new Set(rows.map((r) => r.round))];
   return (
     <>
     <div className="form-actions" style={{ marginBottom: 16 }}>
-      {rounds.map((n) => <a key={n} className="btn btn--tertiary btn--sm" href={reportHref(n)} download>Corrections report, round {n} (PDF)</a>)}
+      {rounds.map((n) => <a key={n} className="btn btn--tertiary btn--sm" href={reportHref(n)} download>{t("app.report", { n })}</a>)}
     </div>
-    <ol className="timeline" aria-label="Comments from the county">
+    <ol className="timeline" aria-label={t("app.comments.label")}>
       {rows.map((c, i) => (
         <li key={i} className="timeline__item" style={{ flexDirection: "column", gap: 4 }}>
           <span className="timeline__what" style={{ whiteSpace: "pre-wrap" }}>{c.body}</span>
-          <span className="applist__meta">{[c.where, c.code, c.quote ? `"${c.quote}"` : null].filter(Boolean).join(" · ")}{c.where || c.code || c.quote ? " · " : ""}sent {fmtDateTime(c.sent_at)}</span>
+          <span className="applist__meta">{[c.where, c.code, c.quote ? `"${c.quote}"` : null].filter(Boolean).join(" · ")}{c.where || c.code || c.quote ? " · " : ""}{t("app.comment.sent", { when: fmtDateTime(c.sent_at) })}</span>
         </li>
       ))}
     </ol>
@@ -230,10 +231,10 @@ function Respond({ app, slug, comments, reload }: { app: Application; slug: stri
   if (!started) {
     return (
       <div className="respond">
-        <p>{app.state === "returned" ? "The county returned your application. Make the changes it asks for, then send it again." : "The county has comments. Read them, make your changes and send the corrected set."}</p>
-        <p className="helper">Your current files are copied into a new version that you can change. The version the county reviewed is kept as it was.</p>
-        {error && <Notice tone="red" title="Could not start">{error}</Notice>}
-        <div className="form-actions"><button className="btn btn--primary" disabled={busy} onClick={start}>Start my corrections</button></div>
+        <p>{app.state === "returned" ? t("app.respond.returned") : t("app.respond.comments")}</p>
+        <p className="helper">{t("app.respond.copy")}</p>
+        {error && <Notice tone="red" title={t("app.respond.start.failed")}>{error}</Notice>}
+        <div className="form-actions"><button className="btn btn--primary" disabled={busy} onClick={start}>{t("app.respond.start")}</button></div>
       </div>
     );
   }
@@ -241,28 +242,28 @@ function Respond({ app, slug, comments, reload }: { app: Application; slug: stri
     <div className="respond">
       {comments.length > 0 && (
         <section aria-labelledby="rs-comments">
-          <h3 id="rs-comments" className="review__title">The county&apos;s comments</h3>
-          <p className="helper">You can answer each one. An answer is optional.</p>
+          <h3 id="rs-comments" className="review__title">{t("app.respond.comments.title")}</h3>
+          <p className="helper">{t("app.respond.comments.help")}</p>
           <ol className="respond__list">
             {comments.map((c) => <Answer key={c.id} c={c} slug={slug} appId={app.id} track={track} />)}
           </ol>
         </section>
       )}
       <section aria-labelledby="rs-files">
-        <h3 id="rs-files" className="review__title">Your documents</h3>
-        <p className="helper">Replace a file with the corrected one, or add a document. Files you do not change stay as they were.</p>
+        <h3 id="rs-files" className="review__title">{t("app.respond.files.title")}</h3>
+        <p className="helper">{t("app.respond.files.help")}</p>
         <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={reload} />
       </section>
       <section aria-labelledby="rs-send">
-        <h3 id="rs-send" className="review__title">Send the corrections</h3>
+        <h3 id="rs-send" className="review__title">{t("app.respond.send.title")}</h3>
         <p className="helper">{app.statement}</p>
-        <Checkbox label="I certify this" checked={certify} onChange={() => setCertify(!certify)} />
+        <Checkbox label={t("app.respond.certify")} checked={certify} onChange={() => setCertify(!certify)} />
         <label className="field" style={{ maxWidth: 420, marginTop: 12 }}>
-          <span className="field__label">Type your full name</span>
+          <span className="field__label">{t("app.respond.name")}</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
         </label>
-        {error && <Notice tone="red" title="Not sent">{error}</Notice>}
-        <div className="form-actions"><button className="btn btn--primary" disabled={busy || !certify || !name.trim()} onClick={send}>Send corrections</button></div>
+        {error && <Notice tone="red" title={t("app.respond.send.failed")}>{error}</Notice>}
+        <div className="form-actions"><button className="btn btn--primary" disabled={busy || !certify || !name.trim()} onClick={send}>{t("app.respond.send")}</button></div>
       </section>
     </div>
   );
@@ -283,10 +284,10 @@ function Answer({ c, slug, appId, track }: { c: AppComment; slug: string; appId:
       <p className="respond__said">{c.body}</p>
       <p className="applist__meta">{[c.where, c.code].filter(Boolean).join(" · ")}</p>
       <label className="field">
-        <span className="field__label">Your answer (optional)</span>
+        <span className="field__label">{t("app.answer")}</span>
         <textarea className="textarea" rows={3} maxLength={2000} value={text} onChange={(e) => { setText(e.target.value); setState(""); }} onBlur={save} />
       </label>
-      <span className="helper" role="status">{state === "saving" ? "Saving…" : state === "saved" ? "Saved." : state === "failed" ? "Not saved. Try again." : ""}</span>
+      <span className="helper" role="status">{state === "saving" ? t("app.answer.saving") : state === "saved" ? t("app.answer.saved") : state === "failed" ? t("app.answer.failed") : ""}</span>
     </li>
   );
 }
