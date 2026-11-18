@@ -2,6 +2,7 @@
 
 import { CheckmarkFilled, WarningAltFilled } from "@carbon/icons-react";
 import { useMemo, useState } from "react";
+import CorrectDialog from "@/components/CorrectDialog";
 import { Checkbox, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
 import { Fact } from "@/lib/api";
 import { factNeedsCheck, useProjectData } from "@/lib/data";
@@ -15,7 +16,8 @@ import { useViewer } from "@/lib/viewer";
 type From = "drawings" | "reports";
 
 export default function ValuesPage() {
-  const { facts, documents, sheetByPage, checked, toggleChecked, steps } = useProjectData();
+  const { id, facts, documents, sheetByPage, checked, toggleChecked, steps, refresh } = useProjectData();
+  const [fixing, setFixing] = useState<Fact | null>(null);
   const viewer = useViewer();
   const [from, setFrom] = useState<From>("drawings");
 
@@ -105,7 +107,8 @@ export default function ValuesPage() {
                             {f.condition && <div className="helper clip" title={f.condition}>{f.condition}</div>}
                             {from === "reports" && <div className="helper">{label(f)}</div>}
                           </td>
-                          <td className="shrink"><Mono>{factValue(f)}</Mono></td>
+                          <td className="shrink"><Mono>{factValue(f)}</Mono>{f.corrected && Object.keys(f.corrected).length > 0 && <div><Tag tone="blue" title="A reviewer corrected the reading">Corrected</Tag></div>}
+                            <div><button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setFixing(f); }}>Correct</button></div></td>
                           <td><div className="quote clip" title={f.quote}>{f.quote.replace(/\s+/g, " ")}</div><div className="helper">{SOURCE_LABEL[f.source]}</div></td>
                           <td className="shrink hide-narrow"><Mono>{where(f)}</Mono></td>
                           <td className="keep">
@@ -123,6 +126,12 @@ export default function ValuesPage() {
             </section>
           ))}
         </>
+      )}
+      {fixing && (
+        <CorrectDialog projectId={id} target="facts" rowId={fixing.id} title={`Correct ${topicInfo(fixing.topic).label}`} onClose={() => setFixing(null)}
+          fields={[{ field: "value_text", label: "Value as printed", value: fixing.value_text }, { field: "value_num", label: "Number", value: fixing.value_num === null ? "" : String(fixing.value_num), number: true },
+                   { field: "unit", label: "Unit", value: fixing.unit ?? "" }]}
+          onDone={() => { setFixing(null); refresh(); }} />
       )}
     </div>
   );

@@ -103,6 +103,8 @@ export type Sheet = {
   number_box: Box | null; title_box: Box | null; seal: boolean | null; seal_box: Box | null;
   sources: { read?: SheetRead } & Record<string, SheetSource | SheetRead | Record<string, unknown> | undefined>;
   confidence: Confidence; flags: string[];
+  /** What a reviewer corrected (T6.6); `number` and `title` above are already the corrected ones. */
+  corrected?: Record<string, { old: unknown; new: unknown; by?: string; at?: string; id?: string; reason?: string | null }>;
 };
 
 /** One place a finding points at. Findings about a missing document point at the application form: no document, page or box. */
@@ -148,6 +150,7 @@ export type Fact = {
   id: string; file_name: string; document_id: string; page: number; page_id: string; topic: string;
   value_text: string; value_num: number | null; unit: string | null; condition: string | null; quote: string; box: Box | null;
   source: "note" | "table" | "page"; ok: boolean;
+  corrected?: Record<string, { old: unknown; new: unknown; by?: string; at?: string; id?: string; reason?: string | null }>;
   info: { checks?: Record<string, string>; printed?: { value?: string | null; unit?: string | null; per?: string | null } } & Record<string, unknown>;
 };
 
@@ -495,6 +498,10 @@ export const api = {
   releaseTask: (taskId: string) => call<{ ok: true }>(`/tasks/${taskId}/release`, { method: "POST" }),
   assignTask: (taskId: string, userId: string) => call<{ ok: true }>(`/tasks/${taskId}/assign`, json({ user_id: userId })),
   tasks: () => call<TaskRow[]>("/tasks"),
+  /** Correct a misread value (T6.6); the answer names the checks run again and how many findings each has now (or why one failed). */
+  addCorrection: (id: string, body: { target: "sheets" | "facts"; row_id: string; field: string; new_value: string | number; reason?: string }) =>
+    call<{ id: string; rechecked: Record<string, number | string> }>(`/projects/${id}/corrections`, json(body)),
+  withdrawCorrection: (correctionId: string) => call<{ rechecked: Record<string, number | string> }>(`/corrections/${correctionId}/withdraw`, { method: "POST" }),
   /** The corrections report PDF of a released round (T7.1): a link to open or save. */
   reportUrl: (id: string, round: number) => `${API}/projects/${id}/rounds/${round}/report?jurisdiction=${active?.slug ?? ""}`,
   applicationReportUrl: (slug: string, id: string, round: number) => `${API}/portal/${slug}/applications/${id}/rounds/${round}/report`,

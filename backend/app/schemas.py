@@ -235,6 +235,7 @@ class SheetOut(BaseModel):
     sources: dict
     confidence: str
     flags: list
+    corrected: dict = {}      # what a reviewer corrected, {field: {old, new, by, at, id, reason}} (T6.6); number and title above are already the corrected ones
 
 
 class LinkOut(BaseModel):
@@ -286,6 +287,7 @@ class FactOut(BaseModel):
     source: str
     ok: bool
     info: dict
+    corrected: dict = {}      # as for sheets (T6.6): value_text, value_num and unit above are already the corrected ones
 
 
 class RegionOut(BaseModel):
@@ -375,6 +377,7 @@ class CorrectionOut(BaseModel):
     reason: str | None
     created_at: datetime
     withdrawn_at: datetime | None
+    rechecked: dict = {}           # the agents run again after this change and how many findings each has now (T6.6)
 
 
 class ActivityOut(BaseModel):

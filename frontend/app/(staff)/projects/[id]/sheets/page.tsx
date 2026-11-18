@@ -2,6 +2,7 @@
 
 import { Search } from "@carbon/icons-react";
 import { useMemo, useState } from "react";
+import CorrectDialog from "@/components/CorrectDialog";
 import { StepGate } from "@/components/RunStep";
 import { Checkbox, ConfidenceTag, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
 import { Sheet } from "@/lib/api";
@@ -17,7 +18,8 @@ import { useViewer } from "@/lib/viewer";
 const ORDER = { low: 0, medium: 1, high: 2 } as const;
 
 export default function SheetsPage() {
-  const { sheets, checked, toggleChecked, steps, needsCheck, sealFlag } = useProjectData();
+  const { id, sheets, checked, toggleChecked, steps, needsCheck, sealFlag, refresh } = useProjectData();
+  const [fixing, setFixing] = useState<Sheet | null>(null);
   const viewer = useViewer();
   const [q, setQ] = useState("");
 
@@ -92,8 +94,9 @@ export default function SheetsPage() {
                         onClick={() => open(s)}>
                         <td className="shrink keep"><Checkbox hideLabel label={`Mark sheet ${s.number ?? s.page} as checked`} checked={done} onChange={() => toggleChecked(`sheet:${s.id}`)} /></td>
                         <td className="keep"><ConfidenceTag level={s.confidence} /></td>
-                        <td className="shrink"><Mono>{s.number ?? "–"}</Mono></td>
-                        <td>{s.title ?? <span className="muted">Untitled</span>}
+                        <td className="shrink"><Mono>{s.number ?? "–"}</Mono>{s.corrected?.number && <div><Tag tone="blue" title={`Read as ${String(s.corrected.number.old ?? "nothing")}`}>Corrected</Tag></div>}</td>
+                        <td>{s.title ?? <span className="muted">Untitled</span>}{s.corrected?.title && <> <Tag tone="blue" title={`Read as ${String(s.corrected.title.old ?? "nothing")}`}>Corrected</Tag></>}
+                          <div><button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setFixing(s); }}>Correct</button></div>
                           {(() => {
                             const flags = sheetFlags(s.flags);
                             return flags.length > 0 && (
@@ -131,6 +134,11 @@ export default function SheetsPage() {
             </div>
           )}
         </>
+      )}
+      {fixing && (
+        <CorrectDialog projectId={id} target="sheets" rowId={fixing.id} title={`Correct sheet ${fixing.number ?? fixing.page}`} onClose={() => setFixing(null)}
+          fields={[{ field: "number", label: "Sheet number", value: fixing.number ?? "" }, { field: "title", label: "Sheet title", value: fixing.title ?? "" }]}
+          onDone={() => { setFixing(null); refresh(); }} />
       )}
     </div>
   );

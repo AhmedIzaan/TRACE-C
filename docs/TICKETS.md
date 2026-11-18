@@ -1209,10 +1209,16 @@ Done when: one full round on Oaks.
   Checks: test53 (26), test52 (38), test29 (91), test30 (159), test26 (32 tenant tables); tsc; a browser run (staff release, applicant reads).
 
 ### T6.6 Correcting extracted data in the UI
-- Status: todo
+- Status: done
 - Goal: reviewers fix misread values in place (uses T0.11); agents re-run on the affected data.
 - Starting decisions: E6.
 - Depends on: T6.1, T0.11
+- Outcome (2026-11-18): the corrections API of T0.11 (an extraction row is never changed; a correction is a row of its own; agents see it through the context) now has the rest. **Re-run**: `app/recheck.py`; after a
+  correction is made or withdrawn, the agents that read that kind of value run again on the version under review (sheets: references, seals, sheet index, completeness; facts: drawings vs reports, report citations;
+  rule code, no Gemini), their findings are replaced and a person's decisions on findings are kept (T6.2); the answer says which agents ran and how many findings each has (or why one failed; the correction is saved
+  regardless); an older version re-runs nothing; logged as `correction.rechecked`. A closed (approved, withdrawn, expired) application refuses corrections and withdrawals (409). **Reads**: `GET /projects/{id}/sheets`
+  and `/facts` now return the corrected number, title or value, with `corrected` = {field: {old, new, by, at, id, reason}}. **UI**: a Correct button on every sheet (number, title) and every design value (value as printed,
+  number, unit) with an optional reason; corrected rows carry a Corrected tag (hover: what it was read as). Withdrawing from the UI is not built (the API is). Checks: test61 (14), test24 (33), test30 (181); tsc.
 
 ### T6.7 Comment templates
 - Status: done

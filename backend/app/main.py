@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, approval, auth, authz, codelib, comment_templates, comments, config, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -508,9 +508,12 @@ def list_sheets(project_id: str, version: int | None = None, who=Depends(need("e
     rows = session.execute(select(Sheet, Page.number, SubmittedFile.name).join(Page, Sheet.page_id == Page.id)
                            .join(SubmittedFile, Page.file_id == SubmittedFile.id).where(Sheet.version_id == v)
                            .order_by(SubmittedFile.uploaded_at, Page.number)).all()
-    return [SheetOut(id=s.id, page_id=s.page_id, file_name=name, page=n, number=s.number, title=s.title,
+    fixed = {r["id"]: r for r in Context(session, v).sheets()}        # reviewer corrections applied (T6.6): the corrected number and title, and what changed
+    return [SheetOut(id=s.id, page_id=s.page_id, file_name=name, page=n, number=fixed[s.id]["number"] if s.id in fixed else s.number,
+                     title=fixed[s.id]["title"] if s.id in fixed else s.title,
                      number_box=s.number_box, title_box=s.title_box, seal=True if s.page_id in seals else None,
-                     seal_box=seals.get(s.page_id), sources=s.sources or {}, confidence=s.confidence, flags=s.flags or [])
+                     seal_box=seals.get(s.page_id), sources=s.sources or {}, confidence=s.confidence, flags=s.flags or [],
+                     corrected=fixed[s.id]["corrected"] if s.id in fixed else {})
             for s, n, name in rows]
 
 
@@ -580,7 +583,14 @@ def _facts(session, version_id, topic=None):
 @app.get("/projects/{project_id}/facts", response_model=list[FactOut])
 def list_facts(project_id: str, topic: str | None = None, version: int | None = None, who=Depends(need("extraction.read")), session=Depends(get_session)):
     """Design values (step 5), each with the quote that states it. ok = passed every check."""
-    return _facts(session, read_version(session, project_id, version).id, topic)
+    v = read_version(session, project_id, version).id
+    fixed = {r["id"]: r for r in Context(session, v).facts()}         # reviewer corrections applied (T6.6)
+    out = _facts(session, v, topic)
+    for f in out:
+        r = fixed.get(f.id)
+        if r and r["corrected"]:
+            f.value_text, f.value_num, f.unit, f.corrected = r["value_text"], r["value_num"], r["unit"], r["corrected"]
+    return out
 
 
 @app.get("/projects/{project_id}/facts/compare")
@@ -654,6 +664,7 @@ def add_correction(project_id: str, body: CorrectionIn, who=Depends(need("correc
     """Correct one extracted value (backend/app/corrections.py: what may be corrected, and the match key). The old value
     is the extraction's. The extraction row is not changed; agents see the corrected value through `Context`."""
     version = read_version(session, project_id, body.version)
+    states.need_open(get_project(session, project_id))
     try:
         new = corrections.check(body.target, body.field, body.new_value)
     except ValueError as e:
@@ -684,7 +695,7 @@ def add_correction(project_id: str, body: CorrectionIn, who=Depends(need("correc
     activity.record(session, who, "correction.created", project_id=project_id, version_id=version.id, target=("correction", correction.id),
                     payload={"table": body.target, "field": body.field, "old": activity.clip(old), "new": activity.clip(new), "version": version.number})
     session.commit()
-    return _correction_out(correction, version.number)
+    return {**_correction_out(correction, version.number), "rechecked": recheck.run(session, who, project_id, version.id, body.target, body.field)}
 
 
 @app.get("/projects/{project_id}/corrections", response_model=list[CorrectionOut])
@@ -706,12 +717,13 @@ def withdraw_correction(correction_id: str, who=Depends(need("correction.withdra
         raise HTTPException(404, "Correction not found")
     if correction.withdrawn_at:
         raise HTTPException(409, "Already withdrawn")
+    states.need_open(get_project(session, correction.project_id))
     correction.withdrawn_at = now()
     number = session.get(Version, correction.version_id).number
     activity.record(session, who, "correction.withdrawn", project_id=correction.project_id, version_id=correction.version_id,
                     target=("correction", correction.id), payload={"table": correction.target, "field": correction.field, "version": number})
     session.commit()
-    return _correction_out(correction, number)
+    return {**_correction_out(correction, number), "rechecked": recheck.run(session, who, correction.project_id, correction.version_id, correction.target, correction.field)}
 
 
 @app.get("/documents/{document_id}/sections", response_model=list[SectionOut])

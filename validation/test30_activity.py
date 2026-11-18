@@ -539,7 +539,7 @@ def every_route(w):
           f"file.uploaded says slot, name, version, whether it was blocked ({up['payload']})")
     pu = next(r for r in rows_for(w.id["a"], event="project.updated") if r["project_id"] == w.p["files"])
     check(pu["payload"] == {"fields": ["scope", "warnings_accepted"], "warnings_accepted": True}, f"project.updated names the fields ({pu['payload']})")
-    check(scalar("select count(*) from activity where jurisdiction_id = :j and event like 'correction.%'", j=w.id["a"]) == 2, "one correction.created and one correction.withdrawn")
+    check(scalar("select count(*) from activity where jurisdiction_id = :j and event in ('correction.created', 'correction.withdrawn')", j=w.id["a"]) == 2, "one correction.created and one correction.withdrawn")
 
 
 def append_only(w):
