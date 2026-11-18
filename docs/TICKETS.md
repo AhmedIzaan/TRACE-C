@@ -1394,10 +1394,14 @@ approve.
 - Depends on: T0.12, T1.4
 
 ### T10.2 Supervisor reports
-- Status: todo
+- Status: done
 - Goal: backlog, days per round, rounds per application, findings confirmed vs dismissed.
 - Starting decisions: J5.
 - Depends on: T1.7, T6.2
+- Outcome (2026-11-18): `app/supervisor_reports.py`; `GET /reports/summary?days=90` (action `report.read`: county admin and review lead). Computed from the activity log, rounds, tasks and decisions (no extra bookkeeping), the county's own
+  data only: **backlog** (open applications by state, closed ones apart, tasks waiting and overdue); **days per round** (acceptance into review to release, average and median; and submission to the decision at intake); **rounds per approved
+  application** (one, two, three or more, and the average); **findings** per check: confirmed, edited, dismissed by each finding's newest decision (reopened ones not counted) and the dismissed share (the false-alarm signal). Counts
+  only: nothing is per person (a test checks no user id appears). UI: a **Reports** page (top bar) with a 30 days / 90 days / year switch. J6 (a public dashboard) stays later. Checks: test62 (17), test29; tsc.
 
 ### T10.3 Data export
 - Status: todo

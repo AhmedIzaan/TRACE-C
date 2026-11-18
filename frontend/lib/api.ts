@@ -353,6 +353,14 @@ export type CommentRow = {
   carried_from?: string | null; may_be_resolved?: boolean; resolved_at?: string | null; answer?: { body: string; at: string } | null;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
+/** Supervisor numbers (T10.2). */
+export type ReportSummary = {
+  days: number;
+  backlog: { by_state: Record<string, number>; closed: Record<string, number>; open_total: number; tasks_waiting: number; tasks_overdue: number };
+  rounds: { released: number; average_days: number | null; median_days: number | null; submission_to_intake_decision_days: { count: number; average: number | null; median: number | null } };
+  rounds_per_application: { approved: number; average_rounds: number | null; distribution: Record<string, number> };
+  findings: { by_agent: Record<string, { confirmed: number; edited: number; dismissed: number; decided: number; dismissed_share: number | null }>; decided: number; dismissed: number };
+};
 /** A county's standard comment (T6.7). */
 export type CommentTemplate = { id: string; title: string; body: string; code: string | null; section: string | null; archived: boolean; created_at: string; updated_at: string };
 /** The approval of an application and its stamped files (T7.5). */
@@ -513,6 +521,7 @@ export const api = {
   addCommentTemplate: (body: { title: string; body: string; code: string | null; section: string | null }) => call<CommentTemplate>("/comment-templates", json(body)),
   changeCommentTemplate: (id: string, body: { title?: string; body?: string; code?: string | null; section?: string | null }) => call<CommentTemplate>(`/comment-templates/${id}`, { ...json(body), method: "PATCH" }),
   archiveCommentTemplate: (id: string) => call<void>(`/comment-templates/${id}`, { method: "DELETE" }),
+  reportsSummary: (days = 90) => call<ReportSummary>(`/reports/summary?days=${days}`),
   approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
   approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),
   approve: (id: string) => call<ApprovalInfo>(`/projects/${id}/approve`, { method: "POST" }),
