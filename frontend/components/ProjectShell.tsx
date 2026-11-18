@@ -10,6 +10,7 @@ import { factNeedsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } f
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
 import { Skeleton } from "./ui";
+import TaskBar from "./TaskBar";
 import ViewerPanel from "./ViewerPanel";
 
 type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number };
@@ -79,7 +80,7 @@ function SideNav() {
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ id, children }: { id: string; children: React.ReactNode }) {
   const { pageId, expanded } = useViewer();
   // Keep the panel mounted while it slides out.
   const [shown, setShown] = useState<string | null>(pageId);
@@ -91,7 +92,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="workspace" data-viewer={pageId ? (expanded ? "wide" : "open") : "closed"}>
       <SideNav />
-      <div className="main">{children}</div>
+      <div className="main"><TaskBar projectId={id} />{children}</div>
       <aside className="viewer" aria-label="Page viewer" inert={!pageId}>
         {shown && <ViewerPanel key="viewer" pageId={shown} />}
       </aside>
@@ -104,7 +105,7 @@ export default function ProjectShell({ id, children }: { id: string; children: R
     <ProjectDataProvider id={id}>
       <QueueProvider>
         <ViewerProvider>
-          <Frame>{children}</Frame>
+          <Frame id={id}>{children}</Frame>
         </ViewerProvider>
       </QueueProvider>
     </ProjectDataProvider>

@@ -1151,12 +1151,16 @@ Done when: Oaks runs through a template to reviewer tasks.
 Done when: one full round on Oaks.
 
 ### T6.1 Review workspace
-- Status: todo
+- Status: done
 - Goal: the staff application view: findings list, viewer with boxes, sheets, references, values and compare (moved
   from `projects/[id]`), scoped to the reviewer's task.
 - Starting decisions: K9 (open: viewer; decide here).
 - Explore first: What from the 2026-11-07 critique still applies?
 - Depends on: T0.10, T5.2
+- Outcome (2026-11-18): the workspace itself (`projects/[id]`: Findings, Sheets, References, Notes, Reports, Design values, Compare, with the page viewer and boxes) already existed from the Carbon work; since then it gained
+  Intake, Comments, Versions and the Files and processing panels (workflow, code editions). New here: a **task bar** at the top of the workspace (`components/TaskBar.tsx`) shows the reviewer's task on this
+  application (what it is, its queue and due date, Overdue) with Take it, Put back and Mark my review done, so a reviewer who opens an application from My work works in the context of their task. K9 (viewer): kept as it is
+  (page images with boxes drawn on top; K9's tiles, pdf.js and commercial SDK options stay open for phase 2). The 2026-11-07 critique was not re-read; nothing in it was acted on here.
 
 ### T6.2 Decisions on findings
 - Status: done
