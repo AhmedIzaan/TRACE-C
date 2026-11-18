@@ -47,3 +47,5 @@ INVITATION_KEEP_DAYS = max(7, int(os.environ.get("INVITATION_KEEP_DAYS", "30")))
 GRANT_NOTICE_HOURS = int(os.environ.get("GRANT_NOTICE_HOURS", "2"))
 # Public portal data (T3.1: /public/*, no login): requests per client address per minute; more get 429. Per address, because there is no account to count.
 PUBLIC_RATE_PER_MINUTE = int(os.environ.get("PUBLIC_RATE_PER_MINUTE", "120"))
+# Changes (POST, PUT, PATCH, DELETE) one session, or one address without a login, may make in a minute (T10.6); 0 turns it off.
+WRITES_PER_MINUTE = int(os.environ.get("WRITES_PER_MINUTE", "300"))

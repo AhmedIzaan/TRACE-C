@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, data_export, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -48,6 +48,8 @@ async def csrf_origin_check(request: Request, call_next):
 
 # Added first so it runs inside CORS (the last one added is the outermost). Credentials are allowed only for the listed origins.
 app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
+app.add_middleware(BaseHTTPMiddleware, dispatch=security.write_limit)          # T10.6: changes per minute, refused with 429
+app.add_middleware(BaseHTTPMiddleware, dispatch=security.security_headers)     # T10.6: headers on every answer, outermost but for CORS
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 # The platform root's permit-type routes (T2.1: any county, always), added to its router before it is included.
 _root_guard = platform_root.need_root()

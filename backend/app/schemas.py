@@ -6,18 +6,19 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProjectIn(BaseModel):
-    name: str
-    jurisdiction: str
-    address: str | None = None
-    parcel: str | None = None
-    permit_type: str | None = None
-    permit_numbers: list[str] = []
-    scope: str | None = None
-    occupancy: str | None = None
-    risk_category: str | None = None
-    code_edition: str | None = None
-    engineer_name: str | None = None
-    engineer_license: str | None = None
+    # Lengths match the columns: a longer value is a 422 with the field named, not a database error.
+    name: str = Field(max_length=300)
+    jurisdiction: str = Field(max_length=200)
+    address: str | None = Field(default=None, max_length=300)
+    parcel: str | None = Field(default=None, max_length=100)
+    permit_type: str | None = Field(default=None, max_length=100)
+    permit_numbers: list[str] = Field(default=[], max_length=50)
+    scope: str | None = Field(default=None, max_length=20000)
+    occupancy: str | None = Field(default=None, max_length=50)
+    risk_category: str | None = Field(default=None, max_length=10)
+    code_edition: str | None = Field(default=None, max_length=100)
+    engineer_name: str | None = Field(default=None, max_length=200)
+    engineer_license: str | None = Field(default=None, max_length=50)
     submission_type: Literal["initial", "resubmittal"] = "initial"
     cycle: int = 1
     new_foundations: bool = True

@@ -1438,7 +1438,7 @@ approve.
 - Starting decisions: O1.
 
 ### T10.6 Security hardening
-- Status: todo
+- Status: partly done
 - Goal:
   - rate limits;
   - security headers;
@@ -1447,6 +1447,12 @@ approve.
   - dependency audit;
   - a written checklist.
 - Starting decisions: M1, M6.
+- Outcome (2026-11-18, partly): **headers**: `app/security.py` adds nosniff, no referrer, no framing, Permissions-Policy, CORP and (on JSON, PDF, ZIP) a Content-Security-Policy of `default-src 'none'` to every API answer, HSTS when
+  cookies are Secure, and `no-store` on logged-in reads; `frontend/next.config.ts` adds the screen headers (a Content-Security-Policy and HSTS in a production build only). **Rate limit**: changes (POST, PUT, PATCH, DELETE) per session or
+  address per minute (`WRITES_PER_MINUTE`, 300; 429 with Retry-After; fails open if Redis is down); logins, signups, drafts and public pages already had theirs. **CSRF** and the cookie flags were already in (T1.2) and are now tested together.
+  **A bug found by the test**: a project name longer than its column was a 500; the input fields now have the column lengths (422). **Secrets**: a scan of tracked files found no key; `.env` is ignored. **Dependencies**: `npm audit` 0
+  vulnerabilities; `pip-audit` not completed. **The written checklist** is `docs/SECURITY.md` (done, tested, and what is open: tracked `dev.env`, Python audit, production CSP check, upload scanning, retention, a penetration test).
+  Checks: test65 (18), test43, test45, test29; tsc not affected.
 
 ### T10.7 Data-use terms
 - Status: todo
