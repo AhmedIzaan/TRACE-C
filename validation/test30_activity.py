@@ -396,6 +396,13 @@ def steps(w):
         state["stamped"] = p["appr"]
         return call("POST", f"/projects/{p['appr']}/approve", 201)(client)
 
+    def edition_set(client):
+        return call("PUT", f"/projects/{p['wf']}/code-editions/IBC", 200, json={"edition": "2018", "reason": "applied under the old code"})(client)
+
+    def edition_reset(client):
+        client.put(f"/projects/{p['wf']}/code-editions/IBC", json={"edition": "2021", "reason": "applied under another code"})
+        return call("DELETE", f"/projects/{p['wf']}/code-editions/IBC", 200)(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -410,6 +417,8 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("PUT", "/projects/{project_id}/code-editions/{code}"): (edition_set, "application.code_edition_set"),
+        ("DELETE", "/projects/{project_id}/code-editions/{code}"): (edition_reset, "application.code_edition_reset"),
         ("POST", "/projects/{project_id}/approve"): (approve, "application.approved"),
         ("POST", "/projects/{project_id}/rounds/release"): (release, "round.released"),
         ("POST", "/projects/{project_id}/comments"): (lambda client: new_note(client), "comment.created"),

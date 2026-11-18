@@ -35,7 +35,11 @@ class Context:
         # The editions in force on the day the application was created, by the county's settings (T2.7, H4/H7): `{code: {edition,
         # effective_from, effective_to, amendments_note, amendments_url}}`, e.g. `application["adopted_codes"]["CBC"]["edition"]`.
         project["adopted_codes"] = county_settings.adopted_codes_for(session, created)
-        self._adopted = {code: info["edition"] for code, info in project["adopted_codes"].items()}
+        # The editions this application is reviewed against (T8.1): fixed at submit from the county's settings, or a reviewer's override (with `source` and `reason`);
+        # older applications without them use the editions in force when they were created.
+        stored = project.get("code_editions")
+        project["code_editions"] = stored if stored is not None else {c: {"edition": i["edition"], "source": "county", "on": created.date().isoformat()} for c, i in project["adopted_codes"].items()}
+        self._adopted = {code: info["edition"] for code, info in project["code_editions"].items()}
         self.application = project
         files = session.scalars(select(SubmittedFile).where(SubmittedFile.version_id == version_id)).all()
         self._files = {f.id: (f.uploaded_at.isoformat(), f.id, f.name) for f in files}

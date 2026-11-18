@@ -33,7 +33,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import activity, approval, auth, authz, corrections_report, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
+from . import activity, approval, auth, authz, code_editions, corrections_report, county_settings, formschema, jobs, notify, permit_config, progress, rounds, slots, states, storage, versioning
 from .db import Session, jurisdiction_id_for, use_jurisdiction
 from .models import Activity, Approval, Comment, CommentAnswer, ConfigVersion, Job, Jurisdiction, PermitType, Project, SubmittedFile, Version, now
 from .schemas import FileOut
@@ -461,6 +461,7 @@ def submit(county: str, project_id: str, body: SubmitIn, request: Request, user=
         if not project.record_number:
             project.record_number = county_settings.next_record_number(session, county_id, session.get(PermitType, project.permit_type_id))
         project.submitted_at = now()
+        code_editions.fix(session, project, project.submitted_at)         # the editions the county had adopted on the submission date (T8.1)
         project.certification = {"statement": STATEMENT, "name": name[:200], "user_id": user.id, "email": user.email,
                                   "at": project.submitted_at.isoformat(), "ip": auth.client_ip(request)}
         states.move(session, who, project, "submitted")

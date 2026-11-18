@@ -496,6 +496,10 @@ export const api = {
   /** The corrections report PDF of a released round (T7.1): a link to open or save. */
   reportUrl: (id: string, round: number) => `${API}/projects/${id}/rounds/${round}/report?jurisdiction=${active?.slug ?? ""}`,
   applicationReportUrl: (slug: string, id: string, round: number) => `${API}/portal/${slug}/applications/${id}/rounds/${round}/report`,
+  /** The code editions an application is reviewed against (T8.1). */
+  codeEditions: (id: string) => call<{ stored: boolean; editions: Record<string, { edition: string; source: "county" | "override"; on?: string; reason?: string }> }>(`/projects/${id}/code-editions`),
+  setCodeEdition: (id: string, code: string, edition: string, reason: string) => call<unknown>(`/projects/${id}/code-editions/${code}`, { ...json({ edition, reason }), method: "PUT" }),
+  resetCodeEdition: (id: string, code: string) => call<unknown>(`/projects/${id}/code-editions/${code}`, { method: "DELETE" }),
   approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
   approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),
   approve: (id: string) => call<ApprovalInfo>(`/projects/${id}/approve`, { method: "POST" }),

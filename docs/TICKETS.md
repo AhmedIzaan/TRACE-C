@@ -1302,11 +1302,17 @@ Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approv
 Done when: code findings with sections appear on Oaks and a house set, with scores.
 
 ### T8.1 Code edition per application
-- Status: todo
+- Status: done
 - Goal: the edition in force on the submission date is stored on the application; staff can override it with a
   reason; agents read it.
 - Starting decisions: H4, H7.
 - Depends on: T2.7
+- Outcome (2026-11-18): `app/code_editions.py`; `projects.code_editions` (migration `c3e5a7b92d48`) = `{code: {edition, source: county|override, on, reason?, by?, at?, county?}}`. Fixed when the application is
+  submitted (the editions the county had adopted on that date, from its settings; staff-made applications get today's) and kept even if the county's settings change later. A reviewer sets another edition of a code with a reason
+  (5+ characters; the edition must be one our library holds; same edition twice 409): `PUT /projects/{id}/code-editions/{code}`, action `application.code_edition` (county staff who review); `DELETE` puts the county's edition back
+  exactly (the override remembers what it replaced); reads need `finding.read`. Closed applications refuse changes. **Agents** read it through the context: `ctx.application["code_editions"]`, and `ctx.code(...)` / `ctx.code_search(...)`
+  without an edition use it; an application with none stored falls back to the editions in force on its creation day (as before). Log: application.code_edition_set / reset. UI: a **Code editions** panel on Files and processing
+  (source, reason, Change, Use the county's); after a change the checks are run again for it to take effect. Checks: test59 (21), test29, test30 (175); tsc.
 
 ### T8.2 Structural code agent (IBC 16–18, ASCE 7)
 - Status: todo

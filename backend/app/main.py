@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, applications, approval, auth, authz, codelib, comments, config, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, applications, approval, auth, authz, codelib, comments, config, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -154,6 +154,8 @@ def need(action):
     return check
 
 
+# Code editions per application (T8.1; app/code_editions.py): application.code_edition.
+code_editions.register(app, need, get_session)
 # The corrections report (T7.1; app/corrections_report.py): comment.read.
 corrections_report.register(app, need, get_session)
 # Approval and the stamped copy (T7.5; app/approval.py): application.approve.
@@ -262,6 +264,7 @@ def create_project(body: ProjectNew, who=Depends(need("project.create")), sessio
         _check_answers(session, project, body.answers)
     session.add(project)
     session.flush()
+    code_editions.fix(session, project, now())
     session.add(Version(project_id=project.id, number=1))
     activity.record(session, who, "project.created", project_id=project.id, target=("project", project.id),
                     payload={"name": activity.clip(project.name), **({"for": activity.clip(project.applicant_email)} if project.applicant_email else {}), **({"permit_type": pinned[0].key, "config_version": pinned[1].number, "record_number": project.record_number} if pinned else {})})
