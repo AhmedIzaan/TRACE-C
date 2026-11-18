@@ -236,10 +236,10 @@ Rules that follow from this:
 | M2 | Compliance targets | ⬜ |  |
 | M3 | Accessibility | ✅ | WCAG 2.1 AA |
 | M4 | Records retention and public records | ✅ | Never delete; county-set retention; ZIP export |
-| M5 | AI liability | ⬜ |  |
+| M5 | AI liability | ⏸ | Deferred to the very end, with the lawyer (founders, 2026-11-18) |
 | M6 | Security testing | ⬜ |  |
 | M7 | When a county leaves | ✅ | Return all data in 30 days, then delete |
-| M8 | Insurance | ⬜ |  |
+| M8 | Insurance | ⏸ | Deferred to the very end, with the lawyer (founders, 2026-11-18) |
 | **N** | **Business (for the startup)** | | |
 | N1 | Pricing model | ⬜ |  |
 | N2 | First customers | ⬜ |  |
@@ -1676,7 +1676,7 @@ Rules that follow from this:
     (files + comments + activity) for records requests.** *(Recommended)*
   - Decide later.
 
-**M5. ⬜ AI liability**
+**M5. ⏸ AI liability**
 - Context: Engineers and counties carry legal responsibility; AI mistakes must not shift onto us silently.
 - Implications:
   - Terms, UI labels and insurance (M8).
@@ -1705,7 +1705,7 @@ Rules that follow from this:
     confirmation.** *(Recommended)*
   - Keep the data.
 
-**M8. ⬜ Insurance**
+**M8. ⏸ Insurance**
 - What it is: county contracts usually require cyber liability and errors-and-omissions (E&O) insurance.
 - Context: Government contracts often require general liability, cyber and E&O cover, often $1–2M each.
 - Implications:

@@ -10,7 +10,7 @@ Status: draft, 2026-11-18. **Not legal advice and not decided.** B6 and G4 in `D
 4. **M4, records:** applications and all versions are never deleted by us; the county sets its own retention; export as a ZIP per application is built.
 5. **G3, cost control:** the number of model calls is estimated before a run, a monthly budget is set per county, results are cached, and only changed pages are re-run.
 
-Still open: the breach-notice time (founders, 2026-11-18: left open until a breach or a county asks), and a lawyer's reading of this text. The monthly budget is set (5,000 calls per county to start).
+Still open: the breach-notice time (founders, 2026-11-18: left open until a breach or a county asks), and a lawyer's reading of this text (founders, 2026-11-18: the lawyer, AI liability M5 and insurance M8 are left for the very end). The monthly budget is set (5,000 calls per county to start).
 
 ## Draft text for counties (plain words)
 
