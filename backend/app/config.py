@@ -51,6 +51,8 @@ MFA_ISSUER = os.environ.get("MFA_ISSUER", "Plan Review")
 INVITATION_KEEP_DAYS = max(7, int(os.environ.get("INVITATION_KEEP_DAYS", "30")))
 # Mail the county's admins when a support grant has this many hours left (or at its start, when it is shorter).
 GRANT_NOTICE_HOURS = int(os.environ.get("GRANT_NOTICE_HOURS", "2"))
+# The hour (UTC) after which the daily digest of overdue tasks may be sent to a county's leads (T5.4); one a day.
+DIGEST_HOUR_UTC = int(os.environ.get("DIGEST_HOUR_UTC", "13"))
 # Public portal data (T3.1: /public/*, no login): requests per client address per minute; more get 429. Per address, because there is no account to count.
 PUBLIC_RATE_PER_MINUTE = int(os.environ.get("PUBLIC_RATE_PER_MINUTE", "120"))
 # Changes (POST, PUT, PATCH, DELETE) one session, or one address without a login, may make in a minute (T10.6); 0 turns it off.

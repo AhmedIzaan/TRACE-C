@@ -94,6 +94,8 @@ def assign(session, who, task_id, user_id):
         before = step.assignee_user_id
         step.assignee_user_id, step.assigned_at = user_id, now()
         _log(session, who, "task.assigned", step, run, to=user_id, **({"from": before} if before else {}))
+        from . import reminders
+        reminders.notify_assigned(session, step, run, user_id, who.user.id)           # "assigned to you" (T5.4, J2)
     return step
 
 

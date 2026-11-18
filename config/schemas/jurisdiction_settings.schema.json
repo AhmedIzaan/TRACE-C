@@ -130,6 +130,17 @@
         }
       }
     },
+    "notifications": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which staff emails the county wants (T5.4, J2). Each is on unless set to false: task_assigned (a task given to you), task_due_soon (due today or tomorrow), task_overdue (it became overdue), overdue_digest (one email a day to the leads while any task is overdue).",
+      "properties": {
+        "task_assigned": {"type": "boolean"},
+        "task_due_soon": {"type": "boolean"},
+        "task_overdue": {"type": "boolean"},
+        "overdue_digest": {"type": "boolean"}
+      }
+    },
     "data_use": {
       "type": "object",
       "additionalProperties": false,

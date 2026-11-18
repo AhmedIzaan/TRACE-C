@@ -137,7 +137,7 @@ export default function SheetsPage() {
       )}
       {fixing && (
         <CorrectDialog projectId={id} target="sheets" rowId={fixing.id} title={`Correct sheet ${fixing.number ?? fixing.page}`} onClose={() => setFixing(null)}
-          fields={[{ field: "number", label: "Sheet number", value: fixing.number ?? "" }, { field: "title", label: "Sheet title", value: fixing.title ?? "" }]}
+          fields={[{ field: "number", label: "Sheet number", value: fixing.number ?? "" }, { field: "title", label: "Sheet title", value: fixing.title ?? "" }]} inForce={fixing.corrected}
           onDone={() => { setFixing(null); refresh(); }} />
       )}
     </div>

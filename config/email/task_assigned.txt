@@ -1,0 +1,8 @@
+Subject: A task was given to you: {{ title }} ({{ record_number }})
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+A task was given to you in {{ county }}: {{ title }} for {{ record_number }}. It is due {{ due }}.
+
+Your tasks: {{ link }}

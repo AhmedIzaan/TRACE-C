@@ -31,6 +31,10 @@ OVERRIDABLE = {
     "application_accepted": ["county", "name", "record_number", "permit_type"],
     "application_corrections": ["county", "name", "record_number", "permit_type"],
     "application_approved": ["county", "name", "record_number", "permit_type"],
+    # To staff about tasks (T5.4, J2): given to you, due soon, overdue. The digest to leads is ours.
+    "task_assigned": ["county", "name", "record_number", "title", "due"],
+    "task_due_soon": ["county", "name", "record_number", "title", "due"],
+    "task_overdue": ["county", "name", "record_number", "title", "due"],
 }
 PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 

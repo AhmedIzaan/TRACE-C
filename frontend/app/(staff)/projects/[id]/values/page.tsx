@@ -130,7 +130,7 @@ export default function ValuesPage() {
       {fixing && (
         <CorrectDialog projectId={id} target="facts" rowId={fixing.id} title={`Correct ${topicInfo(fixing.topic).label}`} onClose={() => setFixing(null)}
           fields={[{ field: "value_text", label: "Value as printed", value: fixing.value_text }, { field: "value_num", label: "Number", value: fixing.value_num === null ? "" : String(fixing.value_num), number: true },
-                   { field: "unit", label: "Unit", value: fixing.unit ?? "" }]}
+                   { field: "unit", label: "Unit", value: fixing.unit ?? "" }]} inForce={fixing.corrected}
           onDone={() => { setFixing(null); refresh(); }} />
       )}
     </div>

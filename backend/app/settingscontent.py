@@ -28,7 +28,7 @@ from . import codelib, config, mailer
 
 MAX_CONTENT_BYTES = 200_000
 MAX_ERRORS = 30
-SECTIONS = ("branding", "codes", "numbering", "due_days", "emails", "data_use")
+SECTIONS = ("branding", "codes", "numbering", "due_days", "emails", "notifications", "data_use")
 DEFAULT_FORMAT = "{type}-{yy}-{seq:4}"          # D8's recommendation: BLD-26-0001
 MAX_NUMBER_LENGTH = 40                          # projects.record_number
 ROUNDS = ("first_review", "resubmittal")
@@ -331,6 +331,14 @@ def _check_due(due, keys, err, warn):
             err(f"due_days/holidays/{i}/date", f"{h['date']} is listed twice (line {seen[d] + 1}).")
         else:
             seen[d] = i
+
+
+NOTIFICATIONS = ("task_assigned", "task_due_soon", "task_overdue", "overdue_digest")
+
+
+def notification_on(content, name):
+    """Does the county want this staff email (T5.4)? All are on unless the county set one to false."""
+    return ((content or {}).get("notifications") or {}).get(name) is not False
 
 
 def improve_checks_allowed(content):

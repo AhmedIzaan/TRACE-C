@@ -85,7 +85,6 @@ NO_ACTIVITY = {
     **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; the events go to the platform "
                                   "audit log `platform_events` (T1.4; test32 checks each one)"
        for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},
-    ("POST", "/projects/{project_id}/retry"): "writes extraction.retried; it needs an application whose run failed, so test75 checks it",
     ("PATCH", "/portal/{county}/applications/{project_id}"): "a draft's autosave: one row per pause in typing would bury the log; the answers are logged at submit (T3.6)",
     **{("POST", "/platform/counties"): "the platform root's own writes go to the platform audit log (jurisdiction.created; test32); "
                                        "the county has no activity yet",
@@ -131,7 +130,7 @@ def build(suffix):
     authkit.add_membership(owner, w.u["b_admin"], w.id["b"], "county_admin")
     w.admin = w.u["county_admin"].client(w.slug["a"])
     make = lambda client, name: client.post("/projects", json={"name": name, "jurisdiction": "x"}).json()["id"]
-    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "corr", "read", "intake_a", "intake_b", "wf", "rel", "appr")}
+    w.p = {k: make(w.admin, f"act-{k}") for k in ("versions", "files", "extract", "retry", "corr", "read", "intake_a", "intake_b", "wf", "rel", "appr")}
     w.pb = make(w.u["b_admin"].client(w.slug["b"]), "act-B")
     authkit.add_membership(owner, w.u["outside_reviewer"], w.id["a"], "outside_reviewer",
                            {"applications": [w.p["read"]], "disciplines": ["structural"]})
@@ -423,6 +422,14 @@ def steps(w):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
 
+    def retry(client):         # a run that failed after its first step (T4.1): the retry carries on with the rest
+        with owner.begin() as c:
+            version = c.execute(text("select id from versions where project_id = :p order by number desc limit 1"), {"p": p["retry"]}).scalar()
+            c.execute(text("insert into jobs (id, jurisdiction_id, project_id, version_id, kind, status, progress, gemini_calls, created_at, steps, summary, error) "
+                           "values (gen_random_uuid()::text, :j, :p, :v, 'extraction', 'failed', 0.2, 0, now(), '[]'::jsonb, '{\"pages\": {}}'::jsonb, 'the reader fell over')"), {"j": w.id["a"], "p": p["retry"], "v": version})
+        with Fake():
+            return call("POST", f"/projects/{p['retry']}/retry", 202)(client)
+
     return {
         ("POST", "/projects"): (call("POST", "/projects", 201, json={"name": "act-new", "jurisdiction": "x"}), "project.created"),
         ("PATCH", "/projects/{project_id}"): (call("PATCH", f"/projects/{p['files']}", 200, json={"scope": "same", "warnings_accepted": True}), "project.updated"),
@@ -433,6 +440,7 @@ def steps(w):
         ("POST", "/files/{file_id}/complete"): (complete_upload, "file.uploaded"),
         ("DELETE", "/files/{file_id}"): (call("DELETE", f"/files/{w.file_to_delete}", 204), "file.deleted"),
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
+        ("POST", "/projects/{project_id}/retry"): (retry, "extraction.retried"),
         ("PUT", "/projects/{project_id}/code-editions/{code}"): (edition_set, "application.code_edition_set"),
         ("DELETE", "/projects/{project_id}/code-editions/{code}"): (edition_reset, "application.code_edition_reset"),
         ("POST", "/comment-templates"): (tpl_new, "template.created"),

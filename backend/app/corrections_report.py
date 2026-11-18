@@ -5,6 +5,10 @@ the top, then the comments grouped by discipline (the discipline of the finding 
 has its wording, where it is (sheet and page), the code section it cites, and a picture of the place: the evidence box cut from the page of the applicant's own file, with some room round it.
 Internal notes, withdrawn and closed comments are never in it. Every page ends with the record number and "Page n of N".
 
+**Letterhead** (T7.1): page 1 starts with the county's identity as it sets it in County settings (T2.7): its logo, its display name, address, phone and email, and a rule in its colour; the footer names
+the county as it presents itself. The report is built once at release and kept, so it keeps the letterhead of that day. With no branding it is the county's name alone, as before; a logo that cannot be read
+is skipped and logged.
+
 Routes (`register`): GET /projects/{id}/rounds/{n}/report (staff). The applicant's twin is in `app/applications.py`. Action: `comment.read`.
 """
 import html
@@ -16,12 +20,14 @@ from fastapi import HTTPException
 from fastapi.responses import Response
 from sqlalchemy import select
 
-from . import storage
+from . import county_settings, storage
 from .models import Comment, Finding, Jurisdiction, Page, PermitType, Project, Round, Sheet, SubmittedFile
 
 log = logging.getLogger("corrections_report")
 
 MAX_COMMENTS = 300
+LOGO_HEIGHT = 46             # points; the logo is scaled to this height (and to at most LOGO_MAX_WIDTH), never stretched
+LOGO_MAX_WIDTH = 150
 CROP_WIDTH = 300             # points on the report page
 CSS = """
 body { font-family: sans-serif; font-size: 10.5pt; color: #161616; }
@@ -82,6 +88,38 @@ def _discipline(session, comment):
     return (found or "general").replace("_", " ").capitalize()
 
 
+def _colour(value):
+    """A `#rrggbb` colour for the rule under the letterhead; the report's grey when the county set none or it is not one."""
+    ok = isinstance(value, str) and len(value) == 7 and value[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in value[1:])
+    return value if ok else "#8d8d8d"
+
+
+def letterhead(session, county, archive):
+    """`(html, display name)`: the letterhead block for page 1 and the name the footer uses. The logo is added to `archive` as `logo`."""
+    branding = (county_settings.content_now(session).get("branding") or {})
+    name = branding.get("display_name") or county.name
+    lines = [x for x in (branding.get("address"), branding.get("contact_phone"), branding.get("contact_email")) if x]
+    logo = ""
+    mark = branding.get("logo") or {}
+    if mark.get("sha256"):
+        try:
+            data = storage.get(county_settings.logo_key(county.id, mark["sha256"]))
+            pix = pymupdf.Pixmap(data)
+            height = LOGO_HEIGHT
+            width = round(pix.width * height / pix.height) if pix.height else height
+            if width > LOGO_MAX_WIDTH:
+                width, height = LOGO_MAX_WIDTH, round(pix.height * LOGO_MAX_WIDTH / pix.width)
+            archive.add(data, "logo")
+            logo = f"<td style='width:{width + 14}pt;vertical-align:middle'><img src='logo' width='{width}' height='{height}'></td>"
+        except Exception:
+            log.warning("the county's logo could not be put in the corrections report", exc_info=True)
+    colour = _colour(branding.get("primary_color"))
+    head = (f"<table style='width:100%;border-bottom:2pt solid {colour};margin-bottom:10pt'><tr>{logo}<td style='vertical-align:middle;padding-bottom:6pt'>"
+            f"<p style='font-size:15pt;margin:0 0 2pt 0'><b>{html.escape(name)}</b></p>"
+            + "".join(f"<p class='meta' style='margin:0'>{html.escape(x)}</p>" for x in lines) + "</td></tr></table>")
+    return head, name
+
+
 def build(session, project, round_row):
     """The report as PDF bytes."""
     comments = session.scalars(select(Comment).where(Comment.project_id == project.id, Comment.round == round_row.number, Comment.kind == "comment",
@@ -94,7 +132,8 @@ def build(session, project, round_row):
         groups.setdefault(_discipline(session, c), []).append(c)
     order = sorted(groups, key=lambda g: (g == "General", g))
     archive = pymupdf.Archive()
-    body = [f"<h1>Corrections report</h1>", f"<p class='meta'>{html.escape(county.name)}</p>",
+    head, county_name = letterhead(session, county, archive)
+    body = [head, f"<h1>Corrections report</h1>",
             f"<p class='meta'>Record number {html.escape(project.record_number or 'not assigned')} · {html.escape(permit.name if permit else project.name)}</p>",
             f"<p class='meta'>Round {round_row.number} · released {round_row.released_at.date().isoformat()} · {len(comments)} comment{'s' if len(comments) != 1 else ''}</p>"]
     number = 0
@@ -134,7 +173,7 @@ def build(session, project, round_row):
     doc = pymupdf.open(stream=buffer.getvalue(), filetype="pdf")
     total = len(doc)
     for n, page in enumerate(doc, 1):
-        page.insert_text((54, media.height - 40), f"Record {project.record_number or '-'} · {county.name}", fontsize=8.5, color=(0.32, 0.32, 0.32))
+        page.insert_text((54, media.height - 40), f"Record {project.record_number or '-'} · {county_name}", fontsize=8.5, color=(0.32, 0.32, 0.32))
         label = f"Page {n} of {total}"
         page.insert_text((media.width - 54 - pymupdf.get_text_length(label, fontsize=8.5), media.height - 40), label, fontsize=8.5, color=(0.32, 0.32, 0.32))
     out = doc.tobytes(garbage=3, deflate=True)

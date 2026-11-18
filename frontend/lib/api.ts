@@ -306,6 +306,8 @@ export type SettingsContent = {
   due_days?: { default?: DueRounds; types?: Record<string, DueRounds>; holidays?: { date: string; name?: string }[] };
   emails?: Record<string, { subject?: string; intro?: string }>;
   data_use?: { improve_checks?: boolean; agreed_by?: string; agreed_on?: string };
+  /** Which staff emails the county wants (T5.4); each is on unless false. */
+  notifications?: { task_assigned?: boolean; task_due_soon?: boolean; task_overdue?: boolean; overdue_digest?: boolean };
 };
 /** What would be copied to improve our checks, and whether the county allowed it (B6). */
 export type DataUsePreview = { enabled: boolean; decisions: number; by_decision: Record<string, number>;

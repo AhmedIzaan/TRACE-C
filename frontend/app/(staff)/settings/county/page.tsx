@@ -373,10 +373,25 @@ function BrandingTab({ c, set, meta, disabled, bad, dirty, onUploaded, onError }
 const SAMPLE: Record<string, string> = { county: "Your County", inviter: "Alex Example", role: "reviewer", days: "7", name: "Pat Admin", grantee_name: "Sam Support", left: "3 hours" };
 const fillSample = (text: string, allowed: string[]) => text.replace(/\{([a-z_]+)\}/g, (m, k: string) => (allowed.includes(k) && SAMPLE[k] ? SAMPLE[k] : m));
 
+const STAFF_MAILS: [keyof NonNullable<SettingsContent["notifications"]>, string][] = [
+  ["task_assigned", "A task is given to someone: they are emailed"],
+  ["task_due_soon", "A task is due today or tomorrow: the person who has it is emailed, once"],
+  ["task_overdue", "A task becomes overdue: the person who has it (or its queue) is emailed, once"],
+  ["overdue_digest", "While any task is overdue: the county admins and review leads get one email a day listing them"],
+];
+
 function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
   const patch = (name: string, p: { subject?: string; intro?: string }) => set((d) => { d.emails ??= {}; d.emails[name] = { ...d.emails[name], ...p }; });
   return (
     <>
+      <h2 className="section__title">Staff emails</h2>
+      <p className="muted" style={{ maxWidth: 720, margin: "8px 0 16px" }}>Which reminders your staff get. All are on unless you switch them off. A task that has no one assigned goes to its queue&apos;s members, or, when the queue is open to everyone, only to the leads.</p>
+      <div className="checks" style={{ marginBottom: 32 }}>
+        {STAFF_MAILS.map(([key, label]) => (
+          <Checkbox key={key} label={label} checked={c.notifications?.[key] !== false} onChange={() => { if (!disabled) set((d) => { d.notifications = { ...d.notifications, [key]: d.notifications?.[key] === false }; }); }} />
+        ))}
+      </div>
+      <h2 className="section__title">Wording of the emails</h2>
       <p className="muted" style={{ maxWidth: 720 }}>
         Reword the subject and add an introduction line to the emails sent in your county&apos;s name. Only the placeholders listed under a mail are filled in; the rest of the mail stays as it is.
         Leave a field empty to keep the standard wording.
@@ -463,7 +478,7 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
 
 // ---------- History ----------
 
-const PART: Record<string, string> = { branding: "Branding", codes: "Adopted codes", numbering: "Numbering", due_days: "Due days", emails: "Emails", data_use: "Data use" };
+const PART: Record<string, string> = { branding: "Branding", codes: "Adopted codes", numbering: "Numbering", due_days: "Due days", emails: "Emails", notifications: "Staff emails", data_use: "Data use" };
 
 function History() {
   const list = useApi("settings/history", api.settingsHistory);
