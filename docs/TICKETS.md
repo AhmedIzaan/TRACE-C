@@ -1395,7 +1395,7 @@ Done when: the demo path runs end to end: submit → extract → template → re
 approve.
 
 ### T10.1 Usage tabs
-- Status: partly done
+- Status: done (2026-11-18; later: fill `model_prices.yaml` and set the budget number once real use is known)
 - Goal: AI usage and cost per county (county admin) and for all counties (root).
 - Starting decisions: G3 (safety limits recommended; decide here).
 - Depends on: T0.12, T1.4
