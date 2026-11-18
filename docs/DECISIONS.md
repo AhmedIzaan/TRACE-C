@@ -109,7 +109,7 @@ Rules that follow from this:
 | A4 | Disciplines covered first | ⬜ |  |
 | A5 | Applicant self-check before submitting | ⬜ |  |
 | A6 | What the applicant receives after review | ⬜ |  |
-| A7 | Languages | ⬜ |  |
+| A7 | Languages | ✅ | English only for now; every screen text in the translation file (applicant side done). Staff screens converted only if a county asks; Spanish later (founders, 2026-11-18) |
 | A8 | Devices | ⬜ |  |
 | A9 | Applications not made through the portal | ⬜ |  |
 | A10 | Deferred submittals and changes after approval | ⬜ |  |
@@ -337,7 +337,7 @@ Rules that follow from this:
   - Portal comments only.
   - PDF only (emailed).
 
-**A7. ⬜ Languages**
+**A7. ✅ Languages** (decided 2026-11-18: everything English for now; Spanish later)
 - What it is: many US applicants and owners speak Spanish; counties often must offer it.
 - Context: Spanish is widely spoken in many US counties. Agencies that receive federal funds must give meaningful access to people with limited English, so public portals are often expected to offer Spanish.
 - Implications:
