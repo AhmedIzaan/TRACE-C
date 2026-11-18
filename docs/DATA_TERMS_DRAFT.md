@@ -38,5 +38,6 @@ Still open: the breach-notice time (founders, 2026-11-18: left open until a brea
 | Export at any time | T10.3, Reports page "Your data" |
 | Separation between counties | row-level security (test26) |
 | Everything logged | activity log (test30) |
+| Collecting the examples, once the switch is on | `python -m app.improvement_export` (never before the agreement date, one example per finding, county's lines removable; logged; T10.7, test72) |
 | Per-county switch for data use | County settings, **Data use** tab: off by default; on needs who agreed in writing and the date; every change is a settings version and an activity event; a preview shows exactly what would be copied, with identifying text removed (T10.7, test66) |
 | Giving back and deleting a county's data | `python -m app.county_exit` (export, plan, delete with a certificate); an operator tool, no web route (T10.7, test67) |

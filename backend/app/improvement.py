@@ -45,13 +45,20 @@ def scrub(value, terms):
 
 def _latest(session):
     return session.execute(text(
-        "select distinct on (d.version_id, d.agent, d.fingerprint) d.project_id, d.agent, d.decision, d.reason, d.edited_sentence, d.sentence, f.kind, f.severity, f.discipline "
+        "select distinct on (d.version_id, d.agent, d.fingerprint) d.id, d.project_id, d.version_id, d.fingerprint, d.created_at, d.agent, d.decision, d.reason, d.edited_sentence, d.sentence, f.kind, f.severity, f.discipline "
         "from finding_decisions d left join findings f on f.version_id = d.version_id and f.agent = d.agent and f.fingerprint = d.fingerprint "
         "order by d.version_id, d.agent, d.fingerprint, d.created_at desc, d.id desc")).mappings().all()
 
 
-def examples(session, limit=None):
-    """The de-identified examples of this county, or `[]` when the county has not switched the reuse on."""
+def _digest(*parts):
+    """A short stable id that cannot be turned back into the record it came from (a salted hash is not needed: the inputs are random ids)."""
+    import hashlib
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:20]
+
+
+def examples(session, limit=None, since=None, keyed=False):
+    """The de-identified examples of this county, or `[]` when the county has not switched the reuse on. `since`: only decisions made at or after that time (the date of the agreement:
+    the reuse is never retroactive). `keyed`: each example also carries `key` (one per finding, stable) and `ref` (the decision it shows), for the export tool (`app/improvement_export.py`)."""
     from .models import Project
     if not settingscontent.improve_checks_allowed(county_settings.content_now(session)):
         return []
@@ -59,13 +66,16 @@ def examples(session, limit=None):
     for row in _latest(session):
         if row["decision"] not in ("confirmed", "edited", "dismissed"):
             continue                                                  # a reopened finding is not a decision
+        if since is not None and row["created_at"] < since:
+            continue
         pid = row["project_id"]
         if pid not in cache:
             project = session.get(Project, pid)
             cache[pid] = terms_of(project) if project else []
         terms = cache[pid]
         out.append({"agent": row["agent"], "kind": row["kind"], "severity": row["severity"], "discipline": row["discipline"], "decision": row["decision"],
-                    "sentence": scrub(row["sentence"], terms), "reason": scrub(row["reason"], terms), "edited_sentence": scrub(row["edited_sentence"], terms)})
+                    "sentence": scrub(row["sentence"], terms), "reason": scrub(row["reason"], terms), "edited_sentence": scrub(row["edited_sentence"], terms),
+                    **({"key": _digest(row["version_id"], row["agent"], row["fingerprint"]), "ref": _digest(row["id"])} if keyed else {})})
         if limit and len(out) >= limit:
             break
     return out
