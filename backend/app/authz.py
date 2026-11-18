@@ -27,12 +27,12 @@ _REVIEWER = {
     "version.read", "version.create", "file.upload", "file.delete", "extract.run",
     "extraction.read", "job.read", "finding.read",
     "correction.read", "correction.create", "correction.withdraw", "activity.read",
-    "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write", "application.code_edition",
+    "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write", "application.code_edition", "template.read",
 }
 
 PERMISSIONS: dict[str, set[str]] = {
-    "county_admin": _REVIEWER | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release", "application.approve"},
-    "review_lead": _REVIEWER | {"task.assign", "queue.manage", "round.release", "application.approve"},
+    "county_admin": _REVIEWER | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release", "application.approve", "template.manage"},
+    "review_lead": _REVIEWER | {"task.assign", "queue.manage", "round.release", "application.approve", "template.manage"},
     "reviewer": set(_REVIEWER),
     # Read-only, on the applications they were given; findings only in their disciplines.
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read",

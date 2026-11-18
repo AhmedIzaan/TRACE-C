@@ -1215,10 +1215,18 @@ Done when: one full round on Oaks.
 - Depends on: T6.1, T0.11
 
 ### T6.7 Comment templates
-- Status: todo
+- Status: done
 - Goal: a per-county library of standard comments linked to code sections; agents and reviewers use them.
 - Starting decisions: I2 (open; decide here).
 - Depends on: T6.3, T2.6
+- Decision (2026-11-18, taking the recommendation, I2): a per-county library of standard comments, linked to code sections; "make comment" drafts in that wording.
+- Outcome (2026-11-18): `app/comment_templates.py`; table `comment_templates` (migration `d4f6b8c03e59`): title, wording (2000 characters), optional code and section (a section needs its code; the code must be one our
+  library knows), archived rather than deleted. A county admin or review lead writes it (`template.manage`), reviewers read it (`template.read`): GET (search `q`, filter `code`, `section`, `archived`), POST, PATCH,
+  DELETE (archives). `POST /projects/{id}/comments` takes a `template_id`: the wording and a code reference (with the application's edition, T8.1) come from it; a body written by hand wins; an archived or unknown template
+  is 404. **Make comment from a finding** that cites a code section the library has a template for uses the county's wording instead of the checker's, unless a person already edited the wording (that wins); a finding with
+  no template keeps the checker's sentence. The wording is copied: changing a template changes no comment already made; the creation event says which template. UI: **Standard comments** page (top bar) to write the
+  library; a "Start from a standard comment" picker on the Comments page. Agents drafting in a county's wording beyond this (an agent reading the library when it writes its sentence) is not built; the template
+  is applied when the reviewer makes the comment. Checks: test60 (25), test29, test30, test26 (35 tenant tables), test52; tsc.
 
 ## Step 7. Corrections, resubmittal, approval
 Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approval).

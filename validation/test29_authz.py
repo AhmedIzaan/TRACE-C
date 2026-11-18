@@ -57,10 +57,10 @@ def scalar(sql, **params):
 # The role x action table, written out. Changing a permission means changing it here too, on purpose.
 STAFF = {"access.read", "slots.read", "project.create", "project.list", "project.read", "project.update", "version.read", "version.create",
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
-         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write", "application.code_edition"}
+         "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write", "application.code_edition", "template.read"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release", "application.approve"},
-    "review_lead": STAFF | {"task.assign", "queue.manage", "round.release", "application.approve"},
+    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release", "application.approve", "template.manage"},
+    "review_lead": STAFF | {"task.assign", "queue.manage", "round.release", "application.approve", "template.manage"},
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
                          "correction.read", "code.read"},
@@ -201,6 +201,8 @@ def cases(w):
         "application.approve": ("post", f"/projects/{p}/approve", {}),               # allowed roles get 409 or 422: nothing is approved
         "round.release": ("post", f"/projects/{p}/rounds/release", {"json": {}}),         # allowed roles get 409 or 422: nothing is released
         "application.code_edition": ("put", f"/projects/{p}/code-editions/IBC", {"json": {"edition": "2018", "reason": "x"}}),      # allowed roles get 422: the reason is too short
+        "template.read": ("get", "/comment-templates", {}),
+        "template.manage": ("post", "/comment-templates", {"json": {"title": "", "body": ""}}),          # allowed roles get 422
         "comment.read": ("get", f"/projects/{p}/comments", {}),
         "comment.write": ("post", f"/projects/{p}/comments", {"json": {"kind": "note"}}),      # allowed roles get 422: nothing written
         "finding.decide": ("post", f"/findings/{w.finding}/decision", {"json": {"decision": "reopened"}}),     # allowed roles get 409: nobody has decided it yet
@@ -428,6 +430,7 @@ def cleanup(w_ids):
         c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
         for j in w_ids:
             c.execute(text("delete from comment_revisions where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("delete from comment_templates where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from finding_decisions where jurisdiction_id = :j"), {"j": j})
         for j in w_ids:
             authkit.purge_activity(c, "jurisdiction_id = :j", j=j)

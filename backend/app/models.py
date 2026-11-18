@@ -434,6 +434,20 @@ class CommentAnswer(Tenant, Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class CommentTemplate(Tenant, Base):
+    """A county's standard comment (T6.7, I2): a wording, optionally about a code section. Archived, not deleted."""
+    __tablename__ = "comment_templates"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    code: Mapped[str | None] = mapped_column(String(20))
+    section: Mapped[str | None] = mapped_column(String(40))
+    created_by: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Approval(Tenant, Base):
     """An approved application (T7.5, I8, P10): who approved it, when, the stamp, and the stamped copies of the approved version's drawing sets (the originals are never changed)."""
     __tablename__ = "approvals"

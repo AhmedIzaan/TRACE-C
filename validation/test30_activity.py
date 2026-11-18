@@ -403,6 +403,20 @@ def steps(w):
         client.put(f"/projects/{p['wf']}/code-editions/IBC", json={"edition": "2021", "reason": "applied under another code"})
         return call("DELETE", f"/projects/{p['wf']}/code-editions/IBC", 200)(client)
 
+    def tpl_new(client):
+        return call("POST", "/comment-templates", 201, json={"title": "Scale", "body": "Show the scale."})(client)
+
+    def tpl_make(client):
+        reply = client.post("/comment-templates", json={"title": "Temp", "body": "Wording."})
+        assert reply.status_code == 201, reply.text
+        return reply.json()
+
+    def tpl_patch(client):
+        return call("PATCH", f"/comment-templates/{tpl_make(client)['id']}", 200, json={"body": "New wording."})(client)
+
+    def tpl_archive(client):
+        return call("DELETE", f"/comment-templates/{tpl_make(client)['id']}", 204)(client)
+
     def extract(client):
         with Fake():
             return call("POST", f"/projects/{p['extract']}/extract", 202)(client)
@@ -419,6 +433,9 @@ def steps(w):
         ("POST", "/projects/{project_id}/extract"): (extract, "extraction.requested"),
         ("PUT", "/projects/{project_id}/code-editions/{code}"): (edition_set, "application.code_edition_set"),
         ("DELETE", "/projects/{project_id}/code-editions/{code}"): (edition_reset, "application.code_edition_reset"),
+        ("POST", "/comment-templates"): (tpl_new, "template.created"),
+        ("PATCH", "/comment-templates/{template_id}"): (tpl_patch, "template.updated"),
+        ("DELETE", "/comment-templates/{template_id}"): (tpl_archive, "template.archived"),
         ("POST", "/projects/{project_id}/approve"): (approve, "application.approved"),
         ("POST", "/projects/{project_id}/rounds/release"): (release, "round.released"),
         ("POST", "/projects/{project_id}/comments"): (lambda client: new_note(client), "comment.created"),
@@ -491,7 +508,7 @@ def every_route(w):
         mine = [r for r in new if r["event"] == event]
         check(len(mine) >= 1, f"{route[0]} {route[1]}: wrote {event} ({len(new)} new row(s))")
         row = mine[0]
-        if event.startswith(("member.", "support.", "permit_type.", "config.", "settings.", "queue.")):     # about a person or a grant, not an application; a joiner is its own actor
+        if event.startswith(("member.", "support.", "permit_type.", "config.", "settings.", "queue.", "template.")):     # about a person or a grant, not an application; a joiner is its own actor
             actor = scalar("select id from users where email = :e", e=w.invitee) if event == "member.joined" else admin.id
             check(row["actor_kind"] == "user" and row["actor_user_id"] == actor and row["project_id"] is None and row["target_type"] and row["target_id"],
                   f"  {event}: actor is {'the joiner' if event == 'member.joined' else 'the admin'}, names a {row['target_type']} ({row['payload']})")
@@ -726,6 +743,7 @@ def cleanup(w_ids):
             c.execute(text("select set_config('app.purge_decisions', 'on', true)"))
             c.execute(text("delete from finding_decisions where jurisdiction_id = :j"), {"j": j})
             c.execute(text("delete from comment_revisions where jurisdiction_id = :j"), {"j": j})
+            c.execute(text("delete from comment_templates where jurisdiction_id = :j"), {"j": j})
             for t in ("jurisdiction_settings", "record_counters"):
                 c.execute(text(f"delete from {t} where jurisdiction_id = :j"), {"j": j})
             for t in ("support_grants", "invitations", "memberships", "corrections", "findings", "facts", "links", "statements", "tables", "sections", "regions", "sheets", "documents",

@@ -30,13 +30,15 @@ export default function CommentsPage() {
   const [approveError, setApproveError] = useState("");
   const round = useApi(`p:${id}:round`, () => api.roundInfo(id));
   const [releasing, setReleasing] = useState(false);
+  const library = useApi("templates:", () => api.commentTemplates().catch(() => []));
+  const [templateId, setTemplateId] = useState("");
   const rows = comments.data ?? [];
   const sent = rows.filter((c) => c.kind === "comment");
   const notes = rows.filter((c) => c.kind === "note");
 
   async function add() {
     setBusy(true); setError("");
-    try { await api.addComment(id, { kind, body: text.trim() }); setText(""); await comments.reload(); round.reload(); }
+    try { await api.addComment(id, { kind, body: text.trim() || undefined, template_id: templateId || undefined }); setText(""); setTemplateId(""); await comments.reload(); round.reload(); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -63,6 +65,13 @@ export default function CommentsPage() {
             <option value="comment">Comment to the applicant</option>
             <option value="note">Internal note</option>
           </select>
+          {kind === "comment" && (library.data?.length ?? 0) > 0 && (
+            <select className="select" aria-label="Start from a standard comment" style={{ maxWidth: 420 }} value={templateId}
+              onChange={(e) => { setTemplateId(e.target.value); const t = library.data?.find((x) => x.id === e.target.value); if (t) setText(t.body); }}>
+              <option value="">Start from a standard comment…</option>
+              {library.data!.map((t) => <option key={t.id} value={t.id}>{t.title}{t.section ? ` (${t.code} ${t.section})` : ""}</option>)}
+            </select>
+          )}
           <textarea className="textarea" rows={3} maxLength={2000} aria-label="Text" placeholder={kind === "note" ? "A note for the county only" : "What the applicant should fix or answer"} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="form-actions"><button className="btn btn--primary" disabled={busy || !text.trim()} onClick={add}>{kind === "note" ? "Add note" : "Add comment"}</button></div>
         </div>

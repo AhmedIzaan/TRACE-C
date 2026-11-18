@@ -18,7 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import activity, decisions, states
+from . import activity, comment_templates, decisions, states
+from . import states as _states  # noqa: F401
 from .models import Comment, CommentAnswer, CommentRevision, Finding, Project, User, Version, now
 
 LEADS = ("county_admin", "review_lead")
@@ -29,6 +30,7 @@ class CommentIn(BaseModel):
     kind: Literal["comment", "note"] = "comment"
     body: str | None = Field(default=None, max_length=MAX_BODY)
     finding_id: str | None = Field(default=None, max_length=36)
+    template_id: str | None = Field(default=None, max_length=36)       # start from one of the county's standard comments (T6.7)
 
 
 class EditIn(BaseModel):
@@ -70,6 +72,7 @@ def create(session, who, project_id, body):
     if project.state != "in_review":
         raise HTTPException(409, "Comments are written while the application is in review. This round was sent or has not started.")
     text_in = (body.body or "").strip()
+    used_template = None
     newest = session.scalars(select(Version).where(Version.project_id == project_id).order_by(Version.number.desc())).first()
     version, round_ = newest, newest.number
     finding = None
@@ -84,10 +87,23 @@ def create(session, who, project_id, body):
         if decided and decided.decision == "dismissed":
             raise HTTPException(409, "That finding was dismissed.")
         if not text_in:
-            text_in = (decided.edited_sentence if decided and decided.decision == "edited" and decided.edited_sentence else finding.sentence)
+            if decided and decided.decision == "edited" and decided.edited_sentence:
+                text_in = decided.edited_sentence
+            else:
+                cr = finding.code_ref or {}
+                tpl = comment_templates.for_section(session, cr.get("code"), cr.get("section"))      # the county's own wording for that code section, if it has one (I2)
+                text_in, used_template = (tpl.body, tpl.id) if tpl else (finding.sentence, None)
         version = session.get(Version, finding.version_id)
         round_ = version.number
         extra = {"finding_agent": finding.agent, "finding_fingerprint": finding.fingerprint, "code_ref": finding.code_ref, "evidence": finding.evidence or []}
+    if body.template_id:
+        tpl = comment_templates.active(session, body.template_id)
+        used_template = tpl.id
+        if not text_in:
+            text_in = tpl.body
+        if not extra.get("code_ref") and tpl.code and tpl.section:
+            edition = ((project.code_editions or {}).get(tpl.code) or {}).get("edition")
+            extra["code_ref"] = {"code": tpl.code, "edition": edition, "section": tpl.section}
     if not text_in:
         raise HTTPException(422, "Write the comment.")
     if len(text_in) > MAX_BODY:
@@ -101,7 +117,7 @@ def create(session, who, project_id, body):
         raise HTTPException(409, "This finding already has a comment in this round.") from None
     session.add(CommentRevision(comment_id=c.id, row_version=1, body=text_in, edited_by=who.user.id))
     activity.record(session, who, "comment.created", project_id=project_id, version_id=version.id, target=("comment", c.id),
-                    payload={"kind": c.kind, "round": round_, "from_finding": bool(finding), "length": len(text_in)})
+                    payload={"kind": c.kind, "round": round_, "from_finding": bool(finding), "length": len(text_in), **({"template_id": used_template} if used_template else {})})
     return c
 
 

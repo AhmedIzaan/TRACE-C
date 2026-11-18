@@ -350,6 +350,8 @@ export type CommentRow = {
   carried_from?: string | null; may_be_resolved?: boolean; resolved_at?: string | null; answer?: { body: string; at: string } | null;
 };
 export type CommentRevision = { row_version: number; body: string; edited_by: string; edited_by_name: string | null; at: string };
+/** A county's standard comment (T6.7). */
+export type CommentTemplate = { id: string; title: string; body: string; code: string | null; section: string | null; archived: boolean; created_at: string; updated_at: string };
 /** The approval of an application and its stamped files (T7.5). */
 export type ApprovalInfo = { approved_at: string; approved_by_name?: string | null; stamp: { lines: string[]; date: string }; version_id: string; files: { n: number; name: string; pages: number; size: number }[] };
 /** What changed between two versions (T7.3). */
@@ -500,6 +502,10 @@ export const api = {
   codeEditions: (id: string) => call<{ stored: boolean; editions: Record<string, { edition: string; source: "county" | "override"; on?: string; reason?: string }> }>(`/projects/${id}/code-editions`),
   setCodeEdition: (id: string, code: string, edition: string, reason: string) => call<unknown>(`/projects/${id}/code-editions/${code}`, { ...json({ edition, reason }), method: "PUT" }),
   resetCodeEdition: (id: string, code: string) => call<unknown>(`/projects/${id}/code-editions/${code}`, { method: "DELETE" }),
+  commentTemplates: (q = "") => call<CommentTemplate[]>(`/comment-templates${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  addCommentTemplate: (body: { title: string; body: string; code: string | null; section: string | null }) => call<CommentTemplate>("/comment-templates", json(body)),
+  changeCommentTemplate: (id: string, body: { title?: string; body?: string; code?: string | null; section?: string | null }) => call<CommentTemplate>(`/comment-templates/${id}`, { ...json(body), method: "PATCH" }),
+  archiveCommentTemplate: (id: string) => call<void>(`/comment-templates/${id}`, { method: "DELETE" }),
   approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
   approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),
   approve: (id: string) => call<ApprovalInfo>(`/projects/${id}/approve`, { method: "POST" }),
@@ -519,7 +525,7 @@ export const api = {
   applicationComments: (slug: string, id: string) => call<AppComment[]>(`/portal/${slug}/applications/${id}/comments`),
   comments: (id: string) => call<CommentRow[]>(`/projects/${id}/comments`),
   /** A comment or note; with `finding_id` it starts from that finding (its wording, code reference and evidence come along). */
-  addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
+  addComment: (id: string, body: { kind?: "comment" | "note"; body?: string; finding_id?: string; template_id?: string }) => call<CommentRow>(`/projects/${id}/comments`, json(body)),
   editComment: (commentId: string, body: string, baseVersion: number) => call<CommentRow>(`/comments/${commentId}`, { ...json({ body, base_version: baseVersion }), method: "PATCH" }),
   resolveComment: (commentId: string) => call<CommentRow>(`/comments/${commentId}/resolve`, { method: "POST" }),
   reopenComment: (commentId: string) => call<CommentRow>(`/comments/${commentId}/reopen`, { method: "POST" }),
