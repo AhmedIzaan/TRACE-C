@@ -1410,10 +1410,17 @@ approve.
   only: nothing is per person (a test checks no user id appears). UI: a **Reports** page (top bar) with a 30 days / 90 days / year switch. J6 (a public dashboard) stays later. Checks: test62 (17), test29; tsc.
 
 ### T10.3 Data export
-- Status: todo
+- Status: done
 - Goal: CSV of applications, comments and timings; a ZIP per application (files, comments, activity).
 - Starting decisions: J7, M4, M7.
 - Depends on: T1.7
+- Outcome (2026-11-18): `app/data_export.py`, action `export.read` (county admin and review lead; the exports hold applicants' details and internal notes, the county's own records). `GET /export/applications.csv`
+  (one row per application: record number, permit type, state, priority, applicant, dates, versions, rounds, comments sent, approval), `/export/comments.csv` (every comment and note: round, kind, wording, whether it
+  came from a finding, a mark or was written, the check, code section, author, dates, sent, closed, carried, the applicant's answer), `/export/timings.csv` (every state change, submission, release and approval with
+  from, to and when; "system" or "person", no user ids), and `GET /projects/{id}/export.zip` (its files for every version by slot, comments and notes, activity, finding decisions, findings, `application.json` with the answers,
+  editions and certification, the corrections reports, the stamped copies). CSV cells that start with `=`, `+`, `-` or `@` get an apostrophe so a spreadsheet does not run them; a byte-order mark makes Excel read the accents.
+  A ZIP over 400 MB of files is refused (413). Each export is logged (`export.created`). UI: a "Your data" section on Reports and "Download everything (ZIP)" on Files and processing. M7 (retention and deletion)
+  is not part of this. Checks: test63 (24), test29, tsc.
 
 ### T10.4 Accessibility pass
 - Status: todo

@@ -66,6 +66,20 @@ export default function ReportsPage() {
             )}
             <p className="helper" style={{ marginTop: 8 }}>A high dismissed share means the check raises alarms people do not agree with.</p>
           </section>
+
+          <section className="section" aria-labelledby="rp-export">
+            <div className="section__head"><h2 id="rp-export" className="section__title">Your data</h2><span className="section__aside">The county&apos;s own records, as spreadsheets.</span></div>
+            <ul className="applist">
+              {(["applications", "comments", "timings"] as const).map((k) => (
+                <li key={k} className="applist__item">
+                  <div className="applist__text"><span className="applist__name">{k === "applications" ? "Applications" : k === "comments" ? "Comments and notes" : "Timings"}</span>
+                    <span className="applist__meta">{k === "applications" ? "One row per application: state, dates, rounds, approval." : k === "comments" ? "Every comment and internal note, with answers." : "Every state change, submission, release and approval."}</span></div>
+                  <a className="btn btn--tertiary btn--sm" href={api.exportCsvUrl(k)} download>Download CSV</a>
+                </li>
+              ))}
+            </ul>
+            <p className="helper" style={{ marginTop: 8 }}>A whole application, with its files, is a ZIP: open the application, Files and processing.</p>
+          </section>
         </>
       )}
     </div>

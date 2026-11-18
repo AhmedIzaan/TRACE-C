@@ -130,7 +130,7 @@ export default function SetupPage() {
 
   const files = (
     <section className="section" key="files" id="files">
-      <div className="section__head"><h2 className="section__title">Files and intake</h2></div>
+      <div className="section__head"><h2 className="section__title">Files and intake</h2>{p && p.state !== "draft" && <a className="btn btn--ghost btn--sm" href={api.exportZipUrl(p.id)} download>Download everything (ZIP)</a>}</div>
       <FilesPanel />
     </section>
   );

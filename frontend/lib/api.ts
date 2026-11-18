@@ -522,6 +522,9 @@ export const api = {
   addCommentTemplate: (body: { title: string; body: string; code: string | null; section: string | null }) => call<CommentTemplate>("/comment-templates", json(body)),
   changeCommentTemplate: (id: string, body: { title?: string; body?: string; code?: string | null; section?: string | null }) => call<CommentTemplate>(`/comment-templates/${id}`, { ...json(body), method: "PATCH" }),
   archiveCommentTemplate: (id: string) => call<void>(`/comment-templates/${id}`, { method: "DELETE" }),
+  /** Download links for the county's data (T10.3): `applications`, `comments` or `timings` as CSV; one application as a ZIP. The county goes in the query (a link cannot send headers). */
+  exportCsvUrl: (what: "applications" | "comments" | "timings") => `${API}/export/${what}.csv?jurisdiction=${active?.slug ?? ""}`,
+  exportZipUrl: (id: string) => `${API}/projects/${id}/export.zip?jurisdiction=${active?.slug ?? ""}`,
   reportsSummary: (days = 90) => call<ReportSummary>(`/reports/summary?days=${days}`),
   approvalCheck: (id: string) => call<{ state: string; problems: string[] }>(`/projects/${id}/approval/check`),
   approval: (id: string) => call<ApprovalInfo | null>(`/projects/${id}/approval`),

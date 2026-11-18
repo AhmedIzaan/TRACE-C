@@ -59,8 +59,8 @@ STAFF = {"access.read", "slots.read", "project.create", "project.list", "project
          "file.upload", "file.delete", "extract.run", "extraction.read", "job.read", "finding.read", "correction.read",
          "correction.create", "correction.withdraw", "activity.read", "config.read", "code.read", "settings.read", "intake.decide", "workflow.read", "workflow.run", "task.read", "task.claim", "finding.decide", "comment.read", "comment.write", "application.code_edition", "template.read"}
 EXPECTED = {
-    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release", "application.approve", "template.manage", "report.read"},
-    "review_lead": STAFF | {"task.assign", "queue.manage", "round.release", "application.approve", "template.manage", "report.read"},
+    "county_admin": STAFF | {"member.manage", "support.manage", "config.manage", "settings.manage", "task.assign", "queue.manage", "round.release", "application.approve", "template.manage", "report.read", "export.read"},
+    "review_lead": STAFF | {"task.assign", "queue.manage", "round.release", "application.approve", "template.manage", "report.read", "export.read"},
     "reviewer": STAFF,
     "outside_reviewer": {"access.read", "slots.read", "project.list", "project.read", "version.read", "extraction.read", "job.read", "finding.read",
                          "correction.read", "code.read"},
@@ -201,6 +201,7 @@ def cases(w):
         "application.approve": ("post", f"/projects/{p}/approve", {}),               # allowed roles get 409 or 422: nothing is approved
         "round.release": ("post", f"/projects/{p}/rounds/release", {"json": {}}),         # allowed roles get 409 or 422: nothing is released
         "application.code_edition": ("put", f"/projects/{p}/code-editions/IBC", {"json": {"edition": "2018", "reason": "x"}}),      # allowed roles get 422: the reason is too short
+        "export.read": ("get", "/export/timings.csv", {}),
         "report.read": ("get", "/reports/summary", {}),
         "template.read": ("get", "/comment-templates", {}),
         "template.manage": ("post", "/comment-templates", {"json": {"title": "", "body": ""}}),          # allowed roles get 422
