@@ -22,6 +22,6 @@ Labels wrap every input; visible focus ring (`:focus-visible`); skip link to `#m
 - Keyboard-only walk through the whole applicant journey and the review flow, including the mark-up dialog and the page viewer (drawing a box needs a pointer; a keyboard way to place a mark-up is **not built**).
 - A real screen reader (NVDA or VoiceOver) on the finding list, the viewer and the wizard.
 - Page images: drawings are pictures; their text is not available to a screen reader except through the findings and comments.
-- Contrast was not measured outside axe's checks; helper text (#6f6f6f on white) passes AA for 12 px text only at 4.6:1: keep it that way.
+- Contrast was not measured beyond axe's checks (helper text is #636363, documented in `base.css` as 4.5:1 or better on the greys used).
 - Zoom to 200% and 400% on the viewer.
 - The emails (plain text and HTML) were not checked.
