@@ -8,6 +8,7 @@ import FormRenderer from "@/components/FormRenderer";
 import SlotUploads from "@/components/SlotUploads";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
+import Illustration from "@/components/brand/Illustration";
 import { api, type Application, type ProjectSlot, type SubmittedFile } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -190,7 +191,7 @@ export default function EditApplication() {
       <div className="portal portal--narrow enter">
         {back}
         <div className="submitted">
-          <CheckmarkFilled size={32} aria-hidden className="submitted__icon" />
+          <Illustration scene="done" width={160} animate />
           <h1 className="page-title">{t("edit.done.title")}</h1>
           {app.record_number && <p className="submitted__number">{t("app.record")} <strong>{app.record_number}</strong></p>}
           <p className="page-sub">

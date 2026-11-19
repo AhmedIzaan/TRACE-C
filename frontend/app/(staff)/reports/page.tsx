@@ -27,7 +27,7 @@ export default function ReportsPage() {
             <div className="section__head"><h2 id="rp-backlog" className="section__title">Backlog</h2><span className="section__aside">{plural(d.backlog.open_total, "open application")}</span></div>
             <ul className="applist">
               {Object.entries(d.backlog.by_state).map(([s, c]) => (
-                <li key={s} className="applist__item"><span className="applist__name">{STAFF_STATE[s as ApplicationState]}</span><span className="mono">{c}</span></li>
+                <li key={s} className="applist__item applist__item--bar" style={{ "--share": c / Math.max(1, ...Object.values(d.backlog.by_state)) } as React.CSSProperties}><span className="applist__name">{STAFF_STATE[s as ApplicationState]}</span><i className="rbar" aria-hidden /><span className="mono">{c}</span></li>
               ))}
               <li className="applist__item"><span className="applist__name">Tasks waiting for a person</span><span className="mono">{d.backlog.tasks_waiting}{d.backlog.tasks_overdue > 0 && <> <Tag tone="red">{d.backlog.tasks_overdue} overdue</Tag></>}</span></li>
             </ul>
@@ -46,7 +46,7 @@ export default function ReportsPage() {
             <div className="section__head"><h2 id="rp-apps" className="section__title">Rounds per application</h2><span className="section__aside">{plural(d.rounds_per_application.approved, "approved application")}</span></div>
             <ul className="applist">
               {Object.entries(d.rounds_per_application.distribution).map(([k, c]) => (
-                <li key={k} className="applist__item"><span className="applist__name">{k === "1" ? "One round" : k === "2" ? "Two rounds" : "Three or more"}</span><span className="mono">{c}</span></li>
+                <li key={k} className="applist__item applist__item--bar" style={{ "--share": c / Math.max(1, ...Object.values(d.rounds_per_application.distribution)) } as React.CSSProperties}><span className="applist__name">{k === "1" ? "One round" : k === "2" ? "Two rounds" : "Three or more"}</span><i className="rbar" aria-hidden /><span className="mono">{c}</span></li>
               ))}
               <li className="applist__item"><span className="applist__name">Average</span><span className="mono">{n(d.rounds_per_application.average_rounds)}</span></li>
             </ul>

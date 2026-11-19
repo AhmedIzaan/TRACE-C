@@ -76,7 +76,7 @@ export function TableSkeleton({ rows = 8, cols = 4 }: { rows?: number; cols?: nu
 
 export function PageHead({ title, sub, actions, docTitle }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; docTitle?: string }) {
   const name = docTitle ?? (typeof title === "string" ? title : undefined);
-  useEffect(() => { if (name) document.title = `${name} · Plan Review`; }, [name]);
+  useEffect(() => { if (name) document.title = `${name} · TRACE-C`; }, [name]);
   return (
     <header className="page-head">
       <div className="page-head__text">

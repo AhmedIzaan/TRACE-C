@@ -83,7 +83,7 @@ function CodesTab({ c, set, meta, disabled, bad }: EditorProps) {
               <Field label="Until (included)" invalid={bad(`codes/${i}/effective_to`)} helper="Empty: still in force.">
                 <input className="input" type="date" value={r.effective_to ?? ""} disabled={disabled} onChange={(e) => patch(i, { effective_to: e.target.value || null })} />
               </Field>
-              <div style={{ alignSelf: "center" }}>
+              <div style={{ alignSelf: "flex-start", paddingTop: 28 }}>
                 {known && (known.seeded ? <Tag tone="green">In the code library</Tag> : <Tag tone="yellow" title="A known edition, but we hold no section entries for it yet">Not in library yet</Tag>)}
               </div>
               {!disabled && (

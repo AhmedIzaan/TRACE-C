@@ -244,7 +244,7 @@ export const en = {
   "invite.done": "You joined {county}.",
   "invite.done.new": "Your account is ready. Log in with your email and the password you chose.",
   "invite.done.old": "The county is now available in your account.",
-  "invite.open": "Open Plan Review",
+  "invite.open": "Open TRACE-C",
   "invite.sub": "{county} invites {email} as {role}.",
   "invite.join": "Join a county",
   "invite.has_account": "You already have an account.",

@@ -215,3 +215,18 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 @media (max-width: 560px) { .tools .seg { width: 100%; } .tools .seg__option { padding-inline: 8px; } }
 /* Pages outside the workspace have no container to query: the viewport stands in */
 @media (max-width: 760px) { [data-col="mid"], [data-col="low"] { display: none; } }
+/* A row of fields whose helper text differs in height still lines the inputs up */
+.rowcard .cells { align-items: flex-start; }
+
+/* ---------- Reports: counts with a proportional bar ---------- */
+.applist__item--bar { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 3ch; gap: 16px; align-items: center; }
+.rbar { display: block; height: 8px; background: linear-gradient(var(--ink), var(--ink)) left / calc(var(--share, 0) * 100%) 100% no-repeat, var(--surface-1); transform-origin: left; animation: bar-grow 600ms var(--ease-expo) both; }
+.applist__item--bar .mono { text-align: right; }
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (max-width: 560px) { .applist__item--bar { grid-template-columns: minmax(0, 1fr) 3ch; } .applist__item--bar .rbar { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rbar { animation: none; } }
+
+/* ---------- Motion: every page arrives the same way, once ---------- */
+.page, .portal { animation: rise var(--t-slow) var(--ease-expo) both; }
+.submitted .illus { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .page, .portal { animation: none; } }

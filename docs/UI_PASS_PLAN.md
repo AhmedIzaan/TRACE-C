@@ -14,7 +14,7 @@ Two audiences, one product.
 What works: a consistent Carbon base (square, Plex, hairlines, one blue), dense useful tables, a real viewer, keyboard flow, status never by colour alone, a clean accessibility scan.
 
 What is wrong or missing:
-1. **No identity.** The product mark is a generic Carbon square icon; the name "Plan Review Structural and geotechnical" overflows the 48 px bar and is clipped. A county with no logo shows a **solid blue block** that looks broken.
+1. **No identity.** The product mark is a generic Carbon square icon; the name "Plan Review Structural and geotechnical" overflows the 48 px bar and is clipped. A county with no logo had nothing to show (the "blue block" seen at first was the demo county's flat-blue uploaded logo); the pass adds a monogram tile as the fallback.
 2. **Layout bugs in the workspace at 1440.** The top navigation (seven items) runs off the right edge ("Log out" is lost on project pages); wide tables (Findings, Sheets) are clipped on the right (Source, Seal columns); the "Start reviewing" button touches the edge.
 3. **The applicant side is bare.** The county page is a text document: no hero, no sense of whose site this is, permit types as plain lists; the application page does not show a journey, only a tag and a sentence; large empty areas on desktop; on a phone the county name is truncated to "Demo County Buildin…".
 4. **No motion system.** A few reveals exist; nothing ties state changes together (accepted, released, approved, failed).
@@ -66,3 +66,8 @@ Titles from 1 to 200 characters (counties are long: "San Gabriel River Center an
 - **The name** shown with the mark: TRACE-C, or "TRACE-C Plan Review"? (decide with the mark).
 - **Dark theme:** out of scope unless you ask.
 - **Risk to name:** "both equally expressive" pulls against product principle 4 ("dense and calm, no decoration"). The plan resolves it by putting expression in the chrome, the states, the motion and the components around the data, never in the data. `PRODUCT.md` principle 4 will be reworded to say this.
+
+
+## Status (2026-11-19)
+
+Phases 0 to 6 are built. Where the plan and the build differ: a segmented checking bar replaced the progress ring; the landing lists permit types as rows, not cards; no toast system was added (results stay inline notices). The design system as built is in `DESIGN.md`.
