@@ -285,3 +285,25 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .firstrun__item .journey__node[data-status="done"] { background: var(--ink); border-color: var(--ink); }
 @media (max-width: 560px) { .firstrun__item { grid-template-columns: 24px minmax(0, 1fr); padding: 8px 0; } .firstrun__item .btn { grid-column: 2; justify-self: start; } }
 .datause__status { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+
+/* ---------- Findings: a row you can read ---------- */
+.dt--findings td { vertical-align: top; }
+.dt--findings .fcell { display: table-cell; min-width: 0; width: 100%; }
+.sev { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 2px 8px 2px 6px; background: var(--surface-1); font-size: 12px; letter-spacing: .32px; color: var(--ink); }
+.sev i { width: 8px; height: 8px; background: var(--ink-subtle); flex: none; }
+.sev[data-tone="red"] i { background: var(--red); }
+.sev[data-tone="yellow"] i { background: var(--yellow-icon); }
+.finding__text { display: block; max-width: 68ch; }
+.finding__text--clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.finding__more { display: block; margin-top: 4px; font-size: 12px; }
+.fcell__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+.wcell { display: grid; gap: 4px; white-space: nowrap; min-width: 140px; }
+.wcell .muted { font-size: 12px; }
+.actmenu { position: relative; }
+.actmenu__panel { right: auto; left: 0; min-width: 180px; }
+.actmenu__item { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.dt--findings tbody tr:has(.thumb) > td { padding-top: 16px; padding-bottom: 16px; }
+@media (max-width: 1100px) {
+  .sidenav__heading { display: none; }
+  .sidenav__group + .sidenav__group { border-top: 1px solid var(--hairline); margin-top: 8px; padding-top: 8px; }
+}

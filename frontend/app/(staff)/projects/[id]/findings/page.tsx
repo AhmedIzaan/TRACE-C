@@ -11,6 +11,7 @@ import { fmtDateTime } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { useProjectData } from "@/lib/data";
 import { downloadCsv } from "@/lib/export";
+import ActionMenu, { type Action } from "@/components/ActionMenu";
 import EvidenceThumb from "@/components/EvidenceThumb";
 import { agentLabel, Finding } from "@/lib/findings";
 import { plural } from "@/lib/format";
@@ -102,31 +103,29 @@ export default function FindingsPage() {
                 </Empty>
               ) : (
                 <div className="tablewrap" onKeyDown={rowKeys}>
-                  <table className="dt">
+                  <table className="dt dt--findings">
                     <thead>
                       <tr>
                         <th className="shrink"><span className="sr-only">Checked</span></th>
-                        <th className="shrink">Status</th>
                         <th>Finding</th>
                         <th className="shrink" data-col="low"><span className="sr-only">Evidence</span></th>
                         <th className="shrink hide-narrow">Where</th>
-                        <th className="shrink hide-narrow">Source</th>
                       </tr>
                     </thead>
                     <tbody>
                       {shown.map((f, i) => {
                         const done = checked.has(f.id);
-                        const Icon = f.tone === "red" ? ErrorFilled : f.tone === "yellow" ? WarningAltFilled : InformationFilled;
+                        const sentence = f.decision?.decision === "edited" && f.decision.edited_sentence ? f.decision.edited_sentence : f.sentence;
+                        const drafted = commented.has(`${f.agent}:${f.id}`);
+                        const menu: Action[] = canDecide ? [{ label: "Edit wording", onSelect: () => setDialog({ f, kind: "edited" }) }, { label: "Dismiss", onSelect: () => setDialog({ f, kind: "dismissed" }) }] : [];
                         return (
                           <tr key={f.id} data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-done={done}
                             aria-current={f.pageId && viewer.focus === f.focus && viewer.pageId === f.pageId ? "true" : undefined}
                             onClick={() => open(f)}>
                             <td className="shrink keep"><Checkbox hideLabel label={f.where ? `Mark finding on ${f.where} as checked` : "Mark finding as checked"} checked={done} onChange={() => toggleChecked(f.id)} /></td>
-                            <td className="keep"><Tag tone={f.tone} icon={Icon}>{f.status}</Tag></td>
-                            <td>
-                              <div className="finding" data-decision={f.decision?.decision}>
-                                {f.decision?.decision === "edited" && f.decision.edited_sentence ? f.decision.edited_sentence : f.sentence}
-                              </div>
+                            <td className="fcell">
+                              <span className="sev" data-tone={f.tone}><i aria-hidden />{f.status}</span>
+                              <Clamp text={sentence} decision={f.decision?.decision} />
                               {f.decided && f.decision && (
                                 <div className="helper">
                                   {f.decision.decision === "confirmed" ? "Confirmed" : f.decision.decision === "edited" ? "Edited (the checker said: " + f.sentence + ")" : "Dismissed"}
@@ -134,26 +133,16 @@ export default function FindingsPage() {
                                 </div>
                               )}
                               {f.sub && <div className="helper">{f.sub}</div>}
-                              {canDecide && (
-                                <div className="rowflags" style={{ marginTop: 4 }}>
-                                  <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "edited" }); }}>Edit wording</button>
-                                  <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "dismissed" }); }}>Dismiss</button>
-                                  {canComment && f.decision?.decision !== "dismissed" && (commented.has(`${f.agent}:${f.id}`)
-                                    ? <Tag tone="green">Comment drafted</Tag>
-                                    : <button className="btn btn--tertiary btn--sm" disabled={making === f.id} onClick={(e) => { e.stopPropagation(); makeComment(f); }}>Make comment</button>)}
-                                </div>
-                              )}
-                              {f.also.length > 0 && (
-                                <div className="rowflags" style={{ marginTop: 4 }}>
-                                  {f.also.map((a, k) => (
-                                    <button key={k} className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); viewer.open(a.pageId, { focus: a.focus }); }}>{a.label}</button>
-                                  ))}
-                                </div>
-                              )}
+                              <div className="fcell__acts">
+                                {canDecide && canComment && f.decision?.decision !== "dismissed" && (drafted
+                                  ? <Tag tone="green">Comment drafted</Tag>
+                                  : <button className="btn btn--tertiary btn--sm" disabled={making === f.id} onClick={(e) => { e.stopPropagation(); makeComment(f); }}>Make comment</button>)}
+                                <ActionMenu label={`More actions for the finding on ${f.where || "this page"}`} actions={menu} />
+                                <Also items={f.also} onOpen={(a) => viewer.open(a.pageId, { focus: a.focus })} />
+                              </div>
                             </td>
-                            <td className="shrink thumbcell" data-col="low">{f.pageId && <EvidenceThumb page={pageById.get(f.pageId)} box={f.evidence.find((e) => e.page_id === f.pageId && e.box)?.box ?? null} />}</td>
-                            <td className="shrink hide-narrow">{f.where && <Mono>{f.where}</Mono>}</td>
-                            <td className="shrink hide-narrow muted">{agentLabel(f.agent)}</td>
+                            <td className="shrink thumbcell" data-col="low">{f.pageId && <EvidenceThumb page={pageById.get(f.pageId)} box={f.evidence.find((e) => e.page_id === f.pageId && e.box)?.box ?? null} width={160} height={100} />}</td>
+                            <td className="shrink hide-narrow"><div className="wcell">{f.where && <Mono>{f.where}</Mono>}<span className="muted">{agentLabel(f.agent)}</span></div></td>
                           </tr>
                         );
                       })}
@@ -197,5 +186,29 @@ function DecideDialog({ f, kind, onClose, onDone }: { f: Finding; kind: "edited"
       </label>
       {error && <Notice tone="red" title="Not saved">{error}</Notice>}
     </Modal>
+  );
+}
+
+/** A long sentence shows four lines and a Show more; a short one shows whole. The state is the row's own. */
+function Clamp({ text, decision }: { text: string; decision?: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 230;
+  return (
+    <div className="finding" data-decision={decision}>
+      <span className={long && !open ? "finding__text finding__text--clamp" : "finding__text"}>{text}</span>
+      {long && <button type="button" className="link-btn finding__more" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}>{open ? "Show less" : "Show more"}</button>}
+    </div>
+  );
+}
+
+/** The other places to look at: the first two, the rest behind "+n more". */
+function Also({ items, onOpen }: { items: Finding["also"]; onOpen: (a: Finding["also"][number]) => void }) {
+  const [all, setAll] = useState(false);
+  const list = all ? items : items.slice(0, 2);
+  return (
+    <>
+      {list.map((a, k) => <button key={k} type="button" className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); onOpen(a); }}>{a.label}</button>)}
+      {!all && items.length > 2 && <button type="button" className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setAll(true); }}>+{items.length - 2} more</button>}
+    </>
   );
 }
