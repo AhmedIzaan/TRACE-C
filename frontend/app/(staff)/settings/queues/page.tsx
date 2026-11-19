@@ -13,7 +13,7 @@ export default function QueuesPage() {
   const queues = useApi("queues", api.queues);
   const staff = useApi("queue-staff", api.queueStaff);
   return (
-    <div className="page" style={{ maxWidth: 880, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title="Queues" docTitle="Queues"
         sub="Review work waits in queues, one for each discipline a workflow names. Put the staff who do that work in the queue; a review lead can then assign tasks to them. A queue with nobody in it is open to all staff." />
       {queues.error && !queues.data && <LoadError what="the queues" message={queues.error} onRetry={queues.reload} />}

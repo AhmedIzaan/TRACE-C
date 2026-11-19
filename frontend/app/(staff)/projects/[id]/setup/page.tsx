@@ -152,7 +152,7 @@ export default function SetupPage() {
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="page" style={{ maxWidth: 1120 }}>
+    <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Files and processing" docTitle={p?.name ? `${p.name} files` : undefined} sub={p ? subline : <Skeleton w={420} h={16} />} />
       {p && p.scope && <p className="muted" style={{ maxWidth: "72ch", marginTop: -16, marginBottom: 32 }}>{p.scope}</p>}
       {files}{extraction}{p && p.state !== "draft" && <CodeEditionsPanel projectId={p.id} locked={["approved", "withdrawn", "expired"].includes(p.state ?? "")} />}{p && p.state !== "draft" && <WorkflowPanel projectId={p.id} state={p.state} />}{anyDone && docs}

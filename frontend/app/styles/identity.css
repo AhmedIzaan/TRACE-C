@@ -324,3 +324,13 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .slotrow__adv .input { margin-top: 8px; }
 @media (max-width: 760px) { .slotrow { grid-template-columns: 32px minmax(0, 1fr); } .slotrow > .btn--icon { grid-column: 2; justify-self: start; } .slotrow__line { grid-template-columns: minmax(0, 1fr); } }
 .slotrow > .btn--icon { align-self: start; }
+
+/* ---------- One system: spacing and read-only ---------- */
+/* An intro line always has air before what it introduces */
+p.muted + .rowcard, p.helper + .rowcard, p.muted + .cells, p.helper + .cells, p.muted + .tablewrap, p.helper + .tablewrap, p.muted + .field, p.helper + .field, p.muted + .tools { margin-top: 24px; }
+/* Read-only reads as text, not as an editable field: no fill, a hairline, ink at full contrast */
+.input:disabled, .select:disabled, .textarea:disabled { background: transparent; border-bottom: 1px solid var(--hairline); color: var(--ink); -webkit-text-fill-color: var(--ink); opacity: 1; cursor: default; }
+.select:disabled { background-image: none; }
+.btn:disabled { cursor: not-allowed; }
+/* A table's header is a label row, not the loudest thing on the page: white, a 2px ink rule below */
+.dt th { background: var(--canvas); border-bottom: 2px solid var(--ink); font-size: 12px; letter-spacing: .32px; color: var(--ink); }

@@ -54,7 +54,7 @@ export default function IntakePage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 880 }}>
+    <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Intake" docTitle={`${p.name} intake`}
         sub="What the system found in the submission. You decide: accept it into review, or send it back to the applicant with what to fix." />
 

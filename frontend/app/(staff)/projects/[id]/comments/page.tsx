@@ -44,7 +44,7 @@ export default function CommentsPage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 880 }}>
+    <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Corrections" docTitle={project.data?.name ? `${project.data.name} corrections` : "Corrections"}
         sub="What the county will tell the applicant: a comment goes to them when the round is released. An internal note stays with the county and is never sent. Make a comment from a finding on the Findings page." />
       {comments.error && !comments.data && <LoadError what="the comments" message={comments.error} onRetry={comments.reload} />}

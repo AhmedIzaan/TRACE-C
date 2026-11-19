@@ -14,7 +14,7 @@ export default function UsagePage() {
   const data = useApi(`usage:${days}`, () => api.usage(Number(days)));
   const d = data.data;
   return (
-    <div className="page" style={{ maxWidth: 980, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title="AI usage" docTitle="AI usage" sub="How much the model was asked to read for this county. An answer from the cache costs nothing." />
       <div className="tools"><Segmented label="Period" value={days} onChange={setDays} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} /></div>
       {data.error && !d && <LoadError what="the usage" message={data.error} onRetry={data.reload} />}

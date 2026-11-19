@@ -78,7 +78,7 @@ export default function NewProject() {
   }
 
   return (
-    <form className="page" style={{ maxWidth: 880, margin: "0 auto" }} onSubmit={save}>
+    <form className="page" style={{ maxWidth: 1056, margin: "0 auto" }} onSubmit={save}>
       <PageHead title="New project" sub="The application form. You upload the drawings and reports on the next page." />
       <fieldset className="fieldset enter">
         <legend>Permit type</legend>

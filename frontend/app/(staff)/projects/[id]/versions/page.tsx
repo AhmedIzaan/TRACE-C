@@ -27,7 +27,7 @@ export default function VersionsPage() {
   const d = diff.data;
 
   return (
-    <div className="page" style={{ maxWidth: 980 }}>
+    <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Versions" docTitle={project.data?.name ? `${project.data.name} versions` : "Versions"} sub="What changed between two versions of this application. Files are compared by their content; sheets by sheet number and the text on the page." />
       {versions.error && !versions.data && <LoadError what="the versions" message={versions.error} onRetry={versions.reload} />}
       {versions.data && list.length < 2 && <Empty title="Only one version">A second version appears when the applicant sends corrections.</Empty>}
