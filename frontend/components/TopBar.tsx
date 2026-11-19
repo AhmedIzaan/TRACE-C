@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { Building, Chat, Document, Logout, Search, Settings, Task, UserMultiple, Analytics } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -113,7 +114,7 @@ function TopBarInner() {
   const inProject = !!id && id !== "new";
   return (
     <header className="topbar">
-      <Link href="/" className={`topbar__brand${inProject ? " topbar__brand--wide" : ""}`}>
+      <Link href="/" className={`topbar__brand${inProject ? " topbar__brand--wide" : ""}`} aria-label={t("brand.name")}>
         <Lockup />
       </Link>
       <div className="topbar__spacer" />
@@ -131,7 +132,7 @@ export default function TopBar() {
 export function BrandBar() {
   return (
     <header className="topbar">
-      <Link href="/" className="topbar__brand">
+      <Link href="/" className="topbar__brand" aria-label={t("brand.name")}>
         <Lockup />
       </Link>
     </header>

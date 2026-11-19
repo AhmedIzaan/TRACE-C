@@ -263,6 +263,7 @@ export const en = {
   "portal.missing.title": "We could not find that permit page",
   "portal.missing.text": "The address may be mistyped, or this county does not take applications online yet. Check the link you were given, or contact the county's building department.",
   "portal.what": "this page",
+  "brand.name": "TRACE-C home",
   "brand.line": "Every finding is traced to a box on a page, and a person confirms each one.",
   "portal.foot": "Permit applications are reviewed with TRACE-C. A person at the county confirms every finding.",
 
