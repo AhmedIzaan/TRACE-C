@@ -11,6 +11,7 @@ import { fmtDateTime } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { useProjectData } from "@/lib/data";
 import { downloadCsv } from "@/lib/export";
+import EvidenceThumb from "@/components/EvidenceThumb";
 import { agentLabel, Finding } from "@/lib/findings";
 import { plural } from "@/lib/format";
 import { usePublishQueue } from "@/lib/queue";
@@ -18,7 +19,7 @@ import { rowKeys, TRIAGE_OPTIONS, useTriage } from "@/lib/rows";
 import { useViewer } from "@/lib/viewer";
 
 export default function FindingsPage() {
-  const { id, project, findings, findingsApi, comments, steps, checked, toggleChecked } = useProjectData();
+  const { id, project, findings, findingsApi, comments, steps, checked, toggleChecked, pageById } = useProjectData();
   const viewer = useViewer();
   const [agent, setAgent] = useState<string>("all");
   const { active } = useCounty();
@@ -107,6 +108,7 @@ export default function FindingsPage() {
                         <th className="shrink"><span className="sr-only">Checked</span></th>
                         <th className="shrink">Status</th>
                         <th>Finding</th>
+                        <th className="shrink" data-col="low"><span className="sr-only">Evidence</span></th>
                         <th className="shrink hide-narrow">Where</th>
                         <th className="shrink hide-narrow">Source</th>
                       </tr>
@@ -149,6 +151,7 @@ export default function FindingsPage() {
                                 </div>
                               )}
                             </td>
+                            <td className="shrink thumbcell" data-col="low">{f.pageId && <EvidenceThumb page={pageById.get(f.pageId)} box={f.evidence.find((e) => e.page_id === f.pageId && e.box)?.box ?? null} />}</td>
                             <td className="shrink hide-narrow">{f.where && <Mono>{f.where}</Mono>}</td>
                             <td className="shrink hide-narrow muted">{agentLabel(f.agent)}</td>
                           </tr>

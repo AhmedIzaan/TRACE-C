@@ -6,6 +6,7 @@ import { useParams, usePathname } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, type Me, type PublicCounty } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { CountyBadge, Lockup } from "./brand/Mark";
 import { Empty, LoadError, Skeleton } from "./ui";
 
 /** What every page of a county's public portal knows: which county, its public data, who is logged in (null: nobody; undefined: not known yet). */
@@ -73,7 +74,7 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <header className="topbar">
         <Link href={`/${slug}`} className="topbar__brand portal__brand">
-          {b?.logo && <img className="county__logo county__logo--bar" src={api.publicLogoUrl(slug, b.logo)} alt="" />}
+          {county && <CountyBadge name={name ?? ""} src={b?.logo ? api.publicLogoUrl(slug, b.logo) : null} size={32} />}
           <span className="portal__name">{name ?? (load.state === "missing" ? t("portal.permits") : "")}</span>
         </Link>
         <div className="topbar__spacer" />
@@ -95,6 +96,7 @@ function Shell({ children }: { children: ReactNode }) {
         )}
         {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
         {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
+        <footer className="portal-foot"><Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span></footer>
       </main>
     </>
   );

@@ -3,6 +3,7 @@
 import { Search } from "@carbon/icons-react";
 import { useMemo, useState } from "react";
 import CorrectDialog from "@/components/CorrectDialog";
+import EvidenceThumb from "@/components/EvidenceThumb";
 import { StepGate } from "@/components/RunStep";
 import { Checkbox, ConfidenceTag, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
 import { Sheet } from "@/lib/api";
@@ -18,7 +19,7 @@ import { useViewer } from "@/lib/viewer";
 const ORDER = { low: 0, medium: 1, high: 2 } as const;
 
 export default function SheetsPage() {
-  const { id, sheets, checked, toggleChecked, steps, needsCheck, sealFlag, refresh } = useProjectData();
+  const { id, sheets, checked, toggleChecked, steps, needsCheck, sealFlag, refresh, pageById } = useProjectData();
   const [fixing, setFixing] = useState<Sheet | null>(null);
   const viewer = useViewer();
   const [q, setQ] = useState("");
@@ -78,6 +79,7 @@ export default function SheetsPage() {
                 <thead>
                   <tr>
                     <th className="shrink"><span className="sr-only">Checked</span></th>
+                    <th className="shrink" data-col="mid"><span className="sr-only">Page</span></th>
                     <th className="shrink">Confidence</th>
                     <th className="shrink">Sheet</th>
                     <th>Title</th>
@@ -93,6 +95,7 @@ export default function SheetsPage() {
                         aria-current={viewer.pageId === s.page_id ? "true" : undefined} data-done={done}
                         onClick={() => open(s)}>
                         <td className="shrink keep"><Checkbox hideLabel label={`Mark sheet ${s.number ?? s.page} as checked`} checked={done} onChange={() => toggleChecked(`sheet:${s.id}`)} /></td>
+                        <td className="shrink thumbcell" data-col="mid"><EvidenceThumb page={pageById.get(s.page_id)} width={88} height={60} /></td>
                         <td className="keep"><ConfidenceTag level={s.confidence} /></td>
                         <td className="shrink"><Mono>{s.number ?? "–"}</Mono>{s.corrected?.number && <div><Tag tone="blue" title={`Read as ${String(s.corrected.number.old ?? "nothing")}`}>Corrected</Tag></div>}</td>
                         <td>{s.title ?? <span className="muted">Untitled</span>}{s.corrected?.title && <> <Tag tone="blue" title={`Read as ${String(s.corrected.title.old ?? "nothing")}`}>Corrected</Tag></>}

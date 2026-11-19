@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight } from "@carbon/icons-react";
 import Link from "next/link";
+import JourneyStrip from "@/components/JourneyStrip";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
 import { api, STATE_WORD } from "@/lib/api";
@@ -30,6 +31,7 @@ export default function Applications() {
               <span className="applist__name">{a.name}</span>
               <span className="applist__meta">{t("applications.meta", { record: a.record_number ? `${a.record_number} · ` : "", when: a.state === "draft" ? t("applications.last_saved") : t("applications.updated"), time: fmtDateTime(a.updated_at ?? a.created_at) })}</span>
               <span className="applist__meta">{turnWords(a.state, a.turn)}</span>
+              <JourneyStrip state={a.state} turn={a.turn} compact />
             </div>
             <Tag tone={a.state === "approved" ? "green" : a.turn === "applicant" ? "yellow" : "blue"}>{STATE_WORD[a.state]}</Tag>
             <Link href={a.state === "draft" ? `/${slug}/applications/${a.id}/edit` : `/${slug}/applications/${a.id}`} className="btn btn--tertiary">

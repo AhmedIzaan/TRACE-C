@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
+import JourneyStrip from "@/components/JourneyStrip";
 import SlotUploads from "@/components/SlotUploads";
 import { Checkbox, Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
 import { api, STATE_WORD, type ApprovalInfo, type AppComment, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
@@ -65,7 +66,8 @@ export default function ApplicationPage() {
           {a.record_number && a.submitted_at && " · "}
           {a.submitted_at && <span>{t("app.submitted", { when: fmtDateTime(a.submitted_at) })}</span>}
         </p>
-        <div className="apphead__state"><Tag tone={tone}>{STATE_WORD[a.state]}</Tag><span className="helper">{turnWords(a.state, a.turn)}</span></div>
+        <div className="apphead__journey"><JourneyStrip state={a.state} turn={a.turn} /></div>
+        <div className="apphead__state"><Tag tone={tone}>{STATE_WORD[a.state]}</Tag><span className={a.turn === "applicant" ? "apphead__turn apphead__turn--you" : "helper"}>{turnWords(a.state, a.turn)}</span></div>
         {working && (
           <div className="apphead__live" aria-live="polite">
             {live?.failed

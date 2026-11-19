@@ -19,6 +19,9 @@ export const en = {
   "applications.items.many": "{n} applications",
 
   // a county's public page
+  "county.cta": "See what each permit needs",
+  "county.have_account": "Log in",
+  "county.type.count": "{n} documents, {required} always required",
   "county.intro": "Apply for a building permit online. You can see what each permit needs without an account; you sign in when you start an application.",
   "county.contact.label": "Contact the county",
   "county.contact.email": "Email",
@@ -215,7 +218,7 @@ export const en = {
   "ui.skip": "Skip to content",
 
   // the pages every account reaches by email or at the staff login
-  "staff.login.sub": "Plan Review",
+  "staff.login.sub": "Sign in with your county staff account.",
   "auth.no_token": "This link has no token.",
   "verify.title": "Verify your email",
   "verify.checking": "Checking the link...",
@@ -257,6 +260,8 @@ export const en = {
   "portal.missing.title": "We could not find that permit page",
   "portal.missing.text": "The address may be mistyped, or this county does not take applications online yet. Check the link you were given, or contact the county's building department.",
   "portal.what": "this page",
+  "brand.line": "Every finding is traced to a box on a page, and a person confirms each one.",
+  "portal.foot": "Permit applications are reviewed with TRACE-C. A person at the county confirms every finding.",
 
   // the applicant's log in and create account page
   "login.title": "Start your application",
@@ -288,6 +293,19 @@ export const en = {
   "login.signed_up.text": "Open it to confirm your address; it works for 48 hours. Your account is ready: you can log in now.",
   "login.reset_sent.title": "If that email has an account, a reset link is on its way.",
   "login.reset_sent.text": "The link works for one hour.",
+
+  // where an application is
+  "journey.label": "Where your application is",
+  "journey.draft": "Draft",
+  "journey.submitted": "Submitted",
+  "journey.check": "County check",
+  "journey.review": "Review",
+  "journey.decision": "Decision",
+  "journey.withdrawn": "Withdrawn",
+  "journey.expired": "Expired",
+  "journey.done": "done",
+  "journey.current": "you are here",
+  "journey.todo": "not yet",
 
   // whose move it is on an application
   "turn.applicant": "Your turn.",
