@@ -19,7 +19,7 @@ export function Lockup({ compact = false, size = 24 }: { compact?: boolean; size
     <span className="lockup">
       <Mark size={size} />
       <span className="lockup__word">TRACE-C</span>
-      {!compact && <span className="lockup__sub">Plan review</span>}
+      {!compact && <>{" "}<span className="lockup__sub">Plan review</span></>}
     </span>
   );
 }

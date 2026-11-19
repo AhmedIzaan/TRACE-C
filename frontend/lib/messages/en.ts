@@ -295,7 +295,7 @@ export const en = {
   "account.password.save": "Change password",
   "account.password.saved": "Password changed",
   "account.password.saved.text": "Your other sessions were ended. This one stays open.",
-  "brand.name": "TRACE-C home",
+  "brand.name": "TRACE-C Plan review",
   "brand.line": "Every finding is traced to a box on a page, and a person confirms each one.",
   "portal.foot": "Permit applications are reviewed with TRACE-C. A person at the county confirms every finding.",
 
