@@ -169,41 +169,44 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
     <>
       {slots.length === 0 && <Empty title="No document slots">Add the documents an application may upload.</Empty>}
       {slots.length > 0 && (
-        <div className="tablewrap">
-          <table className="dt slots">
-            <thead><tr><th className="shrink"><span className="sr-only">Order</span></th><th>Label</th><th>Key</th><th>Kind</th><th>Several files</th><th>Required</th><th>If missing</th><th className="shrink"><span className="sr-only">Remove</span></th></tr></thead>
-            <tbody>
-              {slots.map((s, i) => (
-                <tr key={i} style={{ "--i": i } as React.CSSProperties}>
-                  <td className="shrink">
-                    <button className="btn btn--icon" disabled={disabled || i === 0} aria-label={`Move ${s.label} up`} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden /></button>
-                    <button className="btn btn--icon" disabled={disabled || i === slots.length - 1} aria-label={`Move ${s.label} down`} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden /></button>
-                  </td>
-                  <td>
-                    <input className="input" disabled={disabled} value={s.label} aria-label="Label" onChange={(e) => patch(i, { label: e.target.value })} />
-                    <input className="input" style={{ marginTop: 4 }} disabled={disabled} value={s.help ?? ""} placeholder="Help text (optional)" aria-label="Help text" maxLength={500}
-                      onChange={(e) => patch(i, { help: e.target.value || undefined })} />
-                  </td>
-                  <td><input className="input mono" disabled={disabled} value={s.key} aria-label="Key" onChange={(e) => patch(i, { key: e.target.value })} /></td>
-                  <td>
-                    <select className="select" disabled={disabled} value={s.kind} aria-label="Kind" onChange={(e) => patch(i, { kind: e.target.value as SlotKind })}>
+        <ol className="slotlist">
+          {slots.map((s, i) => (
+            <li key={i} className="slotrow" style={{ "--i": i } as React.CSSProperties}>
+              <div className="slotrow__order">
+                <button className="btn btn--icon" disabled={disabled || i === 0} aria-label={`Move ${s.label} up`} onClick={() => move(i, -1)}><ArrowUp size={16} aria-hidden /></button>
+                <button className="btn btn--icon" disabled={disabled || i === slots.length - 1} aria-label={`Move ${s.label} down`} onClick={() => move(i, 1)}><ArrowDown size={16} aria-hidden /></button>
+              </div>
+              <div className="slotrow__main">
+                <div className="slotrow__line">
+                  <label className="field slotrow__label"><span className="field__label">Document</span>
+                    <input className="input" disabled={disabled} value={s.label} onChange={(e) => patch(i, { label: e.target.value })} /></label>
+                  <label className="field"><span className="field__label">Kind</span>
+                    <select className="select" disabled={disabled} value={s.kind} onChange={(e) => patch(i, { kind: e.target.value as SlotKind })}>
                       {Object.entries(KINDS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-                    </select>
-                  </td>
-                  <td><input type="checkbox" disabled={disabled} checked={s.multiple} aria-label="Several files" onChange={(e) => patch(i, { multiple: e.target.checked })} /></td>
-                  <td><Condition slot={s} fields={fields} disabled={disabled} onChange={(rule) => patch(i, { required_if: rule })} /></td>
-                  <td>
-                    <select className="select" disabled={disabled} value={s.if_missing ?? "blocked"} aria-label="If missing" onChange={(e) => patch(i, { if_missing: e.target.value as "blocked" | "warning" })}>
+                    </select></label>
+                </div>
+                <label className="field"><span className="field__label">Help for the applicant (optional)</span>
+                  <input className="input" disabled={disabled} value={s.help ?? ""} maxLength={500} onChange={(e) => patch(i, { help: e.target.value || undefined })} /></label>
+                <div className="slotrow__line">
+                  <div className="field slotrow__when"><span className="field__label">Required</span><Condition slot={s} fields={fields} disabled={disabled} onChange={(rule) => patch(i, { required_if: rule })} /></div>
+                  <label className="field"><span className="field__label">If it is missing</span>
+                    <select className="select" disabled={disabled} value={s.if_missing ?? "blocked"} onChange={(e) => patch(i, { if_missing: e.target.value as "blocked" | "warning" })}>
                       <option value="blocked">Blocks the submission</option>
                       <option value="warning">Warns; a person can accept</option>
-                    </select>
-                  </td>
-                  <td className="shrink"><button className="btn btn--icon" disabled={disabled} aria-label={`Remove ${s.label}`} onClick={() => put(slots.filter((_, j) => j !== i))}><TrashCan size={16} aria-hidden /></button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </select></label>
+                </div>
+                <div className="slotrow__foot">
+                  <label className="slotrow__check"><input type="checkbox" disabled={disabled} checked={s.multiple} onChange={(e) => patch(i, { multiple: e.target.checked })} /> Several files allowed</label>
+                  <details className="slotrow__adv">
+                    <summary>Key</summary>
+                    <input className="input mono" disabled={disabled} value={s.key} aria-label={`Key of ${s.label}`} onChange={(e) => patch(i, { key: e.target.value })} />
+                  </details>
+                </div>
+              </div>
+              <button className="btn btn--icon" disabled={disabled} aria-label={`Remove ${s.label}`} onClick={() => put(slots.filter((_, j) => j !== i))}><TrashCan size={16} aria-hidden /></button>
+            </li>
+          ))}
+        </ol>
       )}
       {!disabled && <div className="tools" style={{ marginTop: 16 }}><button className="btn btn--tertiary" onClick={add}>Add a document slot <Add size={16} aria-hidden /></button></div>}
       <p className="helper" style={{ marginTop: 8 }}>Keys are lower-case letters, digits and underscores. A condition can only read fields of the Form tab.</p>
@@ -460,7 +463,7 @@ function PermitTypeView() {
 
   if (access.data && !read) {
     return (
-      <div className="page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
         <PageHead title="Permit type" />
         <Notice tone="yellow" title="You cannot see the configuration." />
       </div>
@@ -471,7 +474,7 @@ function PermitTypeView() {
   const canPublish = manage && !!content && (dirty || hasDraft);
 
   return (
-    <div className="page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title={d?.name ?? "Permit type"} docTitle={d ? `${d.name} · Permit types` : "Permit type"}
         sub={d ? (
           <>
