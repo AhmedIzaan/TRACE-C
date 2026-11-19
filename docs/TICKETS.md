@@ -1523,3 +1523,63 @@ approve.
 - T15.6 Insurance (M8)
 - T15.7 Compliance plan (M2)
 - T15.8 Founder roles (N6)
+
+
+## Step 16. Platform UX (from the 2026-11-19 frontend review)
+Done when: a reviewer sees where an application stands and what to do next on one screen; nobody meets a bare framework error; both kinds of user can manage their own account; a new county is guided through its first setup.
+Rules for every ticket: Carbon rules and the TRACE-C identity (`DESIGN.md`); all text through `t()` (portal) or the inline style used by the workspace; axe clean at 1440, 1024 and 390 px; keep every state (loading, empty, error); impeccable skill for the design pass.
+Cut from the review (not tickets): county finder on `/`, help centre, terms and privacy pages (waits for the lawyer), applicant inbox, data-export request button. Deferred: audit-log viewer (T16.10).
+
+### T16.1 Error pages, a plain front door, the county's contact on every portal page
+- Status: open
+- Goal: a wrong address or a crash shows a TRACE-C page that says what happened and where to go; `/` for a visitor who is not signed in explains in one line what this is and offers staff log in; the portal footer shows the county's email and phone.
+- Design: `not-found.tsx` and `error.tsx` use the `error` drawing, one sentence, one button back. `/` signed out: product line, "Applying for a permit? Use the link your county gave you", Log in. Portal footer: contact line under the TRACE-C lockup.
+- Acceptance: unknown county slug, unknown route, and a thrown render error each show the page; axe clean.
+
+### T16.2 Project Overview: where this application stands and what to do next
+- Status: open
+- Goal: the first page of a project is a summary and the one place where the next step is taken. Header: name, record number, permit type, applicant, state, cycle, due date. Body: a checklist in review order (intake decided, findings checked n of m, corrections drafted n, round released) and one primary action for the current step (Accept into review, Start reviewing, Release round, Approve), with what blocks it written out.
+- Design: the Overview is the first nav item. Approve and Release leave the Comments page and are taken here. The checking bar and the journey idea (square nodes on a rail) are reused for the review steps.
+- Acceptance: every state of an application shows the right single primary action or none; blocked actions say why; existing approve and release tests still pass.
+
+### T16.3 Rename Comments to Corrections
+- Status: open
+- Goal: the staff page that drafts what the applicant receives is called Corrections (the applicant side already says corrections).
+- Acceptance: nav, page title, document title and empty states use the new word; route stays `/comments` (no broken links).
+
+### T16.4 Sidebar by job: Work and Evidence
+- Status: open
+- Goal: Work (Overview, Intake, Findings, Corrections), Evidence (Sheets, References, Notes, Reports, Design values, Compare, Versions), foot: Files and processing, with a badge only when a step failed.
+- Design: Carbon side-nav group labels (12 px, muted, hairline above); counts stay on the evidence items. Collapsed rail keeps the icons in the same order.
+- Acceptance: all existing links still work; the badge shows on processing failure; verify with two reviewers (T15.1) before the order is final.
+
+### T16.5 Account menu for staff and applicants
+- Status: open
+- Goal: the user's name in the top bar opens a menu (Account, Log out); an Account page lets a person change their name and password; the portal has the same for applicants.
+- Design: reuse `NavMenu`; one page, two cards (Name, Password). Password change uses `POST /password/change` and shows the strength rules the sign-up form already shows.
+- Acceptance: wrong current password and a weak new one show errors; success says so and keeps the session; axe clean.
+- Later (own ticket if wanted, T16.5b): per-person email preferences (needs a user preference column and the reminders respecting it).
+
+### T16.6 Applicants: "your turn" first, and what happens next
+- Status: open
+- Goal: in the applications list, applications waiting on the applicant come first; after submitting, the confirmation says what the county does next and what the applicant will receive.
+- Acceptance: order is your turn, then in progress, then drafts, then closed; copy is plain and has no promised timing the county has not set.
+
+### T16.7 County first-run checklist
+- Status: open
+- Goal: a county admin with an unfinished setup sees a checklist on the projects page: add a logo, publish a permit type, invite a reviewer, receive the first application. Each item links to where it is done; the card goes away when all are done or the admin dismisses it.
+- Design: four rows with the square node from the journey strip; no illustration card grid.
+- Acceptance: derived from real county state (no stored flag except dismissal); not shown to reviewers.
+
+### T16.8 Data-use switch status visible
+- Status: open
+- Goal: County settings, Data use tab, says in one line whether sharing for improvement is on or off, since when and by whom, above the preview.
+- Acceptance: matches the stored setting; off by default (decision B6).
+
+### T16.9 Reviewer speed: keyboard flow and a staff-wide find
+- Status: open
+- Goal: in the viewer, next and previous finding, confirm, and dismiss from the keyboard (shown in a short key list); the projects list also finds by record number and applicant name.
+- Acceptance: keys do nothing while typing in a field; documented in the viewer; list filter covers record number and applicant.
+
+### T16.10 Audit-log viewer (deferred)
+- Status: deferred until a county asks (public-records requests).
