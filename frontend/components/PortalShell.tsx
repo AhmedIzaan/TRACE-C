@@ -81,7 +81,7 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="topbar__user">
           {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--ghost btn--sm">{t("login.submit.login")} <UserAvatar size={16} aria-hidden /></Link>}
           {me && staff && <Link href="/" className="btn btn--ghost btn--sm">{t("portal.staff")}</Link>}
-          {me && <span title={me.email}>{me.name}</span>}
+          {me && <Link href={`/${slug}/account`} className="btn btn--ghost btn--sm topbar__who" title={me.email} aria-label={t("account.menu", { name: me.name })}><span className="topbar__who-name">{me.name}</span><UserAvatar size={16} aria-hidden /></Link>}
           {me && <button className="btn btn--ghost btn--sm" onClick={logout}>{t("portal.logout")} <Logout size={16} aria-hidden /></button>}
         </div>
       </header>

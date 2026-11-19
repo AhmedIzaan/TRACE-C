@@ -29,7 +29,8 @@
 .topbar__user .county { padding-right: 12px; gap: 10px; min-width: 0; }
 .topbar__user .county__name { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar__nav { display: flex; align-items: center; gap: 0; }
-.topbar__who { max-width: 18ch; padding: 0 8px; border-left: 1px solid var(--hairline); margin-left: 8px; line-height: var(--top-h); }
+.topbar__who { margin-left: 8px; border-left: 1px solid var(--hairline); padding-left: 8px; }
+.topbar__who-name { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar__out { margin-right: 4px; }
 .menu { position: relative; }
 .menu__button[aria-expanded="true"] { background: var(--select); }
@@ -42,7 +43,7 @@
 .menu__item:hover { background: var(--hover-strong); color: var(--ink); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
-@media (max-width: 1100px) { .lockup__sub { display: none; } .topbar__who { display: none; } }
+@media (max-width: 1100px) { .lockup__sub { display: none; } .topbar__who-name { display: none; } }
 @media (max-width: 860px) {
   .topbar__brand { padding: 0 12px; }
   .topbar__out-word { display: none; }
@@ -264,3 +265,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .ovstep[data-status="current"] .ovstep__detail, .ovstep[data-status="attention"] .ovstep__detail { color: var(--ink); }
 .decide { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--hairline); }
 @media (max-width: 560px) { .ovstep { grid-template-columns: 24px minmax(0, 1fr); } .ovstep .btn { grid-column: 2; justify-self: start; } }
+
+/* ---------- Account ---------- */
+.account { display: grid; gap: 48px; margin-top: 24px; }
+.account__card { display: grid; gap: 16px; align-content: start; padding-top: 24px; border-top: 1px solid var(--hairline); }
+.account__card .auth__form { margin: 0; max-width: 480px; }
+.account__card .field__helper { font-size: 12px; color: var(--ink-helper); }

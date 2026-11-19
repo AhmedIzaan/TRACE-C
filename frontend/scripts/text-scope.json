@@ -21,6 +21,9 @@
     "lib/applicant.ts",
     "lib/i18n.ts",
     "app/not-found.tsx",
-    "app/error.tsx"
+    "app/error.tsx",
+    "components/AccountForm.tsx",
+    "app/(staff)/account/page.tsx",
+    "app/[county]/account/page.tsx"
   ]
 }

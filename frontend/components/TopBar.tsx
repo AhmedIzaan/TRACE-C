@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/i18n";
-import { Building, Chat, Document, Logout, Search, Settings, Task, UserMultiple, Analytics } from "@carbon/icons-react";
+import { Building, Chat, Document, Logout, Search, Settings, Task, UserAvatar, UserMultiple, Analytics } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -103,7 +103,7 @@ function User() {
         {myWork && <Link href="/queue" className="btn btn--ghost btn--sm">My work <Task size={16} aria-hidden /></Link>}
         <NavMenu label="More" links={more} />
       </nav>
-      <span className="topbar__who" title={me.data.email}>{me.data.name}</span>
+      <NavMenu label={<><span className="topbar__who-name">{me.data.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.data.email} ariaLabel={t("account.menu", { name: me.data.name })} links={[{ href: "/account", label: t("account.title"), icon: <UserAvatar size={16} aria-hidden /> }]} className="topbar__who" />
       <button className="btn btn--ghost btn--sm topbar__out" onClick={logout} aria-label="Log out"><span className="topbar__out-word">Log out</span> <Logout size={16} aria-hidden /></button>
     </div>
   );

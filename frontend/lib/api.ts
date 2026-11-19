@@ -5,7 +5,7 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 /** Pages that work without a login (the staff ones; a county's own `/<county>/login` is checked by `onLoginPage`). */
 export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email", "/accept-invite"];
 /** The staff workspace's top-level pages and the site's other pages: everything else at the top level is a county's address (`/<county>/...`). */
-export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings"];
+export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings", "account", "queue", "reports", "usage"];
 /** The short name in a portal address (`/demo/apply/x` gives "demo"), or null on a staff or site page. */
 export function portalCounty(pathname: string): string | null {
   const first = pathname.split("/")[1] ?? "";
@@ -439,6 +439,8 @@ export const api = {
   me: () => call<Me>("/auth/me"),
   login: (email: string, password: string) => authCall<Me>("/auth/login", json({ email, password })),
   logout: () => authCall<void>("/auth/logout", { method: "POST" }),
+  updateMe: (name: string) => authCall<{ ok: true; name: string }>("/auth/me", { ...json({ name }), method: "PUT" }),
+  changePassword: (current_password: string, new_password: string) => authCall<{ ok: true }>("/auth/password/change", json({ current_password, new_password })),
   mfaSetup: () => authCall<MfaSetup>("/auth/mfa/setup", { method: "POST" }),
   mfaConfirm: (code: string) => authCall<{ ok: true; recovery_codes: string[] }>("/auth/mfa/confirm", json({ code })),
   mfaVerify: (input: { code: string } | { recovery_code: string }) => authCall<{ ok: true; recovery_codes_left?: number }>("/auth/mfa/verify", json(input)),
