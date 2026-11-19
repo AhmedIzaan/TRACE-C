@@ -74,7 +74,7 @@ export default function FindingsPage() {
             <div className="startbar">
               <div className="startbar__text">
                 <span><b>{total - doneAll}</b> of {total} left to check</span>
-                <div className="progress" role="progressbar" aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneAll}>
+                <div className="progress" data-seg={total <= 60 ? "true" : undefined} style={{ "--n": total } as React.CSSProperties} role="progressbar" aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneAll}>
                   <i style={{ transform: `scaleX(${doneAll / total})` }} />
                 </div>
               </div>

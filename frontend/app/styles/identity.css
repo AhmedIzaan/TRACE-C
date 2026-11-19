@@ -196,3 +196,22 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .steps__node[data-status="warn"] { border: 2px solid var(--red); background: var(--red-bg); }
 .journey__word { max-width: 100%; padding-right: 4px; }
 @media (max-width: 560px) { .journey__word { white-space: normal; hyphens: auto; } .journey__step { gap: 6px; } }
+
+/* ---------- Review workspace ---------- */
+.sidenav__state { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+/* The checking bar: one cell per finding, ink once checked */
+.progress[data-seg="true"] { background: transparent; height: 10px;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 2px), transparent 0 calc(100% / var(--n)));
+  mask: repeating-linear-gradient(90deg, #000 0 calc(100% / var(--n) - 2px), transparent 0 calc(100% / var(--n))); }
+.progress[data-seg="true"]::before { content: ""; position: absolute; inset: 0; background: var(--surface-2); }
+.progress[data-seg="true"] > i { z-index: 1; }
+.tools { flex-wrap: wrap; row-gap: 12px; }
+/* Rows that carry a picture and several lines read from the top */
+.dt tbody tr:has(.thumb) > td { vertical-align: top; padding-top: 14px; }
+.dt tbody tr:has(.thumb) > td.shrink.keep:first-child { padding-top: 18px; }
+/* The narrow-screen rule that hides the product subtitle in the bar must not hide the lockup or the badge */
+@media (max-width: 860px) { .topbar__brand span.lockup { display: inline-flex; } .topbar__brand span.monogram { display: inline-grid; } }
+.tools .seg { max-width: 100%; }
+@media (max-width: 560px) { .tools .seg { width: 100%; } .tools .seg__option { padding-inline: 8px; } }
+/* Pages outside the workspace have no container to query: the viewport stands in */
+@media (max-width: 760px) { [data-col="mid"], [data-col="low"] { display: none; } }

@@ -9,7 +9,8 @@ import { useEffect, useState, type ComponentType } from "react";
 import { factNeedsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } from "@/lib/data";
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
-import { Skeleton } from "./ui";
+import { Skeleton, Tag } from "./ui";
+import { STAFF_STATE } from "@/lib/api";
 import ProcessingNotice from "@/components/ProcessingNotice";
 import TaskBar from "./TaskBar";
 import ViewerPanel from "./ViewerPanel";
@@ -48,6 +49,7 @@ function SideNav() {
             <p className="sidenav__name">{project.data.name}</p>
             {project.data.record_number && <p className="helper mono" title="Record number">{project.data.record_number}</p>}
             <p className="helper">{project.data.jurisdiction}</p>
+            {project.data.state && <p className="sidenav__state"><Tag tone={project.data.state === "approved" ? "green" : project.data.state === "corrections_sent" || project.data.state === "returned" ? "yellow" : project.data.state === "intake" ? "blue" : "gray"}>{STAFF_STATE[project.data.state]}</Tag>{(project.data.cycle ?? 1) > 1 && <span className="helper">Cycle {project.data.cycle}</span>}</p>}
           </>
         ) : (
           <div style={{ display: "grid", gap: 8, marginTop: 12 }}><Skeleton h={18} /><Skeleton w="60%" h={12} /></div>
