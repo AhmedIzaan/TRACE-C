@@ -1,201 +1,107 @@
 "use client";
 
-import { ArrowRight, CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@carbon/icons-react";
+import { ArrowRight, Checkmark } from "@carbon/icons-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import Modal from "@/components/Modal";
-import { Checkbox, Empty, LoadError, Mono, Notice, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
-import { api } from "@/lib/api";
-import { useCounty } from "@/lib/county";
-import { fmtDateTime } from "@/lib/format";
-import { useApi } from "@/lib/useApi";
+import DecisionPanel from "@/components/DecisionPanel";
+import { LoadError, PageHead, Skeleton, Tag } from "@/components/ui";
+import { api, STAFF_STATE, type ApplicationState } from "@/lib/api";
 import { useProjectData } from "@/lib/data";
-import { downloadCsv } from "@/lib/export";
-import EvidenceThumb from "@/components/EvidenceThumb";
-import { agentLabel, Finding } from "@/lib/findings";
-import { plural } from "@/lib/format";
-import { usePublishQueue } from "@/lib/queue";
-import { rowKeys, TRIAGE_OPTIONS, useTriage } from "@/lib/rows";
-import { useViewer } from "@/lib/viewer";
+import { fmtDate, plural } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
 
-export default function FindingsPage() {
-  const { id, project, findings, findingsApi, comments, steps, checked, toggleChecked, pageById } = useProjectData();
-  const viewer = useViewer();
-  const [agent, setAgent] = useState<string>("all");
-  const { active } = useCounty();
-  const access = useApi(active ? `access:${active.slug}` : null, api.access);
-  const canDecide = !!access.data?.actions.includes("finding.decide");
-  const canComment = !!access.data?.actions.includes("comment.write");
-  const commented = new Set((comments.data ?? []).filter((c) => c.finding_fingerprint).map((c) => `${c.finding_agent}:${c.finding_fingerprint}`));
-  const [making, setMaking] = useState("");
-  async function makeComment(f: Finding) {
-    setMaking(f.id);
-    try { await api.addComment(id, { finding_id: f.rowId }); await comments.reload(); } catch { /* the Comments page shows the reason on retry */ } finally { setMaking(""); }
-  }
-  const [dialog, setDialog] = useState<{ f: Finding; kind: "edited" | "dismissed" } | null>(null);
+type Status = "done" | "current" | "attention" | "todo";
+type Step = { key: string; title: string; status: Status; detail: React.ReactNode; to?: { href: string; label: string } };
 
-  const ofKind = useMemo(() => findings.filter((f) => agent === "all" || f.agent === agent), [findings, agent]);
-  const { mode, setMode, shown, counts } = useTriage(ofKind, (f) => f.id, () => true, checked);
-  const agents = [...new Set(findings.map((f) => f.agent))];
+const BEFORE_REVIEW: ApplicationState[] = ["draft", "submitted", "processing", "resubmitted", "intake", "returned"];
 
+/** The first page of a project: where this application stands, in review order, and what to do next. The decisions (release a round, approve) are taken here, below the steps. */
+export default function Overview() {
+  const { id, project, findings, checked, comments, steps } = useProjectData();
+  const round = useApi(`p:${id}:round`, () => api.roundInfo(id));
+  const p = project.data;
+  const state = p?.state;
   const base = `/projects/${id}`;
-  const loading = findingsApi.loading && !findingsApi.data;
-  const ran = steps.some((s) => s.status === "done");
+
+  if (project.error && !p) return <div className="page"><LoadError what="the project" message={project.error} onRetry={project.reload} /></div>;
+  if (!p || !state) return <div className="page" style={{ maxWidth: 880 }}><Skeleton h={32} w="40%" /><Skeleton h={180} style={{ marginTop: 24 }} /></div>;
+
   const total = findings.length;
-  const doneAll = findings.filter((f) => checked.has(f.id)).length;
-  const first = findings.find((f) => !checked.has(f.id) && f.pageId);
+  const left = findings.filter((f) => !checked.has(f.id)).length;
+  const ran = steps.some((s) => s.key === "agents" && s.status === "done");
+  const inReview = state === "in_review";
+  const afterReview = state === "corrections_sent" || state === "approved";
+  const ready = round.data?.ready ?? comments.data?.filter((c) => c.kind === "comment").length ?? 0;
+  const sentRound = (round.data?.round ?? 1) - (round.data?.released ? 0 : 1);
 
-  usePublishQueue(shown.flatMap((f) => (f.pageId ? [{ id: f.id, pageId: f.pageId, focus: f.focus, exact: true }] : [])));
-  const open = (f: Finding) => { if (f.pageId) viewer.open(f.pageId, { focus: f.focus }); };
+  const intake: Step = state === "intake"
+    ? { key: "intake", title: "Intake", status: "current", detail: "Waiting for a decision: accept into review, or return to the applicant.", to: { href: `${base}/intake`, label: "Decide at intake" } }
+    : state === "returned"
+      ? { key: "intake", title: "Intake", status: "attention", detail: "Returned to the applicant. It comes back when they resubmit.", to: { href: `${base}/intake`, label: "See what was asked" } }
+      : BEFORE_REVIEW.includes(state)
+        ? { key: "intake", title: "Intake", status: "current", detail: "The files are being read and checked.", to: { href: `${base}/setup`, label: "See processing" } }
+        : { key: "intake", title: "Intake", status: "done", detail: "Accepted into review.", to: { href: `${base}/intake`, label: "See the intake checks" } };
 
-  const exportChecked = () => downloadCsv("checked-findings.csv", [
-    ["Source", "Status", "Finding", "Where"],
-    ...findings.filter((f) => checked.has(f.id)).map((f) => [agentLabel(f.agent), f.status, f.sentence, f.where]),
-  ]);
+  const reviewStep: Step = BEFORE_REVIEW.includes(state)
+    ? { key: "findings", title: "Findings", status: "todo", detail: "Starts after intake." }
+    : !ran && total === 0
+      ? { key: "findings", title: "Findings", status: "current", detail: "The checks have not run yet.", to: { href: `${base}/setup`, label: "Run the checks" } }
+      : left === 0 && total > 0 || afterReview
+        ? { key: "findings", title: "Findings", status: "done", detail: total === 0 ? "No findings." : `${plural(total, "finding")}, all checked.`, to: { href: `${base}/findings`, label: "See the findings" } }
+        : { key: "findings", title: "Findings", status: "current",
+            detail: total === 0 ? "No findings to check." : <>{left} of {total} left to check<span className="progress" data-seg={total <= 60 ? "true" : undefined} style={{ "--n": total } as React.CSSProperties} aria-hidden><i style={{ transform: `scaleX(${(total - left) / total})` }} /></span></>,
+            to: { href: `${base}/findings`, label: left === total ? "Start reviewing" : "Continue reviewing" } };
+
+  const corrections: Step = BEFORE_REVIEW.includes(state)
+    ? { key: "corrections", title: "Corrections", status: "todo", detail: "Comments for the applicant are written here once the review starts." }
+    : state === "corrections_sent" || (round.data?.released && state !== "in_review")
+      ? { key: "corrections", title: "Corrections", status: "done", detail: `Round ${round.data?.released ? round.data.round : Math.max(1, sentRound)} sent to the applicant.`, to: { href: `${base}/comments`, label: "See the comments" } }
+      : { key: "corrections", title: "Corrections", status: inReview && reviewStep.status === "done" ? "current" : "todo",
+          detail: ready === 0 ? "No comments yet. Make one from a finding, or write one." : `${plural(ready, "comment")} ready to send.`, to: { href: `${base}/comments`, label: ready === 0 ? "Write a comment" : "Edit the comments" } };
+
+  const decision: Step = state === "approved"
+    ? { key: "decision", title: "Decision", status: "done", detail: "Approved. The record is locked." }
+    : state === "corrections_sent"
+      ? { key: "decision", title: "Decision", status: "attention", detail: "Waiting for the applicant's corrected set." }
+      : inReview
+        ? { key: "decision", title: "Decision", status: reviewStep.status === "done" ? "current" : "todo", detail: "Release the round to the applicant, or approve, below." }
+        : { key: "decision", title: "Decision", status: "todo", detail: "Release a round or approve once the review is done." };
+
+  const list = [intake, reviewStep, corrections, decision];
+  const facts: [string, React.ReactNode][] = [
+    ["Record number", p.record_number ? <span className="mono">{p.record_number}</span> : "–"],
+    ["Permit type", p.permit_type || "–"],
+    ["Site", p.address || "–"],
+    ["Applicant", p.applicant_name || "–"],
+    ["Submission", p.submission_type === "resubmittal" ? `Resubmittal, cycle ${p.cycle}` : "Initial"],
+    ["Opened", fmtDate(p.created_at)],
+  ];
 
   return (
-    <div className="page">
-      <PageHead title="Findings" docTitle={project.data?.name ? `${project.data.name} findings` : "Findings"}
-        sub={project.data ? `${project.data.name}. Everything the system could not confirm, from the drawings, the reports and the seals. Open one to see it boxed on the sheet.` : undefined} />
+    <div className="page" style={{ maxWidth: 880 }}>
+      <PageHead title="Overview" docTitle={`${p.name} overview`}
+        sub={<><Tag tone={state === "approved" ? "green" : state === "corrections_sent" || state === "returned" ? "yellow" : state === "intake" ? "blue" : "gray"}>{STAFF_STATE[state]}</Tag>{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</>} />
 
-      {loading && <TableSkeleton rows={8} cols={4} />}
-      {findingsApi.error && !findingsApi.data && <LoadError what="findings" message={findingsApi.error} onRetry={findingsApi.reload} />}
+      <dl className="ovfacts">
+        {facts.filter(([, v]) => v !== "–").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
 
-      {!loading && !ran && (
-        <Empty title="Nothing has been extracted yet"
-          action={<Link className="btn btn--primary" href={`${base}/setup`}>Upload files and run extraction <ArrowRight size={16} aria-hidden /></Link>}>
-          Findings appear here once the sheets and reports have been read.
-        </Empty>
-      )}
-
-      {!loading && ran && (
-        <>
-          {total > 0 && (
-            <div className="startbar">
-              <div className="startbar__text">
-                <span><b>{total - doneAll}</b> of {total} left to check</span>
-                <div className="progress" data-seg={total <= 60 ? "true" : undefined} style={{ "--n": total } as React.CSSProperties} role="progressbar" aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneAll}>
-                  <i style={{ transform: `scaleX(${doneAll / total})` }} />
-                </div>
+      <section className="section" aria-labelledby="ov-steps">
+        <h2 id="ov-steps" className="section__title">The review, step by step</h2>
+        <ol className="ovsteps">
+          {list.map((s) => (
+            <li key={s.key} className="ovstep" data-status={s.status} aria-current={s.status === "current" || s.status === "attention" ? "step" : undefined}>
+              <span className="journey__node" data-status={s.status === "attention" ? "current" : s.status} aria-hidden>{s.status === "done" ? <Checkmark size={16} /> : null}</span>
+              <div className="ovstep__body">
+                <h3 className="ovstep__title">{s.title}</h3>
+                <p className="ovstep__detail">{s.detail}</p>
               </div>
-              {first && <button className="btn btn--primary" onClick={() => open(first)}>{doneAll ? "Continue reviewing" : "Start reviewing"} <ArrowRight size={16} aria-hidden /></button>}
-            </div>
-          )}
+              {s.to && <Link href={s.to.href} className={`btn btn--sm ${s.status === "current" ? "btn--primary" : "btn--tertiary"}`}>{s.to.label} <ArrowRight size={16} aria-hidden /></Link>}
+            </li>
+          ))}
+        </ol>
+      </section>
 
-          {total === 0 ? (
-            <Empty title="Nothing to check">The reports agree with the drawings, every reference lands, and no seal has expired.</Empty>
-          ) : (
-            <>
-              <div className="tools">
-                <Segmented label="Show" value={mode} onChange={setMode} options={TRIAGE_OPTIONS(counts)} />
-                <select className="select" style={{ width: 220 }} aria-label="Source" value={agent} onChange={(e) => setAgent(e.target.value)}>
-                  <option value="all">All sources</option>
-                  {agents.map((a) => <option key={a} value={a}>{agentLabel(a)} ({findings.filter((f) => f.agent === a).length})</option>)}
-                </select>
-                <span className="count-line" aria-live="polite">{plural(shown.length, "finding")}</span>
-              </div>
-              <TickNote count={doneAll} onExport={exportChecked} />
-
-              {shown.length === 0 ? (
-                <Empty scene={mode === "todo" ? "done" : "search"} title={mode === "todo" ? "Every finding is checked" : "Nothing to show"}>
-                  {mode === "todo" ? "Switch to Checked to review your ticks." : "Nothing matches this view."}
-                </Empty>
-              ) : (
-                <div className="tablewrap" onKeyDown={rowKeys}>
-                  <table className="dt">
-                    <thead>
-                      <tr>
-                        <th className="shrink"><span className="sr-only">Checked</span></th>
-                        <th className="shrink">Status</th>
-                        <th>Finding</th>
-                        <th className="shrink" data-col="low"><span className="sr-only">Evidence</span></th>
-                        <th className="shrink hide-narrow">Where</th>
-                        <th className="shrink hide-narrow">Source</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shown.map((f, i) => {
-                        const done = checked.has(f.id);
-                        const Icon = f.tone === "red" ? ErrorFilled : f.tone === "yellow" ? WarningAltFilled : InformationFilled;
-                        return (
-                          <tr key={f.id} data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-done={done}
-                            aria-current={f.pageId && viewer.focus === f.focus && viewer.pageId === f.pageId ? "true" : undefined}
-                            onClick={() => open(f)}>
-                            <td className="shrink keep"><Checkbox hideLabel label={f.where ? `Mark finding on ${f.where} as checked` : "Mark finding as checked"} checked={done} onChange={() => toggleChecked(f.id)} /></td>
-                            <td className="keep"><Tag tone={f.tone} icon={Icon}>{f.status}</Tag></td>
-                            <td>
-                              <div className="finding" data-decision={f.decision?.decision}>
-                                {f.decision?.decision === "edited" && f.decision.edited_sentence ? f.decision.edited_sentence : f.sentence}
-                              </div>
-                              {f.decided && f.decision && (
-                                <div className="helper">
-                                  {f.decision.decision === "confirmed" ? "Confirmed" : f.decision.decision === "edited" ? "Edited (the checker said: " + f.sentence + ")" : "Dismissed"}
-                                  {f.decision.by_name ? ` by ${f.decision.by_name}` : ""}, {fmtDateTime(f.decision.at)}{f.decision.reason ? `. ${f.decision.reason}` : ""}
-                                </div>
-                              )}
-                              {f.sub && <div className="helper">{f.sub}</div>}
-                              {canDecide && (
-                                <div className="rowflags" style={{ marginTop: 4 }}>
-                                  <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "edited" }); }}>Edit wording</button>
-                                  <button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setDialog({ f, kind: "dismissed" }); }}>Dismiss</button>
-                                  {canComment && f.decision?.decision !== "dismissed" && (commented.has(`${f.agent}:${f.id}`)
-                                    ? <Tag tone="green">Comment drafted</Tag>
-                                    : <button className="btn btn--tertiary btn--sm" disabled={making === f.id} onClick={(e) => { e.stopPropagation(); makeComment(f); }}>Make comment</button>)}
-                                </div>
-                              )}
-                              {f.also.length > 0 && (
-                                <div className="rowflags" style={{ marginTop: 4 }}>
-                                  {f.also.map((a, k) => (
-                                    <button key={k} className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); viewer.open(a.pageId, { focus: a.focus }); }}>{a.label}</button>
-                                  ))}
-                                </div>
-                              )}
-                            </td>
-                            <td className="shrink thumbcell" data-col="low">{f.pageId && <EvidenceThumb page={pageById.get(f.pageId)} box={f.evidence.find((e) => e.page_id === f.pageId && e.box)?.box ?? null} />}</td>
-                            <td className="shrink hide-narrow">{f.where && <Mono>{f.where}</Mono>}</td>
-                            <td className="shrink hide-narrow muted">{agentLabel(f.agent)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          )}
-          {dialog && <DecideDialog f={dialog.f} kind={dialog.kind} onClose={() => setDialog(null)} onDone={() => { setDialog(null); findingsApi.reload(); }} />}
-          {total > 0 && doneAll === total && (
-            <p className="helper" style={{ marginTop: 16 }}><CheckmarkFilled size={16} aria-hidden style={{ verticalAlign: "-3px", fill: "var(--green)" }} /> Every finding is ticked.</p>
-          )}
-        </>
-      )}
+      <DecisionPanel id={id} />
     </div>
-  );
-}
-
-
-/** Edit a finding's wording or dismiss it (T6.2): the new sentence, or the reason, is kept with who decided and when; the checker's own sentence is never changed. */
-function DecideDialog({ f, kind, onClose, onDone }: { f: Finding; kind: "edited" | "dismissed"; onClose: () => void; onDone: () => void }) {
-  const [text, setText] = useState(kind === "edited" ? (f.decision?.edited_sentence ?? f.sentence) : "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const ok = text.trim().length >= 3;
-  async function save() {
-    setBusy(true); setError("");
-    try {
-      await api.decideFinding(f.rowId, kind === "edited" ? { decision: "edited", edited_sentence: text.trim() } : { decision: "dismissed", reason: text.trim() });
-      onDone();
-    } catch (e) { setError((e as Error).message); setBusy(false); }
-  }
-  return (
-    <Modal title={kind === "edited" ? "Edit the wording" : "Dismiss this finding"} onClose={onClose}
-      footer={<><button className="btn btn--ghost" onClick={onClose}>Cancel</button><button className="btn btn--primary" disabled={!ok || busy} onClick={save}>{kind === "edited" ? "Save wording" : "Dismiss"}</button></>}>
-      <p className="helper" style={{ marginBottom: 12 }}>{f.sentence}</p>
-      <label className="field">
-        <span className="field__label">{kind === "edited" ? "What the applicant should read instead" : "Why is this not a problem?"}</span>
-        <textarea className="textarea" rows={4} maxLength={kind === "edited" ? 500 : 1000} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-      </label>
-      {error && <Notice tone="red" title="Not saved">{error}</Notice>}
-    </Modal>
   );
 }

@@ -136,7 +136,7 @@ export default function IntakePage() {
             ))}
           </ul>
         )}
-        <p className="helper" style={{ marginTop: 12 }}>{plural(findings.length, "finding")} in all. <Link href={`/projects/${id}`}>See every finding <ArrowRight size={14} aria-hidden style={{ verticalAlign: "-2px" }} /></Link></p>
+        <p className="helper" style={{ marginTop: 12 }}>{plural(findings.length, "finding")} in all. <Link href={`/projects/${id}/findings`}>See every finding <ArrowRight size={14} aria-hidden style={{ verticalAlign: "-2px" }} /></Link></p>
       </section>
 
       {atIntake && (

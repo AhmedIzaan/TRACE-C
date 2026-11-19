@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ArrowLeft, Catalog, Chat, Checkmark, Compare, Version, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
+  ArrowLeft, Catalog, Chat, Checkmark, Compare, Dashboard, Version, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
 } from "@carbon/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -15,7 +15,7 @@ import ProcessingNotice from "@/components/ProcessingNotice";
 import TaskBar from "./TaskBar";
 import ViewerPanel from "./ViewerPanel";
 
-type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number };
+type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number; group: "work" | "evidence" };
 
 function SideNav() {
   const { id, project, sheets, links, notes, facts, compare, findings, findingsApi, documents, checked, needsCheck, linkFinding, isCompareTodo } = useProjectData();
@@ -26,19 +26,22 @@ function SideNav() {
     list ? list.filter((t) => test(t) && !checked.has(tick(t))).length : undefined;
   const drawingDoc = new Set((documents.data ?? []).filter((d) => d.kind === "drawing_set").map((d) => d.id));
 
+  // Two jobs: the review itself (in the order it is done) and the evidence it rests on.
   const items: NavItem[] = [
+    { href: base, label: "Overview", icon: Dashboard, group: "work" },
     ...(project.data?.state && project.data.state !== "in_review"
-      ? [{ href: `${base}/intake`, label: "Intake", icon: TaskApproved, todo: project.data.state === "intake" ? 1 : undefined } as NavItem] : []),
-    { href: base, label: "Findings", icon: Flag, todo: findingsApi.data ? findings.filter((f) => !checked.has(f.id)).length : undefined },
-    { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
-    { href: `${base}/references`, label: "References", icon: LinkIcon, todo: count(links.data, (l) => l.kind === "reference" && !!linkFinding(l), (l) => `link:${l.id}`) },
-    { href: `${base}/notes`, label: "Notes", icon: Notebook, todo: count(notes.data, noteNeedsCheck, (n) => `note:${n.id}`) },
-    { href: `${base}/reports`, label: "Reports", icon: Catalog },
-    { href: `${base}/values`, label: "Design values", icon: Table, todo: count(facts.data?.filter((f) => drawingDoc.has(f.document_id)), factNeedsCheck, (f) => f.id) },
-    ...((project.data?.cycle ?? 1) > 1 ? [{ href: `${base}/versions`, label: "Versions", icon: Version } as NavItem] : []),
-    { href: `${base}/comments`, label: "Comments", icon: Chat },
-    { href: `${base}/compare`, label: "Compare", icon: Compare, todo: count(compare.data, (r) => isCompareTodo(r.topic), (r) => `cmp:${r.topic}`) },
+      ? [{ href: `${base}/intake`, label: "Intake", icon: TaskApproved, group: "work", todo: project.data.state === "intake" ? 1 : undefined } as NavItem] : []),
+    { href: `${base}/findings`, label: "Findings", icon: Flag, group: "work", todo: findingsApi.data ? findings.filter((f) => !checked.has(f.id)).length : undefined },
+    { href: `${base}/comments`, label: "Corrections", icon: Chat, group: "work" },
+    { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, group: "evidence", todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
+    { href: `${base}/references`, label: "References", icon: LinkIcon, group: "evidence", todo: count(links.data, (l) => l.kind === "reference" && !!linkFinding(l), (l) => `link:${l.id}`) },
+    { href: `${base}/notes`, label: "Notes", icon: Notebook, group: "evidence", todo: count(notes.data, noteNeedsCheck, (n) => `note:${n.id}`) },
+    { href: `${base}/reports`, label: "Reports", icon: Catalog, group: "evidence" },
+    { href: `${base}/values`, label: "Design values", icon: Table, group: "evidence", todo: count(facts.data?.filter((f) => drawingDoc.has(f.document_id)), factNeedsCheck, (f) => f.id) },
+    { href: `${base}/compare`, label: "Compare", icon: Compare, group: "evidence", todo: count(compare.data, (r) => isCompareTodo(r.topic), (r) => `cmp:${r.topic}`) },
+    ...((project.data?.cycle ?? 1) > 1 ? [{ href: `${base}/versions`, label: "Versions", icon: Version, group: "evidence" } as NavItem] : []),
   ];
+  const groups: { id: "work" | "evidence"; label: string }[] = [{ id: "work", label: "Review" }, { id: "evidence", label: "Evidence" }];
 
   return (
     <nav className="sidenav" aria-label="Project">
@@ -55,26 +58,31 @@ function SideNav() {
           <div style={{ display: "grid", gap: 8, marginTop: 12 }}><Skeleton h={18} /><Skeleton w="60%" h={12} /></div>
         )}
       </div>
-      <ul className="sidenav__list">
-        {items.map(({ href, label, icon: Icon, todo }) => {
-          const current = href === base ? path === base : path.startsWith(href);
-          return (
-            <li key={href}>
-              <Link href={href} className="sidenav__link" aria-current={current ? "page" : undefined} title={label}>
-                <Icon size={20} aria-hidden />
-                <span className="sidenav__label">{label}</span>
-                {todo !== undefined && (todo > 0
-                  ? <span className="sidenav__count">{todo}<span className="sr-only"> to check</span></span>
-                  : <Checkmark size={16} className="sidenav__done" aria-label="Nothing to check" />)}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {groups.map((g) => (
+        <div key={g.id} className="sidenav__group" role="group" aria-labelledby={`sn-${g.id}`}>
+          <p id={`sn-${g.id}`} className="sidenav__heading">{g.label}</p>
+          <ul className="sidenav__list">
+            {items.filter((i) => i.group === g.id).map(({ href, label, icon: Icon, todo }) => {
+              const current = href === base ? path === base : path.startsWith(href);
+              return (
+                <li key={href}>
+                  <Link href={href} className="sidenav__link" aria-current={current ? "page" : undefined} title={label}>
+                    <Icon size={20} aria-hidden />
+                    <span className="sidenav__label">{label}</span>
+                    {todo !== undefined && (todo > 0
+                      ? <span className="sidenav__count">{todo}<span className="sr-only"> to check</span></span>
+                      : <Checkmark size={16} className="sidenav__done" aria-label="Nothing to check" />)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
       <ul className="sidenav__list sidenav__list--foot">
         <li>
           <Link href={`${base}/setup`} className="sidenav__link" aria-current={path.startsWith(`${base}/setup`) ? "page" : undefined} title="Files and processing">
-            <Settings size={20} aria-hidden /><span className="sidenav__label">Files and processing</span>
+            <Settings size={20} aria-hidden /><span className="sidenav__label">Files and processing</span>{project.data?.processing_failed && <span className="sidenav__count">!<span className="sr-only"> a step failed</span></span>}
           </Link>
         </li>
       </ul>

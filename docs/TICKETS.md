@@ -1531,24 +1531,24 @@ Rules for every ticket: Carbon rules and the TRACE-C identity (`DESIGN.md`); all
 Cut from the review (not tickets): county finder on `/`, help centre, terms and privacy pages (waits for the lawyer), applicant inbox, data-export request button. Deferred: audit-log viewer (T16.10).
 
 ### T16.1 Error pages, a plain front door, the county's contact on every portal page
-- Status: open
+- Status: done (2026-11-19)
 - Goal: a wrong address or a crash shows a TRACE-C page that says what happened and where to go; `/` for a visitor who is not signed in explains in one line what this is and offers staff log in; the portal footer shows the county's email and phone.
 - Design: `not-found.tsx` and `error.tsx` use the `error` drawing, one sentence, one button back. `/` signed out: product line, "Applying for a permit? Use the link your county gave you", Log in. Portal footer: contact line under the TRACE-C lockup.
 - Acceptance: unknown county slug, unknown route, and a thrown render error each show the page; axe clean.
 
 ### T16.2 Project Overview: where this application stands and what to do next
-- Status: open
+- Status: done (2026-11-19)
 - Goal: the first page of a project is a summary and the one place where the next step is taken. Header: name, record number, permit type, applicant, state, cycle, due date. Body: a checklist in review order (intake decided, findings checked n of m, corrections drafted n, round released) and one primary action for the current step (Accept into review, Start reviewing, Release round, Approve), with what blocks it written out.
 - Design: the Overview is the first nav item. Approve and Release leave the Comments page and are taken here. The checking bar and the journey idea (square nodes on a rail) are reused for the review steps.
 - Acceptance: every state of an application shows the right single primary action or none; blocked actions say why; existing approve and release tests still pass.
 
 ### T16.3 Rename Comments to Corrections
-- Status: open
+- Status: done (2026-11-19)
 - Goal: the staff page that drafts what the applicant receives is called Corrections (the applicant side already says corrections).
 - Acceptance: nav, page title, document title and empty states use the new word; route stays `/comments` (no broken links).
 
 ### T16.4 Sidebar by job: Work and Evidence
-- Status: open
+- Status: done (2026-11-19)
 - Goal: Work (Overview, Intake, Findings, Corrections), Evidence (Sheets, References, Notes, Reports, Design values, Compare, Versions), foot: Files and processing, with a badge only when a step failed.
 - Design: Carbon side-nav group labels (12 px, muted, hairline above); counts stay on the evidence items. Collapsed rail keeps the icons in the same order.
 - Acceptance: all existing links still work; the badge shows on processing failure; verify with two reviewers (T15.1) before the order is final.

@@ -236,3 +236,31 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .portal-foot { flex-wrap: wrap; }
 .portal-foot__contact { flex-basis: 100%; margin: 0 0 8px; font-size: 14px; color: var(--ink); }
 .auth__hint { margin-top: 24px; max-width: 40ch; }
+
+/* ---------- Sidebar groups, Overview ---------- */
+.sidenav__group + .sidenav__group { margin-top: 8px; }
+.sidenav__heading { margin: 0; padding: 16px 16px 6px; font-size: 12px; letter-spacing: .32px; color: var(--ink-helper); }
+.workspace:not([data-viewer="closed"]) .sidenav__heading { display: none; }
+.workspace:not([data-viewer="closed"]) .sidenav__group + .sidenav__group { border-top: 1px solid var(--hairline); margin-top: 8px; padding-top: 8px; }
+.ovfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px 32px; margin: 8px 0 0; padding: 20px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.ovfacts div { display: grid; gap: 4px; min-width: 0; }
+.ovfacts dt { font-size: 12px; letter-spacing: .32px; color: var(--ink-helper); }
+.ovfacts dd { margin: 0; overflow-wrap: anywhere; }
+.ovsteps { list-style: none; margin: 16px 0 0; padding: 0; }
+.ovstep { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 0 0 28px; }
+.ovstep::before { content: ""; position: absolute; left: 11.5px; top: 28px; bottom: 4px; width: 1px; background: var(--hairline); }
+.ovstep:last-child { padding-bottom: 0; }
+.ovstep:last-child::before { display: none; }
+.ovstep[data-status="done"]::before { background: var(--ink); }
+.ovstep .journey__node { position: relative; z-index: 1; margin-top: 2px; }
+.ovstep[data-status="done"] .journey__node { background: var(--ink); border-color: var(--ink); }
+.ovstep[data-status="current"] .journey__node, .ovstep[data-status="attention"] .journey__node { border: 2px solid var(--primary); }
+.ovstep[data-status="current"] .journey__node::after, .ovstep[data-status="attention"] .journey__node::after { content: ""; width: 8px; height: 8px; background: var(--primary); }
+.ovstep__body { display: grid; gap: 6px; min-width: 0; }
+.ovstep__title { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.ovstep[data-status="todo"] .ovstep__title { font-weight: 400; color: var(--ink-muted); }
+.ovstep__detail { margin: 0; color: var(--ink-muted); max-width: 56ch; display: grid; gap: 8px; }
+.ovstep__detail .progress { display: block; max-width: 360px; }
+.ovstep[data-status="current"] .ovstep__detail, .ovstep[data-status="attention"] .ovstep__detail { color: var(--ink); }
+.decide { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--hairline); }
+@media (max-width: 560px) { .ovstep { grid-template-columns: 24px minmax(0, 1fr); } .ovstep .btn { grid-column: 2; justify-self: start; } }
