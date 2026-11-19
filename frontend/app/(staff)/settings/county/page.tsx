@@ -59,7 +59,7 @@ function CodesTab({ c, set, meta, disabled, bad }: EditorProps) {
   const patch = (i: number, p: Partial<AdoptedCode>) => set((d) => { d.codes![i] = { ...d.codes![i], ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         The editions your county has adopted and when each took effect. An application gets the edition in force on the day it was created.
         End the old edition the day before the new one starts. Describe local amendments in a short sentence of your own and link to the full text.
       </p>
@@ -164,7 +164,7 @@ function NumberingTab({ c, set, meta, disabled, bad }: EditorProps) {
   const patchType = (key: string, p: { prefix?: string; format?: string }) => set((d) => { d.numbering ??= {}; d.numbering.types ??= {}; d.numbering.types[key] = { ...d.numbering.types[key], ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         How applications are numbered. <span className="mono">{"{type}"}</span> is the permit type&apos;s prefix, <span className="mono">{"{yyyy}"}</span> and <span className="mono">{"{yy}"}</span> the year,{" "}
         <span className="mono">{"{mm}"}</span> the month and <span className="mono">{"{seq:5}"}</span> a counter with 5 digits. The counter starts again from 1 whenever the rest of the number changes
         (a new year, when the format has a year). Numbers are never reused.
@@ -248,7 +248,7 @@ function DueTab({ c, set, meta, disabled, bad }: EditorProps) {
   const holidays = due.holidays ?? [];
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         How long a review may take, per round. A business day is Monday to Friday except the holidays listed below; the day an application arrives is not counted.
         A permit type without its own numbers uses the county&apos;s.
       </p>
@@ -392,7 +392,7 @@ function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
         ))}
       </div>
       <h2 className="section__title">Wording of the emails</h2>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         Reword the subject and add an introduction line to the emails sent in your county&apos;s name. Only the placeholders listed under a mail are filled in; the rest of the mail stays as it is.
         Leave a field empty to keep the standard wording.
       </p>
@@ -435,7 +435,7 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
   const patch = (p: Partial<NonNullable<SettingsContent["data_use"]>>) => set((x) => { x.data_use = { ...x.data_use, ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         By default we do not use anything from your county to improve our checks. If your county agrees, in writing, staff decisions on findings (confirmed, edited, dismissed) can be copied into our
         test sets with the application&apos;s name, address, people, licence, record number, emails and phone numbers removed. Nothing is ever sent to an AI provider for training. You can switch this off at any
         time: nothing new is copied after that, and every change is kept in the history.

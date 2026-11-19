@@ -52,7 +52,7 @@ export default function Projects() {
           <div className="tools">
             <div className="input-wrap">
               <Search size={16} aria-hidden />
-              <input className="input input--search" placeholder="Filter by name, record number, address or applicant" aria-label="Filter projects" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input input--search" placeholder="Name, record number or address" aria-label="Filter projects" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <Segmented label="Show projects" value={group} onChange={setGroup} options={[
               { value: "all", label: "All", count: counts.all }, { value: "now", label: "With us", count: counts.now },

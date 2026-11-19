@@ -334,3 +334,5 @@ p.muted + .rowcard, p.helper + .rowcard, p.muted + .cells, p.helper + .cells, p.
 .btn:disabled { cursor: not-allowed; }
 /* A table's header is a label row, not the loudest thing on the page: white, a 2px ink rule below */
 .dt th { background: var(--canvas); border-bottom: 2px solid var(--ink); font-size: 12px; letter-spacing: .32px; color: var(--ink); }
+[role="tabpanel"] > p.muted:first-child, [role="tabpanel"] > p.helper:first-child { margin-bottom: 24px; }
+p.intro { max-width: 720px; margin-bottom: 24px; }
