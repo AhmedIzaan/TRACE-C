@@ -24,7 +24,7 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 
 - Square corners. No shadows except the overflow menu panel. Hairlines (`--hairline` #e0e0e0) separate things.
 - IBM Plex Sans 14/1.43 for the workspace; light (300) display weight for page and hero titles; IBM Plex Mono for record numbers, sheet numbers and counts.
-- One accent: `--primary` #0f62fe. Status colours (green, yellow, red) are for state only and always come with a word or icon.
+- One accent: `--primary` #0f62fe. **Blue means exactly three things: the primary action, where you are (current node, current tab, selected nav), and what was found (the box on a page, the thumbnail box).** Links, secondary buttons and ghost buttons are ink (links underlined with a grey hairline that turns ink on hover). One blue primary per view. Status colours (green, yellow, red) are for state only and always come with a word or icon.
 - Body text 14px minimum; helper text `--ink-helper` #636363 (4.5:1 on white and on the grey surfaces). Touch targets 40px+ on the portal.
 - Tabular numerals for every count, date and number column.
 
@@ -48,6 +48,13 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 - One easing for entrances, `--ease-expo` (cubic-bezier .16, 1, .3, 1), 280–600ms. Pages rise 8px once on arrival. Rows stagger in. The trace line draws once on the sign-in and landing drawings; the blue node lands with a short overshoot.
 - State changes (a ticked row, a menu) ease 180–280ms. Nothing loops except loading sweeps.
 - `prefers-reduced-motion: reduce` turns all of it off.
+
+## Page system
+
+- Three page widths only: Reading 720 (forms, account), Standard 1056 (lists, settings, project pages), Wide 1400 (Compare, platform). A table never clips: it scrolls inside its wrapper or hides `data-col` columns.
+- Table header: white with a 2px ink rule, 12px/600. Read-only fields have no fill and a hairline, in full ink. An intro line has 24px before what it introduces.
+- A finding row (Findings page): status (a small square in the severity colour plus ink text) above the sentence (4 lines, then Show more), one primary action (Make comment) and a menu for the rest, evidence links capped at two plus a count, a 160x100 thumbnail, and Where beside it. About 6 findings per screen.
+- Permit-type document slots are stacked rows (document, kind, help, required rule, if missing, several files), with the key behind a disclosure.
 
 ## Responsive
 

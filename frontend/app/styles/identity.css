@@ -336,3 +336,16 @@ p.muted + .rowcard, p.helper + .rowcard, p.muted + .cells, p.helper + .cells, p.
 .dt th { background: var(--canvas); border-bottom: 2px solid var(--ink); font-size: 12px; letter-spacing: .32px; color: var(--ink); }
 [role="tabpanel"] > p.muted:first-child, [role="tabpanel"] > p.helper:first-child { margin-bottom: 24px; }
 p.intro { max-width: 720px; margin-bottom: 24px; }
+
+/* ---------- Blue means one thing ---------- */
+/* Blue marks the primary action, where you are, and what was found. Links and secondary controls are ink, so those three read. */
+a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--gray-30); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--ink); text-decoration-color: var(--ink); }
+a.btn, a.sidenav__link, a.menu__item, a.topbar__brand, a.queue__item, a.portal__back, a.sidenav__back, a.menu__button, .lockup a, .tab, a.hero__link { text-decoration: none; }
+.btn--tertiary { color: var(--ink); border-color: var(--ink); }
+.btn--tertiary:hover { background: var(--ink); color: #fff; }
+.btn--ghost { color: var(--ink); }
+.btn--ghost:hover { background: var(--hover-strong); color: var(--ink); }
+.link-btn, .note__more, .queue__go { color: var(--ink); }
+.link-btn:hover { color: var(--ink); text-decoration-color: var(--ink); }
+.btn--primary, .btn--primary:hover { text-decoration: none; }

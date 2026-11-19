@@ -29,7 +29,7 @@ export default function TaskBar({ projectId }: { projectId: string }) {
           <span className="taskbar__spacer" />
           {!t.assignee && t.can_claim && <button className="btn btn--tertiary btn--sm" disabled={busy} onClick={() => act(() => api.claimTask(t.id))}>Take it</button>}
           {t.mine && <button className="btn btn--ghost btn--sm" disabled={busy} onClick={() => act(() => api.releaseTask(t.id))}>Put back</button>}
-          {(t.mine || (!t.assignee && t.can_claim)) && <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => act(() => api.completeStep(projectId, t.id))}>Mark my review done</button>}
+          {(t.mine || (!t.assignee && t.can_claim)) && <button className="btn btn--tertiary btn--sm" disabled={busy} onClick={() => act(() => api.completeStep(projectId, t.id))}>Mark my review done</button>}
         </div>
       ))}
       {error && <span className="helper wf__error" role="alert">{error}</span>}
