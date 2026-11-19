@@ -19,6 +19,8 @@
     "app/[county]/login/page.tsx",
     "app/[county]/apply/[permitType]/page.tsx",
     "lib/applicant.ts",
-    "lib/i18n.ts"
+    "lib/i18n.ts",
+    "app/not-found.tsx",
+    "app/error.tsx"
   ]
 }

@@ -96,7 +96,12 @@ function Shell({ children }: { children: ReactNode }) {
         )}
         {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
         {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
-        <footer className="portal-foot"><Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span></footer>
+        <footer className="portal-foot">
+          {load.state === "ok" && (load.county.branding.contact_email || load.county.branding.contact_phone) && (
+            <p className="portal-foot__contact">{t("portal.foot.contact", { list: [load.county.branding.contact_email, load.county.branding.contact_phone].filter(Boolean).join(" · ") })}</p>
+          )}
+          <Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span>
+        </footer>
       </main>
     </>
   );

@@ -230,3 +230,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .page, .portal { animation: rise var(--t-slow) var(--ease-expo) both; }
 .submitted .illus { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .page, .portal { animation: none; } }
+
+/* ---------- Strays: the page that is not there, the page that broke ---------- */
+.stray { display: grid; gap: 16px; justify-items: start; padding-top: 80px; }
+.portal-foot { flex-wrap: wrap; }
+.portal-foot__contact { flex-basis: 100%; margin: 0 0 8px; font-size: 14px; color: var(--ink); }
+.auth__hint { margin-top: 24px; max-width: 40ch; }
