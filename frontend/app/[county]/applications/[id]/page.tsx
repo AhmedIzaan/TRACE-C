@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
+import Illustration from "@/components/brand/Illustration";
 import JourneyStrip from "@/components/JourneyStrip";
 import SlotUploads from "@/components/SlotUploads";
 import { Checkbox, Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
@@ -96,7 +97,18 @@ export default function ApplicationPage() {
         {tab === "details" && <Details app={a} />}
         {tab === "approved" && approvedInfo.data && (
           <div className="respond">
-            <p>{t("app.approved.text", { date: approvedInfo.data.stamp.date })}</p>
+            <div className="certificate">
+              <Illustration scene="approved" width={132} />
+              <div className="certificate__body">
+                <h2 className="certificate__title">{t("app.approved.title")}</h2>
+                <p>{t("app.approved.text", { date: approvedInfo.data.stamp.date })}</p>
+                <dl className="certificate__facts">
+                  {a.record_number && <div><dt>{t("app.record")}</dt><dd className="mono">{a.record_number}</dd></div>}
+                  <div><dt>{t("app.approved.on")}</dt><dd>{approvedInfo.data.stamp.date}</dd></div>
+                  <div><dt>{t("app.approved.sets")}</dt><dd>{approvedInfo.data.files.length}</dd></div>
+                </dl>
+              </div>
+            </div>
             <ul className="applist">
               {approvedInfo.data.files.map((f) => (
                 <li key={f.n} className="applist__item">

@@ -73,7 +73,7 @@ export default function ValuesPage() {
           <TickNote count={counts.done} onExport={exportChecked} />
 
           {ordered.length === 0 ? (
-            <Empty title={mode === "todo" ? "Every value is confirmed" : "Nothing to show"}>
+            <Empty scene={mode === "todo" ? "done" : "search"} title={mode === "todo" ? "Every value is confirmed" : "Nothing to show"}>
               {mode === "todo" ? "Switch to All to see the values." : `No ${from === "drawings" ? "drawing" : "report"} values in this view.`}
             </Empty>
           ) : grouped.map(({ group, rows }) => (

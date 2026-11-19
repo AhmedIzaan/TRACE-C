@@ -64,7 +64,7 @@ export default function Projects() {
               </tbody>
             </table>
           </div>
-          {rows.length === 0 && <Empty title="No projects match">Clear the filter to see all projects.</Empty>}
+          {rows.length === 0 && <Empty scene="search" title="No projects match">Clear the filter to see all projects.</Empty>}
         </>
       )}
     </div>

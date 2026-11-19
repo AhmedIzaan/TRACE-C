@@ -89,7 +89,7 @@ function Shell({ children }: { children: ReactNode }) {
         {load.state === "loading" && <div className="portal"><Skeleton w="50%" h={40} /><Skeleton w="70%" h={14} style={{ marginTop: 16 }} /></div>}
         {load.state === "missing" && (
           <div className="portal">
-            <Empty title={t("portal.missing.title")}>
+            <Empty scene="error" title={t("portal.missing.title")}>
               {t("portal.missing.text")}
             </Empty>
           </div>

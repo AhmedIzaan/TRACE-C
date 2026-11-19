@@ -70,7 +70,7 @@ export default function SheetsPage() {
           <TickNote count={counts.done} onExport={exportChecked} />
 
           {rows.length === 0 ? (
-            <Empty title={mode === "todo" && !q ? "Every flagged sheet is checked" : "No sheets match"}>
+            <Empty scene={mode === "todo" && !q ? "done" : "search"} title={mode === "todo" && !q ? "Every flagged sheet is checked" : "No sheets match"}>
               {mode === "todo" && !q ? "Switch to All to review the rest." : "Clear the filter or switch the view above."}
             </Empty>
           ) : (

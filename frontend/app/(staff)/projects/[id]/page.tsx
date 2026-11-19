@@ -97,7 +97,7 @@ export default function FindingsPage() {
               <TickNote count={doneAll} onExport={exportChecked} />
 
               {shown.length === 0 ? (
-                <Empty title={mode === "todo" ? "Every finding is checked" : "Nothing to show"}>
+                <Empty scene={mode === "todo" ? "done" : "search"} title={mode === "todo" ? "Every finding is checked" : "Nothing to show"}>
                   {mode === "todo" ? "Switch to Checked to review your ticks." : "Nothing matches this view."}
                 </Empty>
               ) : (

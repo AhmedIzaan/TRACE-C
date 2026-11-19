@@ -172,7 +172,7 @@ export default function EditApplication() {
       <div className="portal portal--narrow enter">
         {back}
         {/not found/i.test(loadError)
-          ? <Empty title={t("edit.missing.title")}>{t("edit.missing.text")}</Empty>
+          ? <Empty scene="error" title={t("edit.missing.title")}>{t("edit.missing.text")}</Empty>
           : <LoadError what={t("edit.what")} message={loadError} onRetry={load} />}
       </div>
     );
@@ -237,12 +237,12 @@ export default function EditApplication() {
             {[...sections.map((_, i) => i), docsStep, reviewStep].map((i) => {
               const problems = i < docsStep ? problemsAt(i).length : i === docsStep ? missing.length : 0;
               const visited = i <= reached && i !== step;
-              const Icon = i === step ? Incomplete : visited && problems ? WarningAltFilled : visited ? CheckmarkOutline : CircleDash;
+              const node = i === step ? "current" : visited && problems ? "warn" : visited ? "done" : "todo";
               const word = i === step ? t("edit.word.current") : visited && problems ? t("edit.word.fix", { n: problems }) : visited ? t("edit.word.done") : t("edit.word.todo");
               return (
                 <li key={i} className={`steps__item${i === step ? " is-current" : ""}${visited && problems ? " is-warn" : ""}`}>
                   <button type="button" className="steps__btn" onClick={() => go(i)} aria-current={i === step ? "step" : undefined}>
-                    <Icon size={16} aria-hidden className="steps__icon" />
+                    <span className="journey__node steps__node" data-status={node} aria-hidden>{node === "done" ? <CheckmarkFilled size={12} /> : node === "warn" ? "!" : null}</span>
                     <span className="steps__title">{titleOf(i)}</span>
                     <span className="sr-only">, {word}</span>
                   </button>

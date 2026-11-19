@@ -81,7 +81,7 @@ export default function ReferencesPage() {
           <TickNote count={counts.done} onExport={exportChecked} />
 
           {rows.length === 0 ? (
-            <Empty title={mode === "todo" ? "Every link that needed a check is checked" : "Nothing to show"}>
+            <Empty scene={mode === "todo" ? "done" : "search"} title={mode === "todo" ? "Every link that needed a check is checked" : "Nothing to show"}>
               {mode === "todo" ? "Switch to All to see the ones that landed." : "There are no links of this kind in this view."}
             </Empty>
           ) : (

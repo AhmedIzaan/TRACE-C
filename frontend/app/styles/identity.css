@@ -176,3 +176,23 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 /* A decided or ticked row settles: it eases to grey instead of snapping */
 .dt tbody tr[data-row] > td { transition: color var(--t-slow) var(--ease-expo), background var(--t-slow) var(--ease-expo); }
 .dt tbody tr[data-done="true"] { background: var(--surface-1); }
+
+/* ---------- The approval ---------- */
+.certificate { display: flex; gap: 32px; align-items: center; padding: 24px 32px 24px 24px; margin-bottom: 24px; background: var(--surface-1); border: 1px solid var(--hairline); border-top: 2px solid var(--primary); }
+.certificate .illus { flex: none; }
+.certificate__body { display: grid; gap: 8px; min-width: 0; }
+.certificate__title { font-size: 28px; font-weight: 300; line-height: 1.2; letter-spacing: 0; }
+.certificate__facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 8px 0 0; }
+.certificate__facts div { display: grid; gap: 2px; }
+.certificate__facts dt { font-size: 12px; letter-spacing: .32px; color: var(--ink-muted); }
+.certificate__facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .certificate { flex-direction: column; align-items: flex-start; gap: 16px; } }
+
+/* The form's step list uses the same square node as the journey */
+.steps__node { width: 20px; height: 20px; flex: none; margin-top: 1px; font: 600 12px/1 var(--font); color: var(--red-ink); }
+.steps__node[data-status="done"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.steps__node[data-status="current"] { border: 2px solid var(--primary); }
+.steps__node[data-status="current"]::after { content: ""; width: 6px; height: 6px; background: var(--primary); }
+.steps__node[data-status="warn"] { border: 2px solid var(--red); background: var(--red-bg); }
+.journey__word { max-width: 100%; padding-right: 4px; }
+@media (max-width: 560px) { .journey__word { white-space: normal; hyphens: auto; } .journey__step { gap: 6px; } }

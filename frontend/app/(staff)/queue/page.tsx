@@ -57,7 +57,7 @@ export default function QueuePage() {
             <span className="count-line" aria-live="polite">{plural(shown.length, "task")}</span>
           </div>
           {shown.length === 0 ? (
-            <Empty title={view === "mine" ? "Nothing is yours right now" : "Nothing to show"}>
+            <Empty scene={view === "mine" ? "done" : "sheets"} title={view === "mine" ? "Nothing is yours right now" : "Nothing to show"}>
               {view === "mine" && counts.unassigned > 0 ? `${plural(counts.unassigned, "task")} waiting in your queues. Switch to Unassigned to take one.` : "Tasks appear here when a review reaches a person's step."}
             </Empty>
           ) : (

@@ -130,7 +130,7 @@ export default function NotesPage() {
           {counts.all > 0 && <TickNote count={counts.done} onExport={exportChecked} />}
 
           {groups.length === 0 ? (
-            <Empty title={mode === "todo" && !q ? "Every note that needed a check is checked" : "No notes match"}>
+            <Empty scene={mode === "todo" && !q ? "done" : "search"} title={mode === "todo" && !q ? "Every note that needed a check is checked" : "No notes match"}>
               {mode === "todo" && !q ? "Switch to All to read every note." : "Clear the filter or switch the view above."}
             </Empty>
           ) : (

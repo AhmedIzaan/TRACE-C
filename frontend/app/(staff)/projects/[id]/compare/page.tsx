@@ -77,7 +77,7 @@ export default function ComparePage() {
           <TickNote count={counts.done} onExport={exportChecked} />
 
           {rows.length === 0 ? (
-            <Empty title={mode === "todo" ? "Nothing left to check" : "Nothing to show"}>
+            <Empty scene={mode === "todo" ? "done" : "search"} title={mode === "todo" ? "Nothing left to check" : "Nothing to show"}>
               {mode === "todo" ? "Switch to All to see every value." : "No values in this view."}
             </Empty>
           ) : (

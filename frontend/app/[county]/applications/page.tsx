@@ -20,7 +20,7 @@ export default function Applications() {
     <div className="portal portal--narrow enter">
       <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {county.branding.display_name || county.name}</Link>
       <h1 className="page-title">{t("applications.title")}</h1>
-      {me === null && <Empty title={t("applications.login")} action={<Link className="btn btn--primary" href={`/${slug}/login`}>{t("applications.login.button")}</Link>} />}
+      {me === null && <Empty scene="sheets" title={t("applications.login")} action={<Link className="btn btn--primary" href={`/${slug}/login`}>{t("applications.login.button")}</Link>} />}
       {mine.error && !mine.data && <LoadError what={t("applications.error.what")} message={mine.error} onRetry={mine.reload} />}
       {me && mine.loading && !mine.data && <Skeleton h={120} style={{ marginTop: 24 }} />}
       {mine.data && here.length === 0 && <Empty title={t("applications.empty.title")} action={<Link className="btn btn--primary" href={`/${slug}`}>{t("applications.empty.button")}</Link>}>{t("applications.empty.text")}</Empty>}
