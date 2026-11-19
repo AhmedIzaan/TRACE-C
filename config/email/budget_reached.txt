@@ -1,0 +1,9 @@
+Subject: {{ county }}'s AI budget is used up ({{ period }})
+Hello {{ name }},
+
+{{ county }} has used {{ used }} of its {{ limit }} model calls for {{ period }}.
+
+Reading new pages with the AI has stopped until the budget is raised or the period ends. Everything else keeps working, and nothing already done is lost. An application held by this shows a plain message; after the budget is raised, press Re-run on its step.
+
+See the details: {{ link }}
+To raise the budget, contact us.

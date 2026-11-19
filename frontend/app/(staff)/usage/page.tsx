@@ -14,7 +14,7 @@ export default function UsagePage() {
   const data = useApi(`usage:${days}`, () => api.usage(Number(days)));
   const d = data.data;
   return (
-    <div className="page" style={{ maxWidth: 980, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title="AI usage" docTitle="AI usage" sub="How much the model was asked to read for this county. An answer from the cache costs nothing." />
       <div className="tools"><Segmented label="Period" value={days} onChange={setDays} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} /></div>
       {data.error && !d && <LoadError what="the usage" message={data.error} onRetry={data.reload} />}
@@ -23,11 +23,12 @@ export default function UsagePage() {
         <>
           <section className="section" aria-labelledby="us-budget">
             <div className="section__head"><h2 id="us-budget" className="section__title">Budget for {d.budget.month}</h2></div>
-            {d.budget.limit === 0 ? <p className="helper">No limit is set for this county.</p> : (
+            {d.budget.limit === 0 && !d.budget.day_limit ? <p className="helper">No limit is set for this county.</p> : d.budget.limit === 0 ? <p className="helper">{num(d.budget.day_used)} of {num(d.budget.day_limit)} model calls used today.</p> : (
               <>
                 <div className="meter" role="img" aria-label={`${d.budget.used} of ${d.budget.limit} model calls used`}><div className="meter__bar" style={{ width: `${Math.min(100, Math.round((d.budget.share ?? 0) * 100))}%` }} data-state={d.budget.reached ? "over" : d.budget.warn ? "warn" : "ok"} /></div>
                 <p className="helper" style={{ marginTop: 8 }}>
                   {num(d.budget.used)} of {num(d.budget.limit)} model calls used this month ({num(d.budget.remaining ?? 0)} left). {d.budget.reached ? "The limit is reached: steps that read pages with the model will not start. Ask us to raise it." : d.budget.warn ? "Most of the budget is used." : "Answers from the cache do not count."}
+                  {d.budget.day_limit > 0 && <> Today: {num(d.budget.day_used)} of {num(d.budget.day_limit)}{d.budget.day_reached ? ". The day's limit is reached; the AI steps start again tomorrow." : "."}</>}
                 </p>
               </>
             )}

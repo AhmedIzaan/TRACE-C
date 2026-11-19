@@ -67,6 +67,7 @@ function LoginForm() {
           </button>
         </div>
       </form>
+      <p className="helper auth__hint">{t("login.applicant_hint")}</p>
     </AuthCard>
   );
 }

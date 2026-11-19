@@ -6,6 +6,7 @@ import {
 import { useEffect, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { Confidence } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import Illustration, { type Scene } from "./brand/Illustration";
 
 type IconType = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
 export type TagTone = "green" | "yellow" | "red" | "blue" | "gray";
@@ -25,9 +26,16 @@ const CONFIDENCE: Record<Confidence, { tone: TagTone; icon: IconType; label: () 
   low: { tone: "red", icon: ErrorFilled, label: () => t("ui.confidence.low") },
 };
 
+/** How sure the system is: three bars and the word (never colour alone). High fills all three, medium two, low one. */
 export function ConfidenceTag({ level }: { level: Confidence }) {
   const c = CONFIDENCE[level];
-  return <Tag tone={c.tone} icon={c.icon}>{c.label()}</Tag>;
+  const n = level === "high" ? 3 : level === "medium" ? 2 : 1;
+  return (
+    <span className="conf" data-level={level}>
+      <span className="conf__bars" aria-hidden>{[1, 2, 3].map((i) => <i key={i} data-on={i <= n} />)}</span>
+      <span className="conf__word">{c.label()}</span>
+    </span>
+  );
 }
 
 export const Resolved = ({ ok }: { ok: boolean }) =>
@@ -68,7 +76,7 @@ export function TableSkeleton({ rows = 8, cols = 4 }: { rows?: number; cols?: nu
 
 export function PageHead({ title, sub, actions, docTitle }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; docTitle?: string }) {
   const name = docTitle ?? (typeof title === "string" ? title : undefined);
-  useEffect(() => { if (name) document.title = `${name} · Plan Review`; }, [name]);
+  useEffect(() => { if (name) document.title = `${name} · TRACE-C`; }, [name]);
   return (
     <header className="page-head">
       <div className="page-head__text">
@@ -141,18 +149,15 @@ export function Checkbox({ checked, onChange, label, hideLabel }: {
   );
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ title, children, action, scene = "sheets" }: { title: string; children?: ReactNode; action?: ReactNode; scene?: Scene }) {
   return (
     <div className="empty enter-fade">
-      <svg className="empty__art" viewBox="0 0 96 72" width="96" height="72" aria-hidden>
-        <rect x="1" y="1" width="62" height="46" />
-        <path d="M1 12h62M18 12v35" />
-        <rect x="33" y="22" width="62" height="46" className="empty__front" />
-        <path d="M33 33h62M50 33v35" />
-      </svg>
-      <h2 className="empty__title">{title}</h2>
-      {children && <p className="empty__text">{children}</p>}
-      {action}
+      <Illustration scene={scene} className="empty__art" />
+      <div className="empty__body">
+        <h2 className="empty__title">{title}</h2>
+        {children && <p className="empty__text">{children}</p>}
+        {action}
+      </div>
     </div>
   );
 }

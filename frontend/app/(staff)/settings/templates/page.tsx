@@ -23,7 +23,7 @@ export default function TemplatesPage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 880, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title="Standard comments" docTitle="Standard comments"
         sub="Wordings your reviewers use again and again. Link one to a code section and it is used when a finding cites that section."
         actions={manage ? <button className="btn btn--primary" onClick={() => setEditing("new")}>New standard comment</button> : undefined} />

@@ -2,6 +2,13 @@ import { STATE_WORD, type AppEvent, type ApplicationState } from "./api";
 import { t } from "./i18n";
 
 /** One line on the application page: whose move it is, in the applicant's words (T3.7). */
+/** Applications in the order a person should look at them: where the county is waiting on them first (corrections, returned), then drafts, then what is with the county, then what is closed. Newest first within each. */
+export function byAttention<T extends { state: ApplicationState; updated_at?: string | null; created_at: string }>(list: T[]): T[] {
+  const rank = (a: T) => (a.state === "corrections_sent" || a.state === "returned" ? 0 : a.state === "draft" ? 1 : a.state === "approved" || a.state === "withdrawn" || a.state === "expired" ? 3 : 2);
+  const when = (a: T) => a.updated_at ?? a.created_at;
+  return [...list].sort((x, y) => rank(x) - rank(y) || (when(y) > when(x) ? 1 : when(y) < when(x) ? -1 : 0));
+}
+
 export function turnWords(state: ApplicationState, turn: "applicant" | "county" | "none"): string {
   if (turn === "applicant") return state === "corrections_sent" ? t("turn.applicant.corrections_sent") : state === "returned" ? t("turn.applicant.returned") : t("turn.applicant");
   if (turn === "none") return state === "approved" ? t("turn.none.approved") : t("turn.none");

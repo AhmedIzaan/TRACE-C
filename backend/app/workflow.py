@@ -391,6 +391,8 @@ def mark_overdue():
                 step.overdue_noted_at = now()
                 activity.record(session, None, "task.overdue", project_id=run.project_id, version_id=run.version_id, target=("step_run", step.id),
                                 payload={"step": step.node_id, "queue": step.queue, "due_on": step.due_on.isoformat(), "assignee": step.assignee_user_id})
+                from . import reminders           # here: reminders reads settings and members, which import this module
+                reminders.notify_overdue(session, step, run)         # the people who have it are told, once: this is the once (T5.4)
             session.commit()
 
 

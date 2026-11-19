@@ -1,22 +1,15 @@
 "use client";
 
-import { Building, Document, Logout, Chat, Search, Settings, Task, UserMultiple } from "@carbon/icons-react";
+import { t } from "@/lib/i18n";
+import { Building, Chat, Document, Logout, Search, Settings, Task, UserAvatar, UserMultiple, Analytics } from "@carbon/icons-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { CountyBadge, Lockup } from "@/components/brand/Mark";
+import NavMenu, { type NavLink } from "@/components/NavMenu";
 import { api } from "@/lib/api";
 import { useCounty } from "@/lib/county";
 import { useApi } from "@/lib/useApi";
-
-function Mark() {
-  return (
-    <svg className="topbar__mark" viewBox="0 0 24 24" aria-hidden>
-      <rect width="24" height="24" fill="#0f62fe" />
-      <rect x="5.5" y="5.5" width="13" height="13" fill="none" stroke="#fff" strokeWidth="1.5" />
-      <rect x="9" y="9" width="6" height="6" fill="#fff" />
-    </svg>
-  );
-}
 
 function ProjectSearch({ id }: { id: string }) {
   const router = useRouter();
@@ -62,7 +55,7 @@ function CountyPicker() {
   if (!active) return null;
   return (
     <span className="county" title={name}>
-      {branding?.logo && <img className="county__logo" src={api.logoUrl(branding.logo)} alt="" />}
+      <CountyBadge name={name ?? ""} src={branding?.logo ? api.logoUrl(branding.logo) : null} size={28} />
       {counties.length > 1 ? (
         <label className="county__pick">
           <span className="sr-only">County</span>
@@ -93,20 +86,25 @@ function User() {
     window.location.assign("/login");       // a full load: nothing of this user stays in memory
   }
   if (!me.data) return null;
+  const more: NavLink[] = [
+    ...(me.data.is_platform_root ? [{ href: "/platform", label: "Platform", icon: <Building size={16} aria-hidden /> }, { href: "/platform/usage", label: "AI usage, all counties", icon: <Analytics size={16} aria-hidden /> }] : []),
+    ...(reports ? [{ href: "/reports", label: "Reports", icon: <Task size={16} aria-hidden /> }] : []),
+    ...(usage ? [{ href: "/usage", label: "AI usage", icon: <Analytics size={16} aria-hidden /> }] : []),
+    ...(config ? [{ href: "/settings/permit-types", label: "Permit types", icon: <Document size={16} aria-hidden /> }] : []),
+    ...(templates ? [{ href: "/settings/templates", label: "Standard comments", icon: <Chat size={16} aria-hidden /> }] : []),
+    ...(queues ? [{ href: "/settings/queues", label: "Queues", icon: <UserMultiple size={16} aria-hidden /> }] : []),
+    ...(admin ? [{ href: "/members", label: "Members", icon: <UserMultiple size={16} aria-hidden /> }] : []),
+    ...(countySettings ? [{ href: "/settings/county", label: "County settings", icon: <Settings size={16} aria-hidden /> }] : []),
+  ];
   return (
     <div className="topbar__user">
       <CountyPicker />
-      {me.data.is_platform_root && <Link href="/platform" className="btn btn--ghost btn--sm">Platform <Building size={16} aria-hidden /></Link>}
-      {myWork && <Link href="/queue" className="btn btn--ghost btn--sm">My work <Task size={16} aria-hidden /></Link>}
-      {config && <Link href="/settings/permit-types" className="btn btn--ghost btn--sm">Permit types <Document size={16} aria-hidden /></Link>}
-      {countySettings && <Link href="/settings/county" className="btn btn--ghost btn--sm">County <Settings size={16} aria-hidden /></Link>}
-      {usage && <Link href="/usage" className="btn btn--ghost btn--sm">AI usage <Settings size={16} aria-hidden /></Link>}
-      {reports && <Link href="/reports" className="btn btn--ghost btn--sm">Reports <Task size={16} aria-hidden /></Link>}
-      {templates && <Link href="/settings/templates" className="btn btn--ghost btn--sm">Standard comments <Chat size={16} aria-hidden /></Link>}
-      {queues && <Link href="/settings/queues" className="btn btn--ghost btn--sm">Queues <UserMultiple size={16} aria-hidden /></Link>}
-      {admin && <Link href="/members" className="btn btn--ghost btn--sm">Members <UserMultiple size={16} aria-hidden /></Link>}
-      <span title={me.data.email}>{me.data.name}</span>
-      <button className="btn btn--ghost btn--sm" onClick={logout}>Log out <Logout size={16} aria-hidden /></button>
+      <nav className="topbar__nav" aria-label="Workspace">
+        {myWork && <Link href="/queue" className="btn btn--ghost btn--sm">My work <Task size={16} aria-hidden /></Link>}
+        <NavMenu label="More" links={more} />
+      </nav>
+      <NavMenu label={<><span className="topbar__who-name">{me.data.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.data.email} ariaLabel={t("account.menu", { name: me.data.name })} links={[{ href: "/account", label: t("account.title"), icon: <UserAvatar size={16} aria-hidden /> }]} className="topbar__who" />
+      <button className="btn btn--ghost btn--sm topbar__out" onClick={logout} aria-label="Log out"><span className="topbar__out-word">Log out</span> <Logout size={16} aria-hidden /></button>
     </div>
   );
 }
@@ -116,9 +114,8 @@ function TopBarInner() {
   const inProject = !!id && id !== "new";
   return (
     <header className="topbar">
-      <Link href="/" className={`topbar__brand${inProject ? " topbar__brand--wide" : ""}`}>
-        <Mark />
-        <div>Plan Review <span>Structural and geotechnical</span></div>
+      <Link href="/" className={`topbar__brand${inProject ? " topbar__brand--wide" : ""}`} aria-label={t("brand.name")}>
+        <Lockup />
       </Link>
       <div className="topbar__spacer" />
       {inProject && <Suspense fallback={null}><ProjectSearch id={id} /></Suspense>}
@@ -135,9 +132,8 @@ export default function TopBar() {
 export function BrandBar() {
   return (
     <header className="topbar">
-      <Link href="/" className="topbar__brand">
-        <Mark />
-        <div>Plan Review <span>Structural and geotechnical</span></div>
+      <Link href="/" className="topbar__brand" aria-label={t("brand.name")}>
+        <Lockup />
       </Link>
     </header>
   );

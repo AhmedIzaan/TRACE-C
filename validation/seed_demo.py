@@ -88,9 +88,27 @@ def wait(fid):
         time.sleep(1)
 
 
+PLAUSIBLE = {"address": "{street}", "parcel": "APN 4471-013-{n:03d}", "scope": "{scope}", "engineer_name": "Priya Raman, PE", "engineer_license": "PE C{n:05d}", "owner": "Morgan Ellis", "phone": "(555) 010-0142",
+             "email": "morgan.ellis@example.invalid", "contractor": "Ellis Building Co."}
+
+
+def lifelike(answers, label):
+    """The generated test answers say "Test value"; a demo should read like an application. Fill the text fields by their names (the street comes from the label), leave the rest."""
+    street = label.split("(")[0].split(",")[-1].strip() or "12 Oak Lane"
+    scope = "New single-family house on a slab foundation, two storeys, attached garage."
+    n = sum(map(ord, label)) % 900 + 100
+    out = {}
+    for key, value in answers.items():
+        if value == "Test value":
+            base = next((v for k, v in PLAUSIBLE.items() if k in key), None)
+            value = base.format(street=street, scope=scope, n=n) if base else value
+        out[key] = value
+    return out
+
+
 def application(client, label):
     app = client.post("/portal/demo/applications", json={"permit_type": "house"}).json()
-    app = client.patch(f"/portal/demo/applications/{app['id']}", json={"answers": {**formfill.answers(app["form"]), "name": label}}).json()
+    app = client.patch(f"/portal/demo/applications/{app['id']}", json={"answers": {**lifelike(formfill.answers(app["form"]), label), "name": label}}).json()
     return app
 
 

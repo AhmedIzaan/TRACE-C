@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePortal } from "@/components/PortalShell";
+import Illustration from "@/components/brand/Illustration";
+import JourneyStrip from "@/components/JourneyStrip";
 import SlotUploads from "@/components/SlotUploads";
 import { Checkbox, Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
 import { api, STATE_WORD, type ApprovalInfo, type AppComment, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
@@ -65,7 +67,8 @@ export default function ApplicationPage() {
           {a.record_number && a.submitted_at && " · "}
           {a.submitted_at && <span>{t("app.submitted", { when: fmtDateTime(a.submitted_at) })}</span>}
         </p>
-        <div className="apphead__state"><Tag tone={tone}>{STATE_WORD[a.state]}</Tag><span className="helper">{turnWords(a.state, a.turn)}</span></div>
+        <div className="apphead__journey"><JourneyStrip state={a.state} turn={a.turn} /></div>
+        <div className="apphead__state"><Tag tone={tone}>{STATE_WORD[a.state]}</Tag><span className={a.turn === "applicant" ? "apphead__turn apphead__turn--you" : "helper"}>{turnWords(a.state, a.turn)}</span></div>
         {working && (
           <div className="apphead__live" aria-live="polite">
             {live?.failed
@@ -94,7 +97,18 @@ export default function ApplicationPage() {
         {tab === "details" && <Details app={a} />}
         {tab === "approved" && approvedInfo.data && (
           <div className="respond">
-            <p>{t("app.approved.text", { date: approvedInfo.data.stamp.date })}</p>
+            <div className="certificate">
+              <Illustration scene="approved" width={132} />
+              <div className="certificate__body">
+                <h2 className="certificate__title">{t("app.approved.title")}</h2>
+                <p>{t("app.approved.text", { date: approvedInfo.data.stamp.date })}</p>
+                <dl className="certificate__facts">
+                  {a.record_number && <div><dt>{t("app.record")}</dt><dd className="mono">{a.record_number}</dd></div>}
+                  <div><dt>{t("app.approved.on")}</dt><dd>{approvedInfo.data.stamp.date}</dd></div>
+                  <div><dt>{t("app.approved.sets")}</dt><dd>{approvedInfo.data.files.length}</dd></div>
+                </dl>
+              </div>
+            </div>
             <ul className="applist">
               {approvedInfo.data.files.map((f) => (
                 <li key={f.n} className="applist__item">
@@ -132,13 +146,13 @@ function Details({ app }: { app: Application }) {
         if (!rows.length) return null;
         return (
           <section key={i} className="review__section" aria-labelledby={`d-${i}`}>
-            <h3 id={`d-${i}`} className="review__title">{s.title || t("app.more")}</h3>
+            <h2 id={`d-${i}`} className="review__title">{s.title || t("app.more")}</h2>
             <dl className="review__list">{rows.map((f) => <div key={f}><dt>{props[f]?.title ?? f}</dt><dd>{show(visible[f])}</dd></div>)}</dl>
           </section>
         );
       })}
       <section className="review__section" aria-labelledby="d-cert">
-        <h3 id="d-cert" className="review__title">{t("app.certification")}</h3>
+        <h2 id="d-cert" className="review__title">{t("app.certification")}</h2>
         <p className="helper">{app.statement}</p>
       </section>
     </div>
@@ -153,7 +167,7 @@ function Files({ app }: { app: Application }) {
     <div className="review">
       {withFiles.map((v) => (
         <section key={v.number} className="review__section" aria-labelledby={`v-${v.number}`}>
-          <h3 id={`v-${v.number}`} className="review__title">{t("app.version", { n: v.number })}{v.number === app.versions[0].number ? ` ${t("app.version.latest")}` : ""}</h3>
+          <h2 id={`v-${v.number}`} className="review__title">{t("app.version", { n: v.number })}{v.number === app.versions[0].number ? ` ${t("app.version.latest")}` : ""}</h2>
           <p className="helper">{v.frozen_at ? t("app.sent", { when: fmtDateTime(v.frozen_at) }) : t("app.not_sent")}</p>
           <ul className="applist">
             {v.files.map((f) => (
@@ -242,7 +256,7 @@ function Respond({ app, slug, comments, reload }: { app: Application; slug: stri
     <div className="respond">
       {comments.length > 0 && (
         <section aria-labelledby="rs-comments">
-          <h3 id="rs-comments" className="review__title">{t("app.respond.comments.title")}</h3>
+          <h2 id="rs-comments" className="review__title">{t("app.respond.comments.title")}</h2>
           <p className="helper">{t("app.respond.comments.help")}</p>
           <ol className="respond__list">
             {comments.map((c) => <Answer key={c.id} c={c} slug={slug} appId={app.id} track={track} />)}
@@ -250,12 +264,12 @@ function Respond({ app, slug, comments, reload }: { app: Application; slug: stri
         </section>
       )}
       <section aria-labelledby="rs-files">
-        <h3 id="rs-files" className="review__title">{t("app.respond.files.title")}</h3>
+        <h2 id="rs-files" className="review__title">{t("app.respond.files.title")}</h2>
         <p className="helper">{t("app.respond.files.help")}</p>
         <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={reload} />
       </section>
       <section aria-labelledby="rs-send">
-        <h3 id="rs-send" className="review__title">{t("app.respond.send.title")}</h3>
+        <h2 id="rs-send" className="review__title">{t("app.respond.send.title")}</h2>
         <p className="helper">{app.statement}</p>
         <Checkbox label={t("app.respond.certify")} checked={certify} onChange={() => setCertify(!certify)} />
         <label className="field" style={{ maxWidth: 420, marginTop: 12 }}>

@@ -6,6 +6,7 @@ import { useParams, usePathname } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, type Me, type PublicCounty } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { CountyBadge, Lockup } from "./brand/Mark";
 import { Empty, LoadError, Skeleton } from "./ui";
 
 /** What every page of a county's public portal knows: which county, its public data, who is logged in (null: nobody; undefined: not known yet). */
@@ -73,14 +74,14 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <header className="topbar">
         <Link href={`/${slug}`} className="topbar__brand portal__brand">
-          {b?.logo && <img className="county__logo county__logo--bar" src={api.publicLogoUrl(slug, b.logo)} alt="" />}
+          {county && <CountyBadge name={name ?? ""} src={b?.logo ? api.publicLogoUrl(slug, b.logo) : null} size={32} />}
           <span className="portal__name">{name ?? (load.state === "missing" ? t("portal.permits") : "")}</span>
         </Link>
         <div className="topbar__spacer" />
         <div className="topbar__user">
           {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--ghost btn--sm">{t("login.submit.login")} <UserAvatar size={16} aria-hidden /></Link>}
           {me && staff && <Link href="/" className="btn btn--ghost btn--sm">{t("portal.staff")}</Link>}
-          {me && <span title={me.email}>{me.name}</span>}
+          {me && <Link href={`/${slug}/account`} className="btn btn--ghost btn--sm topbar__who" title={me.email} aria-label={t("account.menu", { name: me.name })}><span className="topbar__who-name">{me.name}</span><UserAvatar size={16} aria-hidden /></Link>}
           {me && <button className="btn btn--ghost btn--sm" onClick={logout}>{t("portal.logout")} <Logout size={16} aria-hidden /></button>}
         </div>
       </header>
@@ -88,13 +89,19 @@ function Shell({ children }: { children: ReactNode }) {
         {load.state === "loading" && <div className="portal"><Skeleton w="50%" h={40} /><Skeleton w="70%" h={14} style={{ marginTop: 16 }} /></div>}
         {load.state === "missing" && (
           <div className="portal">
-            <Empty title={t("portal.missing.title")}>
+            <Empty scene="error" title={t("portal.missing.title")}>
               {t("portal.missing.text")}
             </Empty>
           </div>
         )}
         {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
         {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
+        <footer className="portal-foot">
+          {load.state === "ok" && (load.county.branding.contact_email || load.county.branding.contact_phone) && (
+            <p className="portal-foot__contact">{t("portal.foot.contact", { list: [load.county.branding.contact_email, load.county.branding.contact_phone].filter(Boolean).join(" · ") })}</p>
+          )}
+          <Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span>
+        </footer>
       </main>
     </>
   );

@@ -18,10 +18,10 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, settingscontent, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
-from .models import (Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
+from .models import (ConfigVersion, PermitType, Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
                      SubmittedFile, User, Version, now)
 from .schemas import (ActivityPage, CodeSectionOut, BlockOut, CorrectionIn, CorrectionOut, DocumentOut, FactOut, FileOut, FindingOut, IntakeReport, JobOut, LinkOut, PageDetail, PageOut, ProjectDetail, SectionOut,
                       ProjectIn, ProjectNew, ProjectOut, RegionOut, SearchHit, SheetOut, SlotOut, StatementOut, UploadIn, UploadTicket, VersionOut)
@@ -228,6 +228,8 @@ def open_version(session, project_id):
 
 def report(project, files, project_slots):
     checks = intake.project_checks([{"slot": f.slot, "name": f.name, "sha256": f.sha256, "status": f.status} for f in files], project_slots)
+    if (project.applicant_name or project.applicant_email) and not project.certification:     # entered by staff for someone, and nobody certified it (T3.8; applications made in the portal have no applicant fields)
+        checks.append(intake.check("warning", "no_certification", "Staff entered this application for the applicant and no certification is recorded. Record how and when the applicant certified it."))
     levels = {f.status for f in files} | {c["level"] for c in checks}
     status = ("checking" if levels & {"checking", "uploading"} else "blocked" if "blocked" in levels
               else "warnings" if levels & {"warning", "warnings"} else "ok")
@@ -265,9 +267,36 @@ def _check_answers(session, project, answers):
         raise HTTPException(422, {"message": "The answers do not fit the permit type's form.", "errors": problems})
 
 
+def staff_certification(who, project, cert):
+    """The certification of an application staff entered for an applicant (T3.8, D10): who entered it, how and when the applicant certified, and the statement they certified. 422 for a date that is not
+    real or is in the future, or when the application is not for an applicant (nobody to have certified it)."""
+    if not (project.applicant_name or project.applicant_email):
+        raise HTTPException(422, "A certification is recorded for an applicant: give the applicant's name or email.")
+    day = settingscontent.parse_date(cert["received_on"])
+    if day is None or day > now().date():
+        raise HTTPException(422, "The date the applicant certified is not a real date, or is in the future.")
+    return {"by": "staff", "staff_user_id": who.user.id, "staff_name": who.user.name, "method": cert["method"], "received_on": cert["received_on"],
+            "note": (cert.get("note") or "").strip() or None, "name": project.applicant_name, "email": project.applicant_email, "statement": applications.STATEMENT, "at": now().isoformat()}
+
+
+@app.get("/new-application/{key}")
+def new_application_form(key: str, who=Depends(need("project.create")), session=Depends(get_session)):
+    """The form and the documents of a permit type's current published version, for staff entering an application for an applicant (T3.8): `{key, name, form, slots}`. 404 for a permit type
+    that is not open (inactive, or never published)."""
+    pt = session.scalar(select(PermitType).where(PermitType.key == key, PermitType.active.is_(True)))
+    version = session.get(ConfigVersion, pt.current_version_id) if pt is not None and pt.current_version_id else None
+    if version is None:
+        raise HTTPException(404, "That permit type is not open for applications.")
+    return {"key": pt.key, "name": pt.name, "form": version.content["form"], "slots": slots.public_summary(version.content)}
+
+
 @app.post("/projects", response_model=ProjectDetail, status_code=201)
 def create_project(body: ProjectNew, who=Depends(need("project.create")), session=Depends(get_session)):
-    project = Project(**body.model_dump())
+    data = body.model_dump()
+    certification = data.pop("certification")
+    project = Project(**data)
+    if certification is not None:
+        project.certification = staff_certification(who, project, certification)
     pinned = permit_config.pin(session, body.permit_type)       # a permit type's key pins its current published configuration (F8)
     if pinned:
         project.permit_type_id, project.config_version_id = pinned[0].id, pinned[1].id
@@ -291,7 +320,14 @@ def list_projects(who=Depends(need("project.list")), session=Depends(get_session
     for an applicant."""
     query = select(Project).order_by(Project.created_at.desc())
     scope = authz.project_filter(who)
-    return session.scalars(query if scope is None else query.where(scope)).all()
+    projects = session.scalars(query if scope is None else query.where(scope)).all()
+    stuck = [p.id for p in projects if p.state in ("submitted", "processing")]
+    if stuck:         # the newest extraction run of each is failed: say so in the list, so a stuck application is seen (T4.1)
+        newest = session.execute(text("select distinct on (project_id) project_id, status from jobs where kind = 'extraction' and project_id = any(:ids) order by project_id, created_at desc"), {"ids": stuck}).all()
+        failed = {r.project_id for r in newest if r.status == "failed"}
+        for p in projects:
+            p.processing_failed = p.id in failed
+    return projects
 
 
 @app.get("/projects/{project_id}", response_model=ProjectDetail)
@@ -484,6 +520,32 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(n
     session.flush()
     activity.record(session, who, "extraction.requested", project_id=project.id, version_id=version.id, target=("job", job.id),
                     payload={"version": version.number, "steps": steps})
+    session.commit()
+    jobs.enqueue(job)
+    return job
+
+
+@app.post("/projects/{project_id}/retry", response_model=JobOut, status_code=202)
+def retry_processing(project_id: str, who=Depends(need("extract.run")), session=Depends(get_session)):
+    """Carry on after a failed run (T4.1): a new extraction job with exactly the steps the newest failed run did not finish. 409 when nothing failed, or a run is already queued or running."""
+    project = get_project(session, project_id)
+    version = newest_version(session, project_id)
+    runs = session.scalars(select(Job).where(Job.project_id == project.id, Job.version_id == version.id, Job.kind == "extraction").order_by(Job.created_at.desc())).all()
+    if not runs or any(r.status in ("queued", "running") for r in runs):
+        raise HTTPException(409, "A run is already going, or nothing has run yet." if runs else "Nothing has run yet: use Run on a step.")
+    failed = runs[0]
+    if failed.status != "failed":
+        raise HTTPException(409, "The newest run did not fail: there is nothing to retry.")
+    steps = jobs.unfinished_steps(failed)
+    if not steps:
+        raise HTTPException(409, "Every step of the failed run has a result: there is nothing left to run.")
+    if "pages" not in steps and not session.scalar(select(Page.id).where(Page.version_id == version.id).limit(1)):
+        steps = ["pages", *steps]
+    job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=steps)
+    session.add(job)
+    session.flush()
+    activity.record(session, who, "extraction.retried", project_id=project.id, version_id=version.id, target=("job", job.id),
+                    payload={"version": version.number, "steps": steps, "after": failed.id, "error": activity.clip(failed.error or "", 200)})
     session.commit()
     jobs.enqueue(job)
     return job

@@ -118,7 +118,7 @@ export default function Platform() {
   const counties = list.data ?? [];
 
   return (
-    <div className="page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 1400, margin: "0 auto" }}>
       <PageHead title="Platform"
         sub="Counties and how much they use. A county's applications stay closed to us unless its admin gives a time-limited support grant."
         actions={<><Link href="/platform/usage" className="btn btn--ghost">AI usage</Link><button className="btn btn--primary" onClick={() => { setNotice(""); setDialog({ kind: "county" }); }}>New county <Add size={16} aria-hidden /></button></>} />

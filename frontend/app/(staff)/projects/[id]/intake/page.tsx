@@ -54,7 +54,7 @@ export default function IntakePage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 880 }}>
+    <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Intake" docTitle={`${p.name} intake`}
         sub="What the system found in the submission. You decide: accept it into review, or send it back to the applicant with what to fix." />
 
@@ -136,7 +136,7 @@ export default function IntakePage() {
             ))}
           </ul>
         )}
-        <p className="helper" style={{ marginTop: 12 }}>{plural(findings.length, "finding")} in all. <Link href={`/projects/${id}`}>See every finding <ArrowRight size={14} aria-hidden style={{ verticalAlign: "-2px" }} /></Link></p>
+        <p className="helper" style={{ marginTop: 12 }}>{plural(findings.length, "finding")} in all. <Link href={`/projects/${id}/findings`}>See every finding <ArrowRight size={14} aria-hidden style={{ verticalAlign: "-2px" }} /></Link></p>
       </section>
 
       {atIntake && (

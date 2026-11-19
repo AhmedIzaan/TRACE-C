@@ -61,7 +61,7 @@ export default function Apply() {
     <div className="portal portal--narrow enter">
       <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {county.branding.display_name || county.name}</Link>
       {closed ? (
-        <Empty title={t("apply.closed.title")}>{t("apply.closed.text")}</Empty>
+        <Empty scene="error" title={t("apply.closed.title")}>{t("apply.closed.text")}</Empty>
       ) : (
         <>
           <h1 className="page-title">{type.data ? t("apply.title", { name: type.data.name }) : t("apply.title.none")}</h1>

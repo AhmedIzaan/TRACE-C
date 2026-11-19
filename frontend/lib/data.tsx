@@ -15,6 +15,8 @@ export const STEP_LABEL: Record<StepKey, string> = {
   documents: "Documents and parts",
   sheets: "Sheets, references and notes",
   reports: "Report sections and citations",
+  facts: "Design values (facts)",
+  agents: "Checks (agents)",
 };
 
 export type StepState = {

@@ -1,0 +1,8 @@
+Subject: Overdue: {{ title }} ({{ record_number }})
+Hello {{ name }},
+{% if intro %}
+{{ intro }}
+{% endif %}
+A task in {{ county }} is now overdue: {{ title }} for {{ record_number }}. It was due {{ due }}.
+
+Your tasks: {{ link }}

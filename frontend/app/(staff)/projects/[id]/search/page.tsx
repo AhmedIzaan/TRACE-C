@@ -55,7 +55,7 @@ function Results() {
       {!q && <Empty title="Search every page of this project">Type a term above, or use the search box in the top bar. Try a sheet number, a soil term or a code section.</Empty>}
       {q && result.loading && !result.data && <TableSkeleton rows={6} cols={1} />}
       {result.error && !result.data && <LoadError what="search results" message={result.error} onRetry={result.reload} />}
-      {result.data && result.data.length === 0 && <Empty title={`Nothing matches “${q}”`}>Try fewer words or another spelling. Scanned pages are searched through OCR.</Empty>}
+      {result.data && result.data.length === 0 && <Empty scene="search" title={`Nothing matches “${q}”`}>Try fewer words or another spelling. Scanned pages are searched through OCR.</Empty>}
 
       {result.data && result.data.length > 0 && (
         <div className="tablewrap" onKeyDown={rowKeys}>

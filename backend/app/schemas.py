@@ -104,10 +104,18 @@ class JobOut(BaseModel):
     finished_at: datetime | None
 
 
+class StaffCertification(BaseModel):
+    """How the applicant certified an application that staff entered for them (T3.8, D10): on paper, by email, by phone, at the counter, or another way, and on what date."""
+    method: Literal["paper", "email", "phone", "in_person", "other"]
+    received_on: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    note: str | None = Field(default=None, max_length=500)
+
+
 class ProjectNew(ProjectIn):
-    """What staff send to create an application. The applicant fields are not part of the application's form (T3.8)."""
+    """What staff send to create an application. The applicant fields are not part of the application's form (T3.8). `certification` records how an applicant they entered it for certified it."""
     applicant_name: str | None = Field(default=None, max_length=200)
     applicant_email: str | None = Field(default=None, max_length=254)
+    certification: StaffCertification | None = None
 
     @field_validator("applicant_email")
     @classmethod
@@ -136,6 +144,7 @@ class ProjectOut(ProjectIn):
     record_number: str | None = None           # the county's number for it (T2.7), given when a permit type is pinned
     state: str = "in_review"                   # draft | in_review (T3.3; T3.6 adds the rest)
     priority: str = "normal"                   # normal | expedited (T5.5)
+    processing_failed: bool = False            # submitted or processing, and its newest extraction run failed: staff can retry it (T4.1)
     created_at: datetime
 
 

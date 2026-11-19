@@ -20,6 +20,10 @@ from sqlalchemy import create_engine, text
 from app import auth, config, mfa
 from app.main import app
 
+# The write limit (T10.6) counts every unsafe request from one session, or from one address when there is no session: all the test clients share the address "testclient", so a run of heavy tests one
+# after another would be refused with 429 for reasons that have nothing to do with what they test. It is off here; test65 turns it on for itself.
+config.WRITES_PER_MINUTE = 0
+
 ORIGIN = "http://localhost:3001"             # in CORS_ORIGINS: the API wants an Origin when a request carries the session cookie
 PASSWORD = "a long throwaway passphrase 42"
 DOMAIN = "authkit.invalid"

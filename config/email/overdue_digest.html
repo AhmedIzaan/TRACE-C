@@ -1,0 +1,8 @@
+<p>Hello {{ name }},</p>
+<p>{{ count }} task{% if count != 1 %}s are{% else %} is{% endif %} overdue in {{ county }}:</p>
+<ul>
+{% for t in tasks %}<li><strong>{{ t.record_number }}</strong>: {{ t.title }}, due {{ t.due }} ({{ t.days }} day{% if t.days != 1 %}s{% endif %} late), with {{ t.who }}</li>
+{% endfor %}</ul>
+{% if more %}<p>... and {{ more }} more.</p>{% endif %}
+<p><a href="{{ link }}">All tasks</a></p>
+<p>You get this once a day while something is overdue. The county can switch it off in County settings, Emails.</p>

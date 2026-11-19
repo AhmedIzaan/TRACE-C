@@ -32,6 +32,8 @@ MAIL_FROM = os.environ.get("MAIL_FROM", "noreply@example.invalid")
 _ROOT = Path(__file__).resolve().parents[2]          # the repo root (/code in the containers)
 MAIL_DIR = Path(os.environ.get("MAIL_DIR", _ROOT / "cache" / "mail"))
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", _ROOT / "config"))
+# Where the examples counties allowed us to keep are collected (B6, T10.7; app/improvement_export.py). Not in git.
+IMPROVEMENT_DIR = Path(os.environ.get("IMPROVEMENT_DIR", _ROOT / "cache" / "improvement"))
 # The starter template (config/templates/<key>.yaml) whose form and slots an application uses when it pins no config version (T2.3):
 # every application made before configuration existed.
 DEFAULT_TEMPLATE = os.environ.get("DEFAULT_TEMPLATE", "commercial_building")
@@ -49,6 +51,8 @@ MFA_ISSUER = os.environ.get("MFA_ISSUER", "Plan Review")
 INVITATION_KEEP_DAYS = max(7, int(os.environ.get("INVITATION_KEEP_DAYS", "30")))
 # Mail the county's admins when a support grant has this many hours left (or at its start, when it is shorter).
 GRANT_NOTICE_HOURS = int(os.environ.get("GRANT_NOTICE_HOURS", "2"))
+# The hour (UTC) after which the daily digest of overdue tasks may be sent to a county's leads (T5.4); one a day.
+DIGEST_HOUR_UTC = int(os.environ.get("DIGEST_HOUR_UTC", "13"))
 # Public portal data (T3.1: /public/*, no login): requests per client address per minute; more get 429. Per address, because there is no account to count.
 PUBLIC_RATE_PER_MINUTE = int(os.environ.get("PUBLIC_RATE_PER_MINUTE", "120"))
 # Changes (POST, PUT, PATCH, DELETE) one session, or one address without a login, may make in a minute (T10.6); 0 turns it off.

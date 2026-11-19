@@ -39,7 +39,7 @@ SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,58}[a-z0-9]")
 # cannot be county short names. Add a name here when a top-level page is added.
 RESERVED_SLUGS = frozenset({"login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings",
                             "api", "api-proxy", "public", "auth", "me", "health", "docs", "openapi", "static", "assets", "admin", "staff",
-                            "counties", "county", "support", "apply"})
+                            "counties", "county", "support", "apply", "account", "queue", "reports", "usage"})
 RATE_WINDOW = 60                     # seconds
 
 

@@ -376,7 +376,7 @@ def api(w, docs):
     pid = str(uuid.uuid4())
     app_user = authkit.new_user(owner, "applic")
     with owner.begin() as conn:
-        conn.execute(text("insert into projects (id, jurisdiction_id, name, jurisdiction, owner_user_id, permit_numbers, submission_type, cycle, new_foundations, structural_work, warnings_accepted, created_at) values (:i, :j, 'Applicant test', 'x', :u, '[]', 'initial', 1, false, false, false, now())"), {"i": pid, "j": w.id, "u": app_user.id})
+        conn.execute(text("insert into projects (id, jurisdiction_id, name, jurisdiction, owner_user_id, permit_numbers, submission_type, cycle, new_foundations, structural_work, warnings_accepted, state, created_at) values (:i, :j, 'Applicant test', 'x', :u, '[]', 'initial', 1, false, false, false, 'in_review', now())"), {"i": pid, "j": w.id, "u": app_user.id})
     ap = app_user.client(w.slug)
     check(ap.get("/me/access").json().get("role") == "applicant", "the test applicant is an applicant in the county")
     check(ap.get(lib).status_code == 403 and ap.get(f"{lib}/IBC/2021/1613.2.5").status_code == 403 and ap.get(f"{lib}/editions").status_code == 403,

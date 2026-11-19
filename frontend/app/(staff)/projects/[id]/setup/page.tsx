@@ -18,6 +18,8 @@ const STEP_NOTE: Record<StepKey, string> = {
   documents: "Re-finds the documents in each file. Quick, and replaces the document list.",
   sheets: "Re-reads sheet numbers and titles. This may use vision-model calls.",
   reports: "Rebuilds every report outline and citation list. Quick.",
+  facts: "Re-reads the design values on the drawings and in the reports. This may use vision-model calls.",
+  agents: "Runs the checks again on the stored data and replaces their findings. Quick; it uses no model.",
 };
 
 // Plain names for the counts a step reports; anything unknown falls back to its key.
@@ -150,7 +152,7 @@ export default function SetupPage() {
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="page" style={{ maxWidth: 1120 }}>
+    <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Files and processing" docTitle={p?.name ? `${p.name} files` : undefined} sub={p ? subline : <Skeleton w={420} h={16} />} />
       {p && p.scope && <p className="muted" style={{ maxWidth: "72ch", marginTop: -16, marginBottom: 32 }}>{p.scope}</p>}
       {files}{extraction}{p && p.state !== "draft" && <CodeEditionsPanel projectId={p.id} locked={["approved", "withdrawn", "expired"].includes(p.state ?? "")} />}{p && p.state !== "draft" && <WorkflowPanel projectId={p.id} state={p.state} />}{anyDone && docs}

@@ -23,7 +23,7 @@ const remembered = () => { try { return localStorage.getItem(STORE); } catch { r
 const remember = (slug: string) => { try { localStorage.setItem(STORE, slug); } catch { /* private window: the choice lasts until the reload */ } };
 
 /** Pages that need no county: the platform list and the second-factor page. */
-export const NO_COUNTY_PAGES = ["/platform", "/mfa"];
+export const NO_COUNTY_PAGES = ["/platform", "/mfa", "/account"];
 
 export function CountyProvider({ children }: { children: ReactNode }) {
   const list = useApi("counties", api.myCounties);

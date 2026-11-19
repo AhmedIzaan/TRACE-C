@@ -1,16 +1,17 @@
 "use client";
 
+import { ArrowRight } from "@carbon/icons-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import Modal from "@/components/Modal";
 import { Empty, LoadError, Notice, PageHead, Skeleton, Tag } from "@/components/ui";
-import { api, ApiError, type ApprovalInfo, type CommentRevision, type CommentRow, type RoundInfo } from "@/lib/api";
-import { useCounty } from "@/lib/county";
+import { api, ApiError, type CommentRevision, type CommentRow } from "@/lib/api";
 import { invalidate, useApi } from "@/lib/useApi";
 import { fmtDateTime, plural } from "@/lib/format";
 import { useProjectData } from "@/lib/data";
 import { useViewer } from "@/lib/viewer";
 
-/** Comments and internal notes (T6.3, I1, I11): what the county will tell the applicant (sent when the round is released) and what stays among staff. */
+/** Corrections (comments to the applicant) and internal notes (T6.3, I1, I11): what the county will tell the applicant (sent when the round is released) and what stays among staff. */
 export default function CommentsPage() {
   const { id, comments, project } = useProjectData();
   const viewer = useViewer();
@@ -20,16 +21,7 @@ export default function CommentsPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<CommentRow | null>(null);
   const [history, setHistory] = useState<CommentRow | null>(null);
-  const { active } = useCounty();
-  const access = useApi(active ? `access:${active.slug}` : null, api.access);
-  const lead = !!access.data?.actions.includes("round.release");
-  const mayApprove = !!access.data?.actions.includes("application.approve");
-  const check = useApi(mayApprove ? `p:${id}:approval-check` : null, () => api.approvalCheck(id));
-  const approval = useApi<ApprovalInfo | null>(`p:${id}:approval`, () => api.approval(id).catch(() => null));
-  const [approving, setApproving] = useState(false);
-  const [approveError, setApproveError] = useState("");
   const round = useApi(`p:${id}:round`, () => api.roundInfo(id));
-  const [releasing, setReleasing] = useState(false);
   const library = useApi("templates:", () => api.commentTemplates().catch(() => []));
   const [templateId, setTemplateId] = useState("");
   const rows = comments.data ?? [];
@@ -52,9 +44,9 @@ export default function CommentsPage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 880 }}>
-      <PageHead title="Comments" docTitle={project.data?.name ? `${project.data.name} comments` : "Comments"}
-        sub="A comment goes to the applicant when the round is released. An internal note stays with the county and is never sent. Make a comment from a finding on the Findings page." />
+    <div className="page" style={{ maxWidth: 1056 }}>
+      <PageHead title="Corrections" docTitle={project.data?.name ? `${project.data.name} corrections` : "Corrections"}
+        sub="What the county will tell the applicant: a comment goes to them when the round is released. An internal note stays with the county and is never sent. Make a comment from a finding on the Findings page." />
       {comments.error && !comments.data && <LoadError what="the comments" message={comments.error} onRetry={comments.reload} />}
       {error && <Notice tone="red" title="That did not go through">{error}</Notice>}
 
@@ -77,47 +69,12 @@ export default function CommentsPage() {
         </div>
       </section>
 
-      {lead && round.data && (round.data.can_release || round.data.released) && (
-        <section className="section" aria-labelledby="cm-release">
-          <h2 id="cm-release" className="section__title">Round {round.data.round}</h2>
-          {round.data.released
-            ? <><p className="helper">This round was sent to the applicant. The comments below are fixed.</p>
-                <div className="form-actions"><a className="btn btn--tertiary" href={api.reportUrl(id, round.data.round)} download>Download the corrections report (PDF)</a></div></>
-            : (
-              <>
-                <p className="helper">{round.data.ready === 0 ? "No comments are ready to send." : `${plural(round.data.ready, "comment")} will go to the applicant. Internal notes are never sent.`}</p>
-                {round.data.open_steps.length > 0 && <Notice tone="yellow" title="A reviewer has not finished">Still open: {round.data.open_steps.join(", ")}. You can release anyway.</Notice>}
-                <div className="form-actions"><button className="btn btn--primary" disabled={round.data.ready === 0} onClick={() => setReleasing(true)}>Release round to the applicant</button></div>
-              </>
-            )}
-        </section>
+      {round.data && !round.data.released && round.data.ready > 0 && (
+        <Notice tone="blue" title={`${plural(round.data.ready, "comment")} ready for round ${round.data.round}`}
+          action={<Link href={`/projects/${id}`} className="btn btn--tertiary btn--sm">Go to the Overview <ArrowRight size={16} aria-hidden /></Link>}>
+          Comments are sent to the applicant when the round is released. Release it from the Overview, where the state of the whole review is shown.
+        </Notice>
       )}
-      {approval.data && (
-        <section className="section" aria-labelledby="cm-approved">
-          <h2 id="cm-approved" className="section__title">Approved</h2>
-          <p className="helper">Approved {approval.data.approved_by_name ? `by ${approval.data.approved_by_name} ` : ""}on {approval.data.stamp.date}. The record is locked.</p>
-          <ul className="applist">
-            {approval.data.files.map((f) => (
-              <li key={f.n} className="applist__item">
-                <div className="applist__text"><span className="applist__name">{f.name}</span><span className="applist__meta">Stamped copy · {plural(f.pages, "page")}</span></div>
-                <a className="btn btn--tertiary btn--sm" href={api.approvalFileUrl(id, f.n)} download>Download</a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {mayApprove && !approval.data && check.data?.state === "in_review" && (
-        <section className="section" aria-labelledby="cm-approve">
-          <h2 id="cm-approve" className="section__title">Approve</h2>
-          {check.data.problems.length > 0
-            ? <Notice tone="yellow" title="Not ready to approve">{check.data.problems.join(" ")}</Notice>
-            : <p className="helper">Every discipline has passed and nothing is waiting to be sent. Approving stamps a copy of the drawing sets and locks the record.</p>}
-          {approveError && <Notice tone="red" title="Not approved">{approveError}</Notice>}
-          <div className="form-actions"><button className="btn btn--primary" disabled={approving || check.data.problems.length > 0}
-            onClick={async () => { setApproving(true); setApproveError(""); try { await api.approve(id); invalidate(`p:${id}:`); await approval.reload(); project.reload(); } catch (e) { setApproveError((e as Error).message); } finally { setApproving(false); } }}>Approve and stamp</button></div>
-        </section>
-      )}
-      {releasing && round.data && <ReleaseDialog info={round.data} id={id} onClose={() => setReleasing(false)} onDone={() => { setReleasing(false); invalidate(`p:${id}:`); round.reload(); project.reload(); }} />}
 
       {!comments.data && !comments.error && <Skeleton h={120} />}
       {comments.data && (
@@ -213,24 +170,6 @@ function HistoryDialog({ c, onClose }: { c: CommentRow; onClose: () => void }) {
       {revs && <ol className="timeline">{revs.map((r) => (
         <li key={r.row_version} className="timeline__item"><span className="timeline__what">{r.body}<span className="applist__meta" style={{ display: "block" }}>{r.edited_by_name ?? "Someone"} · {fmtDateTime(r.at)}</span></span></li>
       ))}</ol>}
-    </Modal>
-  );
-}
-
-
-function ReleaseDialog({ info, id, onClose, onDone }: { info: RoundInfo; id: string; onClose: () => void; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function go() {
-    setBusy(true); setError("");
-    try { await api.releaseRound(id, info.open_steps.length > 0); onDone(); } catch (e) { setError((e as Error).message); setBusy(false); }
-  }
-  return (
-    <Modal title="Release this round?" onClose={onClose}
-      footer={<><button className="btn btn--ghost" onClick={onClose}>Cancel</button><button className="btn btn--primary" disabled={busy} onClick={go}>Send {plural(info.ready, "comment")}</button></>}>
-      <p>The applicant is emailed and can read {plural(info.ready, "comment")}. The application moves to &ldquo;corrections requested&rdquo; and the comments can no longer be edited.</p>
-      {info.open_steps.length > 0 && <Notice tone="yellow" title="Open steps are cancelled">{info.open_steps.join(", ")} will be cancelled.</Notice>}
-      {error && <Notice tone="red" title="Not sent">{error}</Notice>}
     </Modal>
   );
 }

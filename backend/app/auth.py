@@ -414,6 +414,23 @@ def me(request: Request, session=Depends(db)):
     return user_out(user, mfa_status(session, user, row))
 
 
+class ProfileIn(BaseModel):
+    name: str
+
+
+@router.put("/me")
+def update_me(body: ProfileIn, request: Request, user=Depends(current_user), session=Depends(db)):
+    """A person changes their own display name (the account page). The email is the login and is not changed here."""
+    name = " ".join(body.name.split())
+    if not 1 <= len(name) <= 120:
+        raise HTTPException(422, "Give a name of 1 to 120 characters")
+    row = session.get(User, user.id)
+    row.name = name
+    audit.record(session, "profile.updated", actor=user.id, ip=client_ip(request))
+    session.commit()
+    return {"ok": True, "name": name}
+
+
 @router.post("/password/forgot", status_code=202)
 def forgot_password(body: ForgotIn, request: Request, session=Depends(db)):
     """Always 202. If the email has an active account, a reset link (valid 1 hour, one use) is emailed, unless the hourly

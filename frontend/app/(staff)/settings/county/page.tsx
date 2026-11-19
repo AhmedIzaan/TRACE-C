@@ -59,7 +59,7 @@ function CodesTab({ c, set, meta, disabled, bad }: EditorProps) {
   const patch = (i: number, p: Partial<AdoptedCode>) => set((d) => { d.codes![i] = { ...d.codes![i], ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         The editions your county has adopted and when each took effect. An application gets the edition in force on the day it was created.
         End the old edition the day before the new one starts. Describe local amendments in a short sentence of your own and link to the full text.
       </p>
@@ -83,7 +83,7 @@ function CodesTab({ c, set, meta, disabled, bad }: EditorProps) {
               <Field label="Until (included)" invalid={bad(`codes/${i}/effective_to`)} helper="Empty: still in force.">
                 <input className="input" type="date" value={r.effective_to ?? ""} disabled={disabled} onChange={(e) => patch(i, { effective_to: e.target.value || null })} />
               </Field>
-              <div style={{ alignSelf: "center" }}>
+              <div style={{ alignSelf: "flex-start", paddingTop: 28 }}>
                 {known && (known.seeded ? <Tag tone="green">In the code library</Tag> : <Tag tone="yellow" title="A known edition, but we hold no section entries for it yet">Not in library yet</Tag>)}
               </div>
               {!disabled && (
@@ -164,7 +164,7 @@ function NumberingTab({ c, set, meta, disabled, bad }: EditorProps) {
   const patchType = (key: string, p: { prefix?: string; format?: string }) => set((d) => { d.numbering ??= {}; d.numbering.types ??= {}; d.numbering.types[key] = { ...d.numbering.types[key], ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         How applications are numbered. <span className="mono">{"{type}"}</span> is the permit type&apos;s prefix, <span className="mono">{"{yyyy}"}</span> and <span className="mono">{"{yy}"}</span> the year,{" "}
         <span className="mono">{"{mm}"}</span> the month and <span className="mono">{"{seq:5}"}</span> a counter with 5 digits. The counter starts again from 1 whenever the rest of the number changes
         (a new year, when the format has a year). Numbers are never reused.
@@ -248,7 +248,7 @@ function DueTab({ c, set, meta, disabled, bad }: EditorProps) {
   const holidays = due.holidays ?? [];
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         How long a review may take, per round. A business day is Monday to Friday except the holidays listed below; the day an application arrives is not counted.
         A permit type without its own numbers uses the county&apos;s.
       </p>
@@ -373,11 +373,26 @@ function BrandingTab({ c, set, meta, disabled, bad, dirty, onUploaded, onError }
 const SAMPLE: Record<string, string> = { county: "Your County", inviter: "Alex Example", role: "reviewer", days: "7", name: "Pat Admin", grantee_name: "Sam Support", left: "3 hours" };
 const fillSample = (text: string, allowed: string[]) => text.replace(/\{([a-z_]+)\}/g, (m, k: string) => (allowed.includes(k) && SAMPLE[k] ? SAMPLE[k] : m));
 
+const STAFF_MAILS: [keyof NonNullable<SettingsContent["notifications"]>, string][] = [
+  ["task_assigned", "A task is given to someone: they are emailed"],
+  ["task_due_soon", "A task is due today or tomorrow: the person who has it is emailed, once"],
+  ["task_overdue", "A task becomes overdue: the person who has it (or its queue) is emailed, once"],
+  ["overdue_digest", "While any task is overdue: the county admins and review leads get one email a day listing them"],
+];
+
 function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
   const patch = (name: string, p: { subject?: string; intro?: string }) => set((d) => { d.emails ??= {}; d.emails[name] = { ...d.emails[name], ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <h2 className="section__title">Staff emails</h2>
+      <p className="muted" style={{ maxWidth: 720, margin: "8px 0 16px" }}>Which reminders your staff get. All are on unless you switch them off. A task that has no one assigned goes to its queue&apos;s members, or, when the queue is open to everyone, only to the leads.</p>
+      <div className="checks" style={{ marginBottom: 32 }}>
+        {STAFF_MAILS.map(([key, label]) => (
+          <Checkbox key={key} label={label} checked={c.notifications?.[key] !== false} onChange={() => { if (!disabled) set((d) => { d.notifications = { ...d.notifications, [key]: d.notifications?.[key] === false }; }); }} />
+        ))}
+      </div>
+      <h2 className="section__title">Wording of the emails</h2>
+      <p className="muted intro">
         Reword the subject and add an introduction line to the emails sent in your county&apos;s name. Only the placeholders listed under a mail are filled in; the rest of the mail stays as it is.
         Leave a field empty to keep the standard wording.
       </p>
@@ -420,10 +435,16 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
   const patch = (p: Partial<NonNullable<SettingsContent["data_use"]>>) => set((x) => { x.data_use = { ...x.data_use, ...p }; });
   return (
     <>
-      <p className="muted" style={{ maxWidth: 720 }}>
+      <p className="muted intro">
         By default we do not use anything from your county to improve our checks. If your county agrees, in writing, staff decisions on findings (confirmed, edited, dismissed) can be copied into our
         test sets with the application&apos;s name, address, people, licence, record number, emails and phone numbers removed. Nothing is ever sent to an AI provider for training. You can switch this off at any
         time: nothing new is copied after that, and every change is kept in the history.
+      </p>
+      <p className="datause__status" role="status">
+        <Tag tone={d.improve_checks ? "yellow" : "green"}>{d.improve_checks ? "Sharing is on" : "Sharing is off"}</Tag>
+        <span>{d.improve_checks
+          ? `Agreed${d.agreed_by ? ` by ${d.agreed_by}` : ""}${d.agreed_on ? ` on ${d.agreed_on}` : ""}. Switch it off here at any time.`
+          : "Nothing from your county is copied. This is the default."}</span>
       </p>
       <div className="rowcard">
         <Checkbox label="Our county agrees that staff decisions, with identifying details removed, may be used to improve the checks"
@@ -463,7 +484,7 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
 
 // ---------- History ----------
 
-const PART: Record<string, string> = { branding: "Branding", codes: "Adopted codes", numbering: "Numbering", due_days: "Due days", emails: "Emails", data_use: "Data use" };
+const PART: Record<string, string> = { branding: "Branding", codes: "Adopted codes", numbering: "Numbering", due_days: "Due days", emails: "Emails", notifications: "Staff emails", data_use: "Data use" };
 
 function History() {
   const list = useApi("settings/history", api.settingsHistory);

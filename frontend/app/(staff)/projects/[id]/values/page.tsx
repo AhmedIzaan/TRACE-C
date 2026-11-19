@@ -73,7 +73,7 @@ export default function ValuesPage() {
           <TickNote count={counts.done} onExport={exportChecked} />
 
           {ordered.length === 0 ? (
-            <Empty title={mode === "todo" ? "Every value is confirmed" : "Nothing to show"}>
+            <Empty scene={mode === "todo" ? "done" : "search"} title={mode === "todo" ? "Every value is confirmed" : "Nothing to show"}>
               {mode === "todo" ? "Switch to All to see the values." : `No ${from === "drawings" ? "drawing" : "report"} values in this view.`}
             </Empty>
           ) : grouped.map(({ group, rows }) => (
@@ -130,7 +130,7 @@ export default function ValuesPage() {
       {fixing && (
         <CorrectDialog projectId={id} target="facts" rowId={fixing.id} title={`Correct ${topicInfo(fixing.topic).label}`} onClose={() => setFixing(null)}
           fields={[{ field: "value_text", label: "Value as printed", value: fixing.value_text }, { field: "value_num", label: "Number", value: fixing.value_num === null ? "" : String(fixing.value_num), number: true },
-                   { field: "unit", label: "Unit", value: fixing.unit ?? "" }]}
+                   { field: "unit", label: "Unit", value: fixing.unit ?? "" }]} inForce={fixing.corrected}
           onDone={() => { setFixing(null); refresh(); }} />
       )}
     </div>

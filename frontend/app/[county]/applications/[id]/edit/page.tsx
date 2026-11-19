@@ -8,6 +8,8 @@ import FormRenderer from "@/components/FormRenderer";
 import SlotUploads from "@/components/SlotUploads";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
+import Illustration from "@/components/brand/Illustration";
+import JourneyStrip from "@/components/JourneyStrip";
 import { api, type Application, type ProjectSlot, type SubmittedFile } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -17,7 +19,7 @@ type Save = { state: "idle" | "saving" | "saved" | "failed"; at?: string; messag
 const DEBOUNCE_MS = 800;
 
 /** The form narrowed to one section, for one step of the wizard (the renderer shows the sections the form lists). */
-const only = (form: FormDef, section: Section): FormDef => ({ ...form, ui: { ...(form.ui ?? {}), sections: [{ ...section, description: section.description ?? undefined }] } });
+const only = (form: FormDef, section: Section): FormDef => ({ ...form, ui: { ...(form.ui ?? {}), exclusive: true, sections: [{ ...section, description: section.description ?? undefined }] } });
 
 /** The top-level fields that differ between two answer sets: changed ones with their value, removed ones as null (the server removes them). */
 function diff(before: Answers, after: Answers): Record<string, unknown> {
@@ -172,7 +174,7 @@ export default function EditApplication() {
       <div className="portal portal--narrow enter">
         {back}
         {/not found/i.test(loadError)
-          ? <Empty title={t("edit.missing.title")}>{t("edit.missing.text")}</Empty>
+          ? <Empty scene="error" title={t("edit.missing.title")}>{t("edit.missing.text")}</Empty>
           : <LoadError what={t("edit.what")} message={loadError} onRetry={load} />}
       </div>
     );
@@ -190,12 +192,21 @@ export default function EditApplication() {
       <div className="portal portal--narrow enter">
         {back}
         <div className="submitted">
-          <CheckmarkFilled size={32} aria-hidden className="submitted__icon" />
+          <Illustration scene="done" width={160} animate />
           <h1 className="page-title">{t("edit.done.title")}</h1>
           {app.record_number && <p className="submitted__number">{t("app.record")} <strong>{app.record_number}</strong></p>}
           <p className="page-sub">
             {app.submitted_at ? t("edit.done.text.at", { name: app.permit_type?.name ?? t("app.title.none"), when: fmtDateTime(app.submitted_at) }) : t("edit.done.text", { name: app.permit_type?.name ?? t("app.title.none") })}
           </p>
+          <JourneyStrip state={app.state} turn={app.turn} />
+          <section aria-labelledby="next-title" className="next">
+            <h2 id="next-title" className="review__title">{t("edit.next.title")}</h2>
+            <ol className="next__list">
+              <li>{t("edit.next.1")}</li>
+              <li>{t("edit.next.2")}</li>
+              <li>{t("edit.next.3")}</li>
+            </ol>
+          </section>
           <p className="helper">{t("edit.done.help")}</p>
           <Link href={`/${slug}`} className="btn btn--tertiary" style={{ justifySelf: "start" }}><ArrowLeft size={16} aria-hidden /> {t("edit.done.back", { name: app.county.name })}</Link>
         </div>
@@ -237,12 +248,12 @@ export default function EditApplication() {
             {[...sections.map((_, i) => i), docsStep, reviewStep].map((i) => {
               const problems = i < docsStep ? problemsAt(i).length : i === docsStep ? missing.length : 0;
               const visited = i <= reached && i !== step;
-              const Icon = i === step ? Incomplete : visited && problems ? WarningAltFilled : visited ? CheckmarkOutline : CircleDash;
+              const node = i === step ? "current" : visited && problems ? "warn" : visited ? "done" : "todo";
               const word = i === step ? t("edit.word.current") : visited && problems ? t("edit.word.fix", { n: problems }) : visited ? t("edit.word.done") : t("edit.word.todo");
               return (
                 <li key={i} className={`steps__item${i === step ? " is-current" : ""}${visited && problems ? " is-warn" : ""}`}>
                   <button type="button" className="steps__btn" onClick={() => go(i)} aria-current={i === step ? "step" : undefined}>
-                    <Icon size={16} aria-hidden className="steps__icon" />
+                    <span className="journey__node steps__node" data-status={node} aria-hidden>{node === "done" ? <CheckmarkFilled size={12} /> : node === "warn" ? "!" : null}</span>
                     <span className="steps__title">{titleOf(i)}</span>
                     <span className="sr-only">, {word}</span>
                   </button>

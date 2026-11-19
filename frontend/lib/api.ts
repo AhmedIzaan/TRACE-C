@@ -5,7 +5,7 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 /** Pages that work without a login (the staff ones; a county's own `/<county>/login` is checked by `onLoginPage`). */
 export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email", "/accept-invite"];
 /** The staff workspace's top-level pages and the site's other pages: everything else at the top level is a county's address (`/<county>/...`). */
-export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings"];
+export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings", "account", "queue", "reports", "usage"];
 /** The short name in a portal address (`/demo/apply/x` gives "demo"), or null on a staff or site page. */
 export function portalCounty(pathname: string): string | null {
   const first = pathname.split("/")[1] ?? "";
@@ -41,8 +41,8 @@ export type SubmittedFile = {
   info: { disciplines?: Record<string, number>; bookmarks?: number }; uploaded_at: string;
 };
 
-export type StepKey = "pages" | "documents" | "sheets" | "reports";
-export const STEP_KEYS: StepKey[] = ["pages", "documents", "sheets", "reports"];
+export type StepKey = "pages" | "documents" | "sheets" | "reports" | "facts" | "agents";
+export const STEP_KEYS: StepKey[] = ["pages", "documents", "sheets", "reports", "facts", "agents"];
 
 export type Job = {
   id: string; kind: "intake" | "extraction"; file_id: string | null; status: "queued" | "running" | "done" | "failed";
@@ -62,9 +62,18 @@ export type ProjectForm = {
   submission_type: "initial" | "resubmittal"; cycle: number; new_foundations: boolean; structural_work: boolean;
   /** When staff create the application for someone who has no account yet (T3.8): it becomes theirs when they log in with this email. */
   applicant_name?: string | null; applicant_email?: string | null;
+  /** The permit type's form, answered by staff (T3.8); with `permit_type` set to its key. */
+  answers?: Record<string, unknown> | null;
+  /** How the applicant certified an application staff entered for them (T3.8, D10). */
+  certification?: StaffCertification | null;
 };
+export type StaffCertification = { method: "paper" | "email" | "phone" | "in_person" | "other"; received_on: string; note?: string | null };
+/** A permit type's form and documents, for staff entering an application for an applicant (T3.8). */
+export type NewApplicationForm = { key: string; name: string; form: import("./forms").FormDef; slots: PublicSlot[] };
 
 export type Project = ProjectForm & {
+  /** Submitted or processing and the newest extraction run failed (T4.1): staff can retry it. */
+  processing_failed?: boolean;
   id: string; warnings_accepted: boolean; created_at: string; config_version_id?: string | null; answers?: Record<string, unknown> | null;
   /** The county's own number (T2.7), e.g. BLD-2026-00007; null when no permit type was pinned. */
   record_number?: string | null;
@@ -297,6 +306,8 @@ export type SettingsContent = {
   due_days?: { default?: DueRounds; types?: Record<string, DueRounds>; holidays?: { date: string; name?: string }[] };
   emails?: Record<string, { subject?: string; intro?: string }>;
   data_use?: { improve_checks?: boolean; agreed_by?: string; agreed_on?: string };
+  /** Which staff emails the county wants (T5.4); each is on unless false. */
+  notifications?: { task_assigned?: boolean; task_due_soon?: boolean; task_overdue?: boolean; overdue_digest?: boolean };
 };
 /** What would be copied to improve our checks, and whether the county allowed it (B6). */
 export type DataUsePreview = { enabled: boolean; decisions: number; by_decision: Record<string, number>;
@@ -363,12 +374,13 @@ export type CommentRevision = { row_version: number; body: string; edited_by: st
 export type PlatformUsage = {
   days: number; month: string;
   total: { api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number };
-  counties: { slug: string; name: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number; month_calls: number; limit: number; share: number | null; reached: boolean }[];
+  counties: { id: string | null; slug: string; name: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number; month_calls: number; limit: number; day_limit: number; source: "platform" | "file" | "default"; share: number | null; reached: boolean }[];
   by_day: { day: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number }[];
   by_step: { step: string; api_calls: number; cache_hits: number; failed: number; tokens_in: number; tokens_out: number }[];
 };
 /** The county's monthly AI budget (G3): model calls sent to the provider, cache answers not counted. limit 0 = no limit. */
-export type AiBudget = { month: string; limit: number; used: number; remaining: number | null; share: number | null; warn: boolean; reached: boolean };
+export type AiBudget = { month: string; limit: number; used: number; remaining: number | null; share: number | null; warn: boolean; reached: boolean;
+  day: string; day_limit: number; day_used: number; day_reached: boolean; blocked: boolean; source: "platform" | "file" | "default" };
 export type ProjectBudget = { pages: number; calls: number; budget: AiBudget; would_exceed: boolean };
 export type UsageSummary = {
   days: number;
@@ -427,6 +439,8 @@ export const api = {
   me: () => call<Me>("/auth/me"),
   login: (email: string, password: string) => authCall<Me>("/auth/login", json({ email, password })),
   logout: () => authCall<void>("/auth/logout", { method: "POST" }),
+  updateMe: (name: string) => authCall<{ ok: true; name: string }>("/auth/me", { ...json({ name }), method: "PUT" }),
+  changePassword: (current_password: string, new_password: string) => authCall<{ ok: true }>("/auth/password/change", json({ current_password, new_password })),
   mfaSetup: () => authCall<MfaSetup>("/auth/mfa/setup", { method: "POST" }),
   mfaConfirm: (code: string) => authCall<{ ok: true; recovery_codes: string[] }>("/auth/mfa/confirm", json({ code })),
   mfaVerify: (input: { code: string } | { recovery_code: string }) => authCall<{ ok: true; recovery_codes_left?: number }>("/auth/mfa/verify", json(input)),
@@ -479,6 +493,7 @@ export const api = {
   supportGrants: () => call<SupportGrant[]>("/support/grants"),
   createGrant: (input: GrantInput) => call<SupportGrant>("/support/grants", json(input)),
   revokeGrant: (id: string) => call<SupportGrant>(`/support/grants/${id}/revoke`, { method: "POST" }),
+  setCountyBudget: (id: string, calls_per_month: number | null, calls_per_day: number | null) => call<{ slug: string; monthly: number; daily: number; source: string }>(`/platform/counties/${id}/budget`, { ...json({ calls_per_month, calls_per_day }), method: "PUT" }),
   platformUsage: (days = 30) => call<PlatformUsage>(`/platform/usage?days=${days}`),
   platformCounties: () => call<CountyUsage[]>("/platform/counties"),
   createCounty: (slug: string, name: string, state: string) => call<{ id: string; slug: string; name: string }>("/platform/counties", json({ slug, name, state: state || null })),
@@ -591,6 +606,8 @@ export const api = {
   runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
   completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
   retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),
+  retryProcessing: (id: string) => call<Job>(`/projects/${id}/retry`, { method: "POST" }),
+  newApplicationForm: (key: string) => call<NewApplicationForm>(`/new-application/${key}`),
   createProject: (form: ProjectForm) => call<ProjectDetail>("/projects", json(form)),
   updateProject: (id: string, fields: Partial<Project>) =>
     call<ProjectDetail>(`/projects/${id}`, { ...json(fields), method: "PATCH" }),
