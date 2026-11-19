@@ -16,7 +16,7 @@ export type FieldUi = { widget?: string; help?: string; placeholder?: string; sh
 export type Section = { title: string; description?: string | null; fields: string[] };
 export type FormDef = {
   schema: { type?: string; title?: string; description?: string; properties: Record<string, FieldSpec>; required?: string[] };
-  ui?: { order?: string[]; sections?: Section[]; fields?: Record<string, FieldUi> };
+  ui?: { order?: string[]; sections?: Section[]; fields?: Record<string, FieldUi>; exclusive?: boolean };
 };
 export type Answers = Record<string, unknown>;
 export type FormError = { path: string; message: string };
@@ -102,7 +102,7 @@ export function layout(form: FormDef): Section[] {
   const names = displayOrder(form);
   const sections: Section[] = (form.ui?.sections ?? []).map((s) => ({ title: s.title, description: s.description ?? null, fields: [...s.fields] }));
   const listed = new Set(sections.flatMap((s) => s.fields));
-  const rest = names.filter((n) => !listed.has(n));
+  const rest = form.ui?.exclusive ? [] : names.filter((n) => !listed.has(n));      // `exclusive`: the caller shows these sections only (one step of the wizard), not the fields no section names
   if (rest.length) sections.push({ title: "", description: null, fields: rest });
   return sections;
 }

@@ -23,7 +23,7 @@ function SideNav() {
   const base = `/projects/${id}`;
 
   const count = <T,>(list: T[] | undefined, test: (t: T) => boolean, tick: (t: T) => string) =>
-    list ? list.filter((t) => test(t) && !checked.has(tick(t))).length : undefined;
+    list && list.length > 0 ? list.filter((t) => test(t) && !checked.has(tick(t))).length : undefined;     // an empty list means nothing was extracted: no green check for work that never ran
   const drawingDoc = new Set((documents.data ?? []).filter((d) => d.kind === "drawing_set").map((d) => d.id));
 
   // Two jobs: the review itself (in the order it is done) and the evidence it rests on.
@@ -31,7 +31,7 @@ function SideNav() {
     { href: base, label: "Overview", icon: Dashboard, group: "work" },
     ...(project.data?.state && project.data.state !== "in_review"
       ? [{ href: `${base}/intake`, label: "Intake", icon: TaskApproved, group: "work", todo: project.data.state === "intake" ? 1 : undefined } as NavItem] : []),
-    { href: `${base}/findings`, label: "Findings", icon: Flag, group: "work", todo: findingsApi.data ? findings.filter((f) => !checked.has(f.id)).length : undefined },
+    { href: `${base}/findings`, label: "Findings", icon: Flag, group: "work", todo: findingsApi.data && findings.length > 0 ? findings.filter((f) => !checked.has(f.id)).length : undefined },
     { href: `${base}/comments`, label: "Corrections", icon: Chat, group: "work" },
     { href: `${base}/sheets`, label: "Sheets", icon: DocumentMultiple_01, group: "evidence", todo: count(sheets.data, needsCheck, (s) => `sheet:${s.id}`) },
     { href: `${base}/references`, label: "References", icon: LinkIcon, group: "evidence", todo: count(links.data, (l) => l.kind === "reference" && !!linkFinding(l), (l) => `link:${l.id}`) },

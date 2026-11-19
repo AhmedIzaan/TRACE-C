@@ -19,7 +19,7 @@ type Save = { state: "idle" | "saving" | "saved" | "failed"; at?: string; messag
 const DEBOUNCE_MS = 800;
 
 /** The form narrowed to one section, for one step of the wizard (the renderer shows the sections the form lists). */
-const only = (form: FormDef, section: Section): FormDef => ({ ...form, ui: { ...(form.ui ?? {}), sections: [{ ...section, description: section.description ?? undefined }] } });
+const only = (form: FormDef, section: Section): FormDef => ({ ...form, ui: { ...(form.ui ?? {}), exclusive: true, sections: [{ ...section, description: section.description ?? undefined }] } });
 
 /** The top-level fields that differ between two answer sets: changed ones with their value, removed ones as null (the server removes them). */
 function diff(before: Answers, after: Answers): Record<string, unknown> {
