@@ -1554,14 +1554,14 @@ Cut from the review (not tickets): county finder on `/`, help centre, terms and 
 - Acceptance: all existing links still work; the badge shows on processing failure; verify with two reviewers (T15.1) before the order is final.
 
 ### T16.5 Account menu for staff and applicants
-- Status: open
+- Status: done (2026-11-19)
 - Goal: the user's name in the top bar opens a menu (Account, Log out); an Account page lets a person change their name and password; the portal has the same for applicants.
 - Design: reuse `NavMenu`; one page, two cards (Name, Password). Password change uses `POST /password/change` and shows the strength rules the sign-up form already shows.
 - Acceptance: wrong current password and a weak new one show errors; success says so and keeps the session; axe clean.
 - Later (own ticket if wanted, T16.5b): per-person email preferences (needs a user preference column and the reminders respecting it).
 
 ### T16.6 Applicants: "your turn" first, and what happens next
-- Status: open
+- Status: done (2026-11-19)
 - Goal: in the applications list, applications waiting on the applicant come first; after submitting, the confirmation says what the county does next and what the applicant will receive.
 - Acceptance: order is your turn, then in progress, then drafts, then closed; copy is plain and has no promised timing the county has not set.
 

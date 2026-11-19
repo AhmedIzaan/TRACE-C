@@ -6,7 +6,7 @@ import JourneyStrip from "@/components/JourneyStrip";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
 import { api, STATE_WORD } from "@/lib/api";
-import { turnWords } from "@/lib/applicant";
+import { byAttention, turnWords } from "@/lib/applicant";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
@@ -15,7 +15,7 @@ import { useApi } from "@/lib/useApi";
 export default function Applications() {
   const { slug, county, me } = usePortal();
   const mine = useApi(me ? `my-applications:${me.id}` : null, () => api.myApplications());
-  const here = (mine.data ?? []).filter((a) => a.county.slug === slug);
+  const here = byAttention((mine.data ?? []).filter((a) => a.county.slug === slug));
   return (
     <div className="portal portal--narrow enter">
       <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {county.branding.display_name || county.name}</Link>

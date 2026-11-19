@@ -9,6 +9,7 @@ import SlotUploads from "@/components/SlotUploads";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
 import Illustration from "@/components/brand/Illustration";
+import JourneyStrip from "@/components/JourneyStrip";
 import { api, type Application, type ProjectSlot, type SubmittedFile } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -197,6 +198,15 @@ export default function EditApplication() {
           <p className="page-sub">
             {app.submitted_at ? t("edit.done.text.at", { name: app.permit_type?.name ?? t("app.title.none"), when: fmtDateTime(app.submitted_at) }) : t("edit.done.text", { name: app.permit_type?.name ?? t("app.title.none") })}
           </p>
+          <JourneyStrip state={app.state} turn={app.turn} />
+          <section aria-labelledby="next-title" className="next">
+            <h2 id="next-title" className="review__title">{t("edit.next.title")}</h2>
+            <ol className="next__list">
+              <li>{t("edit.next.1")}</li>
+              <li>{t("edit.next.2")}</li>
+              <li>{t("edit.next.3")}</li>
+            </ol>
+          </section>
           <p className="helper">{t("edit.done.help")}</p>
           <Link href={`/${slug}`} className="btn btn--tertiary" style={{ justifySelf: "start" }}><ArrowLeft size={16} aria-hidden /> {t("edit.done.back", { name: app.county.name })}</Link>
         </div>

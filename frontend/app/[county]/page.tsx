@@ -8,6 +8,7 @@ import JourneyStrip from "@/components/JourneyStrip";
 import Needs from "@/components/Needs";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
+import { byAttention } from "@/lib/applicant";
 import { api, STATE_WORD } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -19,7 +20,7 @@ export default function County() {
   const { slug, county, me } = usePortal();
   const types = useApi(`public-types:${slug}`, () => api.publicPermitTypes(slug));
   const mine = useApi(me ? `my-applications:${me.id}` : null, () => api.myApplications());
-  const here = (mine.data ?? []).filter((a) => a.county.slug === slug);
+  const here = byAttention((mine.data ?? []).filter((a) => a.county.slug === slug));
   const b = county.branding;
   const name = b.display_name || county.name;
   const contact = [
