@@ -37,6 +37,10 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 - **Checking bar**: one cell per finding (up to 60), ink when checked.
 - **Certificate** on the approved tab: the `approved` scene, the record number, the date, and the count of stamped sets.
 - **Overflow menu** (`NavMenu.tsx`): the "More" disclosure in the top bar (Esc, outside click and navigation close it).
+- **Project Overview** (`projects/[id]`): facts, the review as four steps on a vertical rail (Intake, Findings, Corrections, Decision), and below it the decisions (`DecisionPanel`: release a round, approve). One step is current at a time and carries the only primary button.
+- **Sidebar groups**: Review (Overview, Intake, Findings, Corrections) and Evidence (Sheets and the rest); Files and processing at the foot with a badge only when a step failed.
+- **Account** (`AccountForm`): name and password, for staff (`/account`) and applicants (`/[county]/account`); reached from the user's name in the bar.
+- **First-run card** (`FirstRun`): a county admin's four setup steps, read from real county state, dismissable.
 - **Bars in reports**: proportional 8px bars beside counts, with the number always shown.
 
 ## Motion

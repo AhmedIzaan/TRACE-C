@@ -1531,7 +1531,7 @@ Rules for every ticket: Carbon rules and the TRACE-C identity (`DESIGN.md`); all
 Cut from the review (not tickets): county finder on `/`, help centre, terms and privacy pages (waits for the lawyer), applicant inbox, data-export request button. Deferred: audit-log viewer (T16.10).
 
 ### T16.1 Error pages, a plain front door, the county's contact on every portal page
-- Status: done (2026-11-19)
+- Status: done (2026-11-19; the front door is a line on the staff sign-in, not a new route: "applying? use the link your county gave you")
 - Goal: a wrong address or a crash shows a TRACE-C page that says what happened and where to go; `/` for a visitor who is not signed in explains in one line what this is and offers staff log in; the portal footer shows the county's email and phone.
 - Design: `not-found.tsx` and `error.tsx` use the `error` drawing, one sentence, one button back. `/` signed out: product line, "Applying for a permit? Use the link your county gave you", Log in. Portal footer: contact line under the TRACE-C lockup.
 - Acceptance: unknown county slug, unknown route, and a thrown render error each show the page; axe clean.
@@ -1566,18 +1566,18 @@ Cut from the review (not tickets): county finder on `/`, help centre, terms and 
 - Acceptance: order is your turn, then in progress, then drafts, then closed; copy is plain and has no promised timing the county has not set.
 
 ### T16.7 County first-run checklist
-- Status: open
+- Status: done (2026-11-19)
 - Goal: a county admin with an unfinished setup sees a checklist on the projects page: add a logo, publish a permit type, invite a reviewer, receive the first application. Each item links to where it is done; the card goes away when all are done or the admin dismisses it.
 - Design: four rows with the square node from the journey strip; no illustration card grid.
 - Acceptance: derived from real county state (no stored flag except dismissal); not shown to reviewers.
 
 ### T16.8 Data-use switch status visible
-- Status: open
+- Status: done (2026-11-19)
 - Goal: County settings, Data use tab, says in one line whether sharing for improvement is on or off, since when and by whom, above the preview.
 - Acceptance: matches the stored setting; off by default (decision B6).
 
 ### T16.9 Reviewer speed: keyboard flow and a staff-wide find
-- Status: open
+- Status: done (2026-11-19; the viewer already had n/p for the next and previous item, c to tick, , and . for pages, z to zoom and ? for the key list with a visible button, so only the list find was added: it now also matches record number, applicant and permit type)
 - Goal: in the viewer, next and previous finding, confirm, and dismiss from the keyboard (shown in a short key list); the projects list also finds by record number and applicant name.
 - Acceptance: keys do nothing while typing in a field; documented in the viewer; list filter covers record number and applicant.
 

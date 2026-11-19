@@ -440,6 +440,12 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
         test sets with the application&apos;s name, address, people, licence, record number, emails and phone numbers removed. Nothing is ever sent to an AI provider for training. You can switch this off at any
         time: nothing new is copied after that, and every change is kept in the history.
       </p>
+      <p className="datause__status" role="status">
+        <Tag tone={d.improve_checks ? "yellow" : "green"}>{d.improve_checks ? "Sharing is on" : "Sharing is off"}</Tag>
+        <span>{d.improve_checks
+          ? `Agreed${d.agreed_by ? ` by ${d.agreed_by}` : ""}${d.agreed_on ? ` on ${d.agreed_on}` : ""}. Switch it off here at any time.`
+          : "Nothing from your county is copied. This is the default."}</span>
+      </p>
       <div className="rowcard">
         <Checkbox label="Our county agrees that staff decisions, with identifying details removed, may be used to improve the checks"
           checked={d.improve_checks === true} onChange={() => { if (!disabled) patch({ improve_checks: d.improve_checks !== true }); }} />

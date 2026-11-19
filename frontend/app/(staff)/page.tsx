@@ -4,6 +4,7 @@ import { Add, ArrowRight, Search } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import FirstRun from "@/components/FirstRun";
 import { Empty, LoadError, Notice, PageHead, Segmented, TableSkeleton, Tag } from "@/components/ui";
 import { api, STAFF_STATE } from "@/lib/api";
 import { useCounty } from "@/lib/county";
@@ -23,13 +24,15 @@ export default function Projects() {
   const groupOf = (s: string | null | undefined) => (s === "approved" || s === "withdrawn" || s === "expired" ? "closed" : s === "corrections_sent" || s === "returned" ? "waiting" : "now");
   const all = projects.data ?? [];
   const counts = { all: all.length, now: all.filter((p) => groupOf(p.state) === "now").length, waiting: all.filter((p) => groupOf(p.state) === "waiting").length, closed: all.filter((p) => groupOf(p.state) === "closed").length };
-  const rows = all.filter((p) => (group === "all" || groupOf(p.state) === group)).filter((p) => !needle || `${p.name} ${p.jurisdiction} ${p.address ?? ""}`.toLowerCase().includes(needle));
+  const rows = all.filter((p) => (group === "all" || groupOf(p.state) === group)).filter((p) => !needle || `${p.name} ${p.jurisdiction} ${p.address ?? ""} ${p.record_number ?? ""} ${p.applicant_name ?? ""} ${p.permit_type ?? ""}`.toLowerCase().includes(needle));
 
   return (
     <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
       <PageHead title="Projects"
         sub="Each project is one permit application: the application form and the documents submitted with it."
         actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New project <Add size={16} aria-hidden /></Link>} />
+
+      {!closedToRoot && projects.data && <FirstRun hasProjects={projects.data.length > 0} />}
 
       {closedToRoot && (
         <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}
@@ -49,7 +52,7 @@ export default function Projects() {
           <div className="tools">
             <div className="input-wrap">
               <Search size={16} aria-hidden />
-              <input className="input input--search" placeholder="Filter by name, jurisdiction or address" aria-label="Filter projects" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input input--search" placeholder="Filter by name, record number, address or applicant" aria-label="Filter projects" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <Segmented label="Show projects" value={group} onChange={setGroup} options={[
               { value: "all", label: "All", count: counts.all }, { value: "now", label: "With us", count: counts.now },

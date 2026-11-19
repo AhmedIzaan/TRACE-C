@@ -274,3 +274,14 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .submitted .journey { max-width: 640px; margin: 8px 0; }
 .next { display: grid; gap: 8px; max-width: 56ch; }
 .next__list { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-muted); }
+
+/* ---------- First-run steps ---------- */
+.firstrun { margin: 24px 0 32px; padding: 20px 24px; border: 1px solid var(--hairline); border-top: 2px solid var(--primary); background: var(--surface-1); }
+.firstrun__head { display: flex; align-items: baseline; gap: 16px; }
+.firstrun__head .btn { margin-left: auto; align-self: center; }
+.firstrun__list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; }
+.firstrun__item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 16px; align-items: center; min-height: 48px; border-top: 1px solid var(--hairline); }
+.firstrun__item[data-done="true"] .firstrun__label { color: var(--ink-muted); }
+.firstrun__item .journey__node[data-status="done"] { background: var(--ink); border-color: var(--ink); }
+@media (max-width: 560px) { .firstrun__item { grid-template-columns: 24px minmax(0, 1fr); padding: 8px 0; } .firstrun__item .btn { grid-column: 2; justify-self: start; } }
+.datause__status { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
