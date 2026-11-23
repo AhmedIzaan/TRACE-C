@@ -61,9 +61,12 @@ Shape that stays: AI reads, rules decide, a person confirms.
 
 ## 5. Work in progress now (in this order)
 
-1. **Delete drift.** Dead code and never-filled fields; make OCR code and its comment agree.
-2. **Reliability fixes.** Temperature 0 on Gemini calls; atomic Gemini cache writes; budget checked per batch, not per step; rerunning pages also reruns the steps after it.
-3. **Measure before changing.** Score extraction on SGRCG with current settings; test whether region reads can be dropped (~66 calls on Oaks); test OCR only on low-text pages.
+1. **Delete drift (done 2026-11-23).** Removed the v1 title-block and seal-batch Gemini paths (`pipeline/title_block.py`, half of `seals.py`) and the old tests that alone kept them alive (test11, test15); removed the dead region-OCR mode in `ingest.py`; the OCR docstring now says what the code does (OCR every page, on 2026-11-05 evidence). `sheets.discipline/revision/date` are now stored from the sheet read; `jobs.gemini_calls` now counts real requests. Kept on purpose: the `tables` table and the `recommendation` statement kind (the trimmed plan uses both). Fixed `validation/a2_score.py` (it crashed: `Path` not imported).
+2. **Reliability (done 2026-11-23).** Gemini cache writes are atomic (`.part` + rename). Rerunning a step now also reruns every step after it (`jobs.with_later`, used by `/extract` and `/retry`): pages and documents cascade-delete what later steps built, so a lone rerun left missing or stale data. **Not done on purpose:** temperature 0 (Google says keep the Gemini 3 default 1.0, lower can loop; 3.6+ Flash ignores it; repeat runs already come from the cache); budget per call (G3 limits deferred to end of dev; overshoot is at most one step's calls).
+3. **Measure (2026-11-23, no Gemini calls).**
+   - Region reads vs notes split by rule inside the sheet read's notes boxes (Oaks, 51 notes regions = 51 calls): region reads 62/62 key notes, rule split 46/62 (74%). **Keep region reads**; tuning the rule further would be tuning on Oaks.
+   - SGRCG structure score (dev API): documents 2/2, parts 8/8, sections 35/36, sheets 89/89, references 7/7, citations 3/3 (11 extra), notes 56/59. **But the dev SGRCG data is from an older pipeline** (regions are seals only, notes have no grounding info), so this does not measure today's code. A fair SGRCG score needs a re-extraction (Gemini calls; needs approval).
+   - OCR only on low-text pages: not re-tested; the 2026-11-05 check already found rules miss ~13,000 words.
 
 Then founders review the trimmed plan before any agent work.
 

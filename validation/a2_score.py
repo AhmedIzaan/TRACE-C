@@ -17,6 +17,7 @@ reported as such. Scoring rules:
 """
 import re
 import string
+from pathlib import Path
 import sys
 from collections import defaultdict
 
