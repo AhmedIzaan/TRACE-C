@@ -7,7 +7,7 @@ import traceback
 import pymupdf
 from redis import Redis
 from rq import Queue
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
@@ -50,6 +50,7 @@ def _run(job_id, jurisdiction_id, body):
             if job.kind == "intake":
                 log("intake.finished", status=session.get(SubmittedFile, job.file_id).status)
             else:
+                job.gemini_calls = session.scalar(select(func.count()).select_from(LlmCall).where(LlmCall.job_id == job.id, LlmCall.cache_hit.is_(False)))
                 log("extraction.finished", steps=job.steps, gemini_calls=job.gemini_calls)
                 project = session.get(Project, job.project_id)
                 if project.state == "processing":        # a submitted application is ready for staff (T3.6)
@@ -293,8 +294,11 @@ def step_sheets(session, job, project, share):
                     m = missed[s["page"]]
                     s["flags"].append(f"possible missed references ({len(m)}): " + "; ".join(m[:3]))
             for s in sheet_list:
+                tb = s["sources"]["read"].get("title_block") or {}     # as read from the image; not grounded
                 session.add(Sheet(project_id=project.id, version_id=job.version_id, page_id=ids[s["page"]], document_id=doc.id, number=s["number"],
-                                  title=s["title"], number_box=s["number_box"], title_box=s["title_box"],
+                                  title=s["title"], discipline=(tb.get("discipline") or "")[:40] or None,
+                                  revision=(tb.get("revision") or "")[:100] or None, date=(tb.get("date") or "")[:30] or None,
+                                  number_box=s["number_box"], title_box=s["title_box"],
                                   sources=s["sources"], confidence=s["confidence"], flags=s["flags"]))
                 summary["sheets"] += 1
                 summary["confidence"][s["confidence"]] = summary["confidence"].get(s["confidence"], 0) + 1

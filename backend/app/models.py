@@ -134,7 +134,7 @@ class Job(Tenant, Base):
     error: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[dict] = mapped_column(JSONB, default=dict)   # per step: counts, seconds, notes
     steps: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")   # steps asked for; [] = all
-    gemini_calls: Mapped[int] = mapped_column(Integer, default=0)
+    gemini_calls: Mapped[int] = mapped_column(Integer, default=0)   # real Gemini requests (not cache hits), set when extraction finishes
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

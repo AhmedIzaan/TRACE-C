@@ -6,9 +6,10 @@ frame (rotation applied), in PDF points, as [x0, y0, x1, y1].
 Where text comes from:
 - The PDF text layer, line by line, with stacked CAD fractions rebuilt (phrases.lines).
 - Annotations (comments typed onto the PDF), one block each.
-- OCR, only where the text layer can't be trusted to hold the text: a page with almost no PDF words
-  is read whole; on other pages, large images with no PDF text over them (scanned plates, pasted
-  logs, photos of tables) are read. OCR lines that repeat PDF text in the same place are dropped.
+- OCR on every page, as a second reader. Text hides in pasted images of any size and in lettering
+  drawn as vector lines, and no cheap rule finds all of it (2026-11-05: rules on word count and image
+  size missed ~13,000 words on one sample set). OCR lines that repeat PDF text in the same place are
+  dropped.
 
 OCR is the Tesseract program, run directly (not through PyMuPDF) because it then reports a confidence
 per word. Trials on our samples (2026-11-05): real lettering scored a median 96; linework read as
@@ -105,21 +106,11 @@ def _tesseract(png):
     return [(key[0], words) for key, words in lines.items()]
 
 
-def _ocr_job(page, mode, regions):
-    """Render in this thread; return what the worker thread needs: [(png, zoom, offset x, offset y)]."""
+def _ocr_job(page):
+    """Render the whole page in this thread; return what the worker thread needs: [(png, zoom, offset x, offset y)]."""
     zoom = max(OCR_DPI[0], min(OCR_DPI[1], OCR_LONG_SIDE / (max(page.rect.width, page.rect.height) / 72))) / 72
     full = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY, alpha=False)
-    if mode == "full":
-        return [(full.tobytes("png"), zoom, 0, 0)]
-    parts = []
-    for box in regions:
-        area = pymupdf.IRect(int(box.x0 * zoom), int(box.y0 * zoom), int(box.x1 * zoom), int(box.y1 * zoom)) & full.irect
-        if area.is_empty:
-            continue
-        part = pymupdf.Pixmap(full.colorspace, area)
-        part.copy(full, area)
-        parts.append((part.tobytes("png"), zoom, area.x0, area.y0))
-    return parts
+    return [(full.tobytes("png"), zoom, 0, 0)]
 
 
 class _Grid:
@@ -208,7 +199,7 @@ def _pdf_part(page, ocr):
     # on word count and image size missed ~13,000 words on one sample set).
     mode = "full" if ocr else "skipped"
     notes = [] if ocr else ["OCR not available; only the PDF text layer was read"]
-    images = _ocr_job(page, "full", []) if ocr else []
+    images = _ocr_job(page) if ocr else []
     page_area = abs(page.rect.width * page.rect.height) or 1
     result = {
         "number": page.number + 1, "width": round(page.rect.width, 2), "height": round(page.rect.height, 2),
