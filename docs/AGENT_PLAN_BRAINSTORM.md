@@ -78,3 +78,20 @@ Then founders review the trimmed plan before any agent work.
 - Every finding confirmed by a person, or auto-confirm a few safe checks?
 - Structural + geotech only first, or other disciplines too?
 - Deferred decisions H1, H3, H5, H8 in `docs/DECISIONS.md` follow from the answers above.
+
+## 7. Why the pipeline is built as it is (history check, 2026-11-23)
+
+| Step | Choice | Recorded evidence |
+| --- | --- | --- |
+| Pages | OCR every page | Low-text-only rule missed ~13,000 words; OCR recovered missed text SGRCG 27% -> 100%, Oaks 64% -> 99% (`cdb674b`, 2026-11-05) |
+| Pages | psm 3, confidence 60/30, DPI rule | psm 3 less junk than psm 11 (no numbers); thresholds and DPI: no recorded measurement |
+| Sheets | Gemini sheet read replaced v1 rules (2026-11-07, design doc §9) | Refs 35/45 -> 45/45, title bubbles no longer read as refs, notes 144 -> 447 (62/62 key), index 50/50, views 43/43 (`f891c0f`) |
+| Sheets | 4 quarter images | Kept over a 1-page PDF input (2-call trial: PDF missed small text, misread a seal date). 3000/2400 px and 8% overlap: **no measurement** |
+| Sheets | Our text lines sent to Gemini (cap 1500) | Design rule "our text stays the source". **No measurement that it helps; no reason for 1500** |
+| Sheets | Region read per notes/table block | 62/62 vs rule split 46/62 (2026-11-23); table cells 14/14, 15/15 |
+| Facts | Text-only Gemini, 16k-char batches | Oaks 76/76, 0 wrong, 15 calls. **No reason recorded for text-only or 16k** |
+| Cost | | ~$0.018 per sheet, ~$1-1.50 per project, Oaks 125 calls; Gemini prices double 2027-01-01 |
+
+Never tried: Docling, layout models, Textract or Document AI, cheaper models (Qwen3-VL, GLM). Tide held-out run: never done. Stale: DECISIONS E2 still says OCR runs only on pages without text.
+
+**Conclusion:** the big choices are measured and sound. The cost knobs (image sizes, quarters, text cap, batch size) were never measured. Next: (1) measure on fresh SGRCG and Tide runs; (2) ablate the cost knobs on Oaks (44 calls per variant); (3) answer keys for agents.
