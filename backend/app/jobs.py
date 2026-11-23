@@ -531,6 +531,13 @@ STEPS = [("pages", "Pages, text and OCR", step_pages),
 STEP_KEYS = [key for key, _, _ in STEPS]
 
 
+def with_later(steps):
+    """The asked steps plus every step after the first of them ([] stays [] = all). Each step builds on the ones before it, and rerunning one
+    replaces its rows (pages and documents cascade-delete what was built on them), so the steps after it must run again or they would be
+    missing or stale."""
+    return STEP_KEYS[min(STEP_KEYS.index(k) for k in steps):] if steps else []
+
+
 def unfinished_steps(job):
     """The steps a failed run did not finish, in order: those it was asked for (all, when it was asked for none) that have no result in its summary (T4.1). `pages` is added in front when a later
     step needs it and the run did not get that far."""

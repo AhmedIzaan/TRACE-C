@@ -104,7 +104,9 @@ class Gemini:
                 usage = response.usage_metadata
                 print(f"  gemini {label}: {time.time() - start:.1f}s, tokens in {usage.prompt_token_count}, out {usage.candidates_token_count}")
                 self._log(label, False, usage.prompt_token_count, usage.candidates_token_count, time.time() - start)
-                path.write_text(json.dumps({"model": self.model, "label": label, "answer": answer}, ensure_ascii=False), encoding="utf-8")
+                part = path.with_name(f"{path.name}.{threading.get_ident()}.part")
+                part.write_text(json.dumps({"model": self.model, "label": label, "answer": answer}, ensure_ascii=False), encoding="utf-8")
+                os.replace(part, path)   # whole file or nothing: a crash never leaves a half answer to be read later
                 time.sleep(pause)
                 return answer
             except Exception as error:

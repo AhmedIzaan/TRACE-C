@@ -499,8 +499,8 @@ def intake_report(project_id: str, who=Depends(need("project.read")), session=De
 
 @app.post("/projects/{project_id}/extract", response_model=JobOut, status_code=202)
 def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(need("extract.run")), session=Depends(get_session)):
-    """Queue extraction of the newest version, which freezes it. `steps` (repeatable) reruns only those steps;
-    their inputs must exist."""
+    """Queue extraction of the newest version, which freezes it. `steps` (repeatable) reruns those steps and every
+    step after the first of them (jobs.with_later); their inputs must exist."""
     project = get_project(session, project_id)
     if project.state == "draft":
         raise HTTPException(409, "This application is still a draft: it is extracted after it is submitted.")
@@ -513,6 +513,7 @@ def extract(project_id: str, steps: list[str] = Query(default=[]), who=Depends(n
         raise HTTPException(422, f"Unknown steps {unknown}; known: {jobs.STEP_KEYS}")
     if steps and "pages" not in steps and not session.scalar(select(Page.id).where(Page.version_id == version.id).limit(1)):
         raise HTTPException(409, "Run the pages step first.")
+    steps = jobs.with_later(steps)
     job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=steps)
     if version.status == "open":
         version.status, version.frozen_at = "frozen", now()
@@ -541,6 +542,7 @@ def retry_processing(project_id: str, who=Depends(need("extract.run")), session=
         raise HTTPException(409, "Every step of the failed run has a result: there is nothing left to run.")
     if "pages" not in steps and not session.scalar(select(Page.id).where(Page.version_id == version.id).limit(1)):
         steps = ["pages", *steps]
+    steps = jobs.with_later(steps)
     job = Job(project_id=project.id, version_id=version.id, kind="extraction", steps=steps)
     session.add(job)
     session.flush()
