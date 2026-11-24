@@ -94,7 +94,7 @@ The founders reviewed the plan on 2026-11-24: `docs/AGENT_PLAN.md`.
 | Facts | Text-only Gemini, 16k-char batches | Oaks 76/76, 0 wrong, 15 calls. **No reason recorded for text-only or 16k** |
 | Cost | | ~$0.018 per sheet, ~$1-1.50 per project, Oaks 125 calls; Gemini prices double 2027-01-01 |
 
-Never tried: Docling, layout models, Textract or Document AI, cheaper models (Qwen3-VL, GLM). Tide held-out run: never done. Stale: DECISIONS E2 still says OCR runs only on pages without text.
+Never tried: Docling, layout models, Textract or Document AI, cheaper models (Qwen3-VL, GLM). Tide held-out run: never done. DECISIONS E2 said OCR runs only on pages without text; fixed 2026-11-24.
 
 **Conclusion:** the big choices are measured and sound. The cost knobs (image sizes, quarters, text cap, batch size) were never measured. Next: (1) measure on fresh SGRCG and Tide runs; (2) ablate the cost knobs on Oaks (44 calls per variant); (3) answer keys for agents.
 
