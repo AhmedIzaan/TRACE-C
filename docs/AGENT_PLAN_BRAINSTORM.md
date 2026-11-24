@@ -107,6 +107,6 @@ The agent design (written 2026-11-24 as a draft in commit `74b350c`) and the fou
 - a drawing value with condition `any` is compared with the strictest report value;
 - look_again picks notes by the topic words in `fact_topics.yaml` and goes through the budget check;
 - seeded cases per rule, and new agents run in shadow until they pass the bar;
-- coordinates from the Census geocoder plus an applicant pin (to confirm).
+- coordinates from the Census geocoder plus an applicant pin (decided 2026-11-24).
 
 The earlier text is in git history (`74b350c`, `545ff4d`).

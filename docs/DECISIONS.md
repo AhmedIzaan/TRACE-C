@@ -186,10 +186,10 @@ Rules that follow from this:
 | H2 | How we get code text | ✅ | Section numbers, titles, our own summaries and values only; no ICC licence for now (founders, 2026-11-24; P11) |
 | H3 | How code checks work | ✅ | A prepared table of code rows run by rules (numeric, must-be-shown; judgment rows on the reviewer checklist); Claude drafts rows, founders approve; the text-requirement AI agent is deferred (founders, 2026-11-24; `AGENT_PLAN.md` §6) |
 | H4 | Adopted code edition per county | ⬜ |  |
-| H5 | Site hazard values (seismic and wind) | ✅ | USGS lookup by coordinates, stored per project, fails soft ("not checked"); how coordinates are got is still to confirm (founders, 2026-11-24; `AGENT_PLAN.md` §7) |
+| H5 | Site hazard values (seismic and wind) | ✅ | USGS lookup by coordinates, stored per project, fails soft ("not checked"); coordinates from a Census-geocoder pin the applicant confirms (founders, 2026-11-24; `AGENT_PLAN.md` §7) |
 | H6 | Local amendments | ⬜ |  |
 | H7 | Which code edition applies to an application | ⬜ |  |
-| H8 | How sure a code check must be to be shown | ✅ | Only a rule says "issue"; AI-only and draft-row findings are "possible"; every finding cites a section and evidence; a person confirms each; switch-on bar still to confirm (founders, 2026-11-24; `AGENT_PLAN.md` §3, §10) |
+| H8 | How sure a code check must be to be shown | ✅ | Only a rule says "issue"; AI-only and draft-row findings are "possible"; every finding cites a section and evidence; a person confirms each; an agent is shown only after recall >= 90% and precision >= 80% (founders, 2026-11-24; `AGENT_PLAN.md` §3, §10) |
 | **I** | **Review layer** | | |
 | I1 | Findings into comments | ⬜ |  |
 | I2 | Comment templates | ⬜ |  |
@@ -1217,7 +1217,7 @@ Rules that follow from this:
     *(Recommended)*
   - Always the current edition.
 
-**H8. ✅ How sure a code check must be to be shown** (decided 2026-11-24: only a rule says issue; AI-only and draft-row findings are possible; switch-on bar to confirm; see `docs/AGENT_PLAN.md` §3, §10)
+**H8. ✅ How sure a code check must be to be shown** (decided 2026-11-24: only a rule says issue; AI-only and draft-row findings are possible; switch-on bar 90% recall, 80% precision; see `docs/AGENT_PLAN.md` §3, §10)
 - Context: Code findings are the most likely to be wrong.
 - Implications:
   - A trade-off between precision and recall; reviewer trust is lost quickly to false findings.

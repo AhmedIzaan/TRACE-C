@@ -134,7 +134,7 @@ Pick the edition -> keep the rows that apply -> look up the facts each needs -> 
 
 ## 7. site_hazard
 
-- **Coordinates (to confirm):** the applicant drops a pin on a map, pre-placed from the address by the free US Census geocoder, so only the address goes out and the applicant confirms the spot. Stored at intake (E5).
+- **Coordinates:** the applicant drops a pin on a map, pre-placed from the address by the free US Census geocoder, so only the address goes out and the applicant confirms the spot. Stored at intake (E5).
 - **Lookup:** USGS design values (Ss, S1, SDS, SD1) for the coordinates, the ASCE 7 edition the county's code adopts (`codelib.adopted_asce7`) and the site class from the report. Stored once per project as reference values.
 - A drawing value off by more than the tolerance is "possible".
 - If there is no site class, no coordinates, or the service fails: "not checked". The review never waits for it.
@@ -167,7 +167,7 @@ E1 and E2 change the facts prompt, so the facts step is paid again once per proj
 1. **Finding kinds and keys first.** Each new agent's kinds and fingerprint keys are written down before any answer key or rule.
 2. **Answer keys before rules.** Claude drafts the expected findings (kind + keys + page) for Oaks and SGRCG before writing the rules, so the rules are not graded against their own output; founders confirm.
 3. **Seeded cases.** Each rule and code row also gets made-up cases (a value changed so the rule must fire, and one where it must not). Real projects have few true mismatches, so the real keys alone are too small to score on.
-4. **Switch-on bar (to confirm):** recall >= 90% on issues and precision >= 80%, on real keys and seeded cases together.
+4. **Switch-on bar:** recall >= 90% on issues and precision >= 80%, on real keys and seeded cases together.
 5. **Shadow first.** A new agent runs in dev and in the score run only, hidden from reviewers, while the agent it replaces keeps running. It replaces the old one once it beats it on the keys and passes the bar.
 6. **Fresh SGRCG.** The dev SGRCG data is from an older pipeline: count its calls first (free), then founders approve the run (up to about 215 calls).
 7. **Tide once, at the end**, as the held-out check.
@@ -203,9 +203,9 @@ E7 any time (approve each variant); E8 after step 3.
 | 7 | County values (frost depth, snow, wind, adopted edition) | We pre-fill from public sources; the county admin confirms in settings |
 | 8 | Extraction changes | As in §9 |
 | 9 | Gemini spend for measuring | Count first, then approve; Tide once, at the end |
+| 10 | Condition labels | Two to start: footing type and bearing material (E2); add one only when a real case needs it |
+| 11 | Report value missing on the drawings | "Possible", not "issue" (§3) |
+| 12 | Switch-on bar | Recall >= 90% on issues, precision >= 80%, on real keys and seeded cases together (§10) |
+| 13 | Site coordinates | US Census geocoder places a pin from the address; the applicant confirms it on a map; the address goes to the Census service (§7) |
 
-**To confirm before building:**
-- Are two condition labels (footing type, bearing material) enough to start?
-- "Report value missing on drawings" = possible (not issue)?
-- Switch-on bar: 90% recall on issues, 80% precision?
-- Coordinates: Census geocoder + applicant pin (§7)? This sends the address to the Census service.
+All decisions are made. Gemini runs still need a call count and approval each time (decision 9).
