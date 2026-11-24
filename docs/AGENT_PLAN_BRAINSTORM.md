@@ -96,21 +96,104 @@ Never tried: Docling, layout models, Textract or Document AI, cheaper models (Qw
 
 **Conclusion:** the big choices are measured and sound. The cost knobs (image sizes, quarters, text cap, batch size) were never measured. Next: (1) measure on fresh SGRCG and Tide runs; (2) ablate the cost knobs on Oaks (44 calls per variant); (3) answer keys for agents.
 
-## 8. Agreed plan (founders, 2026-11-24)
+## 8. Agent design plan (draft for founders, 2026-11-24; nothing built)
 
-Planning only; nothing below is built. Principle: **AI reads, rules decide, a person confirms.** The order of work is a fixed workflow (`workflow.py`), not an AI supervisor. The agent rules in `docs/AGENTS.md` §1 still hold (stored data only, evidence or nothing, suggest never decide, measured before shipping).
+**Rule of the design:** AI reads, rules decide, a person confirms. Every agent sits behind `Agent.run(ctx, config)` and writes findings with evidence (page + box) and a fingerprint. An AI step may find a value; only a rule may say pass or fail. Anything the AI alone says is "possible", never "issue".
 
-### 8.1 Agents
+### 8.1 Agents (structural + geotech first)
 
-| # | Agent | Type | Change |
+| Agent | Kind | Job | Uses AI? |
 | --- | --- | --- | --- |
-| 1-5 | completeness, sheet_index, references, seals, report_citations | Rules | Keep as is |
-| 6 | Geotech vs drawings (`drawings_vs_reports`) | Rules + look-again | Directional rules in config (drawing bearing <= report allowable, footing depth >= report minimum, f'c >= recommended); compare only the same condition label; a value missing on one side -> "possible"; look-again = plain function, at most 3 Gemini calls, returns value + box, **the rule still decides** |
-| 7 | Code checks (`code_structural`) | Rules | Start with 5: edition matches county adoption (`ctx.application.adopted_codes`), IBC 1603 design data shown, Fa/Fv vs site class table, seismic chain (exists), footing depth >= frost depth. Plus USGS Ss/S1 lookup, stored, fail soft ("not checked") |
+| references, seals, report_citations, completeness, sheet_index | Checklist (exist today) | Unchanged; get answer keys and scores | No |
+| **geotech_vs_drawings** (replaces drawings_vs_reports) | Rules from a YAML table | Drawing values meet the report's limits, same condition only | No |
+| **look_again** | Capped helper | When a value the report sets is missing on the drawings, search our text once more | Yes, text only, capped |
+| **code_design_data** | Rules on the code library | 4-5 code checks (8.3) | No |
+| **site_hazard** | Lookup + rule | USGS values for the site vs the drawing values | No (public web service) |
 
-Every finding has a page + box and a fingerprint; **a person confirms every finding** (no auto-confirm in v1). Routing: agent -> county queue table. Deferred: text-requirement AI agent, other disciplines (`code_residential`, `house_foundation` in AGENTS.md §5 stay later), LangGraph, AI letter wording.
+Deferred: text-requirement agent, other disciplines, AI wording in the letter, LangGraph.
 
-### 8.2 Code management
+### 8.2 geotech_vs_drawings
+
+One YAML row per rule, so adding a rule is config, not code:
+
+```
+- topic: allowable_bearing
+  drawing: design value        # what the drawings use
+  report: limit                # what the report allows
+  must: drawing <= report
+  match_on: [footing_type, bearing_material]   # fixed labels: continuous|isolated|mat|any ; native|fill|rock|any
+  tolerance: 0.5%
+```
+
+First rules: bearing (<=), footing depth (>=), footing width (>=), passive / active pressure (<= / >=), friction coefficient (<=), f'c (>=), site class and seismic values (=).
+
+Outcomes:
+- **issue**: same condition, rule broken ("Drawings use 3,000 psf; report allows 2,500 psf for continuous footings on native soil").
+- **possible**: the report sets a value the drawings never state (after look_again); the condition is unclear; the report "defers to" another document.
+- **info**: rule met (shown on request, not in the letter).
+
+### 8.3 code_design_data (first checks)
+
+| Check | Rule | Data |
+| --- | --- | --- |
+| Edition | Code edition on drawings = the county's adopted edition | Fact `code_edition` + county setting |
+| Design data present | The IBC 1603 list is on the drawings (loads, snow, wind, seismic, soil) | Facts per topic + library list |
+| Fa / Fv | Match the ASCE table for the site class and Ss / S1 | Library table |
+| Seismic chain | SMS = Fa x Ss, SDS = 2/3 SMS, ...; SDC from SDS / SD1 + risk category | Exists today; keep |
+| Frost depth | Footing depth >= the county's frost depth | County setting (new) |
+
+Every code finding names its library section (our summary), never code text.
+
+### 8.4 look_again (the only AI agent for now)
+
+- Trigger: geotech_vs_drawings finds a report value with no drawing value.
+- Ask: one text-only Gemini call with the general-notes and foundation text of that set: "Is there a value for <topic>? Quote it exactly."
+- Accept only if the quote is in our text and the value is in the quote (the same checks as facts). Then the rule decides.
+- Cap: 1 call per missing topic, at most 10 per project. Over the cap the finding stays "possible".
+- The finding shows "found on a second look", so the reviewer knows.
+
+### 8.5 site_hazard
+
+Project address -> coordinates -> USGS design maps (Ss, S1, SDS, SD1) for the code edition and site class. Stored once per project as reference values. A drawing value off by more than the tolerance is "possible". If the service fails: "not checked", and the review never waits for it.
+
+### 8.6 Routing and people
+
+A county table maps each agent to a queue (geotech -> geotech reviewer, code -> plans examiner); the fallback is lead review. The workflow engine stays as is. Every finding is confirmed, edited or dismissed by a person; decisions survive reruns (today's `finding_decisions`).
+
+### 8.7 How we know it works
+
+- Answer keys of expected findings (kind + keys + page) per project. Oaks and SGRCG for tuning; Tide once, at the end.
+- Score each agent's precision and recall. Suggested bar to switch an agent on: recall >= 90% on issues, precision >= 80%.
+- The rule agents stay running until a replacement beats them on the keys.
+
+### 8.8 Cost per project
+
+Rule agents: 0 calls. look_again: <= 10 text-only calls (cents). USGS: free. New fact topics and condition labels: one facts rerun (about 15 calls on Oaks; count before running).
+
+### 8.9 Build order (when building starts)
+
+1. Answer keys for findings (Oaks, SGRCG).
+2. New fact topics + condition labels + value boxes (facts rerun; count calls first).
+3. geotech_vs_drawings rules table.
+4. code_design_data checks + county settings (adopted edition, frost depth).
+5. site_hazard.
+6. look_again.
+7. Tide final check.
+
+### 8.10 Verdicts needed
+
+1. Who writes the finding answer keys: founders, or Claude drafts and founders confirm?
+2. Condition labels: is footing type + bearing material enough to start?
+3. Severity: does "report value missing on drawings" count as an issue or a possible?
+4. Switch-on bar (90% recall / 80% precision): OK?
+5. USGS lookup with the site address: OK to send coordinates to a public service?
+6. Frost depth and adopted edition: set by the county admin in settings?
+
+## 9. Founders' decisions and additions (2026-11-24)
+
+The founders accepted every recommendation. §8 is the agent design; this section adds code management, the graph verdict, the extraction changes and the decisions. Where §8 and earlier notes differ, §8 wins: look_again is **text only**, 1 call per missing topic, at most 10 per project (an earlier note said up to 3 image calls per value; §8's version is cheaper and reuses the fact checks).
+
+### 9.1 Code management
 
 A **prepared table of checks**; nothing searches the code at review time.
 1. **Edition per county:** adopted editions + amendments + effective date (T2.7, `adopted_codes`); the application date picks the edition. County values (frost depth, ground snow, wind speed) are pre-filled by us from public sources and confirmed by the county admin at setup.
@@ -120,11 +203,11 @@ A **prepared table of checks**; nothing searches the code at review time.
 5. **Run:** pick edition -> filter rows -> look up facts -> pass / issue / can't check (value missing) -> finding cites the section (`code_ref`). A **coverage list** shows checked, applied-but-not-checkable, and judgment rows.
 6. **Building the table:** scope structural + geotech (IBC ch. 16-19, ASCE 7 ch. 11, 12, 20; roughly 100-200 sections, perhaps a third rule-checkable). Gemini drafts rows offline; **an engineer approves every row** before it goes live; rows are in git with a test case. New edition: copy rows, AI flags changed sections, the engineer re-approves those. County amendments override base rows. Rows hold our summary, values and section number, never code text (no ICC licence).
 
-### 8.3 Knowledge graph / PageIndex
+### 9.2 Knowledge graph / PageIndex
 
 Not adopted. Our Postgres tables already form a graph (sheet -> view -> callout -> detail; report -> section -> fact; finding -> facts -> code row). GraphRAG would add many Gemini calls and a second datastore outside row-level security; PageIndex failed its 2026-11-06 trial. Three missing **links** go into the existing tables instead: element linking (E8), fact -> what it applies to (E2), code row -> related rows (8.2).
 
-### 8.4 Extraction changes
+### 9.3 Extraction changes
 
 | # | Change | Decision |
 | --- | --- | --- |
@@ -137,27 +220,20 @@ Not adopted. Our Postgres tables already form a graph (sheet -> view -> callout 
 | E7 | Cheaper sheet-read settings (fewer quarters, smaller images, fewer text lines); 44 calls per variant on Oaks | Optional, before the 2027-01-01 price rise |
 | E8 | Element linking: plan tag F1 <-> footing schedule row <-> detail | After the first geotech checks show which elements they need |
 
-### 8.5 Measuring
+These sit inside §8.9's build order: E1 + E2 + E3 at step 2, E5 before step 5 (site_hazard), E4 and E6 after step 6, E8 after the first geotech checks, E7 any time before the 2027-01-01 price rise (44 calls per variant, approve first).
 
-- Answer keys for findings on Oaks and SGRCG: **Claude drafts, founders confirm.**
-- Each upgraded agent must beat today's version on those keys before it replaces it.
-- SGRCG fresh extraction: count the calls first (free), then founders approve the run (up to ~215 calls).
-- Tide: once, at the end, as the held-out check.
-
-### 8.6 Build order
-
-1. Answer keys -> 2. E1 + E2 + E3 + E5 -> 3. Agent 6 rules -> 4. Look-again -> 5. Agent 7 checks + USGS -> 6. E4, E6 -> 7. Tide final check.
-
-### 8.7 Decisions
+### 9.4 Decisions
 
 | # | Decision | Answer |
 | --- | --- | --- |
-| 1 | Who writes answer keys | Claude drafts, founders confirm |
-| 2 | Site coordinates to public USGS | Yes |
+| 1 | Who writes the finding answer keys | Claude drafts, founders confirm |
+| 2 | Site coordinates to the public USGS service | Yes (coordinates only) |
 | 3 | Code text | Our own summaries and values; no ICC licence for now |
-| 4 | Person confirms every finding | Yes in v1 |
+| 4 | A person confirms every finding | Yes in v1; auto-confirm only after accuracy is proven |
 | 5 | First scope | Structural + geotech |
 | 6 | Who approves code rows | **Open: founders to name an engineer or advisor** |
-| 7 | County values | We pre-fill from public sources; county admin confirms |
-| 8 | Extraction changes | As in 8.4 |
-| 9 | Gemini spend for measuring | Count SGRCG first, then approve; Tide once at the end |
+| 7 | County values (frost depth, snow, wind, adopted edition) | We pre-fill from public sources; the county admin confirms in settings |
+| 8 | Extraction changes | As in 9.3 |
+| 9 | Gemini spend for measuring | Count SGRCG's calls first (free), then approve (up to ~215); Tide once, at the end |
+
+§8.10's verdicts 2-4 (condition labels enough to start, "report value missing on drawings" = possible, switch-on bar 90% recall / 80% precision) follow these recommendations but were not asked of the founders one by one; **confirm before building.**
