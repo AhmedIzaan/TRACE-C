@@ -231,7 +231,7 @@ These sit inside §8.9's build order: E1 + E2 + E3 at step 2, E5 before step 5 (
 | 3 | Code text | Our own summaries and values; no ICC licence for now |
 | 4 | A person confirms every finding | Yes in v1; auto-confirm only after accuracy is proven |
 | 5 | First scope | Structural + geotech |
-| 6 | Who approves code rows | **Open: founders to name an engineer or advisor** |
+| 6 | Who approves code rows | Claude drafts the rows for testing; founders (or an engineer they choose) edit and approve them later. Each row has `status: draft` or `approved`, plus who approved it and when. Draft rows run in tests and in dev; their findings are marked "draft rule" and never go into a letter to an applicant. Before a county goes live, every row it uses must be `approved` |
 | 7 | County values (frost depth, snow, wind, adopted edition) | We pre-fill from public sources; the county admin confirms in settings |
 | 8 | Extraction changes | As in 9.3 |
 | 9 | Gemini spend for measuring | Count SGRCG's calls first (free), then approve (up to ~215); Tide once, at the end |
