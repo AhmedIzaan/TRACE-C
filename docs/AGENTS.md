@@ -91,6 +91,11 @@ extracted version: `POST /projects/{id}/extract?steps=agents` (does not touch ot
 These are today's checks, moved from the frontend (`lib/findings.ts`, `refs.ts`, `seals.ts`) and the steps into
 agents, plus new ones.
 
+**Planned (2026-11-24, not built): `docs/AGENT_PLAN.md`.** `geotech_vs_drawings` replaces `drawings_vs_reports`;
+`code_design_data` (a table of code rows) replaces `code_structural`; `site_hazard` is new. Each new agent runs in
+shadow until it beats the one it replaces. `code_residential` and `house_foundation` below are deferred. Update this
+table when they ship.
+
 | Agent | Checks | From | Discipline |
 |---|---|---|---|
 | `completeness` | Required slots filled (`ctx.slots()`: `required_if` met; `issue` when the slot's `if_missing` is blocked, `possible` when it is warning), right kind of document in each slot (the slot's `kind`: drawing set or report; finer types are not stored), same file uploaded twice, drawings mention a report and none is submitted. Reports the drawings name are `report_citations`; expired seals are `seals`; sheet numbers and the index are `sheet_index`. | `intake.py` (**built, T0.9; slots from the config, T2.3**) | completeness |

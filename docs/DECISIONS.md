@@ -182,14 +182,14 @@ Rules that follow from this:
 | G6 | Prompts and agent versions | ⬜ |  |
 | G7 | Model changes and outages | ⬜ |  |
 | **H** | **Building-code checks** | | |
-| H1 | Which codes first | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
-| H2 | How we get code text | ⬜ |  |
-| H3 | How code checks work | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
+| H1 | Which codes first | ✅ | Structural + geotech: IBC ch. 16-19 and ASCE 7 ch. 11, 12, 20 (founders, 2026-11-24; `AGENT_PLAN.md`) |
+| H2 | How we get code text | ✅ | Section numbers, titles, our own summaries and values only; no ICC licence for now (founders, 2026-11-24; P11) |
+| H3 | How code checks work | ✅ | A prepared table of code rows run by rules (numeric, must-be-shown; judgment rows on the reviewer checklist); Claude drafts rows, founders approve; the text-requirement AI agent is deferred (founders, 2026-11-24; `AGENT_PLAN.md` §6) |
 | H4 | Adopted code edition per county | ⬜ |  |
-| H5 | Site hazard values (seismic and wind) | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
+| H5 | Site hazard values (seismic and wind) | ✅ | USGS lookup by coordinates, stored per project, fails soft ("not checked"); how coordinates are got is still to confirm (founders, 2026-11-24; `AGENT_PLAN.md` §7) |
 | H6 | Local amendments | ⬜ |  |
 | H7 | Which code edition applies to an application | ⬜ |  |
-| H8 | How sure a code check must be to be shown | ⏸ | Deferred 2026-11-18: agents may be redone as AI-powered agents (possibly LangGraph); decide then |
+| H8 | How sure a code check must be to be shown | ✅ | Only a rule says "issue"; AI-only and draft-row findings are "possible"; every finding cites a section and evidence; a person confirms each; switch-on bar still to confirm (founders, 2026-11-24; `AGENT_PLAN.md` §3, §10) |
 | **I** | **Review layer** | | |
 | I1 | Findings into comments | ⬜ |  |
 | I2 | Comment templates | ⬜ |  |
@@ -790,8 +790,8 @@ Rules that follow from this:
 - Hard to change later: **Partly**
 
 **E2. ⬜ OCR engine**
-- What it is: reading text from scanned pages. Today: **Tesseract** (only where the PDF has no text) plus the Gemini
-  image read.
+- What it is: reading text from scanned pages. Today: **Tesseract on every page** (a second reader: text hides in
+  pasted images and vector lettering; a low-text-only rule missed ~13,000 words, 2026-11-05) plus the Gemini image read.
 - Context: Tesseract is free and local, but weak on handwriting, rotated and tiny text. Cloud OCR costs roughly a dollar or two per thousand pages.
 - Implications:
   - Keep: no cost; data stays with us.
@@ -1131,7 +1131,7 @@ Rules that follow from this:
 
 ### H. Building-code checks
 
-**H1. ⏸ Which codes first**
+**H1. ✅ Which codes first** (decided 2026-11-24: structural + geotech, IBC ch. 16-19 and ASCE 7 ch. 11, 12, 20; see `docs/AGENT_PLAN.md`)
 - What it is: US counties adopt model codes (IBC for buildings, IRC for houses, ASCE 7 for loads), sometimes as a
   state code (California CBC, Texas uses IBC/IRC by city), plus local amendments.
 - Context: The IBC structural chapters are 16 (loads), 17 (special inspections) and 18 (soils and foundations); ASCE 7 gives seismic and wind loads. The CBC is California's IBC-based code. Most states use the IBC with amendments.
@@ -1145,7 +1145,7 @@ Rules that follow from this:
   - IRC (houses) first.
   - Full IBC.
 
-**H2. ⬜ How we get code text** (legal question: ICC codes are copyrighted)
+**H2. ✅ How we get code text** (legal question: ICC codes are copyrighted) (decided 2026-11-24: our own summaries and values, no licence for now)
 - Context: The ICC holds copyright on the model codes. Court cases on codes adopted into law (ASTM v. Public.Resource.Org, ICC v. UpCodes) have not settled the question fully. The ICC sells licences (Digital Codes) and partners with Archistar.
 - Implications:
   - Summaries only: legally safe, but agents reason with less text, which may lower accuracy.
@@ -1158,7 +1158,7 @@ Rules that follow from this:
   - License the code text from ICC or a vendor (UpCodes and others) to show and search full sections.
   - Scrape the full text. *(Not allowed; copyright)*
 
-**H3. ⏸ How code checks work**
+**H3. ✅ How code checks work** (decided 2026-11-24: a table of code rows run by rules; the text-requirement LLM agent is deferred; see `docs/AGENT_PLAN.md` §6)
 - Context: Numeric limits suit rules; wording-based requirements suit an LLM.
 - Implications:
   - Rules: exact and testable, but each must be written.
@@ -1184,7 +1184,7 @@ Rules that follow from this:
     edition on the drawings with the edition the county had adopted on the submission date. *(Recommended)*
   - One national edition for everyone.
 
-**H5. ⏸ Site hazard values (seismic and wind)**
+**H5. ✅ Site hazard values (seismic and wind)** (decided 2026-11-24: USGS lookup by coordinates, stored, fails soft; see `docs/AGENT_PLAN.md` §7)
 - Context: The USGS seismic design web services return design values for a location, code edition and site class.
 - Implications:
   - A dependency on an outside API (with caching). An independent check of both the drawings and the geotech report is a strong finding.
@@ -1217,7 +1217,7 @@ Rules that follow from this:
     *(Recommended)*
   - Always the current edition.
 
-**H8. ⏸ How sure a code check must be to be shown**
+**H8. ✅ How sure a code check must be to be shown** (decided 2026-11-24: only a rule says issue; AI-only and draft-row findings are possible; switch-on bar to confirm; see `docs/AGENT_PLAN.md` §3, §10)
 - Context: Code findings are the most likely to be wrong.
 - Implications:
   - A trade-off between precision and recall; reviewer trust is lost quickly to false findings.
