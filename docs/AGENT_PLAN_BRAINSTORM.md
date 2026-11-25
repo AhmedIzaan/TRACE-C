@@ -1,6 +1,6 @@
 # Agent plan: brainstorm and decisions so far
 
-> **History only.** The current, agreed plan is `docs/AGENT_PLAN.md` (founders, 2026-11-24). Where this file and the plan differ, the plan wins.
+> **History only.** The current, agreed plan is `docs/AGENT_PLAN.md` (founders, revised 2026-11-25). Where this file and the plan differ, the plan wins.
 
 Written 2026-11-23 for a later session. It records every agent design we considered, what we recommended, how we trimmed it, and the cleanup done on 2026-11-23. Nothing here is built yet unless marked **done**.
 
@@ -110,3 +110,15 @@ The agent design (written 2026-11-24 as a draft in commit `74b350c`) and the fou
 - coordinates from the Census geocoder plus an applicant pin (decided 2026-11-24).
 
 The earlier text is in git history (`74b350c`, `545ff4d`).
+
+## 9. Critique and revision (2026-11-25)
+
+The 2026-11-24 plan (git `386de4f`) was checked against the code and the fact list. Findings:
+1. Its comparison rules would flag correct drawings: an `any` drawing value against the strictest report value; bearing compared without the report's allowed increases (`bearing_max`, `bearing_increase_*` are extracted); seismic values compared with "=" though higher is conservative.
+2. look_again fired on every report value missing from the drawings, including values that never belong there.
+3. Code rows' "applies when" needed facts we don't extract (occupancy, construction type, size, scope).
+4. "Gemini flags which sections changed in a new edition" contradicts holding no code text.
+5. A 90/80 bar on two real projects mostly measures made-up cases.
+6. Hidden UI and data work (map pin, coverage screen, county values); barely any AI; large scope.
+
+Revision, agreed by the founders: one table-driven `design_checks` agent instead of three; directional rules with allowances; `must_show` per row; "applies when" from the application form (it already asks occupancy, construction type, stories, area, risk category, foundation type); no AI step at first; look_again and site_hazard later, each on a measured condition; a person updates rows for a new edition; switch-on = all rule tests pass + zero wrong issues on real projects. Now `docs/AGENT_PLAN.md`.

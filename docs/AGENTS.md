@@ -91,10 +91,11 @@ extracted version: `POST /projects/{id}/extract?steps=agents` (does not touch ot
 These are today's checks, moved from the frontend (`lib/findings.ts`, `refs.ts`, `seals.ts`) and the steps into
 agents, plus new ones.
 
-**Planned (2026-11-24, not built): `docs/AGENT_PLAN.md`.** `geotech_vs_drawings` replaces `drawings_vs_reports`;
-`code_design_data` (a table of code rows) replaces `code_structural`; `site_hazard` is new. Each new agent runs in
-shadow until it beats the one it replaces. `code_residential` and `house_foundation` below are deferred. Update this
-table when they ship.
+**Planned (2026-11-25, not built): `docs/AGENT_PLAN.md`.** One rules agent, `design_checks`, runs a table of check
+rows (report, code and county limits) and replaces `drawings_vs_reports` and `code_structural`. It runs in shadow next
+to them until all rule tests pass and it makes zero wrong issues on the real projects. `site_hazard`, `look_again` and
+the text-requirement agent are later. `code_residential` and `house_foundation` below are deferred. Update this table
+when they ship.
 
 | Agent | Checks | From | Discipline |
 |---|---|---|---|

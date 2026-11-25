@@ -184,12 +184,12 @@ Rules that follow from this:
 | **H** | **Building-code checks** | | |
 | H1 | Which codes first | ✅ | Structural + geotech: IBC ch. 16-19 and ASCE 7 ch. 11, 12, 20 (founders, 2026-11-24; `AGENT_PLAN.md`) |
 | H2 | How we get code text | ✅ | Section numbers, titles, our own summaries and values only; no ICC licence for now (founders, 2026-11-24; P11) |
-| H3 | How code checks work | ✅ | A prepared table of code rows run by rules (numeric, must-be-shown; judgment rows on the reviewer checklist); Claude drafts rows, founders approve; the text-requirement AI agent is deferred (founders, 2026-11-24; `AGENT_PLAN.md` §6) |
+| H3 | How code checks work | ✅ | One table of check rows run by one rules agent (`design_checks`) for report, code and county limits; "applies when" from the application form; judgment rows on the reviewer checklist; Claude drafts rows, founders approve; the text-requirement AI agent is later (founders, 2026-11-24, revised 2026-11-25; `AGENT_PLAN.md` §3-6) |
 | H4 | Adopted code edition per county | ⬜ |  |
-| H5 | Site hazard values (seismic and wind) | ✅ | USGS lookup by coordinates, stored per project, fails soft ("not checked"); coordinates from a Census-geocoder pin the applicant confirms (founders, 2026-11-24; `AGENT_PLAN.md` §7) |
+| H5 | Site hazard values (seismic and wind) | ✅ | USGS lookup by coordinates, stored per project, fails soft ("not checked"); coordinates from a Census-geocoder pin the applicant confirms; built later, after the core check rows (founders, 2026-11-24, revised 2026-11-25; `AGENT_PLAN.md` §8) |
 | H6 | Local amendments | ⬜ |  |
 | H7 | Which code edition applies to an application | ⬜ |  |
-| H8 | How sure a code check must be to be shown | ✅ | Only a rule says "issue"; AI-only and draft-row findings are "possible"; every finding cites a section and evidence; a person confirms each; an agent is shown only after recall >= 90% and precision >= 80% (founders, 2026-11-24; `AGENT_PLAN.md` §3, §10) |
+| H8 | How sure a code check must be to be shown | ✅ | Only a rule says "issue"; AI-only and draft-row findings are "possible"; every finding cites a section and evidence; a person confirms each; an agent is switched on only when all rule tests pass, it makes zero wrong issues on the real projects and finds at least what the old agents found (founders, 2026-11-24, revised 2026-11-25; `AGENT_PLAN.md` §4, §9) |
 | **I** | **Review layer** | | |
 | I1 | Findings into comments | ⬜ |  |
 | I2 | Comment templates | ⬜ |  |
@@ -1158,7 +1158,7 @@ Rules that follow from this:
   - License the code text from ICC or a vendor (UpCodes and others) to show and search full sections.
   - Scrape the full text. *(Not allowed; copyright)*
 
-**H3. ✅ How code checks work** (decided 2026-11-24: a table of code rows run by rules; the text-requirement LLM agent is deferred; see `docs/AGENT_PLAN.md` §6)
+**H3. ✅ How code checks work** (decided 2026-11-24, revised 2026-11-25: one table of check rows run by the `design_checks` rules agent; the text-requirement LLM agent is later; see `docs/AGENT_PLAN.md` §3-6)
 - Context: Numeric limits suit rules; wording-based requirements suit an LLM.
 - Implications:
   - Rules: exact and testable, but each must be written.
@@ -1184,7 +1184,7 @@ Rules that follow from this:
     edition on the drawings with the edition the county had adopted on the submission date. *(Recommended)*
   - One national edition for everyone.
 
-**H5. ✅ Site hazard values (seismic and wind)** (decided 2026-11-24: USGS lookup by coordinates, stored, fails soft; see `docs/AGENT_PLAN.md` §7)
+**H5. ✅ Site hazard values (seismic and wind)** (decided 2026-11-24: USGS lookup by coordinates, stored, fails soft; built later; see `docs/AGENT_PLAN.md` §8)
 - Context: The USGS seismic design web services return design values for a location, code edition and site class.
 - Implications:
   - A dependency on an outside API (with caching). An independent check of both the drawings and the geotech report is a strong finding.
@@ -1217,7 +1217,7 @@ Rules that follow from this:
     *(Recommended)*
   - Always the current edition.
 
-**H8. ✅ How sure a code check must be to be shown** (decided 2026-11-24: only a rule says issue; AI-only and draft-row findings are possible; switch-on bar 90% recall, 80% precision; see `docs/AGENT_PLAN.md` §3, §10)
+**H8. ✅ How sure a code check must be to be shown** (decided 2026-11-24: only a rule says issue; AI-only and draft-row findings are possible; switch-on bar: all rule tests pass and zero wrong issues on real projects (revised 2026-11-25); see `docs/AGENT_PLAN.md` §4, §9)
 - Context: Code findings are the most likely to be wrong.
 - Implications:
   - A trade-off between precision and recall; reviewer trust is lost quickly to false findings.
