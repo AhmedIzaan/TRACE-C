@@ -5,7 +5,7 @@ export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 /** Pages that work without a login (the staff ones; a county's own `/<county>/login` is checked by `onLoginPage`). */
 export const AUTH_PATHS = ["/login", "/reset-password", "/verify-email", "/accept-invite"];
 /** The staff workspace's top-level pages and the site's other pages: everything else at the top level is a county's address (`/<county>/...`). */
-export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings", "account", "queue", "reports", "usage"];
+export const SITE_PREFIXES = ["login", "reset-password", "verify-email", "accept-invite", "mfa", "platform", "projects", "members", "settings", "account", "queue", "reports", "usage", "welcome"];
 /** The short name in a portal address (`/demo/apply/x` gives "demo"), or null on a staff or site page. */
 export function portalCounty(pathname: string): string | null {
   const first = pathname.split("/")[1] ?? "";
@@ -189,7 +189,9 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
     if (reply.status === 401 && !opts.auth && typeof window !== "undefined" && !onLoginPage(window.location.pathname)) {
       const here = window.location.pathname;
       const county = portalCounty(here);
-      window.location.assign(`${county ? `/${county}/login` : "/login"}?next=${encodeURIComponent(here + window.location.search)}`);
+      // Someone with no login who types the bare address gets the front door, not a sign-in form; staff sign in from there.
+      if (here === "/") window.location.assign("/welcome");
+      else window.location.assign(`${county ? `/${county}/login` : "/login"}?next=${encodeURIComponent(here + window.location.search)}`);
     }
     const body = await reply.json().catch(() => ({}));
     // A platform root that has not passed the second factor in this session (T1.8): to the code page, which comes back here.

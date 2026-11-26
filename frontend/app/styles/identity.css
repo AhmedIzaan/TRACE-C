@@ -211,7 +211,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .dt tbody tr:has(.thumb) > td { vertical-align: top; padding-top: 14px; }
 .dt tbody tr:has(.thumb) > td.shrink.keep:first-child { padding-top: 18px; }
 /* The narrow-screen rule that hides the product subtitle in the bar must not hide the lockup or the badge */
-@media (max-width: 860px) { .topbar__brand span.lockup { display: inline-flex; } .topbar__brand span.monogram { display: inline-grid; } }
+@media (max-width: 1100px) { .topbar__brand span.lockup { display: inline-flex; } .topbar__brand span.monogram { display: inline-grid; } .topbar__brand .lockup__word { display: inline; } }
+/* Below 560px the word is not drawn but the brand link keeps its name for screen readers */
+@media (max-width: 560px) { .topbar__brand .lockup__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
 .tools .seg { max-width: 100%; }
 @media (max-width: 560px) { .tools .seg { width: 100%; } .tools .seg__option { padding-inline: 8px; } }
 /* Pages outside the workspace have no container to query: the viewport stands in */
