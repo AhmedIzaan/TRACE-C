@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Lockup, Mark } from "@/components/brand/Mark";
 import JourneyStrip from "@/components/JourneyStrip";
 import CountyDemo from "@/components/welcome/CountyDemo";
+import Estimator from "@/components/welcome/Estimator";
 import HeroSheet from "@/components/welcome/HeroSheet";
 import Monday from "@/components/welcome/Monday";
 import PilotForm from "@/components/welcome/PilotForm";
@@ -11,6 +12,7 @@ import Reveal from "@/components/welcome/Reveal";
 import StickyCta from "@/components/welcome/StickyCta";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";
+import { RESULTS } from "./results";
 import "../styles/welcome.css";
 
 /** The platform's own front door (not a county's page), for a county building official deciding whether to try it. One idea runs through it: a Monday morning changing, from a stack of PDFs to a short
@@ -23,6 +25,8 @@ const PILOT_OK = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(PILOT);
 const DEMO = (process.env.NEXT_PUBLIC_DEMO_COUNTY ?? "").trim() || "demo";
 
 const k = (key: string) => t(key as MessageKey);
+// numbers counted from the product as built (docs/TICKETS.md): the six checks, three decisions, nothing sent before release, five steps for the applicant
+const FIGURES = ["6", "3", "0", "5"] as const;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 export default function Welcome() {
@@ -71,9 +75,25 @@ export default function Welcome() {
         </section>
 
         <div className="wl-wrap wl-wrap--std">
-          <ul className="wl-proof" aria-label={t("welcome.proof.label")}>
-            {range(3).map((n) => <li key={n} data-reveal data-reveal-delay={(n - 1) * 90}><Checkmark size={20} aria-hidden />{k(`welcome.proof.${n}`)}</li>)}
+          <ul className="wl-figs" aria-label={t("welcome.proof.label")}>
+            {FIGURES.map((n, i) => (
+              <li key={i} data-reveal data-reveal-delay={i * 90}>
+                <span className="wl-figs__n">{n}</span>
+                <span className="wl-figs__l">{k(`welcome.proof.${i + 1}`)}</span>
+              </li>
+            ))}
           </ul>
+          <p className="helper wl-figs__note">{t("welcome.proof.note")}</p>
+          {RESULTS.length > 0 && (
+            <div className="wl-results" data-reveal>
+              <h2 className="wl-h3">{t("welcome.results.title")}</h2>
+              <ul className="wl-figs">
+                {RESULTS.map((r) => (
+                  <li key={r.label}><span className="wl-figs__n">{r.value}</span><span className="wl-figs__l">{r.label}</span><span className="helper">{r.source}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
         <Monday demoHref={demoHref} />
@@ -102,6 +122,16 @@ export default function Welcome() {
               <p className="wl-sec__intro">{t("welcome.county.intro")}</p>
             </div>
             <div data-reveal><CountyDemo /></div>
+          </div>
+        </section>
+
+        <section id="estimate" className="wl-sec" aria-labelledby="est-title">
+          <div className="wl-wrap wl-wrap--std">
+            <div className="wl-sec__head" data-reveal>
+              <h2 id="est-title" className="wl-h2">{t("welcome.est.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.est.intro")}</p>
+            </div>
+            <div data-reveal><Estimator href={primaryHref} label={PILOT_OK ? t("welcome.est.cta.pilot") : t("welcome.est.cta.demo")} /></div>
           </div>
         </section>
 

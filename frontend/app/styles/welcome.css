@@ -94,12 +94,14 @@
   .hs__box { opacity: 1; }
 }
 
-/* ---------- What to know: four plain facts ---------- */
-.wl-proof { list-style: none; margin: 0; padding: 40px 0 0; display: grid; gap: 20px 32px; grid-template-columns: minmax(0, 1fr); }
-.wl-proof li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.4; }
-.wl-proof svg { flex: none; margin-top: 1px; fill: var(--ink); }
-@media (min-width: 640px) { .wl-proof { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1000px) { .wl-proof { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 56px; max-width: 760px; } }
+/* ---------- The product in numbers: counted from what is built ---------- */
+.wl-figs { list-style: none; margin: 0; padding: 48px 0 0; display: grid; gap: 32px 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wl-figs li { display: grid; gap: 8px; align-content: start; padding-top: 12px; border-top: 2px solid var(--ink); }
+.wl-figs__n { font-size: clamp(48px, 5.4vw, 76px); line-height: 1; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.wl-figs__l { max-width: 24ch; font-size: 16px; line-height: 1.4; color: var(--ink-muted); }
+.wl-figs__note { margin-top: 24px; max-width: 64ch; }
+.wl-results { margin-top: 48px; }
+@media (min-width: 900px) { .wl-figs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Your first Monday: the pinned drawing and four steps ---------- */
 .mon { margin-top: 136px; padding: 112px 0 120px; background: var(--surface-1); }
@@ -258,3 +260,20 @@
 
 /* The form: the address is plain text too, for webmail users */
 .pilot__write { font-size: 14px; line-height: 1.5; color: var(--ink-muted); user-select: all; }
+
+/* ---------- Your own numbers: the visitor's assumptions in, their estimate out ---------- */
+.est { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; border-top: 2px solid var(--ink); padding-top: 32px; }
+@media (min-width: 900px) { .est { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; } }
+.est__inputs { display: grid; gap: 24px; align-content: start; }
+.est__range { display: flex; align-items: center; gap: 16px; min-height: 40px; }
+.est__range input[type="range"] { flex: 1; min-width: 0; height: 24px; cursor: pointer; }
+.est__out { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.est__result { display: grid; gap: 4px; align-content: start; padding: 28px; background: var(--surface-1); }
+.est__line { color: var(--ink-muted); }
+.est__big { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; font-size: clamp(48px, 5vw, 72px); line-height: 1.05; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.est__big span { font-size: 16px; font-weight: 400; letter-spacing: 0; color: var(--ink-muted); }
+.est__big--back { margin-bottom: 8px; }
+.est__days { font-size: 18px; }
+.est__honest { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
+.est__cta { margin-top: 20px; justify-self: start; }
+@media (max-width: 560px) { .est__result { padding: 20px 16px; } }

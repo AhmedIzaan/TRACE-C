@@ -31,6 +31,7 @@
     "components/welcome/HeroSheet.tsx",
     "components/welcome/Monday.tsx",
     "components/welcome/StickyCta.tsx",
-    "components/welcome/PilotForm.tsx"
+    "components/welcome/PilotForm.tsx",
+    "components/welcome/Estimator.tsx"
   ]
 }
