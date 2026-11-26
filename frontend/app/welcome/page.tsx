@@ -1,9 +1,10 @@
-import { ArrowRight, UserAvatar } from "@carbon/icons-react";
+import { ArrowRight, Checkmark, Close, Edit, UserAvatar } from "@carbon/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Illustration from "@/components/brand/Illustration";
 import { Lockup, Mark } from "@/components/brand/Mark";
-import JourneyStrip from "@/components/JourneyStrip";
+import ApplicantDemo from "@/components/welcome/ApplicantDemo";
+import CountyDemo from "@/components/welcome/CountyDemo";
 import CropThumb, { type CropKind } from "@/components/welcome/CropThumb";
 import ReviewDesk from "@/components/welcome/ReviewDesk";
 import { t } from "@/lib/i18n";
@@ -22,15 +23,17 @@ const k = (key: string) => t(key as MessageKey);
 const CHECK_CROPS: CropKind[] = ["schedule", "callout", "seal", "citation", "slot", "code"];
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
-function Sheet({ code, id, title, intro, children }: { code: string; id: string; title: string; intro: string; children: React.ReactNode }) {
+/** One drawing sheet of the page. The head sits beside the body by default; `top` puts it above and the body takes the full width; `band` sets the sheet on the grey ground. */
+function Sheet({ code, id, title, intro, top = false, band = false, aside, children }: { code: string; id: string; title: string; intro: string; top?: boolean; band?: boolean; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} className="wl-sheet" aria-labelledby={`${id}-title`}>
+    <section id={id} className={`wl-sheet${top ? " wl-sheet--top" : ""}${band ? " wl-sheet--band" : ""}`} aria-labelledby={`${id}-title`}>
       <div className="wl-wrap wl-wrap--std">
         <div className="wl-sheet__rule" aria-hidden><span className="mono">{code}</span></div>
         <div className="wl-sheet__grid">
           <header className="wl-sheet__head">
             <h2 id={`${id}-title`} className="wl-h2">{title}</h2>
             <p className="wl-sheet__intro">{intro}</p>
+            {aside}
           </header>
           <div className="wl-sheet__body">{children}</div>
         </div>
@@ -39,9 +42,9 @@ function Sheet({ code, id, title, intro, children }: { code: string; id: string;
   );
 }
 
-function Defs({ prefix, from = 1, to }: { prefix: string; from?: number; to: number }) {
+function Defs({ prefix, from = 1, to, stack = false }: { prefix: string; from?: number; to: number; stack?: boolean }) {
   return (
-    <dl className="wl-defs">
+    <dl className={`wl-defs${stack ? " wl-defs--stack" : ""}`}>
       {range(to).filter((n) => n >= from).map((n) => (
         <div key={n} className="wl-defs__row">
           <dt>{k(`welcome.${prefix}${n}.title`)}</dt>
@@ -116,50 +119,60 @@ export default function Welcome() {
           <p className="helper wl-note">{t("welcome.checks.note")}</p>
         </Sheet>
 
-        <Sheet code="G-102" id="decides" title={t("welcome.decides.title")} intro={t("welcome.decides.intro")}>
-          <ol className="wl-steps">
+        <Sheet code="G-102" id="decides" title={t("welcome.decides.title")} intro={t("welcome.decides.intro")} top band>
+          <ol className="wl-flow" aria-label={t("welcome.decides.draw")}>
             {range(4).map((n) => (
-              <li key={n} className="wl-step">
-                <span className="wl-step__node mono" aria-hidden>{n}</span>
-                <div className="wl-step__body">
-                  <h3 className="wl-h3">{k(`welcome.d${n}.title`)}</h3>
-                  <p>{k(`welcome.d${n}.text`)}</p>
+              <li key={n} className="wl-flow__step">
+                <div className="wl-flow__art" aria-hidden>
+                  {n === 1 && <CropThumb kind="callout" decorative />}
+                  {n === 2 && (
+                    <span className="wl-tile wl-tile--acts">
+                      <span><Checkmark size={20} /></span><span><Edit size={20} /></span><span><Close size={20} /></span>
+                    </span>
+                  )}
+                  {n === 3 && (
+                    <span className="wl-tile">
+                      <svg viewBox="0 0 160 100" width="160" height="100" fill="none" focusable="false">
+                        <path d="M16 16h128" stroke="#161616" strokeWidth="2" /><path d="M16 24h56M104 24h40" stroke="#a8a8a8" />
+                        <path d="M16 36h72" stroke="#161616" strokeWidth="4" />
+                        <rect x="16" y="48" width="44" height="30" fill="#fff" stroke="#a8a8a8" /><rect x="20" y="62" width="36" height="10" fill="rgb(15 98 254 / .08)" stroke="#0f62fe" />
+                        <path d="M70 52h74M70 60h60M70 68h66M70 76h40M16 90h128" stroke="#a8a8a8" />
+                      </svg>
+                    </span>
+                  )}
+                  {n === 4 && <span className="wl-tile"><Illustration scene="approved" width={118} /></span>}
                 </div>
-                {n === 4 && <Illustration scene="approved" width={132} className="wl-step__art" />}
+                <div className="wl-flow__rail"><span className="wl-step__node mono" aria-hidden>{n}</span></div>
+                <h3 className="wl-h3">{k(`welcome.d${n}.title`)}</h3>
+                <p>{k(`welcome.d${n}.text`)}</p>
               </li>
             ))}
           </ol>
         </Sheet>
 
-        <Sheet code="G-103" id="applicants" title={t("welcome.applicants.title")} intro={t("welcome.applicants.intro")}>
-          <div className="wl-journey"><JourneyStrip state="corrections_sent" turn="applicant" /></div>
-          <Defs prefix="a" to={4} />
-          <div className="wl-corr">
-            <div className="wl-corr__head">
-              <h3 className="wl-h3">{t("welcome.applicants.sample")}</h3>
-              <span className="helper">{t("welcome.applicants.synthetic")}</span>
-            </div>
-            <ul className="wl-corr__list">
-              {([["f1", "schedule"], ["f2", "callout"]] as const).map(([f, kind]) => (
-                <li key={f} className="wl-corr__item">
-                  <CropThumb kind={kind} />
-                  <div>
-                    <p>{k(`welcome.${f}.text`)}</p>
-                    <p className="mono helper">{t("welcome.f.where")}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <Sheet code="G-103" id="applicants" title={t("welcome.applicants.title")} intro={t("welcome.applicants.intro")} aside={(
+          <ul className="wl-points">
+            {range(4).map((n) => (
+              <li key={n}>
+                <h3 className="wl-h4">{k(`welcome.a${n}.title`)}</h3>
+                <p>{k(`welcome.a${n}.text`)}</p>
+              </li>
+            ))}
+          </ul>
+        )}>
+          <ApplicantDemo />
         </Sheet>
 
-        <Sheet code="G-104" id="counties" title={t("welcome.counties.title")} intro={t("welcome.counties.intro")}>
-          {([["kg1", 1, 4], ["kg2", 5, 6], ["kg3", 7, 9]] as const).map(([g, from, to]) => (
-            <div key={g} className="wl-group">
-              <h3 className="wl-h3 wl-group__title">{k(`welcome.${g}`)}</h3>
-              <Defs prefix="k" from={from} to={to} />
-            </div>
-          ))}
+        <Sheet code="G-104" id="counties" title={t("welcome.counties.title")} intro={t("welcome.counties.intro")} top>
+          <CountyDemo />
+          <div className="wl-cols">
+            {([["kg2", 5, 6], ["kg3", 7, 9]] as const).map(([g, from, to]) => (
+              <div key={g} className="wl-group">
+                <h3 className="wl-h3 wl-group__title">{k(`welcome.${g}`)}</h3>
+                <Defs prefix="k" from={from} to={to} stack />
+              </div>
+            ))}
+          </div>
         </Sheet>
 
         <section className="wl-close" aria-labelledby="close-title">
