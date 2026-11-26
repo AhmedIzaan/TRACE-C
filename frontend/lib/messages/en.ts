@@ -534,6 +534,8 @@ export const en = {
   "welcome.est.cta.pilot": "Measure it in a pilot",
   "welcome.est.cta.demo": "Try the demo county",
   "welcome.results.title": "Measured in pilots",
+  "welcome.results.example": "Example figures, to be replaced by measured pilot results",
+  "welcome.results.tag": "Example",
   "welcome.sticky.label": "Ready to look?",
 } as const;
 

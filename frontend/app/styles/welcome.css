@@ -100,7 +100,9 @@
 .wl-figs__n { font-size: clamp(48px, 5.4vw, 76px); line-height: 1; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .wl-figs__l { max-width: 24ch; font-size: 16px; line-height: 1.4; color: var(--ink-muted); }
 .wl-figs__note { margin-top: 24px; max-width: 64ch; }
-.wl-results { margin-top: 48px; }
+.wl-results { margin-top: 64px; }
+.wl-results--example .wl-figs li { border-top-style: dashed; }
+.wl-results__tag { justify-self: start; padding: 2px 8px; background: var(--surface-1); border: 1px solid var(--ink); font-size: 12px; letter-spacing: 0.32px; }
 @media (min-width: 900px) { .wl-figs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- Your first Monday: the pinned drawing and four steps ---------- */

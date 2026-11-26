@@ -85,11 +85,16 @@ export default function Welcome() {
           </ul>
           <p className="helper wl-figs__note">{t("welcome.proof.note")}</p>
           {RESULTS.length > 0 && (
-            <div className="wl-results" data-reveal>
-              <h2 className="wl-h3">{t("welcome.results.title")}</h2>
+            <div className={`wl-results${RESULTS.some((r) => r.example) ? " wl-results--example" : ""}`} data-reveal>
+              <h2 className="wl-h3">{RESULTS.some((r) => r.example) ? t("welcome.results.example") : t("welcome.results.title")}</h2>
               <ul className="wl-figs">
                 {RESULTS.map((r) => (
-                  <li key={r.label}><span className="wl-figs__n">{r.value}</span><span className="wl-figs__l">{r.label}</span><span className="helper">{r.source}</span></li>
+                  <li key={r.label}>
+                    <span className="wl-figs__n">{r.value}</span>
+                    <span className="wl-figs__l">{r.label}</span>
+                    {r.example && <span className="wl-results__tag">{t("welcome.results.tag")}</span>}
+                    <span className="helper">{r.source}</span>
+                  </li>
                 ))}
               </ul>
             </div>
