@@ -1,9 +1,11 @@
 /* The platform's landing page (/welcome). Carbon rules and the TRACE-C identity (DESIGN.md): square, Plex, hairlines, no shadows, blue only for the primary action, where you are and what was found.
    The page reads as a drawing set: the review desk first, then sheets G-101 to G-104, each opened by a 2px ink rule with its code at the right end, then an ink close. */
 
+.wl-main { scroll-behavior: smooth; }
+.wl-main section[id] { scroll-margin-top: 16px; }
 .wl-wrap { max-width: 1400px; margin: 0 auto; padding: 0 32px; }
 .wl-wrap--std { max-width: 1056px; }
-.wl-h1 { font-size: clamp(34px, 4.1vw, 60px); line-height: 1.08; font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; }
+.wl-h1 { font-size: clamp(34px, 4.1vw, 64px); line-height: 1.08; font-weight: 300; letter-spacing: -0.02em; text-wrap: balance; }
 .wl-h2 { font-size: clamp(28px, 2.6vw, 36px); line-height: 1.2; font-weight: 300; letter-spacing: -0.01em; text-wrap: balance; }
 .wl-h3 { font-size: 20px; line-height: 1.3; font-weight: 400; letter-spacing: 0; }
 .wl-note { margin-top: 16px; }
@@ -113,15 +115,19 @@
 .wl-table { width: 100%; border-collapse: collapse; }
 .wl-table thead th { padding: 0 24px 8px 0; border-bottom: 2px solid var(--ink); text-align: left; font-size: 12px; font-weight: 400; letter-spacing: 0.32px; color: var(--ink-muted); }
 .wl-table tbody th, .wl-table tbody td { padding: 20px 24px 20px 0; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; }
-.wl-table tbody th { width: 26%; font-weight: 600; }
-.wl-table tbody td { width: 37%; color: var(--ink-muted); }
+.wl-table tbody th { width: 24%; font-weight: 600; }
+.wl-table tbody td { width: 36%; color: var(--ink-muted); }
+.wl-table tbody tr { transition: background var(--t-base) var(--ease-expo); }
+.wl-table tbody tr:hover { background: var(--surface-1); }
 .wl-table tbody td.wl-table__sample { color: var(--ink); }
-.wl-table__sample::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--primary); }
+.wl-table__sample .crop--sm { display: block; width: 128px; max-width: 100%; margin-bottom: 12px; }
+.wl-table__sample > span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--primary); }
 @media (max-width: 760px) {
   .wl-table thead { display: none; }
   .wl-table, .wl-table tbody { display: block; }
   .wl-table tbody tr { display: grid; gap: 8px; padding: 20px 0; border-bottom: 1px solid var(--hairline); }
   .wl-table tbody th, .wl-table tbody td { display: block; width: auto; padding: 0; border: 0; }
+  .wl-table tbody tr:hover { background: none; }
 }
 
 /* Who decides: four steps on a rail */
@@ -188,3 +194,18 @@
 @media (max-width: 560px) { .wl-bar .topbar__brand .lockup__word { position: static; width: auto; height: auto; overflow: visible; clip: auto; } }
 
 @media (max-width: 560px) { .desk__synthetic { padding-left: 0; border-left: 0; flex-basis: 100%; } .desk__progress { margin-left: 0; } }
+
+/* Section jump row, for widths where the bar has no room for the links */
+.wl-jump { display: none; }
+@media (max-width: 899px) {
+  .wl-jump { display: flex; margin: 24px 0 0; padding: 0 32px; overflow-x: auto; border-bottom: 1px solid var(--hairline); }
+  .wl-jump a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 0; margin-right: 8px; color: var(--ink); font-size: 14px; text-decoration: none; }
+  .wl-jump a:hover { text-decoration: underline; }
+}
+@media (max-width: 560px) { .wl-jump { padding: 0 16px; } }
+
+/* A small screen keeps the sheet in view while the findings scroll beneath it, so the box is always seen landing */
+@media (max-width: 979px) {
+  .desk__stage:not([data-done="true"]) { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--hairline); }
+}
+.desk__pick:focus-visible { outline-color: var(--ink); }

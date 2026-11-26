@@ -136,7 +136,7 @@ export default function ReviewDesk() {
           </ol>
         </div>
 
-        <figure className="desk__stage" aria-label={done ? t("welcome.letter.title") : t("welcome.desk.sheet")}>
+        <figure className="desk__stage" data-done={done} aria-label={done ? t("welcome.letter.title") : t("welcome.desk.sheet")}>
           {done ? (
             <div className="letter">
               <div className="letter__head">

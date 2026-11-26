@@ -5,9 +5,21 @@ const INK = "#161616";
 const GREY = "#a8a8a8";
 const BLUE = "#0f62fe";
 
-export default function CropThumb({ kind }: { kind: "schedule" | "callout" | "seal" }) {
+export type CropKind = "schedule" | "callout" | "seal" | "citation" | "slot" | "code";
+const ALT: Record<CropKind, "welcome.crop.schedule" | "welcome.crop.callout" | "welcome.crop.seal" | "welcome.crop.citation" | "welcome.crop.slot" | "welcome.crop.code"> = {
+  schedule: "welcome.crop.schedule", callout: "welcome.crop.callout", seal: "welcome.crop.seal", citation: "welcome.crop.citation", slot: "welcome.crop.slot", code: "welcome.crop.code",
+};
+const found = (x: number, y: number, w: number, h: number) => (
+  <>
+    <rect x={x} y={y} width={w} height={h} fill="rgb(15 98 254 / .08)" stroke={BLUE} strokeWidth="1.25" />
+    <path d={`M${x - 3} ${y + 6}V${y - 3}h9M${x + w - 6} ${y - 3}h9v9M${x + w + 3} ${y + h - 6}v9h-9M${x + 6} ${y + h + 3}h-9v-9`} stroke={BLUE} strokeWidth="2" strokeLinecap="square" />
+  </>
+);
+
+/** `decorative` hides the cut from screen readers where the sentence beside it already says everything. */
+export default function CropThumb({ kind, decorative = false, small = false }: { kind: CropKind; decorative?: boolean; small?: boolean }) {
   return (
-    <svg className="crop" viewBox="0 0 160 100" width="160" height="100" fill="none" strokeWidth="1" role="img" aria-label={t(kind === "schedule" ? "welcome.crop.schedule" : kind === "callout" ? "welcome.crop.callout" : "welcome.crop.seal")}>
+    <svg className={`crop${small ? " crop--sm" : ""}`} viewBox="0 0 160 100" width="160" height="100" fill="none" strokeWidth="1" {...(decorative ? { "aria-hidden": true, focusable: "false" } : { role: "img", "aria-label": t(ALT[kind]) })}>
       <rect x="0.5" y="0.5" width="159" height="99" fill="#fff" stroke={GREY} />
       {kind === "schedule" ? (
         <>
@@ -17,6 +29,25 @@ export default function CropThumb({ kind }: { kind: "schedule" | "callout" | "se
           <path d="M13 50V41h6M141 41h6v6M147 61v6h-6M19 67h-6v-6" stroke={BLUE} strokeWidth="2" strokeLinecap="square" />
           <path d="M26 54h70" stroke={INK} />
           <g stroke={GREY}><path d="M16 80h96M16 88h70" /></g>
+        </>
+      ) : kind === "citation" ? (
+        <>
+          <g stroke={GREY}><path d="M30 14h100M30 24h72M30 78h100M30 88h60" /></g>
+          <g stroke={INK}><path d="M30 38h60" strokeWidth="2" /></g>
+          {found(26, 48, 108, 20)}
+          <path d="M36 58h70" stroke={INK} />
+        </>
+      ) : kind === "slot" ? (
+        <>
+          <g stroke={INK}><rect x="20" y="14" width="10" height="10" /><rect x="20" y="36" width="10" height="10" /><rect x="20" y="58" width="10" height="10" /><path d="M22 19l3 3 4-6M22 41l3 3 4-6" /></g>
+          <g stroke={GREY}><path d="M40 19h90M40 41h76M40 63h60M20 86h120" /></g>
+          {found(14, 52, 128, 22)}
+        </>
+      ) : kind === "code" ? (
+        <>
+          <g stroke={GREY}><path d="M20 14h110M20 24h86M20 34h100M20 76h90M20 86h60" /></g>
+          {found(14, 44, 132, 24)}
+          <path d="M24 56h40M72 56h30" stroke={INK} />
         </>
       ) : kind === "seal" ? (
         <>

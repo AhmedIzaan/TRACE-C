@@ -4,7 +4,7 @@ import Link from "next/link";
 import Illustration from "@/components/brand/Illustration";
 import { Lockup, Mark } from "@/components/brand/Mark";
 import JourneyStrip from "@/components/JourneyStrip";
-import CropThumb from "@/components/welcome/CropThumb";
+import CropThumb, { type CropKind } from "@/components/welcome/CropThumb";
 import ReviewDesk from "@/components/welcome/ReviewDesk";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";
@@ -19,6 +19,7 @@ const PILOT_OK = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(PILOT);
 const DEMO = (process.env.NEXT_PUBLIC_DEMO_COUNTY ?? "").trim() || "demo";
 
 const k = (key: string) => t(key as MessageKey);
+const CHECK_CROPS: CropKind[] = ["schedule", "callout", "seal", "citation", "slot", "code"];
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 function Sheet({ code, id, title, intro, children }: { code: string; id: string; title: string; intro: string; children: React.ReactNode }) {
@@ -67,7 +68,7 @@ export default function Welcome() {
         <Link href="/login" className="btn btn--ghost btn--sm wl-bar__login">{t("welcome.nav.staff")} <UserAvatar size={16} aria-hidden /></Link>
       </header>
 
-      <main className="app-body" id="main" tabIndex={-1}>
+      <main className="app-body wl-main" id="main" tabIndex={-1}>
         <div className="wl-hero">
           <div className="wl-wrap">
             <h1 className="wl-h1">{t("welcome.hero.title")}</h1>
@@ -85,6 +86,12 @@ export default function Welcome() {
               </div>
             </div>
           </div>
+          <nav className="wl-jump" aria-label={t("welcome.jump.label")}>
+            <a href="#checks">{t("welcome.nav.checks")}</a>
+            <a href="#decides">{t("welcome.nav.decides")}</a>
+            <a href="#applicants">{t("welcome.nav.applicants")}</a>
+            <a href="#counties">{t("welcome.nav.counties")}</a>
+          </nav>
           <div className="wl-wrap wl-wrap--desk"><ReviewDesk /></div>
         </div>
 
@@ -98,7 +105,10 @@ export default function Welcome() {
                 <tr key={n}>
                   <th scope="row">{k(`welcome.c${n}.name`)}</th>
                   <td>{k(`welcome.c${n}.what`)}</td>
-                  <td className="wl-table__sample">{k(`welcome.c${n}.sample`)}</td>
+                  <td className="wl-table__sample">
+                    <CropThumb kind={CHECK_CROPS[n - 1]} decorative small />
+                    <span>{k(`welcome.c${n}.sample`)}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
