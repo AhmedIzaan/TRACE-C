@@ -10,6 +10,7 @@ IBM Carbon is the rulebook; TRACE-C is the identity on top of it. The long Carbo
 | Review workspace (`/`, `/projects/...`) | Operate | County reviewers at a desk, long sessions | Dense and calm. The drawing and the checking list stay on screen. |
 | County admin and platform screens | Operate | County admins, platform staff | Plain forms and tables; identity shows in details. |
 | Sign-in, invitation, reset | Persuade (briefly) | Anyone | Form on the left, the drawn idea on the right at 1000px and up. |
+| Platform landing page (`/welcome`) | Persuade | A county building official deciding on a pilot | The review desk first (the product working, synthetic), then drawing-set sheets G-101 to G-104, then an ink close. Every sheet and finding is labelled synthetic. |
 
 ## The idea we draw
 
@@ -61,6 +62,13 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 - Workspace tables hide `data-col="low"` columns below 1040px and `data-col="mid"` below 760px of the main area (container query), with a viewport fallback on pages outside the workspace. Tables scroll sideways rather than clip.
 - Top bar: search hides at 560px, the user's name at 1100px, "Log out" shrinks to the icon at 860px.
 - Portal: single column; hero art appears at 1000px and up; the county name wraps to two lines on phones.
+
+## Landing page (/welcome)
+
+- **Review desk**: findings list beside a synthetic sheet; selecting a finding draws a straight trace line to a blue box that lands on the place; deciding ticks the checking bar; when all are decided the sheet becomes the corrections letter. Below 980px the sheet sits on top and stays in view while the list scrolls.
+- **Sheets**: each section opens with a 2px ink rule and its code (G-101...) at the right end, no cards. Each sheet has its own composition: a table with a drawn cut per check (head beside), four stages on a rail on a full-bleed grey band (head above), a working sample applicant page (head beside), a county switcher (head above).
+- **County colors are data.** The made-up counties in the switcher carry their own brand colors on a swatch and a 3px bar rule only, never on text, controls or links. They are not tokens and never blue.
+- Sample data is synthetic and labelled. The pilot address shows only when `NEXT_PUBLIC_PILOT_EMAIL` is set.
 
 ## Do not
 

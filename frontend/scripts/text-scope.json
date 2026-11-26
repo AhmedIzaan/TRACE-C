@@ -28,6 +28,8 @@
     "app/welcome/page.tsx",
     "components/welcome/ReviewDesk.tsx",
     "components/welcome/SheetArt.tsx",
-    "components/welcome/CropThumb.tsx"
+    "components/welcome/CropThumb.tsx",
+    "components/welcome/ApplicantDemo.tsx",
+    "components/welcome/CountyDemo.tsx"
   ]
 }
