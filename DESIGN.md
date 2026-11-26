@@ -10,7 +10,7 @@ IBM Carbon is the rulebook; TRACE-C is the identity on top of it. The long Carbo
 | Review workspace (`/`, `/projects/...`) | Operate | County reviewers at a desk, long sessions | Dense and calm. The drawing and the checking list stay on screen. |
 | County admin and platform screens | Operate | County admins, platform staff | Plain forms and tables; identity shows in details. |
 | Sign-in, invitation, reset | Persuade (briefly) | Anyone | Form on the left, the drawn idea on the right at 1000px and up. |
-| Platform landing page (`/welcome`) | Persuade | A county building official deciding on a pilot | The review desk first (the product working, synthetic), then drawing-set sheets G-101 to G-104, then an ink close. Every sheet and finding is labelled synthetic. |
+| Platform landing page (`/welcome`) | Persuade | A county building official deciding whether to try it | An ink hero, one idea (a Monday morning changing), one action repeated, plain words. Everything shown is made up and labelled so. |
 
 ## The idea we draw
 
@@ -65,10 +65,12 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 
 ## Landing page (/welcome)
 
-- **Review desk**: findings list beside a synthetic sheet; selecting a finding draws a straight trace line to a blue box that lands on the place; deciding ticks the checking bar; when all are decided the sheet becomes the corrections letter. Below 980px the sheet sits on top and stays in view while the list scrolls.
-- **Sheets**: each section opens with a 2px ink rule and its code (G-101...) at the right end, no cards. Each sheet has its own composition: a table with a drawn cut per check (head beside), four stages on a rail on a full-bleed grey band (head above), a working sample applicant page (head beside), a county switcher (head above).
+- **Rhythm**: ink bar and hero, white, grey (Your first Monday), white, grey (county), white (questions), ink close, white footer. Plex Sans 300 at display size on ink; hairlines and squares everywhere else.
+- **Hero**: three short beats as the headline (up to 68px), one sentence, one blue primary (the pilot request when the pilot address is set, else the demo county), an outlined second action on ink, a risk-reversal line. A tilted drawn sheet beside it with three blue boxes landing in turn, each with a plain note; viewfinder corner marks sit behind the sheet (the identity's own device; no decorative grids).
+- **Your first Monday**: the drawing is pinned (sticky) while four steps scroll past; the step nearest the middle sets its state: a pile of sheets, laid out and scanned, a short list with boxes, decided with the corrections letter. Step text is always readable; the drawing is `aria-hidden`.
+- **Conversion**: one primary action repeated (hero, sticky bar after the hero that hides at the close, closing form), low-friction second action (demo county), objections answered in a native `details` accordion, a four-field form that opens the visitor's own email app. No testimonials, customers or numbers until real ones exist.
+- **Scroll effects**: sheet drift in the hero, headings and rows rise once as they enter (`Reveal`; visible by default), the active step brightens. Reduced motion shows end states.
 - **County colors are data.** The made-up counties in the switcher carry their own brand colors on a swatch and a 3px bar rule only, never on text, controls or links. They are not tokens and never blue.
-- Sample data is synthetic and labelled. The pilot address shows only when `NEXT_PUBLIC_PILOT_EMAIL` is set.
 
 ## Do not
 
