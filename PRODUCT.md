@@ -25,7 +25,7 @@ A finding is never a claim without a place. Each one is tied to a box on a page 
 - Sample projects are test data only; never hardcode names, page numbers or phrases.
 
 ## Brand Commitments
-IBM Carbon is the rulebook (square corners, IBM Plex Sans, hairlines instead of shadows, one blue accent), with the TRACE-C identity on top: the mark and lockup, the county badge, the illustration kit and the journey strip. See `DESIGN.md`. Binding.
+The PostHog-derived system in `DESIGN.md` is the rulebook (warm cream canvas, white cards with hairlines and 6px radii, IBM Plex Sans 400 to 700, one yellow-orange action, no shadows), with the TRACE-C identity on top: the mark and lockup, the county badge, the drawn illustration kit (no mascot, and never another brand's marks), the journey strip and the boxed finding in blue. Binding. (The earlier IBM Carbon system is kept for history in `docs/design/ibm-carbon-reference.md`; Carbon icons are still the icon library.)
 
 ## Product Principles
 1. Point, don't claim: every finding links to its page and box.

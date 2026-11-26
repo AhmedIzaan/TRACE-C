@@ -90,7 +90,7 @@ export function PageHead({ title, sub, actions, docTitle }: { title: ReactNode; 
 
 export type SegOption<T extends string> = { value: T; label: string; count?: number };
 
-/** Carbon content switcher with a sliding selection. */
+/** Segmented switcher (a soft pill with a sliding ink selection). */
 export function Segmented<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: SegOption<T>[]; label: string;
 }) {

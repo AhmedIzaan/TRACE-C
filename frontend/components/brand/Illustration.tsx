@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 
-/** The illustration kit: drawn from what the product handles (drawing sheets, grid bubbles, dimension lines, callout leaders, the located box). One stroke weight, ink and grey, and the one blue,
+/** The illustration kit (flat, drawn in the system's inks; no mascot): drawn from what the product handles (drawing sheets, grid bubbles, dimension lines, callout leaders, the located box). One stroke weight, ink and grey, and the one blue,
  * always on the thing that was found. No people, no gradients. Scenes: `trace` (the idea: a finding traced to a box on a sheet), `sheets` (nothing here yet), `done` (all checked), `error`
  * (the trace is broken), `search` (nothing found), `approved` (a stamped set). `animate` draws the trace once. The scene is decorative: put the meaning in the text next to it. */
 export type Scene = "trace" | "sheets" | "done" | "error" | "search" | "approved";
 
-const INK = "#161616";
-const GREY = "#a8a8a8";
-const BLUE = "#0f62fe";
+const INK = "#23251d";
+const GREY = "#9b9c92";
+const BLUE = "#2c84e0";
 
 /** A drawing sheet: border, an inner frame and a title block at the bottom right. */
 function Sheet({ x, y, w, h, title = true }: { x: number; y: number; w: number; h: number; title?: boolean }) {
@@ -15,7 +15,7 @@ function Sheet({ x, y, w, h, title = true }: { x: number; y: number; w: number; 
   const th = Math.min(h * 0.2, 30);
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} fill="#fff" stroke={INK} />
+      <rect x={x} y={y} width={w} height={h} rx={3} fill="#fff" stroke={INK} />
       <rect x={x + 5} y={y + 5} width={w - 10} height={h - 10} fill="none" stroke={GREY} />
       {title && (
         <g stroke={GREY} fill="none">
@@ -32,7 +32,7 @@ function Located({ x, y, w, h, cls = "bx" }: { x: number; y: number; w: number; 
   const c = 5;
   return (
     <g className={cls} fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="square">
-      <rect x={x} y={y} width={w} height={h} fill="rgb(15 98 254 / .08)" strokeWidth="1.25" />
+      <rect x={x} y={y} width={w} height={h} fill="rgb(44 132 224 / .10)" strokeWidth="1.25" />
       <path d={`M${x - 3} ${y + c - 3}V${y - 3}h${c}M${x + w + 3 - c} ${y - 3}h${c}v${c}M${x + w + 3} ${y + h + 3 - c}v${c}h${-c}M${x - 3 + c} ${y + h + 3}h${-c}v${-c}`} />
     </g>
   );
@@ -81,8 +81,8 @@ const SCENES: Record<Scene, { view: [number, number]; art: ReactNode }> = {
       <>
         <Sheet x={30} y={14} w={100} h={92} />
         <g stroke={GREY} fill="none"><path d="M44 36h44M44 46h60M44 56h36" /></g>
-        <rect x={86} y={66} width={26} height={22} fill="rgb(36 161 72 / .10)" stroke="#24a148" strokeWidth="1.25" />
-        <path className="tr" d="M92 78l6 6 10-12" fill="none" stroke="#24a148" strokeWidth="2" strokeLinecap="square" />
+        <rect x={86} y={66} width={26} height={22} fill="rgb(44 140 102 / .12)" stroke="#2c8c66" strokeWidth="1.25" />
+        <path className="tr" d="M92 78l6 6 10-12" fill="none" stroke="#2c8c66" strokeWidth="2" strokeLinecap="square" />
       </>
     ),
   },
@@ -93,9 +93,9 @@ const SCENES: Record<Scene, { view: [number, number]; art: ReactNode }> = {
         <Sheet x={20} y={14} w={86} h={92} />
         <g stroke={GREY} fill="none"><path d="M32 34h40M32 44h52M32 54h30" /></g>
         <Located x={52} y={66} w={26} h={20} cls="bx bx--off" />
-        <path d="M108 62h-14M82 62h-4" stroke="#da1e28" strokeWidth="1.5" fill="none" strokeLinecap="square" />
-        <rect x={112} y={44} width={36} height={36} fill="#fff1f1" stroke="#da1e28" />
-        <path d="M122 54l16 16M138 54l-16 16" stroke="#da1e28" strokeWidth="2" strokeLinecap="square" />
+        <path d="M108 62h-14M82 62h-4" stroke="#cd4239" strokeWidth="1.5" fill="none" strokeLinecap="square" />
+        <rect x={112} y={44} width={36} height={36} fill="#f7d6d3" stroke="#cd4239" />
+        <path d="M122 54l16 16M138 54l-16 16" stroke="#cd4239" strokeWidth="2" strokeLinecap="square" />
       </>
     ),
   },

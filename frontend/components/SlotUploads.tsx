@@ -1,7 +1,7 @@
 "use client";
 
 // The documents step of the application form (T3.4): one row per document slot, files go straight to storage with a signed URL (progress
-// shown), then the server checks them. Carbon's file uploader: a button (or drop), then each file with its state in words and a shape.
+// shown), then the server checks them. A file uploader: a button (or drop), then each file with its state in words and a shape.
 
 import { CheckmarkFilled, Close, Document, ErrorFilled, InProgress, WarningAltFilled } from "@carbon/icons-react";
 import { useRef, useState, type DragEvent } from "react";

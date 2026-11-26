@@ -53,7 +53,7 @@ export default function Welcome() {
       <main className="app-body wl-main" id="main" tabIndex={-1}>
         <Reveal />
 
-        <section id="hero" className="wl-hero wl-dark">
+        <section id="hero" className="wl-hero">
           <div className="wl-wrap">
             <div className="wl-hero__grid">
               <div className="wl-hero__text">
@@ -65,7 +65,7 @@ export default function Welcome() {
                 <p className="wl-lead">{t("welcome.hero.lead")}</p>
                 <div className="wl-actions">
                   {primary("btn btn--primary")}
-                  {PILOT_OK && <Link href={demoHref} className="btn btn--onink">{t("welcome.cta.demo")}</Link>}
+                  {PILOT_OK && <Link href={demoHref} className="btn btn--tertiary">{t("welcome.cta.demo")}</Link>}
                 </div>
                 <p className="wl-assure">{t("welcome.hero.assure")}</p>
               </div>
@@ -87,7 +87,7 @@ export default function Welcome() {
           {RESULTS.length > 0 && (
             <div className={`wl-results${RESULTS.some((r) => r.example) ? " wl-results--example" : ""}`} data-reveal>
               <h2 className="wl-h3">{RESULTS.some((r) => r.example) ? t("welcome.results.example") : t("welcome.results.title")}</h2>
-              <ul className="wl-figs">
+              <ul className="wl-figs wl-figs--ex">
                 {RESULTS.map((r) => (
                   <li key={r.label}>
                     <span className="wl-figs__n">{r.value}</span>
