@@ -1,18 +1,18 @@
 /* Identity layer (UI pass, 2026-11-19): the TRACE-C mark, the county badge, the bar, and the small browser surfaces that carry the design.
-   The PostHog-derived system is the rulebook (DESIGN.md: cream canvas, white cards, 6px radii, one yellow-orange action); this file adds the identity on top, the colour roles and the shape layer. Loaded last. */
+   The Cohere-derived system is the rulebook (DESIGN.md: white canvas, soft-stone surfaces, 8px cards and 22px media, one near-black pill action); this file adds the identity on top, the colour roles and the shape layer. Loaded last. */
 :root {
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);          /* exponential ease-out: the one easing for things that arrive */
-  --ink-wash: #e5e7e0;
+  --ink-wash: #eeece7;
 }
 
 /* ---------- Mark, lockup, county badge ---------- */
 .mark { display: block; flex: none; color: var(--ink); overflow: visible; }
 .lockup { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.lockup__word { font-weight: 600; font-size: 14px; letter-spacing: 0.08em; color: var(--ink); }
+.lockup__word { font-weight: 500; font-size: 14px; letter-spacing: 0.08em; color: var(--ink); }
 .lockup__sub { font-weight: 400; font-size: 12px; letter-spacing: 0.32px; color: var(--ink-muted); padding-left: 10px; border-left: 1px solid var(--hairline); white-space: nowrap; }
 .topbar__brand { gap: 0; padding: 0 16px; min-width: 0; flex: none; }
 .topbar__brand--wide { min-width: min(var(--nav-w), 100%); }
-.monogram { display: inline-grid; place-items: center; flex: none; background: var(--surface-1); border: 1px solid var(--ink); color: var(--ink); font: 600 11px/1 var(--mono); letter-spacing: 0; text-transform: uppercase; }
+.monogram { display: inline-grid; place-items: center; flex: none; background: var(--surface-1); border: 1px solid var(--ink); color: var(--ink); font: 500 11px/1 var(--mono); letter-spacing: 0; text-transform: uppercase; }
 .county__logo { display: block; width: auto; max-width: 112px; object-fit: contain; }
 
 /* The mark draws itself once where it is the focal point (login, county page): the trace runs to the box, and the box lands. */
@@ -36,7 +36,7 @@
 .menu__button[aria-expanded="true"] { background: var(--select); }
 .menu__chev { transition: transform var(--t-base) var(--ease-expo); }
 .menu__button[aria-expanded="true"] .menu__chev { transform: rotate(180deg); }
-.menu__panel { position: absolute; right: 0; top: calc(100% + 8px); min-width: 248px; margin: 0; padding: 4px 0; list-style: none; background: var(--card); border: 1px solid var(--hairline); border-top: 2px solid var(--ink);
+.menu__panel { position: absolute; right: 0; top: calc(100% + 8px); min-width: 248px; margin: 0; padding: 4px 0; list-style: none; background: var(--card); border: 1px solid var(--hairline);
   box-shadow: 0 4px 10px rgb(0 0 0 / .14); z-index: 40; animation: menu-in var(--t-base) var(--ease-expo) both; }
 .menu__item { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: 40px; color: var(--ink); text-decoration: none !important; }
 .menu__item svg { fill: var(--ink-muted); flex: none; }
@@ -65,7 +65,7 @@ input[type="checkbox"], input[type="radio"], progress, meter { accent-color: var
 p { text-wrap: pretty; }
 h1, h2 { text-wrap: balance; }
 a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
-::selection { background: #9ec4ea; color: var(--ink); }
+::selection { background: #a9bdf2; color: var(--ink); }
 :focus-visible { outline-offset: 2px; }
 .btn:focus-visible, .link-btn:focus-visible, tr:focus-visible, .stage:focus-visible { outline-offset: -2px; }
 
@@ -91,6 +91,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 /* An empty or error state: the drawing beside its words, not a stamp above them */
 .empty { flex-direction: row; align-items: center; gap: 32px; max-width: 760px; padding: 40px 0; }
 .empty__art { flex: none; margin: 0; width: 160px; }
+.empty__body .btn, .next .btn { justify-self: start; }
 .empty__body { display: grid; gap: 8px; align-content: center; min-width: 0; }
 @media (max-width: 560px) { .empty { flex-direction: column; align-items: flex-start; gap: 16px; } .empty__art { width: 120px; } }
 
@@ -102,11 +103,11 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 @media (min-width: 1000px) {
   .auth-shell { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .auth-art { display: grid; place-content: center; justify-items: start; gap: 32px; padding: 64px; background: var(--surface-1); border-left: 1px solid var(--hairline); }
-  .auth-art__line { max-width: 34ch; font-size: 20px; line-height: 1.4; font-weight: 700; color: var(--ink); letter-spacing: 0; }
+  .auth-art__line { max-width: 34ch; font-size: 20px; line-height: 1.4; font-weight: 500; color: var(--ink); letter-spacing: 0; }
 }
 .portal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; max-width: 1056px; margin: 0 auto; padding: 24px 32px 48px; border-top: 1px solid var(--hairline); }
 .portal-foot .helper { max-width: 60ch; }
-.topbar__brand .lockup__word { color: var(--ink); font-weight: 600; }
+.topbar__brand .lockup__word { color: var(--ink); font-weight: 500; }
 .topbar__brand .lockup__sub { color: var(--ink-muted); font-weight: 400; }
 
 /* ---------- Journey strip: five squares on a rail ---------- */
@@ -120,7 +121,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .journey__step[data-status="current"] .journey__node { border: 2px solid var(--primary); background: var(--card); }
 .journey__step[data-status="current"] .journey__node::after { content: ""; width: 8px; height: 8px; background: var(--primary); animation: node-land 420ms var(--ease-expo) both; }
 .journey__step[data-status="done"] { color: var(--ink); }
-.journey__step[data-status="current"] { color: var(--ink); font-weight: 600; }
+.journey__step[data-status="current"] { color: var(--ink); font-weight: 500; }
 .journey__step[data-attention="true"] .journey__node { outline: 2px solid var(--select-line); outline-offset: 2px; }
 @keyframes node-land { from { transform: scale(0); } 60% { transform: scale(1.4); } to { transform: scale(1); } }
 .journey--compact { max-width: 280px; }
@@ -133,26 +134,26 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 @media (max-width: 560px) { .journey__word { font-size: 11px; letter-spacing: 0.2px; overflow-wrap: anywhere; } }
 @media (prefers-reduced-motion: reduce) { .journey__step[data-status="current"] .journey__node::after { animation: none; } }
 .apphead__journey { margin: 24px 0 8px; max-width: 640px; }
-.apphead__turn--you { color: var(--primary); font-weight: 600; font-size: 14px; }
+.apphead__turn--you { color: var(--primary); font-weight: 500; font-size: 14px; }
 .applist__item .journey { margin-top: 10px; }
 
 /* ---------- County landing ---------- */
 .portal--wide { max-width: 1160px; gap: 64px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; align-items: center; padding-top: 8px; }
 .hero__text { display: grid; gap: 20px; justify-items: start; align-content: start; }
-.hero__title { font-size: clamp(32px, 5vw, 48px); line-height: 1.12; font-weight: 700; letter-spacing: -0.2px; text-wrap: balance; max-width: 18ch; }
+.hero__title { text-wrap: balance; max-width: 18ch; }
 .hero__lead { font-size: 18px; line-height: 1.5; color: var(--ink-muted); max-width: 52ch; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero__art { display: none; }
 .hero .portal__contact { margin-top: 8px; }
 @media (min-width: 1000px) {
   .hero { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 64px; }
-  .hero__art { display: block; padding: 32px; background: var(--surface-1); border: 1px solid var(--hairline); }
+  .hero__art { display: block; padding: 32px; background: var(--stone); border-radius: var(--r-lg); }
 }
 .ptype { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 40px 0; border-top: 1px solid var(--hairline); }
 .ptype:last-child { border-bottom: 1px solid var(--hairline); }
 .ptype__intro { display: grid; gap: 12px; align-content: start; justify-items: start; }
-.ptype__name { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
+.ptype__name { font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: 0; }
 .ptype__desc { color: var(--ink); max-width: 52ch; }
 .ptype__count { font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .ptype__start { margin-top: 8px; }
@@ -163,7 +164,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 /* ---------- Evidence thumbnails and the confidence meter ---------- */
 .thumb { position: relative; flex: none; background-color: var(--surface-1); border: 1px solid var(--hairline); overflow: hidden; }
 .thumb--none { border-style: dashed; background: transparent; }
-.thumb__box { position: absolute; border: 2px solid var(--primary); background: rgb(44 132 224 / .10); outline: 1px solid #fff; }
+.thumb__box { position: absolute; border: 2px solid var(--primary); background: rgb(24 99 220 / .10); outline: 1px solid #fff; }
 .thumbcell { padding-top: 12px !important; padding-bottom: 12px !important; width: 1%; }
 .conf { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .32px; white-space: nowrap; }
 .conf__bars { display: inline-flex; gap: 2px; }
@@ -182,7 +183,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .certificate { display: flex; gap: 32px; align-items: center; padding: 24px 32px 24px 24px; margin-bottom: 24px; background: var(--surface-1); border: 1px solid var(--hairline); border-top: 2px solid var(--primary); }
 .certificate .illus { flex: none; }
 .certificate__body { display: grid; gap: 8px; min-width: 0; }
-.certificate__title { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
+.certificate__title { font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: 0; }
 .certificate__facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 8px 0 0; }
 .certificate__facts div { display: grid; gap: 2px; }
 .certificate__facts dt { font-size: 12px; letter-spacing: .32px; color: var(--ink-muted); }
@@ -190,7 +191,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 @media (max-width: 560px) { .certificate { flex-direction: column; align-items: flex-start; gap: 16px; } }
 
 /* The form's step list uses the same square node as the journey */
-.steps__node { width: 20px; height: 20px; flex: none; margin-top: 1px; font: 600 12px/1 var(--font); color: var(--red-ink); }
+.steps__node { width: 20px; height: 20px; flex: none; margin-top: 1px; font: 500 12px/1 var(--font); color: var(--red-ink); }
 .steps__node[data-status="done"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .steps__node[data-status="current"] { border: 2px solid var(--primary); }
 .steps__node[data-status="current"]::after { content: ""; width: 6px; height: 6px; background: var(--primary); }
@@ -260,7 +261,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .ovstep[data-status="current"] .journey__node, .ovstep[data-status="attention"] .journey__node { border: 2px solid var(--primary); }
 .ovstep[data-status="current"] .journey__node::after, .ovstep[data-status="attention"] .journey__node::after { content: ""; width: 8px; height: 8px; background: var(--primary); }
 .ovstep__body { display: grid; gap: 6px; min-width: 0; }
-.ovstep__title { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.ovstep__title { font-size: 16px; font-weight: 500; letter-spacing: 0; }
 .ovstep[data-status="todo"] .ovstep__title { font-weight: 400; color: var(--ink-muted); }
 .ovstep__detail { margin: 0; color: var(--ink-muted); max-width: 56ch; display: grid; gap: 8px; }
 .ovstep__detail .progress { display: block; max-width: 360px; }
@@ -340,7 +341,7 @@ p.muted + .rowcard, p.helper + .rowcard, p.muted + .cells, p.helper + .cells, p.
 p.intro { max-width: 720px; margin-bottom: 24px; }
 
 /* ---------- Colour roles ---------- */
-/* Yellow-orange is the one action (--cta). Blue marks what was found and where you are (--primary). Links are teal. Status colours are for state only, always with a word or icon. */
+/* Near-black is the one action (--cta). Blue marks what was found and where you are (--primary), and is also the link colour. Coral is for small taxonomy chips only. Status colours are for state only, always with a word or icon. */
 a { color: var(--link); text-decoration: underline; text-decoration-color: var(--hairline); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a:hover { color: var(--link-hover); text-decoration-color: var(--link-hover); }
 a.btn, a.sidenav__link, a.menu__item, a.topbar__brand, a.queue__item, a.portal__back, a.sidenav__back, a.menu__button, .lockup a, .tab, a.hero__link { text-decoration: none; }
@@ -348,7 +349,7 @@ a.btn, a.sidenav__link, a.menu__item, a.topbar__brand, a.queue__item, a.portal__
 .link-btn:hover { color: var(--link-hover); text-decoration-color: var(--link-hover); }
 .btn--primary, .btn--primary:hover { text-decoration: none; }
 
-/* ---------- Shape: 6px radius, hairline borders, white cards on the cream canvas; no shadows except the overflow menu ---------- */
+/* ---------- Shape: 8px cards, 22px media, hairline borders, flat on white; no shadows except the overflow menu ---------- */
 .rowcard, .filegroup, .slot, .startbar, .notice, .certificate, .firstrun, .brand-preview, .logo-box, .hero__art, .menu__panel, .monogram, .thumb, .fr-group, .formtab__preview, .diff, .quotebox, .stepstrip, .queue, .chip, .swatch, .auth-art__card { border-radius: var(--r); }
 .rowcard, .filegroup, .slot, .startbar, .certificate, .firstrun, .brand-preview, .fr-group, .formtab__preview, .stepstrip, .queue { background: var(--card); }
 .stepstrip, .queue { border: 1px solid var(--hairline); overflow: hidden; }
@@ -358,11 +359,12 @@ a.btn, a.sidenav__link, a.menu__item, a.topbar__brand, a.queue__item, a.portal__
 .journey__step[data-status="current"] .journey__node::after, .steps__node[data-status="current"]::after { border-radius: 2px; }
 .sidenav__list { padding: 0 8px; }
 .sidenav__link { border-radius: var(--r); }
-.chip, .tag { font-weight: 600; }
+.chip, .tag { font-weight: 500; }
 .sev, .seg__thumb { border-radius: var(--r-pill); }
 .input:disabled, .select:disabled, .textarea:disabled { background: transparent; border-color: var(--hairline-soft); }
 .menu__panel { border-top: 1px solid var(--hairline); }
-.page-title, .hero__title { letter-spacing: -0.6px; }
+.page-title { letter-spacing: -0.32px; }
+.hero__title { font-family: var(--font-display); font-weight: 400; font-size: clamp(38px, 5.6vw, 64px); line-height: 1.04; letter-spacing: -0.03em; }
 
 /* With the viewer open the viewer's "Mark checked and next" is the one action; the list's start button steps back, and the page header folds so more rows show */
 .workspace:not([data-viewer="closed"]) .startbar .btn--primary { background: var(--surface-1); color: var(--ink); }
@@ -371,5 +373,5 @@ a.btn, a.sidenav__link, a.menu__item, a.topbar__brand, a.queue__item, a.portal__
 .workspace:not([data-viewer="closed"]) .startbar { padding: 8px 12px; margin-bottom: 12px; gap: 12px; }
 .workspace:not([data-viewer="closed"]) .page-head { margin-bottom: 16px; }
 .workspace:not([data-viewer="closed"]) .dt--findings tbody tr:has(.thumb) > td { padding-top: 10px; padding-bottom: 10px; }
-.dt td a:not(.btn) { font-weight: 600; text-decoration-color: transparent; }
+.dt td a:not(.btn) { font-weight: 500; text-decoration-color: transparent; }
 .dt td a:not(.btn):hover { text-decoration-color: var(--link-hover); }

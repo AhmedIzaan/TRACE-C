@@ -1,14 +1,14 @@
 import type { CSSProperties } from "react";
 
 /** The TRACE-C mark: a viewfinder (four corner marks), a trace line leaving a small dot, and the located box in the one blue. "Every finding is traced to a box on a page."
- * Ink parts use currentColor, so it works on white and on the dark bar; the box is always the found-blue (#2c84e0). At 16 px it still reads (strokes stay 1 px). */
+ * Ink parts use currentColor, so it works on white and on the dark bar; the box is always the found-blue (#1863dc). At 16 px it still reads (strokes stay 1 px). */
 export function Mark({ size = 24, draw = false, className, style }: { size?: number; draw?: boolean; className?: string; style?: CSSProperties }) {
   return (
     <svg className={`mark${draw ? " mark--draw" : ""}${className ? ` ${className}` : ""}`} style={style} viewBox="0 0 32 32" width={size} height={size} fill="none" aria-hidden>
       <path className="mark__frame" d="M3 11V3h8M21 3h8v8M29 21v8h-8M11 29H3v-8" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
       <path className="mark__trace" d="M9 9 17.5 17.5" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
       <circle className="mark__dot" cx="9" cy="9" r="2" fill="currentColor" />
-      <rect className="mark__box" x="16" y="16" width="8" height="8" fill="#2c84e0" />
+      <rect className="mark__box" x="16" y="16" width="8" height="8" fill="#1863dc" />
     </svg>
   );
 }

@@ -1,9 +1,9 @@
-import { Add, ArrowRight, Calculator, Checkmark, Search, Subtract, UserAvatar } from "@carbon/icons-react";
+import { Add, ArrowRight, Calculator, Search, Subtract, UserAvatar } from "@carbon/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Lockup, Mark } from "@/components/brand/Mark";
+import Announce from "@/components/welcome/Announce";
 import ChecksCarousel from "@/components/welcome/ChecksCarousel";
-import CompareSlider from "@/components/welcome/CompareSlider";
 import CountyDemo from "@/components/welcome/CountyDemo";
 import Estimator from "@/components/welcome/Estimator";
 import HeroSheet from "@/components/welcome/HeroSheet";
@@ -14,7 +14,6 @@ import PilotSteps from "@/components/welcome/PilotSteps";
 import Reveal from "@/components/welcome/Reveal";
 import RoleTabs from "@/components/welcome/RoleTabs";
 import ScrollProgress from "@/components/welcome/ScrollProgress";
-import Showcase from "@/components/welcome/Showcase";
 import SiteMenu from "@/components/welcome/SiteMenu";
 import Statement from "@/components/welcome/Statement";
 import StickyCta from "@/components/welcome/StickyCta";
@@ -49,19 +48,15 @@ export default function Welcome() {
     <>
       <header className="topbar wl-bar">
         <Link href="/welcome" className="topbar__brand"><Lockup /></Link>
-        <div className="topbar__spacer" />
         <SiteMenu />
-        <Link href="/login" className="btn btn--ghost btn--sm wl-bar__login">{t("welcome.nav.staff")} <UserAvatar size={16} aria-hidden /></Link>
+        <Link href="/login" className="btn btn--tertiary btn--sm wl-bar__login">{t("welcome.nav.staff")}</Link>
       </header>
 
       <main className="app-body wl-main" id="main" tabIndex={-1}>
         <Reveal />
         <ScrollProgress />
 
-        <p className="wl-announce">
-          <span>{t("welcome.announce.text")}</span>
-          <Link href={demoHref}>{t("welcome.announce.cta")} <ArrowRight size={16} aria-hidden /></Link>
-        </p>
+        <Announce href={demoHref} />
 
         <section id="hero" className="wl-hero">
           <div className="wl-wrap">
@@ -75,7 +70,7 @@ export default function Welcome() {
                 <p className="wl-lead">{t("welcome.hero.lead")}</p>
                 <div className="wl-actions">
                   {primary("btn btn--primary")}
-                  {PILOT_OK && <Link href={demoHref} className="btn btn--tertiary">{t("welcome.cta.demo")}</Link>}
+                  {PILOT_OK && <Link href={demoHref} className="wl-textlink">{t("welcome.cta.demo")} <ArrowRight size={16} aria-hidden /></Link>}
                 </div>
                 <p className="wl-assure">{t("welcome.hero.assure")}</p>
               </div>
@@ -96,14 +91,16 @@ export default function Welcome() {
           <p className="helper wl-figs__note">{t("welcome.proof.note")}</p>
           {RESULTS.length > 0 && (
             <div className={`wl-results${RESULTS.some((r) => r.example) ? " wl-results--example" : ""}`} data-reveal>
-              <h2 className="wl-h3">{RESULTS.some((r) => r.example) ? t("welcome.results.example") : t("welcome.results.title")}</h2>
+              <p className="wl-results__head">
+                {RESULTS.some((r) => r.example) && <span className="wl-results__tag">{t("welcome.results.tag")}</span>}
+                {RESULTS.some((r) => r.example) ? t("welcome.results.example") : t("welcome.results.title")}
+              </p>
               <ul className="wl-figs wl-figs--ex">
                 {RESULTS.map((r) => (
                   <li key={r.label}>
                     <span className="wl-figs__n">{r.value}</span>
                     <span className="wl-figs__l">{r.label}</span>
-                    {r.example && <span className="wl-results__tag">{t("welcome.results.tag")}</span>}
-                    <span className="helper">{r.source}</span>
+                    {!r.example && <span className="helper">{r.source}</span>}
                   </li>
                 ))}
               </ul>
@@ -127,30 +124,6 @@ export default function Welcome() {
 
         <Monday demoHref={demoHref} />
 
-        <section id="compare" className="wl-sec" aria-labelledby="cmp-title">
-          <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
-              <h2 id="cmp-title" className="wl-h2">{t("welcome.cmp.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.cmp.intro")}</p>
-            </div>
-            <div data-reveal="scale"><CompareSlider /></div>
-            <div className="wl-callouts">
-              <p className="co co--green" data-reveal="left"><b>{t("welcome.cmp.note1.title")}</b> {t("welcome.cmp.note1.text")}</p>
-              <p className="co co--purple" data-reveal="right"><b>{t("welcome.cmp.note2.title")}</b> {t("welcome.cmp.note2.text")}</p>
-            </div>
-          </div>
-        </section>
-
-        <section id="more" className="wl-sec" aria-labelledby="sc-title">
-          <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
-              <h2 id="sc-title" className="wl-h2">{t("welcome.sc.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.sc.intro")}</p>
-            </div>
-            <div data-reveal="scale"><Showcase /></div>
-          </div>
-        </section>
-
         <section id="checks" className="wl-sec" aria-labelledby="ck-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
@@ -167,7 +140,6 @@ export default function Welcome() {
               <div className="why__lead">
                 <h2 id="why-title" className="wl-h2">{t("welcome.why.title")}</h2>
                 <p className="wl-sec__intro">{t("welcome.why.text")}</p>
-                <div className="wl-actions why__actions">{primary("btn btn--primary")}</div>
               </div>
               <ul className="why__list">
                 {([{ Icon: Search, n: 1 }, { Icon: Calculator, n: 2 }, { Icon: UserAvatar, n: 3 }] as const).map(({ Icon, n }) => (
@@ -201,24 +173,6 @@ export default function Welcome() {
           </div>
         </section>
 
-        <section id="start" className="wl-sec wl-sec--band wl-sec--yellow" aria-labelledby="start-title">
-          <div className="wl-wrap wl-wrap--std">
-            <div className="ps-grid">
-              <div>
-                <div className="wl-sec__head" data-reveal>
-                  <h2 id="start-title" className="wl-h2">{t("welcome.start.title")}</h2>
-                  <p className="wl-sec__intro">{t("welcome.start.intro")}</p>
-                </div>
-                <PilotSteps />
-              </div>
-              <figure className="ps-photo" data-reveal="right">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/welcome/women-blueprints.jpg" width={1400} height={933} alt={t("welcome.start.alt")} loading="lazy" decoding="async" />
-              </figure>
-            </div>
-          </div>
-        </section>
-
         <section id="faq" className="wl-sec" aria-labelledby="faq-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-faq">
@@ -241,22 +195,20 @@ export default function Welcome() {
         <section id="pilot" className="wl-pilot wl-dark" aria-labelledby="pilot-title">
           <div className="wl-wrap wl-wrap--std">
             {!PILOT_OK && <Mark size={300} className="wl-pilot__mark" />}
-            {PILOT_OK ? (
-              <div className="wl-pilot__grid">
-                <div className="wl-pilot__text">
-                  <h2 id="pilot-title" className="wl-pilot__title">{t("welcome.pilot.title")}</h2>
-                  <p className="wl-pilot__lead">{t("welcome.pilot.text")}</p>
-                  <Link href={demoHref} className="btn btn--onink">{t("welcome.cta.demo")} <ArrowRight size={16} aria-hidden /></Link>
-                </div>
-                <PilotForm address={PILOT} />
+            <div className={PILOT_OK ? "wl-pilot__grid" : "wl-pilot__grid wl-pilot__grid--solo"}>
+              <div className="wl-pilot__text">
+                <h2 id="pilot-title" className="wl-pilot__title">{PILOT_OK ? t("welcome.pilot.title") : t("welcome.pilot.demo.title")}</h2>
+                <p className="wl-pilot__lead">{PILOT_OK ? t("welcome.pilot.text") : t("welcome.pilot.demo.text")}</p>
+                {PILOT_OK && (
+                  <div className="wl-pilot__steps">
+                    <h3 className="wl-h4">{t("welcome.start.title")}</h3>
+                    <PilotSteps />
+                  </div>
+                )}
+                <Link href={demoHref} className={PILOT_OK ? "btn btn--onink" : "btn btn--primary"}>{t("welcome.cta.demo")} <ArrowRight size={16} aria-hidden /></Link>
               </div>
-            ) : (
-              <div className="wl-pilot__text wl-pilot__text--solo">
-                <h2 id="pilot-title" className="wl-pilot__title">{t("welcome.pilot.demo.title")}</h2>
-                <p className="wl-pilot__lead">{t("welcome.pilot.demo.text")}</p>
-                <Link href={demoHref} className="btn btn--primary">{t("welcome.cta.demo")} <ArrowRight size={16} aria-hidden /></Link>
-              </div>
-            )}
+              {PILOT_OK && <PilotForm address={PILOT} />}
+            </div>
           </div>
         </section>
 
@@ -264,7 +216,6 @@ export default function Welcome() {
           <div className="wl-wrap wl-wrap--std wl-foot__inner">
             <Lockup />
             <p className="helper wl-foot__note">{t("welcome.foot.note")}</p>
-            <p className="helper wl-foot__credits">{t("welcome.credits.photos")}</p>
             <Link href="/login" className="wl-foot__link">{t("welcome.nav.staff")}</Link>
           </div>
         </footer>

@@ -1,13 +1,14 @@
 "use client";
 
 import { ChevronDown, Menu } from "@carbon/icons-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";
 
 /** The page's navigation: two dropdowns whose items each carry a one-line description, and two plain links. On a phone the same links sit in one Menu panel. Escape and a click outside close it. */
 const GROUPS = [
-  { id: "how", links: [["1", "#monday"], ["2", "#compare"], ["3", "#more"], ["4", "#checks"]] },
+  { id: "how", links: [["1", "#monday"], ["2", "#checks"], ["3", "#why"]] },
   { id: "who", links: [["1", "#people"], ["2", "#people"], ["3", "#people"]] },
 ] as const;
 const k = (key: string) => t(key as MessageKey);
@@ -63,7 +64,7 @@ export default function SiteMenu() {
                 <ul>{g.links.map(([n, href]) => <li key={n}><a href={href} className="sm__item" onClick={() => setOpen(null)}><span className="sm__title">{k(`welcome.menu.${g.id}.${n}`)}</span></a></li>)}</ul>
               </div>
             ))}
-            <ul><li><a href="#county" className="sm__item" onClick={() => setOpen(null)}><span className="sm__title">{t("welcome.nav.county")}</span></a></li><li><a href="#faq" className="sm__item" onClick={() => setOpen(null)}><span className="sm__title">{t("welcome.nav.faq")}</span></a></li></ul>
+            <ul><li><a href="#county" className="sm__item" onClick={() => setOpen(null)}><span className="sm__title">{t("welcome.nav.county")}</span></a></li><li><a href="#faq" className="sm__item" onClick={() => setOpen(null)}><span className="sm__title">{t("welcome.nav.faq")}</span></a></li><li><Link href="/login" className="sm__item"><span className="sm__title">{t("welcome.nav.staff")}</span></Link></li></ul>
           </div>
         )}
       </div>

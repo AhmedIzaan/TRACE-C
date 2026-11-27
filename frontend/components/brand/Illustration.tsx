@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
  * (the trace is broken), `search` (nothing found), `approved` (a stamped set). `animate` draws the trace once. The scene is decorative: put the meaning in the text next to it. */
 export type Scene = "trace" | "sheets" | "done" | "error" | "search" | "approved";
 
-const INK = "#23251d";
-const GREY = "#9b9c92";
-const BLUE = "#2c84e0";
+const INK = "#212121";
+const GREY = "#93939f";
+const BLUE = "#1863dc";
 
 /** A drawing sheet: border, an inner frame and a title block at the bottom right. */
 function Sheet({ x, y, w, h, title = true }: { x: number; y: number; w: number; h: number; title?: boolean }) {
@@ -32,7 +32,7 @@ function Located({ x, y, w, h, cls = "bx" }: { x: number; y: number; w: number; 
   const c = 5;
   return (
     <g className={cls} fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="square">
-      <rect x={x} y={y} width={w} height={h} fill="rgb(44 132 224 / .10)" strokeWidth="1.25" />
+      <rect x={x} y={y} width={w} height={h} fill="rgb(24 99 220 / .10)" strokeWidth="1.25" />
       <path d={`M${x - 3} ${y + c - 3}V${y - 3}h${c}M${x + w + 3 - c} ${y - 3}h${c}v${c}M${x + w + 3} ${y + h + 3 - c}v${c}h${-c}M${x - 3 + c} ${y + h + 3}h${-c}v${-c}`} />
     </g>
   );
