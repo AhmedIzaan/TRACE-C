@@ -66,7 +66,13 @@ export default function Welcome() {
                 </div>
                 <p className="wl-assure">{t("welcome.hero.assure")}</p>
               </div>
-              <HeroSheet />
+              <div className="wl-hero__media">
+                <figure className="wl-hero__photo">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/welcome/hero-reviewer.jpg" width={1100} height={792} alt={t("welcome.photo.hero.alt")} fetchPriority="high" decoding="async" />
+                </figure>
+                <HeroSheet />
+              </div>
             </div>
           </div>
         </section>

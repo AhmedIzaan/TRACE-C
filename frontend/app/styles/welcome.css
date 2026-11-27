@@ -373,3 +373,17 @@
 .wl-photo { margin: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--surface-2); }
 .wl-photo img { display: block; width: 100%; height: auto; }
 .wl-foot__credits { flex-basis: 100%; max-width: 90ch; }
+
+/* ---------- The hero picture: a person at work, with the product laid over the corner of the photo (the system's hero-photo-card) ---------- */
+.wl-hero__media { position: relative; min-width: 0; padding-bottom: 8px; }
+.wl-hero__photo { margin: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--surface-2); }
+.wl-hero__photo img { display: block; width: 100%; height: auto; }
+.wl-hero__media .hs { margin-top: 16px; }
+@media (min-width: 1000px) {
+  .wl-hero__media { padding-bottom: 40px; }
+  .wl-hero__media .hs { position: absolute; right: -20px; bottom: 0; width: 66%; margin-top: 0; padding: 20px 20px 12px; }
+}
+/* On the photo the sheet is small, so its three notes sit as a list beneath it instead of over it */
+.wl-hero__media .hs__notes { display: grid; gap: 8px; margin-top: 12px; }
+.wl-hero__media .hs__note { position: static; max-width: none; opacity: 1; animation: none; padding: 8px 12px; font-size: 13px; }
+@media (min-width: 1000px) { .wl-hero__media .hs { width: 57%; right: -24px; } }
