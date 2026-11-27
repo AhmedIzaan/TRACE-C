@@ -32,6 +32,11 @@
     "components/welcome/Monday.tsx",
     "components/welcome/StickyCta.tsx",
     "components/welcome/PilotForm.tsx",
-    "components/welcome/Estimator.tsx"
+    "components/welcome/Estimator.tsx",
+    "components/welcome/RoleTabs.tsx",
+    "components/welcome/CompareSlider.tsx",
+    "components/welcome/PilotSteps.tsx",
+    "components/welcome/CountUp.tsx",
+    "components/welcome/ScrollProgress.tsx"
   ]
 }

@@ -1,14 +1,20 @@
 import { Add, ArrowRight, Checkmark, Subtract, UserAvatar } from "@carbon/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import Illustration from "@/components/brand/Illustration";
 import { Lockup, Mark } from "@/components/brand/Mark";
 import JourneyStrip from "@/components/JourneyStrip";
+import CompareSlider from "@/components/welcome/CompareSlider";
+import CountUp from "@/components/welcome/CountUp";
 import CountyDemo from "@/components/welcome/CountyDemo";
 import Estimator from "@/components/welcome/Estimator";
 import HeroSheet from "@/components/welcome/HeroSheet";
 import Monday from "@/components/welcome/Monday";
 import PilotForm from "@/components/welcome/PilotForm";
+import PilotSteps from "@/components/welcome/PilotSteps";
 import Reveal from "@/components/welcome/Reveal";
+import RoleTabs from "@/components/welcome/RoleTabs";
+import ScrollProgress from "@/components/welcome/ScrollProgress";
 import StickyCta from "@/components/welcome/StickyCta";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";
@@ -26,8 +32,53 @@ const DEMO = (process.env.NEXT_PUBLIC_DEMO_COUNTY ?? "").trim() || "demo";
 
 const k = (key: string) => t(key as MessageKey);
 // numbers counted from the product as built (docs/TICKETS.md): the six checks, three decisions, nothing sent before release, five steps for the applicant
-const FIGURES = ["6", "3", "0", "5"] as const;
+const FIGURES = [6, 3, 0, 5] as const;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+/** Everything around the review: six tiles of different sizes and tints, each with a small drawn picture of the thing. Sample data, made up for the page. */
+function Bento() {
+  return (
+    <div className="bt">
+      <article className="bt__tile bt__tile--letter" data-tone="blue" data-reveal="left">
+        <div className="bt__copy"><h3 className="bt__h">{t("welcome.bento.letter.title")}</h3><p>{t("welcome.bento.letter.text")}</p></div>
+        <div className="bt__vis bt__letter" aria-hidden>
+          <p className="bt__letter-head"><b>{t("welcome.letter.county")}</b><span className="mono">{t("welcome.letter.record")}</span></p>
+          <p className="bt__letter-title">{t("welcome.monday.letter")}</p>
+          <p>{t("welcome.hero.note1")}</p>
+          <p>{t("welcome.hero.note2")}</p>
+        </div>
+      </article>
+      <article className="bt__tile bt__tile--queue" data-tone="white" data-reveal="right">
+        <div className="bt__copy"><h3 className="bt__h">{t("welcome.bento.queue.title")}</h3><p>{t("welcome.bento.queue.text")}</p></div>
+        <ul className="bt__vis bt__rows" aria-hidden>
+          {[["BLD-2025-00042", "red", "overdue"], ["BLD-2025-00045", "yellow", "today"], ["BLD-2025-00047", "gray", "soon"]].map(([id, tone, when]) => (
+            <li key={id}><span className="mono">{id}</span><span className={`tag tag--${tone}`}>{k(`welcome.bento.queue.${when}`)}</span></li>
+          ))}
+        </ul>
+      </article>
+      <article className="bt__tile bt__tile--stamp" data-tone="green" data-reveal="scale">
+        <div className="bt__vis bt__stamp" aria-hidden><Illustration scene="approved" width={150} /></div>
+        <div className="bt__copy"><h3 className="bt__h">{t("welcome.bento.stamp.title")}</h3><p>{t("welcome.bento.stamp.text")}</p></div>
+      </article>
+      <article className="bt__tile bt__tile--reports" data-tone="white" data-reveal="scale" data-reveal-delay="90">
+        <div className="bt__copy"><h3 className="bt__h">{t("welcome.bento.reports.title")}</h3><p>{t("welcome.bento.reports.text")}</p></div>
+        <ul className="bt__vis bt__bars" aria-hidden>
+          {[["1", 78], ["2", 46], ["3", 30]].map(([n, w]) => (
+            <li key={n} style={{ ["--w" as string]: `${w}%` }}><span>{k(`welcome.bento.reports.${n}`)}</span><i /></li>
+          ))}
+        </ul>
+      </article>
+      <article className="bt__tile bt__tile--data" data-tone="white" data-reveal="scale" data-reveal-delay="180">
+        <div className="bt__vis bt__files" aria-hidden><Illustration scene="sheets" width={150} /></div>
+        <div className="bt__copy"><h3 className="bt__h">{t("welcome.bento.data.title")}</h3><p>{t("welcome.bento.data.text")}</p></div>
+      </article>
+      <article className="bt__tile bt__tile--app" data-tone="white" data-reveal>
+        <div className="bt__copy"><h3 className="bt__h">{t("welcome.bento.app.title")}</h3><p>{t("welcome.bento.app.text")}</p></div>
+        <div className="bt__vis bt__journey"><JourneyStrip state="corrections_sent" turn="applicant" /></div>
+      </article>
+    </div>
+  );
+}
 
 export default function Welcome() {
   const demoHref = `/${DEMO}`;
@@ -52,6 +103,7 @@ export default function Welcome() {
 
       <main className="app-body wl-main" id="main" tabIndex={-1}>
         <Reveal />
+        <ScrollProgress />
 
         <section id="hero" className="wl-hero">
           <div className="wl-wrap">
@@ -78,7 +130,7 @@ export default function Welcome() {
           <ul className="wl-figs" aria-label={t("welcome.proof.label")}>
             {FIGURES.map((n, i) => (
               <li key={i} data-reveal data-reveal-delay={i * 90}>
-                <span className="wl-figs__n">{n}</span>
+                <span className="wl-figs__n"><CountUp to={n} /></span>
                 <span className="wl-figs__l">{k(`welcome.proof.${i + 1}`)}</span>
               </li>
             ))}
@@ -101,22 +153,40 @@ export default function Welcome() {
           )}
         </div>
 
+        <section id="people" className="wl-sec" aria-labelledby="people-title">
+          <div className="wl-wrap wl-wrap--std">
+            <div className="wl-sec__head" data-reveal>
+              <h2 id="people-title" className="wl-h2">{t("welcome.people.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.people.intro")}</p>
+            </div>
+            <div data-reveal="scale"><RoleTabs /></div>
+          </div>
+        </section>
+
         <Monday demoHref={demoHref} />
 
-        <section className="wl-sec" aria-labelledby="both-title">
+        <section id="compare" className="wl-sec" aria-labelledby="cmp-title">
           <div className="wl-wrap wl-wrap--std">
-            <h2 id="both-title" className="wl-h2" data-reveal>{t("welcome.both.title")}</h2>
-            <div className="wl-both">
-              <div data-reveal>
-                <h3 className="wl-h3">{t("welcome.both.staff")}</h3>
-                <ul className="wl-ticks">{range(3).map((n) => <li key={n}>{k(`welcome.both.staff.${n}`)}</li>)}</ul>
-              </div>
-              <div data-reveal data-reveal-delay="120">
-                <h3 className="wl-h3">{t("welcome.both.app")}</h3>
-                <div className="wl-both__journey"><JourneyStrip state="corrections_sent" turn="applicant" /></div>
-                <ul className="wl-ticks">{range(3).map((n) => <li key={n}>{k(`welcome.both.app.${n}`)}</li>)}</ul>
-              </div>
+            <div className="wl-sec__head" data-reveal>
+              <h2 id="cmp-title" className="wl-h2">{t("welcome.cmp.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.cmp.intro")}</p>
             </div>
+            <div data-reveal="scale"><CompareSlider /></div>
+            <div className="wl-callouts">
+              <p className="co co--green" data-reveal="left"><b>{t("welcome.cmp.note1.title")}</b> {t("welcome.cmp.note1.text")}</p>
+              <p className="co co--purple" data-reveal="right"><b>{t("welcome.cmp.note2.title")}</b> {t("welcome.cmp.note2.text")}</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="more" className="wl-sec" aria-labelledby="bento-title">
+          <div className="wl-wrap wl-wrap--std">
+            <div className="wl-sec__head" data-reveal>
+              <h2 id="bento-title" className="wl-h2">{t("welcome.bento.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.bento.intro")}</p>
+              <p className="helper">{t("welcome.bento.synthetic")}</p>
+            </div>
+            <Bento />
           </div>
         </section>
 
@@ -137,6 +207,24 @@ export default function Welcome() {
               <p className="wl-sec__intro">{t("welcome.est.intro")}</p>
             </div>
             <div data-reveal><Estimator href={primaryHref} label={PILOT_OK ? t("welcome.est.cta.pilot") : t("welcome.est.cta.demo")} /></div>
+          </div>
+        </section>
+
+        <section id="start" className="wl-sec wl-sec--band wl-sec--yellow" aria-labelledby="start-title">
+          <div className="wl-wrap wl-wrap--std">
+            <div className="ps-grid">
+              <div>
+                <div className="wl-sec__head" data-reveal>
+                  <h2 id="start-title" className="wl-h2">{t("welcome.start.title")}</h2>
+                  <p className="wl-sec__intro">{t("welcome.start.intro")}</p>
+                </div>
+                <PilotSteps />
+              </div>
+              <figure className="ps-photo" data-reveal="right">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/welcome/women-blueprints.jpg" width={1400} height={933} alt={t("welcome.start.alt")} loading="lazy" decoding="async" />
+              </figure>
+            </div>
           </div>
         </section>
 
@@ -185,6 +273,7 @@ export default function Welcome() {
           <div className="wl-wrap wl-wrap--std wl-foot__inner">
             <Lockup />
             <p className="helper wl-foot__note">{t("welcome.foot.note")}</p>
+            <p className="helper wl-foot__credits">{t("welcome.credits.photos")}</p>
             <Link href="/login" className="wl-foot__link">{t("welcome.nav.staff")}</Link>
           </div>
         </footer>

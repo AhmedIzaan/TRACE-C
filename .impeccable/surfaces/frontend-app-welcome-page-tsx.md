@@ -21,7 +21,7 @@ Unresolved: no testimonials or customer proof exist; add real ones when they do.
 
 THESIS: Show a Monday morning changing: a stack of PDFs becomes a short list of boxed findings, a person decides, a letter goes out. Refuses the feature tour (rows of capabilities, a dashboard screenshot, equal icon cards) and the demo-first technical desk of the first build.
 
-OWN-WORLD: the DESIGN.md system: warm cream canvas (#eeefe9), white cards with 1px olive hairlines and 6px radii, IBM Plex Sans 700 headlines, one yellow-orange action (#f7a501), no shadows. Colour in the sections comes from flat soft tints (blue, green, purple, yellow) on bands and tiles, never gradients; blue (#2c84e0) is reserved for what was found; the close is the system's dark (#23251d). Sheets are drawn SVG/CSS, never photographs.
+OWN-WORLD: the DESIGN.md system: warm cream canvas (#eeefe9), white cards with 1px olive hairlines and 6px radii, IBM Plex Sans 700 headlines, one yellow-orange action (#f7a501), no shadows. Colour in the sections comes from flat soft tints (blue, green, purple, yellow) on bands and tiles, never gradients; blue (#2c84e0) is reserved for what was found; the close is the system's dark (#23251d). The product (sheets, findings, letters) is drawn SVG/CSS, never photographed; people are shown only in a few stock photographs (professional settings, no readable third-party marks, credited, never as customers; see public/welcome/SOURCES.md).
 
 STORY: "I can see what it finds and I stay in charge, and trying it costs nothing." The visitor watches the pile resolve into a list, reads three plain answers to worries, and asks for a pilot or opens the demo.
 
