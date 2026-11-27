@@ -36,7 +36,12 @@
     "components/welcome/RoleTabs.tsx",
     "components/welcome/CompareSlider.tsx",
     "components/welcome/PilotSteps.tsx",
-    "components/welcome/CountUp.tsx",
-    "components/welcome/ScrollProgress.tsx"
+    "components/welcome/ScrollProgress.tsx",
+    "components/welcome/Odometer.tsx",
+    "components/welcome/SiteMenu.tsx",
+    "components/welcome/Showcase.tsx",
+    "components/welcome/SheetCut.tsx",
+    "components/welcome/ChecksCarousel.tsx",
+    "components/welcome/Statement.tsx"
   ]
 }
