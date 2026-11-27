@@ -2,13 +2,14 @@ import { Add, ArrowRight, Subtract } from "@carbon/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Lockup, Mark } from "@/components/brand/Mark";
-import ChecksCarousel from "@/components/welcome/ChecksCarousel";
+import ChecksGrid from "@/components/welcome/ChecksGrid";
 import CountyDemo from "@/components/welcome/CountyDemo";
 import HeroSheet from "@/components/welcome/HeroSheet";
 import Mismatch from "@/components/welcome/Mismatch";
 import Monday from "@/components/welcome/Monday";
 import Odometer from "@/components/welcome/Odometer";
 import PilotForm from "@/components/welcome/PilotForm";
+import ReviewDesk from "@/components/welcome/ReviewDesk";
 import PilotSteps from "@/components/welcome/PilotSteps";
 import Reveal from "@/components/welcome/Reveal";
 import ScrollProgress from "@/components/welcome/ScrollProgress";
@@ -110,14 +111,24 @@ export default function Welcome() {
 
         <Monday />
 
+        <section id="desk" className="wl-sec wl-sec--stone" aria-labelledby="rd-title">
+          <div className="wl-wrap wl-wrap--std">
+            <div className="wl-sec__head" data-reveal>
+              <h2 id="rd-title" className="wl-h2">{t("welcome.rd.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.rd.intro")}</p>
+            </div>
+            <div data-reveal="scale"><ReviewDesk /></div>
+          </div>
+        </section>
+
         <section id="checks" className="wl-sec" aria-labelledby="ck-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
               <h2 id="ck-title" className="wl-h2">{t("welcome.ck.title")}</h2>
               <p className="wl-sec__intro">{t("welcome.ck.intro")}</p>
             </div>
+            <ChecksGrid />
           </div>
-          <div className="wl-wrap" data-reveal><ChecksCarousel /></div>
         </section>
 
         <section id="county" className="wl-sec wl-sec--band" aria-labelledby="county-title">

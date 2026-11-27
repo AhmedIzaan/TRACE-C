@@ -37,7 +37,8 @@
     "components/welcome/Odometer.tsx",
     "components/welcome/SiteMenu.tsx",
     "components/welcome/SheetCut.tsx",
-    "components/welcome/ChecksCarousel.tsx",
+    "components/welcome/ChecksGrid.tsx",
+    "components/welcome/ReviewDesk.tsx",
     "components/welcome/Mismatch.tsx"
   ]
 }
