@@ -20,12 +20,12 @@ A finding is never a claim without a place. Each one is tied to a box on a page 
 ## Operating Context
 - Multi-county: each county has its own branding, permit types, code editions, queues, numbering, retention and members, and sees only its own data.
 - Applicant portal at `/[county]`; review workspace at `/`; platform staff configure counties.
-- Frontend: Next.js 16 / React 19, IBM Carbon icons, text through `t()` (English only for now); API: FastAPI. Read `frontend/AGENTS.md` first.
+- Frontend: Next.js 16 / React 19, outline icons (`@carbon/icons-react`, icons only), text through `t()` (English only for now); API: FastAPI. Read `frontend/AGENTS.md` first.
 - Desktop-first for staff (1280px+, usable on tablet); the portal must work at 390px.
 - Sample projects are test data only; never hardcode names, page numbers or phrases.
 
 ## Brand Commitments
-The PostHog-derived system in `DESIGN.md` is the rulebook (warm cream canvas, white cards with hairlines and 6px radii, IBM Plex Sans 400 to 700, one yellow-orange action, no shadows), with the TRACE-C identity on top: the mark and lockup, the county badge, the drawn illustration kit (no mascot, and never another brand's marks), the journey strip and the boxed finding in blue. Binding. (The earlier IBM Carbon system is kept for history in `docs/design/ibm-carbon-reference.md`; Carbon icons are still the icon library.)
+The Cohere-derived system in `DESIGN.md` is the rulebook (white canvas, soft-stone surfaces, hairline rules, 8px cards and 22px media cards, light weights in Inter and Space Grotesk, deep-green product bands, one near-black pill action, no shadows), with the TRACE-C identity on top: the mark and lockup, the county badge, the drawn illustration kit (no mascot, and never another brand's marks), the journey strip and the boxed finding in blue. Binding. The source file is kept in `docs/design/cohere-reference.md`.
 
 ## Product Principles
 1. Point, don't claim: every finding links to its page and box.
