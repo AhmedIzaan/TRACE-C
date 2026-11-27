@@ -24,7 +24,6 @@ colors:
   green-deep: "#003c33"     # dark product bands and the close
   green-wash: "#edfce9"
   blue-wash: "#f1f5ff"
-  navy: "#071829"
   coral: "#ff7759"          # taxonomy chips only
   coral-soft: "#ffad9b"
   green: "#2c8c66"
@@ -103,7 +102,7 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 
 ## Landing page (`/welcome`)
 
-- **Rhythm** (eight sections): a three-zone bar (logo, menu, staff text link), a split hero (display headline and one near-black action left, the sample sheet on a soft-stone media card right), a pale-blue band (two made-up documents that disagree, a trace between them, the counted figures), a deep-green band (Your first Monday), a soft-stone band (the review desk: the checking list beside the boxed sheet), a white grid of the six checks (each with its own small drawing on a blue, green or stone wash), a pale-green band (your county), questions, and a deep-green close with the three start-small steps and the pilot form. Colour is carried by the bands and by blue boxes, not by decoration.
+- **Rhythm** (eight sections): a three-zone bar (logo, menu, staff text link), a split hero (display headline and one near-black action left, the sample sheet on a soft-stone media card right), a pale-blue band (two made-up documents that disagree, a trace between them, the counted figures), a deep-green band (Your first Monday), a soft-stone band (the review desk: the checking list beside the boxed sheet), a white grid of the six checks (each with its own small drawing on a blue, green or stone wash), the county demo and questions on white, and a deep-green close with the three start-small steps and the pilot form. Colour comes from three surfaces only: white, soft stone and deep green, plus the coral markers on the drawings; there are no other bands.
 - **Hero**: three short beats in the display face (up to 96px, 400), one lead sentence, one near-black primary (a pilot request when the pilot address is set, else the demo county), an underlined text link as the second action (the pilot, when the address is set), a risk-reversal line.
 - **Your first Monday**: the drawing is pinned while four steps scroll past; the step nearest the middle sets its state. Step text is always readable; the drawing is `aria-hidden`.
 - **Conversion**: one action repeated (hero, the sticky bar after the hero, the closing form), a lower-commitment second action, objections in a native `details` list, a short form that opens the visitor's own email. No testimonials, customers or measured numbers exist: the figures strip is counted from the product; the estimator uses the visitor's own numbers; example figures sit in one block set apart by a dashed rule and one coral "Example" tag until real ones replace them (`app/welcome/results.ts`).

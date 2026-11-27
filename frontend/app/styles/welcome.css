@@ -162,8 +162,6 @@
 .wl-ticks--tight li::before { top: 13px; }
 
 /* ---------- A county's own look: three made-up counties, one setup each ---------- */
-.wl-sec--band { margin-top: 120px; padding: 104px 0 112px; background: var(--stone); }
-.wl-sec--band + .wl-sec { padding-top: 120px; }
 .cdm { display: grid; gap: 16px; }
 .cdm__tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cdm__tab { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 20px; border: 1px solid var(--hairline); border-radius: var(--r-xl); background: transparent; color: var(--ink-muted); cursor: pointer; transition: color var(--t-fast) var(--ease); }
@@ -341,11 +339,9 @@
 @media (prefers-reduced-motion: reduce) { .mm__hit::before, .mm__trace::before, .mm__finding, .mm__choices { transition: none; opacity: 1; transform: none; } }
 
 /* ---------- The review desk: a soft-stone band holding the workspace picture ---------- */
-.wl-sec--navy { margin-top: 0; padding: 96px 0 104px; background: var(--navy); color: #fff; }
-.wl-sec--navy + .wl-sec { padding-top: 112px; }
-.mon + .wl-sec--navy { margin-top: 96px; }
-.wl-sec--navy .wl-h2 { color: #fff; }
-.wl-sec--navy .wl-sec__intro { color: rgb(255 255 255 / .8); }
+.wl-sec--stone { margin-top: 0; padding: 96px 0 104px; background: var(--stone); }
+.wl-sec--stone + .wl-sec { padding-top: 112px; }
+.mon + .wl-sec--stone { margin-top: 96px; }
 .rd { color: var(--ink); display: grid; gap: 0; background: #fff; border: 1px solid var(--hairline); border-radius: var(--r-lg); overflow: hidden; }
 .rd__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px 20px; border-bottom: 1px solid var(--hairline); font-size: 14px; }
 .rd__prog { font-weight: 500; }

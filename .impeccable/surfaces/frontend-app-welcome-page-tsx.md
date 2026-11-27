@@ -21,7 +21,7 @@ Unresolved: no testimonials or customer proof exist; add real ones when they do.
 
 THESIS: Show the mismatch, then a Monday morning changing: two documents disagree and a blue box lands on each; a stack of PDFs becomes a short list; a person decides. Refuses the feature tour, repeated restatements of one message, and any invented number.
 
-OWN-WORLD: the DESIGN.md system: white canvas, soft-stone media cards (22px), a stone band for the mismatch and the county demo, deep-green bands for Monday and the close, a navy band for the review desk, one near-black pill action, display type in Space Grotesk, coral only on tags, coral only for what was found. The product is drawn (SVG/CSS), never photographed.
+OWN-WORLD: the DESIGN.md system: white canvas, soft-stone media cards (22px), stone bands for the mismatch and the review desk, deep-green bands for Monday and the close, white elsewhere, one near-black pill action, display type in Space Grotesk, coral only on tags, coral only for what was found. The product is drawn (SVG/CSS), never photographed.
 
 STORY: "I can see what it finds and I stay in charge, and trying it costs nothing."
 
