@@ -48,7 +48,7 @@
 /* The system's second action is a text link, underlined */
 .wl-textlink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink); }
 .wl-textlink:hover { color: var(--ink); text-decoration-thickness: 2px; }
-.wl-textlink svg { fill: var(--ink); }
+.wl-textlink svg { color: var(--ink); }
 
 /* The sample sheet on a soft-stone media card (22px): it rises, then three boxes land on it in turn, each with its note */
 .hs { position: relative; z-index: 2; width: 100%; margin: 0; padding: 32px 28px 16px; background: var(--stone); border-radius: var(--r-lg); text-align: left; animation: hs-in 1000ms var(--ease-expo) 200ms both; }
@@ -133,7 +133,7 @@
 .mon__stage[data-step="3"] .mon__row, .mon__stage[data-step="4"] .mon__row { opacity: 1; transform: none; }
 .mon__mark { width: 8px; height: 8px; background: #8fb0f5; }
 .mon__status { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: var(--r-pill); background: rgb(255 255 255 / .14); color: #fff; font-size: 12px; opacity: 0; transition: opacity 400ms var(--ease-expo) calc(var(--i) * 120ms + 200ms); }
-.mon__status svg { fill: #fff; }
+.mon__status svg { color: #fff; }
 .mon__stage[data-step="4"] .mon__status { opacity: 1; }
 .mon__stage[data-step="4"] .mon__row[data-s="dismissed"] .mon__note { color: rgb(255 255 255 / .55); text-decoration: line-through; text-decoration-thickness: 1px; }
 .mon__stage[data-step="4"] .mon__row[data-s="dismissed"] .mon__mark { background: rgb(255 255 255 / .35); }
@@ -197,7 +197,7 @@
 .wl-q summary::-webkit-details-marker { display: none; }
 .wl-q summary:hover { background: var(--row-hover); }
 .wl-q summary:focus-visible { outline-color: var(--focus); outline-offset: -2px; }
-.wl-q svg { flex: none; fill: var(--ink); }
+.wl-q svg { flex: none; color: var(--ink); }
 .wl-q__close { display: none; }
 .wl-q[open] .wl-q__open { display: none; }
 .wl-q[open] .wl-q__close { display: block; }
@@ -270,7 +270,7 @@
 .sm__trigger, .sm__link { display: flex; align-items: center; gap: 6px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; transition: background var(--t-fast) var(--ease); }
 .sm__trigger:hover, .sm__link:hover, .sm__trigger[aria-expanded="true"] { background: var(--surface-1); color: var(--ink); }
 .sm__trigger:focus-visible, .sm__link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.sm__trigger svg { fill: var(--ink); transition: transform var(--t-base) var(--ease-expo); }
+.sm__trigger svg { color: var(--ink); transition: transform var(--t-base) var(--ease-expo); }
 .sm__trigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .sm__panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 330px; margin: 0; padding: 8px; list-style: none; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--r); box-shadow: 0 4px 10px rgb(0 0 0 / .12); animation: menu-in var(--t-base) var(--ease-expo) both; }
 .sm__panel--all { right: 0; left: auto; min-width: 270px; }

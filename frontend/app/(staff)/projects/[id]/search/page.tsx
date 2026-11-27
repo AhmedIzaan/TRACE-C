@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "@carbon/icons-react";
+import { Search } from "@/components/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Empty, LoadError, Mono, PageHead, TableSkeleton, Tag } from "@/components/ui";

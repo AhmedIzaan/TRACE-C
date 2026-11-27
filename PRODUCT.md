@@ -20,7 +20,7 @@ A finding is never a claim without a place. Each one is tied to a box on a page 
 ## Operating Context
 - Multi-county: each county has its own branding, permit types, code editions, queues, numbering, retention and members, and sees only its own data.
 - Applicant portal at `/[county]`; review workspace at `/`; platform staff configure counties.
-- Frontend: Next.js 16 / React 19, outline icons (`@carbon/icons-react`, icons only), text through `t()` (English only for now); API: FastAPI. Read `frontend/AGENTS.md` first.
+- Frontend: Next.js 16 / React 19, thin-line icons (Lucide, through `frontend/components/icons.tsx`), text through `t()` (English only for now); API: FastAPI. Read `frontend/AGENTS.md` first.
 - Desktop-first for staff (1280px+, usable on tablet); the portal must work at 390px.
 - Sample projects are test data only; never hardcode names, page numbers or phrases.
 

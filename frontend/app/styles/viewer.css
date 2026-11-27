@@ -72,7 +72,7 @@
 .onpage__scroll { overflow: auto; flex: 1; border-top: 1px solid var(--hairline); }
 .onpage__toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 16px; border: 0; background: var(--card); text-align: left; cursor: pointer; font-weight: 500; }
 .onpage__toggle:hover { background: var(--row-hover); }
-.onpage__toggle svg { fill: var(--ink-muted); transition: transform var(--t-base) var(--ease); transform: rotate(-90deg); }
+.onpage__toggle svg { color: var(--ink-muted); transition: transform var(--t-base) var(--ease); transform: rotate(-90deg); }
 .onpage__toggle[aria-expanded="true"] svg { transform: none; }
 .onpage__toggle .helper { font-weight: 400; }
 .onpage__group { padding: 16px 16px 8px; border-bottom: 1px solid var(--hairline); }
@@ -81,7 +81,7 @@
 .onpage__empty { padding: 16px; }
 .flaglist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
 .flaglist li { display: flex; gap: 8px; align-items: flex-start; background: var(--yellow-bg); padding: 6px 8px; font-size: 12px; letter-spacing: .32px; color: var(--yellow-ink); }
-.flaglist svg { flex: none; fill: var(--yellow-icon); margin-top: 1px; }
+.flaglist svg { flex: none; color: var(--yellow-icon); margin-top: 1px; }
 .flaglist__items { margin: 4px 0 0; padding-left: 16px; list-style: disc; display: grid; gap: 2px; }
 .flaglist__items li { background: none; padding: 0; display: list-item; }
 .sealrow { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; letter-spacing: .32px; }

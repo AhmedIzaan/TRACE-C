@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, ArrowDown, ArrowUp, Download, TrashCan } from "@carbon/icons-react";
+import { Add, ArrowDown, ArrowUp, Download, TrashCan } from "@/components/icons";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";

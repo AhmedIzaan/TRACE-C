@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CheckmarkFilled, CircleDash } from "@carbon/icons-react";
+import { ArrowRight, CheckmarkFilled, CircleDash } from "@/components/icons";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AuthCard from "@/components/AuthCard";

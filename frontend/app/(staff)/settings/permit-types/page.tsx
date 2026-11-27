@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, Upload } from "@carbon/icons-react";
+import { Add, Upload } from "@/components/icons";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import Modal from "@/components/Modal";

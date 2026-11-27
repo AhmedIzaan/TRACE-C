@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "@carbon/icons-react";
+import { ArrowLeft } from "@/components/icons";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";

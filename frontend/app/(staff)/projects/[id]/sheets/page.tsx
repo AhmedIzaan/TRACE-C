@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "@carbon/icons-react";
+import { Search } from "@/components/icons";
 import { useMemo, useState } from "react";
 import CorrectDialog from "@/components/CorrectDialog";
 import EvidenceThumb from "@/components/EvidenceThumb";

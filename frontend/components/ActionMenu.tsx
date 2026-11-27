@@ -1,6 +1,6 @@
 "use client";
 
-import { OverflowMenuHorizontal } from "@carbon/icons-react";
+import { OverflowMenuHorizontal } from "@/components/icons";
 import { useEffect, useId, useRef, useState } from "react";
 
 export type Action = { label: string; onSelect: () => void };

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "@carbon/icons-react";
+import { ChevronRight } from "@/components/icons";
 import { Fragment, useMemo, useState } from "react";
 import { Checkbox, Empty, LoadError, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";
 import { CompareRow, Fact } from "@/lib/api";

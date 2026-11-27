@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "@carbon/icons-react";
+import { ArrowRight } from "@/components/icons";
 import { useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, TrashCan, Upload } from "@carbon/icons-react";
+import { Add, TrashCan, Upload } from "@/components/icons";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
 import {

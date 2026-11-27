@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Renew, WarningAltFilled } from "@carbon/icons-react";
+import { Play, Renew, WarningAltFilled } from "@/components/icons";
 import { useState } from "react";
 import FilesPanel from "@/components/FilesPanel";
 import CodeEditionsPanel from "@/components/CodeEditionsPanel";

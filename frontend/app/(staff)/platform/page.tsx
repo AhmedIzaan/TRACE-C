@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, UserFollow } from "@carbon/icons-react";
+import { Add, UserFollow } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import Modal from "@/components/Modal";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Checkmark } from "@carbon/icons-react";
+import { ArrowRight, Checkmark } from "@/components/icons";
 import Link from "next/link";
 import DecisionPanel from "@/components/DecisionPanel";
 import { LoadError, PageHead, Skeleton, Tag } from "@/components/ui";

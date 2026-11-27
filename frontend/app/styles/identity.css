@@ -39,7 +39,7 @@
 .menu__panel { position: absolute; right: 0; top: calc(100% + 8px); min-width: 248px; margin: 0; padding: 4px 0; list-style: none; background: var(--card); border: 1px solid var(--hairline);
   box-shadow: 0 4px 10px rgb(0 0 0 / .14); z-index: 40; animation: menu-in var(--t-base) var(--ease-expo) both; }
 .menu__item { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: 40px; color: var(--ink); text-decoration: none !important; }
-.menu__item svg { fill: var(--ink-muted); flex: none; }
+.menu__item svg { color: var(--ink-muted); flex: none; }
 .menu__item:hover { background: var(--hover-strong); color: var(--ink); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 

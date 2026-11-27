@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, Close, Edit, Renew, TrashCan, Unlocked } from "@carbon/icons-react";
+import { Add, Close, Edit, Renew, TrashCan, Unlocked } from "@/components/icons";
 import { useState } from "react";
 import Modal from "@/components/Modal";
 import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";

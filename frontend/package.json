@@ -10,7 +10,7 @@
     "gen:api": "openapi-typescript http://localhost:8002/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
-    "@carbon/icons-react": "^11.92.0",
+    "lucide-react": "^1.82.0",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"

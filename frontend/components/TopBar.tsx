@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/i18n";
-import { Building, Chat, Document, Logout, Search, Settings, Task, UserAvatar, UserMultiple, Analytics } from "@carbon/icons-react";
+import { Building, Chat, Document, Logout, Search, Settings, Task, UserAvatar, UserMultiple, Analytics } from "@/components/icons";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";

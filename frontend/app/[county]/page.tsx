@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowRight } from "@carbon/icons-react";
+import { ArrowDown, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import Illustration from "@/components/brand/Illustration";
 import { CountyBadge } from "@/components/brand/Mark";

@@ -52,7 +52,7 @@ spacing: { xxs: 2px, xs: 6px, sm: 8px, md: 12px, lg: 16px, xl: 24px, xxl: 32px, 
 
 # TRACE-C design system
 
-The rulebook is the founders' Cohere-derived file, kept in `docs/design/cohere-reference.md`; this document records how TRACE-C applies it. Tokens live in `frontend/app/styles/base.css` (`:root`), the identity layer and the shape layer in `identity.css`, brand components in `frontend/components/brand/`. Icons are outline icons from one library (`@carbon/icons-react`, used for its glyphs only); the system's own thin-line geometric drawing is the illustration kit.
+The rulebook is the founders' Cohere-derived file, kept in `docs/design/cohere-reference.md`; this document records how TRACE-C applies it. Tokens live in `frontend/app/styles/base.css` (`:root`), the identity layer and the shape layer in `identity.css`, brand components in `frontend/components/brand/`. Icons are thin-line outline icons (Lucide, 1.75 stroke) behind one wrapper, `frontend/components/icons.tsx`, which keeps the names the code uses; an icon takes its colour from `color`. The illustration kit is the system's own drawn line style.
 
 ## Surfaces
 

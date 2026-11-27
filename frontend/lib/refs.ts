@@ -1,10 +1,10 @@
-import { CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@carbon/icons-react";
-import type { ComponentType } from "react";
+import { CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@/components/icons";
+import type { Icon as IconComponent } from "@/components/icons";
 import type { DocumentRow, LinkRow, RefStatus } from "./api";
 import { fmtMonth } from "./format";
 import type { TagTone } from "@/components/ui";
 
-type Icon = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
+type Icon = IconComponent;
 
 export type RefMeta = { label: string; tone: TagTone; icon: Icon; rank: number };
 

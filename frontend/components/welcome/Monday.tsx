@@ -1,6 +1,6 @@
 "use client";
 
-import { Checkmark, Close, Edit } from "@carbon/icons-react";
+import { Checkmark, Close, Edit } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@carbon/icons-react";
+import { ArrowRight, CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@/components/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import Modal from "@/components/Modal";

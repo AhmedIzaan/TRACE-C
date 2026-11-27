@@ -113,7 +113,7 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 .topbar__brand span { font-weight: 400; color: var(--ink-muted); }
 .topbar__spacer { flex: 1; }
 .topbar__search { display: flex; align-items: center; width: min(440px, 40vw); position: relative; }
-.topbar__search svg { position: absolute; left: 16px; pointer-events: none; fill: var(--ink-muted); }
+.topbar__search svg { position: absolute; left: 16px; pointer-events: none; color: var(--ink-muted); }
 .topbar__search input {
   width: 100%; height: var(--top-h); border: 0; border-left: 1px solid var(--hairline); background: transparent;
   padding: 0 16px 0 48px; font: inherit; letter-spacing: inherit; color: var(--ink);
@@ -174,11 +174,11 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 }
 .tag--text { padding-left: 8px; }
 .tag svg { flex: none; }
-.tag--green { background: var(--green-bg); color: var(--green-ink); } .tag--green svg { fill: var(--green); }
-.tag--yellow { background: var(--yellow-bg); color: var(--yellow-ink); } .tag--yellow svg { fill: var(--yellow-icon); }
-.tag--red { background: var(--red-bg); color: var(--red-ink); } .tag--red svg { fill: var(--red); }
-.tag--blue { background: var(--blue-bg); color: var(--blue-ink); } .tag--blue svg { fill: var(--primary); }
-.tag--gray svg { fill: var(--ink-muted); }
+.tag--green { background: var(--green-bg); color: var(--green-ink); } .tag--green svg { color: var(--green); }
+.tag--yellow { background: var(--yellow-bg); color: var(--yellow-ink); } .tag--yellow svg { color: var(--yellow-icon); }
+.tag--red { background: var(--red-bg); color: var(--red-ink); } .tag--red svg { color: var(--red); }
+.tag--blue { background: var(--blue-bg); color: var(--blue-ink); } .tag--blue svg { color: var(--primary); }
+.tag--gray svg { color: var(--ink-muted); }
 
 /* ---------- Inputs (white field, 1px hairline, 4px radius; focus is a violet border and a translucent ring) ---------- */
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -194,7 +194,7 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 .input:focus, .select:focus, .textarea:focus { outline: 3px solid rgb(155 96 170 / .3); outline-offset: 0; border-color: var(--form-focus); box-shadow: inset 0 0 0 1px var(--form-focus); }
 .input--search { padding-left: 40px; }
 .input-wrap { position: relative; display: flex; align-items: center; }
-.input-wrap > svg { position: absolute; left: 12px; fill: var(--ink-muted); pointer-events: none; }
+.input-wrap > svg { position: absolute; left: 12px; color: var(--ink-muted); pointer-events: none; }
 
 /* ---------- Skeleton ---------- */
 .skeleton { background: var(--surface-1); position: relative; overflow: hidden; min-height: 12px; }

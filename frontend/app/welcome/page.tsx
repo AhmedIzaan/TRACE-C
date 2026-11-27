@@ -1,4 +1,4 @@
-import { Add, ArrowRight, Subtract } from "@carbon/icons-react";
+import { Add, ArrowRight, Subtract } from "@/components/icons";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Lockup, Mark } from "@/components/brand/Mark";

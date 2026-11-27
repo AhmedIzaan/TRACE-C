@@ -1,4 +1,4 @@
-import { Checkmark } from "@carbon/icons-react";
+import { Checkmark } from "@/components/icons";
 import type { ApplicationState } from "@/lib/api";
 import { t } from "@/lib/i18n";
 

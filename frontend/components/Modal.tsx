@@ -1,6 +1,6 @@
 "use client";
 
-import { Close } from "@carbon/icons-react";
+import { Close } from "@/components/icons";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 

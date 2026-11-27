@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ErrorFilled, Flag, FlagFilled } from "@carbon/icons-react";
+import { ArrowRight, ErrorFilled, Flag, FlagFilled } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Checkbox, Empty, LoadError, Notice, PageHead, Segmented, TableSkeleton, Tag } from "@/components/ui";

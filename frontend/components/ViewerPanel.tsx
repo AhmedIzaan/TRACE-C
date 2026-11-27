@@ -2,7 +2,7 @@
 
 import {
   AddComment, ArrowLeft, ArrowRight, ChevronDown, Close, Keyboard, Launch, Maximize, Minimize, WarningAlt, ZoomArea, ZoomFit, ZoomIn, ZoomOut,
-} from "@carbon/icons-react";
+} from "@/components/icons";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, Box, LinkRow, Sheet } from "@/lib/api";

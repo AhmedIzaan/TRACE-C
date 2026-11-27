@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckmarkFilled, WarningAltFilled } from "@carbon/icons-react";
+import { CheckmarkFilled, WarningAltFilled } from "@/components/icons";
 import { useMemo, useState } from "react";
 import CorrectDialog from "@/components/CorrectDialog";
 import { Checkbox, Empty, LoadError, Mono, PageHead, Segmented, TableSkeleton, Tag, TickNote } from "@/components/ui";

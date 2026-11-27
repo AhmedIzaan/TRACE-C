@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "@carbon/icons-react";
+import { Play } from "@/components/icons";
 import { useState } from "react";
 import { StepKey, api } from "@/lib/api";
 import { STEP_LABEL, useProjectData } from "@/lib/data";
