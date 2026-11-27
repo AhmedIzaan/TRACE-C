@@ -111,7 +111,7 @@ export default function Welcome() {
 
         <Monday />
 
-        <section id="desk" className="wl-sec wl-sec--stone" aria-labelledby="rd-title">
+        <section id="desk" className="wl-sec wl-sec--navy" aria-labelledby="rd-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
               <h2 id="rd-title" className="wl-h2">{t("welcome.rd.title")}</h2>

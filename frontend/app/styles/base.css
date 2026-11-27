@@ -30,16 +30,14 @@
   --hover-strong: #eeece7;
   --yellow-icon: #b17816;
   --gray-30: #c4c4cc;
-  --select: #f1f5ff;
-  --select-line: #a9bdf2;
+  --select: #eeece7;
+  --select-line: #c4c4cc;
   --charcoal: #17171c;
   --red-line: #e8a8a2; --green-line: #a9d4b8; --yellow-line: #e6c76a;
 
   /* The system's own surfaces: bands and washes for the landing page and the product bands */
   --stone: #eeece7;
   --green-deep: #003c33;
-  --green-wash: #edfce9;
-  --blue-wash: #f1f5ff;
   --navy: #071829;
   --coral: #ff7759;
   --coral-soft: #ffad9b;
@@ -47,7 +45,7 @@
   --green: #2c8c66;  --green-ink: #1b6347;  --green-bg: #d9eddf;
   --yellow: #f7a501; --yellow-ink: #6b4a00; --yellow-bg: #fbeec6;
   --red: #cd4239;    --red-ink: #a3281f;    --red-bg: #f7d6d3;
-  --blue-ink: #1863dc; --blue-bg: #e8f0ff;
+  --blue-ink: #1863dc; --blue-bg: #eeece7;
   --purple: #7c44a6; --purple-ink: #5b3080; --purple-bg: #e7d8ee;
 
   --font: var(--font-sans), Inter, Arial, ui-sans-serif, system-ui, sans-serif;
@@ -101,7 +99,6 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 .topbar {
   height: var(--top-h); display: flex; align-items: stretch; background: var(--canvas);
   border-bottom: 1px solid var(--hairline); position: relative; z-index: 20;
-  box-shadow: inset 0 -3px 0 var(--county-color, transparent);      /* the county's colour (settings, T2.7) */
 }
 .topbar__brand {
   display: flex; align-items: center; gap: 12px; padding: 0 16px; color: var(--ink); font-size: 14px; font-weight: 500;
