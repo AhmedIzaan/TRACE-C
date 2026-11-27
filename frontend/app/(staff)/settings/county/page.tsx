@@ -323,13 +323,13 @@ function BrandingTab({ c, set, meta, disabled, bad, dirty, onUploaded, onError }
         <div className="span-2">
           <div className="cells">
             <Field label="Primary colour" invalid={bad("branding/primary_color")} className="field--narrow">
-              <input className="input mono" value={color} disabled={disabled} placeholder="#2c84e0" maxLength={7} onChange={(e) => patch({ primary_color: e.target.value.trim() })} />
+              <input className="input mono" value={color} disabled={disabled} placeholder="#1863dc" maxLength={7} onChange={(e) => patch({ primary_color: e.target.value.trim() })} />
             </Field>
-            <input type="color" className="swatch" aria-label="Pick the colour" value={valid ? color : "#2c84e0"} disabled={disabled} onChange={(e) => patch({ primary_color: e.target.value })} />
+            <input type="color" className="swatch" aria-label="Pick the colour" value={valid ? color : "#1863dc"} disabled={disabled} onChange={(e) => patch({ primary_color: e.target.value })} />
             {ratio !== null && (ratio >= meta.min_contrast
               ? <Tag tone="green">White text on it: {ratio.toFixed(1)}:1, readable</Tag>
               : <Tag tone="red">White text on it: {ratio.toFixed(1)}:1, too low (needs {meta.min_contrast}:1). Choose a darker colour.</Tag>)}
-            {color && !valid && <Tag tone="yellow">Six hex digits, like #2c84e0</Tag>}
+            {color && !valid && <Tag tone="yellow">Six hex digits, like #1863dc</Tag>}
           </div>
           <span className="helper">Used for the line under the top bar.</span>
         </div>

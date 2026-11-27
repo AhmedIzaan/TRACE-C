@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight, Checkmark, Close, Edit } from "@carbon/icons-react";
-import Link from "next/link";
+import { Checkmark, Close, Edit } from "@carbon/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";
@@ -19,7 +18,7 @@ const ROWS = [
   { note: "hero.note3", status: "dismissed", Icon: Close },
 ] as const;
 
-export default function Monday({ demoHref }: { demoHref: string }) {
+export default function Monday() {
   const [step, setStep] = useState(1);
   const refs = useRef<(HTMLLIElement | null)[]>([]);
 
@@ -43,7 +42,6 @@ export default function Monday({ demoHref }: { demoHref: string }) {
               <li key={n} ref={(el) => { refs.current[n - 1] = el; }} data-n={n} data-active={step === n} className="mon__step">
                 <h3 className="wl-h3 mon__h">{t(`welcome.monday.${n}.title` as MessageKey)}</h3>
                 <p>{t(`welcome.monday.${n}.text` as MessageKey)}</p>
-                {n === 4 && <Link href={demoHref} className="btn btn--tertiary mon__cta">{t("welcome.monday.cta")} <ArrowRight size={16} aria-hidden /></Link>}
               </li>
             ))}
           </ol>

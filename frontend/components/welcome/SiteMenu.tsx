@@ -8,8 +8,7 @@ import type { MessageKey } from "@/lib/messages/en";
 
 /** The page's navigation: two dropdowns whose items each carry a one-line description, and two plain links. On a phone the same links sit in one Menu panel. Escape and a click outside close it. */
 const GROUPS = [
-  { id: "how", links: [["1", "#monday"], ["2", "#checks"], ["3", "#why"]] },
-  { id: "who", links: [["1", "#people"], ["2", "#people"], ["3", "#people"]] },
+  { id: "how", links: [["1", "#monday"], ["2", "#checks"]] },
 ] as const;
 const k = (key: string) => t(key as MessageKey);
 

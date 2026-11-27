@@ -52,7 +52,7 @@ spacing: { xxs: 2px, xs: 6px, sm: 8px, md: 12px, lg: 16px, xl: 24px, xxl: 32px, 
 
 # TRACE-C design system
 
-The rulebook is the founders' Cohere-derived file (the earlier PostHog-derived system is in git history on branch `design-posthog`); this document records how TRACE-C applies it. Tokens live in `frontend/app/styles/base.css` (`:root`), the identity layer and the shape layer in `identity.css`, brand components in `frontend/components/brand/`. The long analysis of the earlier system (IBM Carbon) is kept in `docs/design/ibm-carbon-reference.md` for history. The Carbon **icon library** (`@carbon/icons-react`) stays: it supplies outline icons only.
+The rulebook is the founders' Cohere-derived file; this document records how TRACE-C applies it. Tokens live in `frontend/app/styles/base.css` (`:root`), the identity layer and the shape layer in `identity.css`, brand components in `frontend/components/brand/`. The long analysis of the earlier system (IBM Carbon) is kept in `docs/design/ibm-carbon-reference.md` for history. The Carbon **icon library** (`@carbon/icons-react`) stays: it supplies outline icons only.
 
 ## Surfaces
 

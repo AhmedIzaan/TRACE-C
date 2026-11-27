@@ -1,25 +1,25 @@
-import { Add, ArrowRight, Calculator, Search, Subtract, UserAvatar } from "@carbon/icons-react";
+import { Add, ArrowRight, Subtract } from "@carbon/icons-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Lockup, Mark } from "@/components/brand/Mark";
-import Announce from "@/components/welcome/Announce";
 import ChecksCarousel from "@/components/welcome/ChecksCarousel";
 import CountyDemo from "@/components/welcome/CountyDemo";
-import Estimator from "@/components/welcome/Estimator";
 import HeroSheet from "@/components/welcome/HeroSheet";
+import Mismatch from "@/components/welcome/Mismatch";
 import Monday from "@/components/welcome/Monday";
 import Odometer from "@/components/welcome/Odometer";
 import PilotForm from "@/components/welcome/PilotForm";
 import PilotSteps from "@/components/welcome/PilotSteps";
 import Reveal from "@/components/welcome/Reveal";
-import RoleTabs from "@/components/welcome/RoleTabs";
 import ScrollProgress from "@/components/welcome/ScrollProgress";
 import SiteMenu from "@/components/welcome/SiteMenu";
-import Statement from "@/components/welcome/Statement";
 import StickyCta from "@/components/welcome/StickyCta";
 import { t } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages/en";
 import { RESULTS } from "./results";
+
+/* Only measured results appear on the page; stand-in (example) figures stay in results.ts and are not shown. */
+const REAL_RESULTS = RESULTS.filter((r) => !r.example);
 import "../styles/welcome.css";
 
 /** The platform's own front door (not a county's page), for a county building official deciding whether to try it. One idea runs through it: a Monday morning changing, from a stack of PDFs to a short
@@ -33,30 +33,26 @@ const DEMO = (process.env.NEXT_PUBLIC_DEMO_COUNTY ?? "").trim() || "demo";
 
 const k = (key: string) => t(key as MessageKey);
 // numbers counted from the product as built (docs/TICKETS.md): the six checks, three decisions, nothing sent before release, five steps for the applicant
-const FIGURES = [6, 3, 0, 5] as const;
+const FIGURES = [[6, 1], [3, 2], [5, 4]] as const;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 export default function Welcome() {
   const demoHref = `/${DEMO}`;
-  const primaryHref = PILOT_OK ? "#pilot" : demoHref;
-  const primaryLabel = PILOT_OK ? t("welcome.cta.pilot") : t("welcome.cta.demo");
-  const primary = (cls: string) => PILOT_OK
-    ? <a href={primaryHref} className={cls}>{primaryLabel} <ArrowRight size={16} aria-hidden /></a>
-    : <Link href={primaryHref} className={cls}>{primaryLabel} <ArrowRight size={16} aria-hidden /></Link>;
+  // Demo first: a visitor looks before they commit. The pilot request is the close (and a quiet link in the hero when the address is set).
+  const primaryHref = demoHref;
+  const primaryLabel = t("welcome.cta.demo");
 
   return (
     <>
       <header className="topbar wl-bar">
         <Link href="/welcome" className="topbar__brand"><Lockup /></Link>
         <SiteMenu />
-        <Link href="/login" className="btn btn--tertiary btn--sm wl-bar__login">{t("welcome.nav.staff")}</Link>
+        <Link href="/login" className="wl-bar__login">{t("welcome.nav.staff")}</Link>
       </header>
 
       <main className="app-body wl-main" id="main" tabIndex={-1}>
         <Reveal />
         <ScrollProgress />
-
-        <Announce href={demoHref} />
 
         <section id="hero" className="wl-hero">
           <div className="wl-wrap">
@@ -69,8 +65,8 @@ export default function Welcome() {
                 </h1>
                 <p className="wl-lead">{t("welcome.hero.lead")}</p>
                 <div className="wl-actions">
-                  {primary("btn btn--primary")}
-                  {PILOT_OK && <Link href={demoHref} className="wl-textlink">{t("welcome.cta.demo")} <ArrowRight size={16} aria-hidden /></Link>}
+                  <Link href={primaryHref} className="btn btn--primary">{primaryLabel} <ArrowRight size={16} aria-hidden /></Link>
+                  {PILOT_OK && <a href="#pilot" className="wl-textlink">{t("welcome.cta.pilot")} <ArrowRight size={16} aria-hidden /></a>}
                 </div>
                 <p className="wl-assure">{t("welcome.hero.assure")}</p>
               </div>
@@ -79,50 +75,40 @@ export default function Welcome() {
           </div>
         </section>
 
-        <div className="wl-wrap wl-wrap--std">
-          <ul className="wl-figs" aria-label={t("welcome.proof.label")}>
-            {FIGURES.map((n, i) => (
-              <li key={i} data-reveal data-reveal-delay={i * 90}>
-                <span className="wl-figs__n"><Odometer to={n} /></span>
-                <span className="wl-figs__l">{k(`welcome.proof.${i + 1}`)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="helper wl-figs__note">{t("welcome.proof.note")}</p>
-          {RESULTS.length > 0 && (
-            <div className={`wl-results${RESULTS.some((r) => r.example) ? " wl-results--example" : ""}`} data-reveal>
-              <p className="wl-results__head">
-                {RESULTS.some((r) => r.example) && <span className="wl-results__tag">{t("welcome.results.tag")}</span>}
-                {RESULTS.some((r) => r.example) ? t("welcome.results.example") : t("welcome.results.title")}
-              </p>
-              <ul className="wl-figs wl-figs--ex">
-                {RESULTS.map((r) => (
-                  <li key={r.label}>
-                    <span className="wl-figs__n">{r.value}</span>
-                    <span className="wl-figs__l">{r.label}</span>
-                    {!r.example && <span className="helper">{r.source}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        <section className="wl-sec wl-sec--statement" aria-label={t("welcome.statement.label")}>
-          <div className="wl-wrap wl-wrap--std"><Statement /></div>
-        </section>
-
-        <section id="people" className="wl-sec" aria-labelledby="people-title">
+        <section id="mismatch" className="wl-sec wl-sec--blue" aria-labelledby="mm-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
-              <h2 id="people-title" className="wl-h2">{t("welcome.people.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.people.intro")}</p>
+              <h2 id="mm-title" className="wl-h2">{t("welcome.mm.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.mm.intro")}</p>
             </div>
-            <div data-reveal="scale"><RoleTabs /></div>
+            <div data-reveal="scale"><Mismatch /></div>
+            <ul className="wl-figs" aria-label={t("welcome.proof.label")}>
+              {FIGURES.map(([n, key], i) => (
+                <li key={key} data-reveal data-reveal-delay={i * 90}>
+                  <span className="wl-figs__n"><Odometer to={n} /></span>
+                  <span className="wl-figs__l">{k(`welcome.proof.${key}`)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="helper wl-figs__note">{t("welcome.proof.note")}</p>
+            {REAL_RESULTS.length > 0 && (
+              <div className="wl-results" data-reveal>
+                <p className="wl-results__head">{t("welcome.results.title")}</p>
+                <ul className="wl-figs">
+                  {REAL_RESULTS.map((r) => (
+                    <li key={r.label}>
+                      <span className="wl-figs__n">{r.value}</span>
+                      <span className="wl-figs__l">{r.label}</span>
+                      <span className="helper">{r.source}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </section>
 
-        <Monday demoHref={demoHref} />
+        <Monday />
 
         <section id="checks" className="wl-sec" aria-labelledby="ck-title">
           <div className="wl-wrap wl-wrap--std">
@@ -134,25 +120,6 @@ export default function Welcome() {
           <div className="wl-wrap" data-reveal><ChecksCarousel /></div>
         </section>
 
-        <section id="why" className="wl-sec" aria-labelledby="why-title">
-          <div className="wl-wrap wl-wrap--std">
-            <div className="why" data-reveal="scale">
-              <div className="why__lead">
-                <h2 id="why-title" className="wl-h2">{t("welcome.why.title")}</h2>
-                <p className="wl-sec__intro">{t("welcome.why.text")}</p>
-              </div>
-              <ul className="why__list">
-                {([{ Icon: Search, n: 1 }, { Icon: Calculator, n: 2 }, { Icon: UserAvatar, n: 3 }] as const).map(({ Icon, n }) => (
-                  <li key={n}>
-                    <span className="why__icon" aria-hidden><Icon size={24} /></span>
-                    <div><h3 className="why__h">{k(`welcome.why.${n}.title`)}</h3><p>{k(`welcome.why.${n}.text`)}</p></div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
         <section id="county" className="wl-sec wl-sec--band" aria-labelledby="county-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
@@ -160,16 +127,6 @@ export default function Welcome() {
               <p className="wl-sec__intro">{t("welcome.county.intro")}</p>
             </div>
             <div data-reveal><CountyDemo /></div>
-          </div>
-        </section>
-
-        <section id="estimate" className="wl-sec" aria-labelledby="est-title">
-          <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
-              <h2 id="est-title" className="wl-h2">{t("welcome.est.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.est.intro")}</p>
-            </div>
-            <div data-reveal><Estimator href={primaryHref} label={PILOT_OK ? t("welcome.est.cta.pilot") : t("welcome.est.cta.demo")} /></div>
           </div>
         </section>
 
@@ -220,7 +177,7 @@ export default function Welcome() {
           </div>
         </footer>
 
-        <StickyCta href={primaryHref} label={primaryLabel} demoHref={demoHref} showDemo={PILOT_OK} />
+        <StickyCta href={primaryHref} label={primaryLabel} demoHref={demoHref} showDemo={false} />
       </main>
     </>
   );
