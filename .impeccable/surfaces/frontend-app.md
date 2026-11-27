@@ -15,7 +15,7 @@ Task: a reviewer opens a project, sees what the extraction is unsure about, and 
 
 THESIS: The checking list and the page stay on screen together. Doubt (low confidence, flags, unresolved) is sorted and marked first; nothing else competes. Refuses the dashboard-of-cards arrangement.
 
-OWN-WORLD: the DESIGN.md system for product UI. White canvas, white cards and fields with 1px #d9d9dd hairlines, 8px cards and 4px fields, soft-stone #eeece7 surfaces, Inter (400 body at 16px, 500 labels and buttons, light headings), Source Code Pro for sheet numbers, page refs and box coordinates. The one action is the near-black pill (#17171c, white text). Action blue #1863dc marks what was found, where you are and links; it is never a button fill. Status colours (green, yellow, red, purple) are state only, always with a word or icon.
+OWN-WORLD: the DESIGN.md system for product UI. White canvas, white cards and fields with 1px #d9d9dd hairlines, 8px cards and 4px fields, soft-stone #eeece7 surfaces, Inter (400 body at 16px, 500 labels and buttons, light headings), Source Code Pro for sheet numbers, page refs and box coordinates. The one action is the near-black pill (#17171c, white text). Coral #ff7759 marks what was found and where you are; links are ink and underlined; the action blue #1863dc shows on hover only. Status colours (green, yellow, red, purple) are state only, always with a word or icon.
 
 STORY: The reviewer sees which items need a look, clicks one, sees the exact box on the drawing, marks it as seen, moves to the next with the keyboard.
 

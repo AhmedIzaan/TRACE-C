@@ -5,14 +5,15 @@
   --cta-hover: #3a3a44;
   --cta-pressed: #000000;
   --on-cta: #ffffff;
-  --primary: #1863dc;
-  --primary-hover: #1253bb;
-  --primary-pressed: #0e4396;
+  --primary: #ff7759;           /* what was found and where you are: the system's coral, a warm product marker (never text) */
+  --primary-hover: #e8603f;
+  --primary-pressed: #c94a2c;
   --focus: #4c6ee6;
   --focus-ring: rgb(76 110 230 / .35);
   --form-focus: #9b60aa;      /* the text-input focus border (the system's form-focus violet) */
-  --link: #1863dc;            /* 5.4:1 on white */
-  --link-hover: #1253bb;
+  --link: #212121;            /* most link text is ink; the action blue shows on hover */
+  --link-hover: #1863dc;
+  --action-blue: #1863dc;
 
   --ink: #212121;
   --ink-muted: #616161;       /* body-muted: 6.2:1 on white, 5.2:1 on soft stone */
@@ -45,7 +46,7 @@
   --green: #2c8c66;  --green-ink: #1b6347;  --green-bg: #d9eddf;
   --yellow: #f7a501; --yellow-ink: #6b4a00; --yellow-bg: #fbeec6;
   --red: #cd4239;    --red-ink: #a3281f;    --red-bg: #f7d6d3;
-  --blue-ink: #1863dc; --blue-bg: #eeece7;
+  --blue-ink: #212121; --blue-bg: #eeece7;
   --purple: #7c44a6; --purple-ink: #5b3080; --purple-bg: #e7d8ee;
 
   --font: var(--font-sans), Inter, Arial, ui-sans-serif, system-ui, sans-serif;
@@ -86,7 +87,7 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0; }
 .muted { color: var(--ink-muted); }
-.helper { color: var(--ink-helper); font-size: 12px; letter-spacing: 0.32px; }
+.helper { color: var(--ink-helper); font-size: 12px; letter-spacing: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Scrollbars: thin, square, from the palette */
@@ -174,7 +175,7 @@ button { font: inherit; letter-spacing: inherit; color: inherit; }
 .tag--green { background: var(--green-bg); color: var(--green-ink); } .tag--green svg { color: var(--green); }
 .tag--yellow { background: var(--yellow-bg); color: var(--yellow-ink); } .tag--yellow svg { color: var(--yellow-icon); }
 .tag--red { background: var(--red-bg); color: var(--red-ink); } .tag--red svg { color: var(--red); }
-.tag--blue { background: var(--blue-bg); color: var(--blue-ink); } .tag--blue svg { color: var(--primary); }
+.tag--blue { background: var(--blue-bg); color: var(--blue-ink); } .tag--blue svg { color: var(--ink-muted); }
 .tag--gray svg { color: var(--ink-muted); }
 
 /* ---------- Inputs (white field, 1px hairline, 4px radius; focus is a violet border and a translucent ring) ---------- */

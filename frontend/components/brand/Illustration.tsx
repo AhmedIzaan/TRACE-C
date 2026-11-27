@@ -7,7 +7,7 @@ export type Scene = "trace" | "sheets" | "done" | "error" | "search" | "approved
 
 const INK = "#212121";
 const GREY = "#93939f";
-const BLUE = "#1863dc";
+const BLUE = "#ff7759";
 
 /** A drawing sheet: border, an inner frame and a title block at the bottom right. */
 function Sheet({ x, y, w, h, title = true }: { x: number; y: number; w: number; h: number; title?: boolean }) {
@@ -32,7 +32,7 @@ function Located({ x, y, w, h, cls = "bx" }: { x: number; y: number; w: number; 
   const c = 5;
   return (
     <g className={cls} fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="square">
-      <rect x={x} y={y} width={w} height={h} fill="rgb(24 99 220 / .10)" strokeWidth="1.25" />
+      <rect x={x} y={y} width={w} height={h} fill="rgb(255 119 89 / .10)" strokeWidth="1.25" />
       <path d={`M${x - 3} ${y + c - 3}V${y - 3}h${c}M${x + w + 3 - c} ${y - 3}h${c}v${c}M${x + w + 3} ${y + h + 3 - c}v${c}h${-c}M${x - 3 + c} ${y + h + 3}h${-c}v${-c}`} />
     </g>
   );

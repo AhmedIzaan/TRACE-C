@@ -8,8 +8,8 @@ colors:
   primary: "#17171c"        # the action (button-primary, a near-black pill); `--cta` in code
   primary-hover: "#3a3a44"
   on-primary: "#ffffff"
-  accent: "#1863dc"         # what was found, where you are, and links; `--primary` and `--link` in code
-  accent-soft: "#f1f5ff"
+  found: "#ff7759"          # what was found and where you are (boxes, the logo square, current steps); the system's coral, a warm product marker; `--primary` in code, never text
+  action-blue: "#1863dc"    # link hover and editorial emphasis only
   focus: "#4c6ee6"
   form-focus: "#9b60aa"     # the text-input focus border
   ink: "#212121"
@@ -68,8 +68,9 @@ The rulebook is the founders' Cohere-derived file, kept in `docs/design/cohere-r
 
 - **Canvas** `#ffffff` is the page everywhere. **Cards, fields, menus and dialogs are white** with a 1px `hairline` border and no shadow. **Soft stone** `#eeece7` is for media cards, soft blocks and secondary buttons; pale green and pale blue washes sit behind grouped content.
 - **Near-black (`--cta`, #17171c)** is the one action: the primary pill button, the skip link, the sticky bar. At most one per view where the layout allows. On the deep-green bands and the sticky bar the primary flips to a white pill with ink text.
-- **Action blue (`--primary`, #1863dc)** means *what was found* (the boxed place on a sheet, the thumbnail box, the mark's square), *where you are* (current node, selected row, current nav icon) and it is the **link** colour, underlined with a hairline. It is never a button fill.
-- **Coral** appears only on small taxonomy chips (the role chips, the "Example" tag). Never a surface, never an action.
+- **Coral (`--primary`, #ff7759)** means *what was found* (the boxed place on a sheet, the thumbnail and viewer boxes, the logo's square) and *where you are* (the current step's mark). It is a marker, never text and never a button fill.
+- **Links** are ink and underlined (the system: "most link text" is ink); the action blue `#1863dc` shows on hover and nowhere else. Focus is the system's focus blue `#4c6ee6`; text-input focus is its violet `#9b60aa`.
+- **Coral** is also used on small taxonomy chips. Never a broad surface, never an action.
 - **Status** is state only and always comes with a word or icon: green (done, confirmed), yellow (needs a look), red (issue, blocking), blue soft (info, in progress), purple soft (reference). Tags are pills.
 - **Deep green** (`#003c33`) is the product band: Your first Monday, the "why it is different" list and the closing band. Text on it is white; sample cards inside it stay white.
 - **County colours are data.** A county's own brand colour appears on its top-bar rule, its swatch and its own mark, never as a TRACE-C colour.
@@ -125,7 +126,7 @@ A finding is traced to a box on a sheet. That is the whole product, so it is the
 ## Do not
 
 - No drop shadows on cards; no gradients (colour is flat); no full-bleed mid-tone page backgrounds.
-- No second near-black pill competing with the primary action; no blue buttons; coral and blue are never broad surfaces.
+- No second near-black pill competing with the primary action; no blue buttons or blue link text; coral is a marker, never a broad surface; no pale blue or pale green washes.
 - Do not use another brand's mascot, marks or imagery.
 - No icon-over-heading card grids as page structure; no gradient text; no side-stripe accents; no heavy bold.
 - No new colour for a one-off: use a token. County colours are data.

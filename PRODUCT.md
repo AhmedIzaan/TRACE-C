@@ -25,7 +25,7 @@ A finding is never a claim without a place. Each one is tied to a box on a page 
 - Sample projects are test data only; never hardcode names, page numbers or phrases.
 
 ## Brand Commitments
-The Cohere-derived system in `DESIGN.md` is the rulebook (white canvas, soft-stone surfaces, hairline rules, 8px cards and 22px media cards, light weights in Inter and Space Grotesk, deep-green product bands, one near-black pill action, no shadows), with the TRACE-C identity on top: the mark and lockup, the county badge, the drawn illustration kit (no mascot, and never another brand's marks), the journey strip and the boxed finding in blue. Binding. The source file is kept in `docs/design/cohere-reference.md`.
+The Cohere-derived system in `DESIGN.md` is the rulebook (white canvas, soft-stone surfaces, hairline rules, 8px cards and 22px media cards, light weights in Inter and Space Grotesk, deep-green product bands, one near-black pill action, no shadows), with the TRACE-C identity on top: the mark and lockup, the county badge, the drawn illustration kit (no mascot, and never another brand's marks), the journey strip and the boxed finding in coral. Binding. The source file is kept in `docs/design/cohere-reference.md`.
 
 ## Product Principles
 1. Point, don't claim: every finding links to its page and box.
