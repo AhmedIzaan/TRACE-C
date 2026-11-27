@@ -4,7 +4,7 @@ Three stock photographs, both from Unsplash and free to use under the Unsplash L
 
 | File | Original | Photographer | Crop |
 |---|---|---|---|
-| `hero-reviewer.jpg` | https://unsplash.com/photos/woman-working-with-documents-at-office-desk-Vvn0OD0IxBM | Vitaly Gariev | A woman reviewing a document at a desk; cropped to her and the desk, no logos visible |
+| `hero-reviewer.jpg` | https://unsplash.com/photos/xYCBw1uIP_M | ThisisEngineering | Two people pointing at a place on a printed plan; no faces. The uniform patch at the bottom left is cropped out |
 | `plans-hands.jpg` | https://unsplash.com/photos/people-reviewing-architectural-blueprints-on-desk-3QzMBrvCeyQ | Pedro Miranda | The hands, the scale ruler and the plan; the laptop and the logos printed on the sheets are cropped out |
 | `plans-drawing.jpg` | https://unsplash.com/photos/an-architect-working-on-a-draft-with-a-pencil-and-ruler-HtBlQdxfG9k | Daniel McCullough | The hand and the drawing; the shirt (with a logo) and the blurred foreground are cropped out |
 
