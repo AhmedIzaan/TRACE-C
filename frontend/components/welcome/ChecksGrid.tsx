@@ -51,7 +51,7 @@ export default function ChecksGrid() {
   return (
     <ul className="cg" aria-label={t("welcome.ck.aria")}>
       {[1, 2, 3, 4, 5, 6].map((n) => (
-        <li key={n} className="cg__card" data-reveal data-reveal-delay={(n - 1) * 70}>
+        <li key={n} className="cg__card">
           <div className="cg__vis" aria-hidden><Vis n={n} /></div>
           <h3 className="wl-h4">{k(`welcome.ck.${n}.title`)}</h3>
           <p>{k(`welcome.ck.${n}.text`)}</p>

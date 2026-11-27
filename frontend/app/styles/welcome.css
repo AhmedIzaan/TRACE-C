@@ -39,23 +39,21 @@
 .wl-hero__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; align-items: center; padding: 64px 0 72px; }
 @media (min-width: 1000px) { .wl-hero__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; padding: 72px 0 88px; } }
 .wl-hero__text { display: grid; gap: 24px; justify-items: start; }
-.wl-h1__beat { display: block; animation: rise 700ms var(--ease-expo) both; }
-.wl-h1__beat:nth-child(2) { animation-delay: 120ms; }
-.wl-h1__beat:nth-child(3) { animation-delay: 240ms; }
+.wl-h1__beat { display: block; }
 .wl-hero.wl-dark .wl-lead { color: rgb(255 255 255 / .86); }
 .wl-hero.wl-dark .wl-assure { color: rgb(255 255 255 / .72); }
 .wl-hero.wl-dark .wl-textlink { color: #fff; text-decoration-color: #fff; }
 .wl-hero.wl-dark .wl-textlink svg { color: #fff; }
-.wl-lead { max-width: 44ch; font-size: 19px; line-height: 1.45; color: var(--ink-muted); animation: rise 700ms var(--ease-expo) 380ms both; }
-.wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; animation: rise 700ms var(--ease-expo) 500ms both; }
-.wl-assure { max-width: 46ch; font-size: 14px; line-height: 1.5; color: var(--ink-muted); animation: rise 700ms var(--ease-expo) 620ms both; }
+.wl-lead { max-width: 44ch; font-size: 19px; line-height: 1.45; color: var(--ink-muted); }
+.wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.wl-assure { max-width: 46ch; font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
 /* The system's second action is a text link, underlined */
 .wl-textlink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink); }
 .wl-textlink:hover { color: var(--ink); text-decoration-thickness: 2px; }
 .wl-textlink svg { color: var(--ink); }
 
-/* The sample sheet on a soft-stone media card (22px): it rises, then three boxes land on it in turn, each with its note */
-.hs { position: relative; z-index: 2; width: 100%; margin: 0; padding: 32px 28px 16px; background: var(--stone); border-radius: var(--r-lg); text-align: left; animation: hs-in 1000ms var(--ease-expo) 200ms both; }
+/* The sample sheet on a soft-stone media card (22px): three boxes land on it in turn, each with its note */
+.hs { position: relative; z-index: 2; width: 100%; margin: 0; padding: 32px 28px 16px; background: var(--stone); border-radius: var(--r-lg); text-align: left; }
 @media (max-width: 640px) { .hs { padding: 20px 16px 16px; border-radius: var(--r-md); } }
 .hs__sheet { position: relative; background: #fff; border: 1px solid var(--hairline); border-radius: var(--r); overflow: hidden; }
 .hs__sheet .sheetart { display: block; width: 100%; height: auto; }
@@ -73,7 +71,6 @@
 .hs__note--2 { left: -3%; top: 21%; }
 .hs__note--3 { left: 33%; top: 62%; }
 .hs__cap { margin-top: 16px; font-size: 12px; color: var(--ink-muted); }
-@keyframes hs-in { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
 @keyframes hs-land { 0% { opacity: 0; transform: scale(1.35); } 100% { opacity: 1; transform: none; } }
 @keyframes hs-note { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (max-width: 999px) { .hs__note--2 { left: 2%; top: 14%; } }
@@ -103,8 +100,6 @@
 .mon__step { display: grid; align-content: center; justify-items: start; gap: 12px; min-height: 40vh; padding: 20px 0; color: rgb(255 255 255 / .72); transition: color var(--t-slow) var(--ease-expo); }
 .mon__step[data-active="true"] { color: #fff; }
 .mon__step p { max-width: 38ch; font-size: 18px; line-height: 1.45; }
-.mon__h { transition: transform 420ms var(--ease-expo); }
-.mon__step[data-active="true"] .mon__h { transform: translateX(8px); }
 .mon__cta { margin-top: 12px; }
 .mon .btn--tertiary { color: #fff; border-color: #fff; }
 .mon .btn--tertiary:hover { background: #fff; color: var(--ink); }
@@ -156,7 +151,7 @@
   .mon__step { min-height: 30vh; }
 }
 @media (max-height: 540px) { .mon__sticky { position: static; } .mon__step { min-height: 0; } }
-@media (prefers-reduced-motion: reduce) { .mon__h { transform: none !important; } .mon__scan { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mon__scan { display: none; } }
 
 /* ---------- Lists with a tick ---------- */
 .wl-ticks { list-style: none; margin: 0; padding: 0; }
@@ -178,7 +173,7 @@
 .cdm__bar { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-bottom: 3px solid var(--ink); transition: border-color var(--t-slow) var(--ease-expo); }
 .cdm__name { font-weight: 500; }
 .cdm__look { margin-left: auto; max-width: 52ch; padding-left: 24px; font-size: 12px; line-height: 1.5; color: var(--ink-muted); text-align: right; }
-.cdm__body { display: grid; gap: 28px; padding: 24px 24px 32px; animation: rise 420ms var(--ease-expo) both; }
+.cdm__body { display: grid; gap: 28px; padding: 24px 24px 32px; }
 .cdm__facts { display: grid; gap: 32px 48px; margin: 0; grid-template-columns: minmax(0, 1fr); }
 .cdm__facts > div { display: grid; gap: 4px; align-content: start; padding-top: 12px; border-top: 1px solid var(--ink); }
 .cdm__facts dt { font-size: 12px; color: var(--ink-helper); }
@@ -203,7 +198,7 @@
 .wl-q__close { display: none; }
 .wl-q[open] .wl-q__open { display: none; }
 .wl-q[open] .wl-q__close { display: block; }
-.wl-q__a { padding: 0 0 20px; max-width: 62ch; color: var(--ink-muted); animation: rise var(--t-slow) var(--ease-expo) both; }
+.wl-q__a { padding: 0 0 20px; max-width: 62ch; color: var(--ink-muted); }
 .wl-q__a p { font-size: 16px; line-height: 1.55; }
 .wl-q__a .wl-ticks { margin-top: 8px; color: var(--ink); }
 
@@ -257,18 +252,6 @@
 .wl-sticky__label { font-size: 14px; }
 @media (max-width: 560px) { .wl-sticky__label { display: none; } .wl-sticky .btn { flex: 1; } }
 
-/* ---------- Reveal on scroll: rise once; visible by default ---------- */
-[data-r="pre"] { opacity: 0; transform: translateY(18px); }
-[data-r="in"] { opacity: 1; transform: none; transition: opacity 700ms var(--ease-expo), transform 700ms var(--ease-expo); }
-[data-reveal="left"][data-r="pre"] { transform: translateX(-28px); }
-[data-reveal="right"][data-r="pre"] { transform: translateX(28px); }
-[data-reveal="scale"][data-r="pre"] { transform: scale(.96); }
-@media (prefers-reduced-motion: reduce) { [data-r] { opacity: 1 !important; transform: none !important; transition: none !important; } }
-
-/* Where you are on the page: a thin blue line under the bar */
-.wl-progress { position: fixed; top: var(--top-h); left: 0; right: 0; height: 3px; z-index: 25; pointer-events: none; }
-.wl-progress i { display: block; height: 100%; background: var(--primary); transform-origin: left; transform: scaleX(0); }
-
 /* ---------- The menu: two dropdowns with a one-line description per item, two plain links; one Menu panel on a phone ---------- */
 .sm { position: relative; display: flex; align-items: stretch; }
 .sm__wide { display: flex; align-items: stretch; }
@@ -294,26 +277,6 @@
   .sm__narrow { display: flex; }
   .sm__panel--all { top: 100%; right: 8px; left: auto; width: min(320px, calc(100vw - 16px)); }
 }
-
-/* ---------- Rolling digits: each digit is a column of 0 to 9 that slides to its value ---------- */
-.od { display: inline-flex; height: 1.1em; overflow: hidden; line-height: 1.1; vertical-align: top; }
-.od__slot { display: block; height: 1.1em; overflow: hidden; }
-.od__col { display: flex; flex-direction: column; transform: translateY(calc(var(--d) * -1.1em)); transition: transform 1100ms var(--ease-expo) calc(var(--i) * 120ms); }
-.od__col span { display: block; height: 1.1em; }
-.od[data-rolled="false"] .od__col { transform: none; transition: none; }
-
-/* A window onto the sample sheet with viewfinder corner marks, as the mark has */
-.cut { position: relative; display: block; width: 100%; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #fff; }
-.cut__sheet { position: absolute; display: block; }
-.cut__sheet .sheetart { display: block; width: 100%; height: auto; }
-.cut__box { position: absolute; border: 2px solid var(--primary); border-radius: 2px; background: rgb(255 119 89 / .12); }
-.cut::after { content: ""; position: absolute; inset: 6px; pointer-events: none;
-  background:
-    linear-gradient(var(--ink), var(--ink)) top left / 14px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) top left / 2px 14px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) top right / 14px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) top right / 2px 14px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) bottom left / 14px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) bottom left / 2px 14px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) bottom right / 14px 2px no-repeat, linear-gradient(var(--ink), var(--ink)) bottom right / 2px 14px no-repeat; }
-
 
 /* ---------- The mismatch band: pale blue (the found colour's own surface), two documents and the finding between them ---------- */
 .wl-sec--blue { margin-top: 0; padding: 104px 0 96px; background: var(--stone); }
@@ -402,3 +365,11 @@
 
 .hs__note::before, .mm__finding::before { border-radius: 50%; }
 .cdm__swatch { border-radius: 50%; }
+
+/* ---------- Photographs: two, cropped, where a section's right half would be empty ---------- */
+.wl-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: center; margin-bottom: 48px; }
+.wl-split .wl-sec__head { margin-bottom: 0; }
+@media (min-width: 900px) { .wl-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; } .wl-split--flip .wl-photo { order: -1; } }
+.wl-photo { margin: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--surface-2); }
+.wl-photo img { display: block; width: 100%; height: auto; }
+.wl-foot__credits { flex-basis: 100%; max-width: 90ch; }

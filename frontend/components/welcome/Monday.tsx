@@ -35,7 +35,7 @@ export default function Monday() {
   return (
     <section id="monday" className="mon" aria-labelledby="monday-title">
       <div className="wl-wrap wl-wrap--std">
-        <h2 id="monday-title" className="wl-h2 mon__title" data-reveal>{t("welcome.monday.title")}</h2>
+        <h2 id="monday-title" className="wl-h2 mon__title">{t("welcome.monday.title")}</h2>
         <div className="mon__grid">
           <ol className="mon__steps" aria-label={t("welcome.monday.aria")}>
             {STEPS.map((n) => (

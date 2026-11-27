@@ -33,8 +33,6 @@
     "components/welcome/StickyCta.tsx",
     "components/welcome/PilotForm.tsx",
     "components/welcome/PilotSteps.tsx",
-    "components/welcome/ScrollProgress.tsx",
-    "components/welcome/Odometer.tsx",
     "components/welcome/SiteMenu.tsx",
     "components/welcome/SheetCut.tsx",
     "components/welcome/ChecksGrid.tsx",

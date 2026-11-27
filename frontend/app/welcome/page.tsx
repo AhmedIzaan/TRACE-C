@@ -7,12 +7,9 @@ import CountyDemo from "@/components/welcome/CountyDemo";
 import HeroSheet from "@/components/welcome/HeroSheet";
 import Mismatch from "@/components/welcome/Mismatch";
 import Monday from "@/components/welcome/Monday";
-import Odometer from "@/components/welcome/Odometer";
 import PilotForm from "@/components/welcome/PilotForm";
 import ReviewDesk from "@/components/welcome/ReviewDesk";
 import PilotSteps from "@/components/welcome/PilotSteps";
-import Reveal from "@/components/welcome/Reveal";
-import ScrollProgress from "@/components/welcome/ScrollProgress";
 import SiteMenu from "@/components/welcome/SiteMenu";
 import StickyCta from "@/components/welcome/StickyCta";
 import { t } from "@/lib/i18n";
@@ -52,8 +49,6 @@ export default function Welcome() {
       </header>
 
       <main className="app-body wl-main" id="main" tabIndex={-1}>
-        <Reveal />
-        <ScrollProgress />
 
         <section id="hero" className="wl-hero wl-dark">
           <div className="wl-wrap">
@@ -78,22 +73,22 @@ export default function Welcome() {
 
         <section id="mismatch" className="wl-sec wl-sec--blue" aria-labelledby="mm-title">
           <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
+            <div className="wl-sec__head">
               <h2 id="mm-title" className="wl-h2">{t("welcome.mm.title")}</h2>
               <p className="wl-sec__intro">{t("welcome.mm.intro")}</p>
             </div>
-            <div data-reveal="scale"><Mismatch /></div>
+            <div><Mismatch /></div>
             <ul className="wl-figs" aria-label={t("welcome.proof.label")}>
               {FIGURES.map(([n, key], i) => (
-                <li key={key} data-reveal data-reveal-delay={i * 90}>
-                  <span className="wl-figs__n"><Odometer to={n} /></span>
+                <li key={key}>
+                  <span className="wl-figs__n">{n}</span>
                   <span className="wl-figs__l">{k(`welcome.proof.${key}`)}</span>
                 </li>
               ))}
             </ul>
             <p className="helper wl-figs__note">{t("welcome.proof.note")}</p>
             {REAL_RESULTS.length > 0 && (
-              <div className="wl-results" data-reveal>
+              <div className="wl-results">
                 <p className="wl-results__head">{t("welcome.results.title")}</p>
                 <ul className="wl-figs">
                   {REAL_RESULTS.map((r) => (
@@ -113,9 +108,15 @@ export default function Welcome() {
 
         <section id="checks" className="wl-sec" aria-labelledby="ck-title">
           <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
-              <h2 id="ck-title" className="wl-h2">{t("welcome.ck.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.ck.intro")}</p>
+            <div className="wl-split">
+              <div className="wl-sec__head">
+                <h2 id="ck-title" className="wl-h2">{t("welcome.ck.title")}</h2>
+                <p className="wl-sec__intro">{t("welcome.ck.intro")}</p>
+              </div>
+              <figure className="wl-photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/welcome/plans-hands.jpg" width={1200} height={525} alt={t("welcome.photo.hands.alt")} loading="lazy" decoding="async" />
+              </figure>
             </div>
             <ChecksGrid />
           </div>
@@ -123,29 +124,35 @@ export default function Welcome() {
 
         <section id="desk" className="wl-sec wl-sec--night" aria-labelledby="rd-title">
           <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
+            <div className="wl-sec__head">
               <h2 id="rd-title" className="wl-h2">{t("welcome.rd.title")}</h2>
               <p className="wl-sec__intro">{t("welcome.rd.intro")}</p>
             </div>
-            <div data-reveal="scale"><ReviewDesk /></div>
+            <div><ReviewDesk /></div>
           </div>
         </section>
 
         <section id="county" className="wl-sec wl-sec--stone" aria-labelledby="county-title">
           <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
-              <h2 id="county-title" className="wl-h2">{t("welcome.county.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.county.intro")}</p>
+            <div className="wl-split wl-split--flip">
+              <div className="wl-sec__head">
+                <h2 id="county-title" className="wl-h2">{t("welcome.county.title")}</h2>
+                <p className="wl-sec__intro">{t("welcome.county.intro")}</p>
+              </div>
+              <figure className="wl-photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/welcome/plans-drawing.jpg" width={1100} height={554} alt={t("welcome.photo.drawing.alt")} loading="lazy" decoding="async" />
+              </figure>
             </div>
-            <div data-reveal><CountyDemo /></div>
+            <div><CountyDemo /></div>
           </div>
         </section>
 
         <section id="faq" className="wl-sec" aria-labelledby="faq-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-faq">
-              <h2 id="faq-title" className="wl-h2" data-reveal>{t("welcome.faq.title")}</h2>
-              <div className="wl-faq__list" data-reveal>
+              <h2 id="faq-title" className="wl-h2">{t("welcome.faq.title")}</h2>
+              <div className="wl-faq__list">
                 {range(7).map((n) => (
                   <details key={n} className="wl-q" open={n === 2}>
                     <summary><span>{k(`welcome.faq.q${n}`)}</span><Add size={20} className="wl-q__open" aria-hidden /><Subtract size={20} className="wl-q__close" aria-hidden /></summary>
@@ -184,6 +191,7 @@ export default function Welcome() {
           <div className="wl-wrap wl-wrap--std wl-foot__inner">
             <Lockup />
             <p className="helper wl-foot__note">{t("welcome.foot.note")}</p>
+            <p className="helper wl-foot__credits">{t("welcome.credits.photos")}</p>
             <Link href="/login" className="wl-foot__link">{t("welcome.nav.staff")}</Link>
           </div>
         </footer>
