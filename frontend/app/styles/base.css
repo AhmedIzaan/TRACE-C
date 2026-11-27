@@ -37,6 +37,7 @@
   --red-line: #e8a8a2; --green-line: #a9d4b8; --yellow-line: #e6c76a;
 
   /* The system's own surfaces: bands and washes for the landing page and the product bands */
+  --night: #17171c;           /* the system's near-black: dark product fields and the footer */
   --stone: #eeece7;
   --green-deep: #003c33;
   --coral: #ff7759;

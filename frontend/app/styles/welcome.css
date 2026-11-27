@@ -1,7 +1,7 @@
 /* The platform's landing page (/welcome). The DESIGN.md system (Cohere-derived) and the TRACE-C identity: a white canvas, soft-stone surfaces, rounded media cards (22px), a deep-green product band, hairline rules,
    light weights, ONE near-black pill action. Blue is for what was found and where you are. Coral appears only on the small taxonomy chips. One idea runs through the page: a Monday morning changing. */
 
-.wl-main { scroll-behavior: smooth; }
+.wl-main { scroll-behavior: smooth; display: flex; flex-direction: column; }
 .wl-main section[id] { scroll-margin-top: 16px; }
 .wl-wrap { max-width: 1400px; margin: 0 auto; padding: 0 32px; }
 .wl-wrap--std { max-width: 1120px; }
@@ -42,6 +42,10 @@
 .wl-h1__beat { display: block; animation: rise 700ms var(--ease-expo) both; }
 .wl-h1__beat:nth-child(2) { animation-delay: 120ms; }
 .wl-h1__beat:nth-child(3) { animation-delay: 240ms; }
+.wl-hero.wl-dark .wl-lead { color: rgb(255 255 255 / .86); }
+.wl-hero.wl-dark .wl-assure { color: rgb(255 255 255 / .72); }
+.wl-hero.wl-dark .wl-textlink { color: #fff; text-decoration-color: #fff; }
+.wl-hero.wl-dark .wl-textlink svg { color: #fff; }
 .wl-lead { max-width: 44ch; font-size: 19px; line-height: 1.45; color: var(--ink-muted); animation: rise 700ms var(--ease-expo) 380ms both; }
 .wl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; animation: rise 700ms var(--ease-expo) 500ms both; }
 .wl-assure { max-width: 46ch; font-size: 14px; line-height: 1.5; color: var(--ink-muted); animation: rise 700ms var(--ease-expo) 620ms both; }
@@ -235,14 +239,19 @@
 .ps__step p { max-width: 40ch; color: rgb(255 255 255 / .8); }
 @media (prefers-reduced-motion: reduce) { .ps::after, .ps__node { transition: none; } }
 
-.wl-foot { padding: 48px 0 56px; border-top: 1px solid var(--hairline); }
-.wl-pilot + .wl-foot { border-top: 0; }
+.wl-foot { margin-top: auto; padding: 48px 0 56px; background: var(--night); color: #fff; }
+.wl-foot .mark, .wl-foot .lockup__word, .wl-foot .wl-foot__link { color: #fff; }
+.wl-foot .lockup__sub, .wl-foot .helper { color: rgb(255 255 255 / .7); }
+.wl-foot .lockup__sub { border-left-color: rgb(255 255 255 / .3); }
+.wl-foot .wl-foot__link { text-decoration-color: rgb(255 255 255 / .5); }
+.wl-foot .wl-foot__link:hover { color: #fff; }
+.wl-foot :focus-visible { outline-color: #fff; }
 .wl-foot__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
 .wl-foot__note { flex: 1 1 280px; max-width: 60ch; }
 .wl-foot__link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
 
 /* ---------- The sticky action: after the hero, gone at the form. Near-black bar, white pill ---------- */
-.wl-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--cta); color: #fff;
+.wl-sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid rgb(255 255 255 / .18); display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--cta); color: #fff;
   transform: translateY(100%); visibility: hidden; transition: transform 360ms var(--ease-expo), visibility 0s linear 360ms; }
 .wl-sticky[data-show="true"] { transform: none; visibility: visible; transition: transform 360ms var(--ease-expo); }
 .wl-sticky__label { font-size: 14px; }
@@ -341,7 +350,10 @@
 /* ---------- The review desk: a soft-stone band holding the workspace picture ---------- */
 .wl-sec--stone { margin-top: 0; padding: 96px 0 104px; background: var(--stone); }
 .wl-sec--stone + .wl-sec { padding-top: 112px; }
-.mon + .wl-sec--stone { margin-top: 96px; }
+.wl-sec--night { margin-top: 120px; padding: 96px 0 104px; background: var(--night); color: #fff; }
+.wl-sec--night + .wl-sec--stone { margin-top: 0; }
+.wl-sec--night .wl-h2 { color: #fff; }
+.wl-sec--night .wl-sec__intro { color: rgb(255 255 255 / .8); }
 .rd { color: var(--ink); display: grid; gap: 0; background: #fff; border: 1px solid var(--hairline); border-radius: var(--r-lg); overflow: hidden; }
 .rd__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 14px 20px; border-bottom: 1px solid var(--hairline); font-size: 14px; }
 .rd__prog { font-weight: 500; }

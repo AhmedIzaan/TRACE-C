@@ -55,7 +55,7 @@ export default function Welcome() {
         <Reveal />
         <ScrollProgress />
 
-        <section id="hero" className="wl-hero">
+        <section id="hero" className="wl-hero wl-dark">
           <div className="wl-wrap">
             <div className="wl-hero__grid">
               <div className="wl-hero__text">
@@ -111,16 +111,6 @@ export default function Welcome() {
 
         <Monday />
 
-        <section id="desk" className="wl-sec wl-sec--stone" aria-labelledby="rd-title">
-          <div className="wl-wrap wl-wrap--std">
-            <div className="wl-sec__head" data-reveal>
-              <h2 id="rd-title" className="wl-h2">{t("welcome.rd.title")}</h2>
-              <p className="wl-sec__intro">{t("welcome.rd.intro")}</p>
-            </div>
-            <div data-reveal="scale"><ReviewDesk /></div>
-          </div>
-        </section>
-
         <section id="checks" className="wl-sec" aria-labelledby="ck-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
@@ -131,7 +121,17 @@ export default function Welcome() {
           </div>
         </section>
 
-        <section id="county" className="wl-sec" aria-labelledby="county-title">
+        <section id="desk" className="wl-sec wl-sec--night" aria-labelledby="rd-title">
+          <div className="wl-wrap wl-wrap--std">
+            <div className="wl-sec__head" data-reveal>
+              <h2 id="rd-title" className="wl-h2">{t("welcome.rd.title")}</h2>
+              <p className="wl-sec__intro">{t("welcome.rd.intro")}</p>
+            </div>
+            <div data-reveal="scale"><ReviewDesk /></div>
+          </div>
+        </section>
+
+        <section id="county" className="wl-sec wl-sec--stone" aria-labelledby="county-title">
           <div className="wl-wrap wl-wrap--std">
             <div className="wl-sec__head" data-reveal>
               <h2 id="county-title" className="wl-h2">{t("welcome.county.title")}</h2>
