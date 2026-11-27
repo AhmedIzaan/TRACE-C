@@ -25,10 +25,10 @@ OWN-WORLD: the DESIGN.md system: white canvas, soft-stone media cards (22px), st
 
 STORY: "I can see what it finds and I stay in charge, and trying it costs nothing."
 
-FIRST VIEWPORT: the three-zone bar, then a split hero: display headline, one sentence and the one action on the left, the sample sheet on a soft-stone card with three blue boxes landing on it and their plain notes on the right.
+FIRST VIEWPORT: the three-zone bar, then a split hero: display headline, one sentence and the one action on the left, one photograph of two people pointing at a place on a plan on the right. No overlay, no motion.
 
 FORM: 'Your first Monday' with the mismatch comparison ahead of it and the review desk after it. seed:5acc4c36ddcdf331 (composition chosen by the user from three offered)
 
-MOTION: the hero sheet's boxes land in sequence, once; the mismatch trace draws once when it scrolls in; Monday pins its drawing while four steps scroll past; blocks rise once as they enter; a slim sticky action bar appears after the hero and leaves at the close. Reduced motion shows end states.
+MOTION: the mismatch trace draws once when it scrolls in; Monday pins its drawing while four steps scroll past; blocks rise once as they enter; a slim sticky action bar appears after the hero and leaves at the close. Reduced motion shows end states.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

@@ -28,7 +28,6 @@
     "app/welcome/page.tsx",
     "components/welcome/SheetArt.tsx",
     "components/welcome/CountyDemo.tsx",
-    "components/welcome/HeroSheet.tsx",
     "components/welcome/Monday.tsx",
     "components/welcome/StickyCta.tsx",
     "components/welcome/PilotForm.tsx",

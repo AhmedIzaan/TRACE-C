@@ -52,37 +52,6 @@
 .wl-textlink:hover { color: var(--ink); text-decoration-thickness: 2px; }
 .wl-textlink svg { color: var(--ink); }
 
-/* The sample sheet on a soft-stone media card (22px): three boxes land on it in turn, each with its note */
-.hs { position: relative; z-index: 2; width: 100%; margin: 0; padding: 32px 28px 16px; background: var(--stone); border-radius: var(--r-lg); text-align: left; }
-@media (max-width: 640px) { .hs { padding: 20px 16px 16px; border-radius: var(--r-md); } }
-.hs__sheet { position: relative; background: #fff; border: 1px solid var(--hairline); border-radius: var(--r); overflow: hidden; }
-.hs__sheet .sheetart { display: block; width: 100%; height: auto; }
-.hs__box { position: absolute; border: 2px solid var(--primary); background: rgb(255 119 89 / .1); opacity: 0; transform: scale(1.35); animation: hs-land 560ms var(--ease-expo) var(--d) forwards; }
-.hs__box::after { content: ""; position: absolute; inset: -6px;
-  background:
-    linear-gradient(var(--primary), var(--primary)) top left / 10px 2px no-repeat, linear-gradient(var(--primary), var(--primary)) top left / 2px 10px no-repeat,
-    linear-gradient(var(--primary), var(--primary)) top right / 10px 2px no-repeat, linear-gradient(var(--primary), var(--primary)) top right / 2px 10px no-repeat,
-    linear-gradient(var(--primary), var(--primary)) bottom left / 10px 2px no-repeat, linear-gradient(var(--primary), var(--primary)) bottom left / 2px 10px no-repeat,
-    linear-gradient(var(--primary), var(--primary)) bottom right / 10px 2px no-repeat, linear-gradient(var(--primary), var(--primary)) bottom right / 2px 10px no-repeat; }
-.hs__notes { list-style: none; margin: 0; padding: 0; }
-.hs__note { position: absolute; display: flex; gap: 10px; align-items: flex-start; max-width: 46%; padding: 10px 12px; background: #fff; border: 1px solid var(--hairline); border-radius: var(--r); color: var(--ink); font-size: 14px; line-height: 1.35; opacity: 0; animation: hs-note 560ms var(--ease-expo) var(--d) forwards; }
-.hs__note::before { content: ""; flex: none; width: 8px; height: 8px; margin-top: 5px; background: var(--primary); }
-.hs__note--1 { left: 40%; top: 42%; }
-.hs__note--2 { left: -3%; top: 21%; }
-.hs__note--3 { left: 33%; top: 62%; }
-.hs__cap { margin-top: 16px; font-size: 12px; color: var(--ink-muted); }
-@keyframes hs-land { 0% { opacity: 0; transform: scale(1.35); } 100% { opacity: 1; transform: none; } }
-@keyframes hs-note { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@media (max-width: 999px) { .hs__note--2 { left: 2%; top: 14%; } }
-@media (max-width: 640px) {
-  .hs { animation: none; }
-  .hs__notes { display: grid; gap: 8px; margin-top: 12px; }
-  .hs__note { position: static; max-width: none; opacity: 1; animation: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hs, .hs__box, .hs__note, .wl-h1__beat, .wl-lead, .wl-actions, .wl-assure { animation: none !important; opacity: 1; transform: none; }
-}
-
 /* ---------- The product in numbers: a quiet strip of counted facts, then the stand-in figures, set apart ---------- */
 .wl-figs { list-style: none; margin: 0; padding: 56px 0 0; display: grid; gap: 32px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .wl-figs li { display: grid; gap: 8px; align-content: start; padding-top: 16px; border-top: 1px solid var(--ink); }
@@ -363,7 +332,7 @@
 .vs--index li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 10px; background: #fff; border-radius: var(--r-sm); }
 .vs--index li[data-missing="true"] { background: transparent; border: 2px dashed var(--primary); }
 
-.hs__note::before, .mm__finding::before { border-radius: 50%; }
+.mm__finding::before { border-radius: 50%; }
 .cdm__swatch { border-radius: 50%; }
 
 /* ---------- Photographs: two, cropped, where a section's right half would be empty ---------- */
@@ -374,10 +343,7 @@
 .wl-photo img { display: block; width: 100%; height: auto; }
 .wl-foot__credits { flex-basis: 100%; max-width: 90ch; }
 
-/* ---------- The hero picture: a photo, with the product card laid across its bottom edge (the system's two-card hero), all inside the column ---------- */
-.wl-hero__media { position: relative; min-width: 0; }
+/* ---------- The hero picture: one photograph, no overlay, no motion ---------- */
+.wl-hero__media { min-width: 0; }
 .wl-hero__photo { margin: 0; overflow: hidden; border-radius: var(--r-lg); background: var(--surface-2); }
 .wl-hero__photo img { display: block; width: 100%; height: auto; }
-.wl-hero__media .hs { position: relative; width: 66%; max-width: none; margin: -88px 16px 0 auto; padding: 16px 16px 10px; }
-.wl-hero__media .hs__notes { display: none; }
-@media (max-width: 640px) { .wl-hero__media .hs { width: 100%; margin: 12px 0 0; } }

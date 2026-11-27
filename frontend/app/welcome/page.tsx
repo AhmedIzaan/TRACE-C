@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Lockup, Mark } from "@/components/brand/Mark";
 import ChecksGrid from "@/components/welcome/ChecksGrid";
 import CountyDemo from "@/components/welcome/CountyDemo";
-import HeroSheet from "@/components/welcome/HeroSheet";
 import Mismatch from "@/components/welcome/Mismatch";
 import Monday from "@/components/welcome/Monday";
 import PilotForm from "@/components/welcome/PilotForm";
@@ -69,9 +68,8 @@ export default function Welcome() {
               <div className="wl-hero__media">
                 <figure className="wl-hero__photo">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/welcome/hero-reviewer.jpg" width={1100} height={550} alt={t("welcome.photo.hero.alt")} fetchPriority="high" decoding="async" />
+                  <img src="/welcome/hero-reviewer.jpg" width={1100} height={525} alt={t("welcome.photo.hero.alt")} fetchPriority="high" decoding="async" />
                 </figure>
-                <HeroSheet />
               </div>
             </div>
           </div>
