@@ -26,10 +26,16 @@
     "app/(staff)/account/page.tsx",
     "app/[county]/account/page.tsx",
     "app/welcome/page.tsx",
-    "components/welcome/ReviewDesk.tsx",
     "components/welcome/SheetArt.tsx",
-    "components/welcome/CropThumb.tsx",
-    "components/welcome/ApplicantDemo.tsx",
-    "components/welcome/CountyDemo.tsx"
+    "components/welcome/CountyDemo.tsx",
+    "components/welcome/Monday.tsx",
+    "components/welcome/StickyCta.tsx",
+    "components/welcome/PilotForm.tsx",
+    "components/welcome/PilotSteps.tsx",
+    "components/welcome/SiteMenu.tsx",
+    "components/welcome/SheetCut.tsx",
+    "components/welcome/ChecksGrid.tsx",
+    "components/welcome/ReviewDesk.tsx",
+    "components/welcome/Mismatch.tsx"
   ]
 }

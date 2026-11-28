@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckmarkFilled, ErrorFilled, Renew } from "@carbon/icons-react";
+import { CheckmarkFilled, ErrorFilled, Renew } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { Notice } from "@/components/ui";

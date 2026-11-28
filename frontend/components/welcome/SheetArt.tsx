@@ -11,8 +11,8 @@ export const TARGETS: Box[] = [
   { x: 648, y: 304, w: 120, h: 104 },  // the engineer's seal and its expiry
 ];
 
-const INK = "#161616";
-const GREY = "#a8a8a8";
+const INK = "#212121";
+const GREY = "#93939f";
 const GRID_X = [90, 200, 310, 420];
 const GRID_Y = [100, 190, 280];
 const FONT = "var(--mono)";

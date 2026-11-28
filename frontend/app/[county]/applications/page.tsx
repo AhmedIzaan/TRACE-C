@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "@carbon/icons-react";
+import { ArrowLeft, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import JourneyStrip from "@/components/JourneyStrip";
 import { usePortal } from "@/components/PortalShell";

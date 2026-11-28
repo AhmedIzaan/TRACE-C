@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckmarkFilled, CircleDash, ErrorFilled, InProgress, Renew, UserAvatar } from "@carbon/icons-react";
+import { CheckmarkFilled, CircleDash, ErrorFilled, InProgress, Renew, UserAvatar } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { api, type StepState, type WorkflowRun, type WorkflowStep } from "@/lib/api";
 import { useCounty } from "@/lib/county";

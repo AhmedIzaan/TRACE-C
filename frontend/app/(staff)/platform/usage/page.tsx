@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "@carbon/icons-react";
+import { ArrowLeft } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import Modal from "@/components/Modal";

@@ -1,5 +1,5 @@
-import { CheckmarkFilled, CircleDash, ErrorFilled, WarningAltFilled } from "@carbon/icons-react";
-import type { ComponentType } from "react";
+import { CheckmarkFilled, CircleDash, ErrorFilled, WarningAltFilled } from "@/components/icons";
+import type { Icon as IconComponent } from "@/components/icons";
 import type { CompareStatus, Fact } from "./api";
 import type { TagTone } from "@/components/ui";
 
@@ -74,7 +74,7 @@ export function factProblem(f: Fact): string | null {
   return reasons.length ? reasons.join("; ") : "The pipeline could not confirm this value.";
 }
 
-type Icon = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
+type Icon = IconComponent;
 /** Labels for a compare row (every topic, agreeing or not). Which rows are findings comes from the stored findings. */
 export const COMPARE: Record<CompareStatus, { label: string; tone: TagTone; icon: Icon; rank: number; hint: string }> = {
   differs: { label: "Differs", tone: "red", icon: ErrorFilled, rank: 0, hint: "The drawings and the reports give different values." },

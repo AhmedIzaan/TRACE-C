@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CheckmarkFilled, CheckmarkOutline, CircleDash, Incomplete, WarningAltFilled } from "@carbon/icons-react";
+import { ArrowLeft, ArrowRight, CheckmarkFilled, CheckmarkOutline, CircleDash, Incomplete, WarningAltFilled } from "@/components/icons";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

@@ -2,10 +2,11 @@
 
 import {
   ArrowLeft, Catalog, Chat, Checkmark, Compare, Dashboard, Version, DocumentMultiple_01, Flag, Link as LinkIcon, Notebook, Settings, Table, TaskApproved,
-} from "@carbon/icons-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
+import type { Icon as IconComponent } from "@/components/icons";
 import { factNeedsCheck, noteNeedsCheck, ProjectDataProvider, useProjectData } from "@/lib/data";
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
@@ -15,7 +16,7 @@ import ProcessingNotice from "@/components/ProcessingNotice";
 import TaskBar from "./TaskBar";
 import ViewerPanel from "./ViewerPanel";
 
-type NavItem = { href: string; label: string; icon: ComponentType<{ size?: number | string }>; todo?: number; group: "work" | "evidence" };
+type NavItem = { href: string; label: string; icon: IconComponent; todo?: number; group: "work" | "evidence" };
 
 function SideNav() {
   const { id, project, sheets, links, notes, facts, compare, findings, findingsApi, documents, checked, needsCheck, linkFinding, isCompareTodo } = useProjectData();

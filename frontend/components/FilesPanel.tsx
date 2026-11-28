@@ -1,6 +1,6 @@
 "use client";
 
-import { ErrorFilled, InformationFilled, Play, TrashCan, Upload, WarningAltFilled } from "@carbon/icons-react";
+import { ErrorFilled, InformationFilled, Play, TrashCan, Upload, WarningAltFilled } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { api, Check, ProjectSlot, SubmittedFile } from "@/lib/api";
 import { useProjectData } from "@/lib/data";

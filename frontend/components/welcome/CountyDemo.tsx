@@ -9,9 +9,9 @@ import type { MessageKey } from "@/lib/messages/en";
  * The colours are the counties' own (data), not the platform's: the platform's blue never stands in for a county. */
 // The colours below are the made-up counties' own brand colours: data (the product lets each county set one), not platform tokens. They appear only on the swatch and the bar rule, never on text or controls.
 const COUNTIES = [
-  { id: "cty1", color: "#007d79" },
-  { id: "cty2", color: "#8a3ffc" },
-  { id: "cty3", color: "#b28600" },
+  { id: "cty1", color: "#b4452a" },
+  { id: "cty2", color: "#1f6f4a" },
+  { id: "cty3", color: "#6b3f7f" },
 ] as const;
 
 const k = (key: string) => t(key as MessageKey);

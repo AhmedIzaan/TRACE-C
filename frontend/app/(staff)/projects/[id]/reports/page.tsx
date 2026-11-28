@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Search } from "@carbon/icons-react";
+import { ChevronRight, Search } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { StepGate } from "@/components/RunStep";
 import { Empty, LoadError, Mono, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";

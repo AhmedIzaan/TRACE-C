@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "@carbon/icons-react";
+import { ChevronDown } from "@/components/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";

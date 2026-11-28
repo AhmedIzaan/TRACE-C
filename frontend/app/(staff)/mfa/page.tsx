@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "@carbon/icons-react";
+import { ArrowRight } from "@/components/icons";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import AuthCard from "@/components/AuthCard";

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "@carbon/icons-react";
+import { ArrowLeft } from "@/components/icons";
 import Link from "next/link";
 import AccountForm from "@/components/AccountForm";
 import { usePortal } from "@/components/PortalShell";

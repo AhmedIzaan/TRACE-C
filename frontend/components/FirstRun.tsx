@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Checkmark, Close } from "@carbon/icons-react";
+import { ArrowRight, Checkmark, Close } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";

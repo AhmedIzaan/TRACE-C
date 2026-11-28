@@ -1,10 +1,10 @@
 "use client";
 
-import { Close } from "@carbon/icons-react";
+import { Close } from "@/components/icons";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 
-/** A Carbon-style dialog on the native <dialog> element: focus is trapped, Esc and the backdrop close it, the page behind is inert.
+/** A dialog on the native <dialog> element: focus is trapped, Esc and the backdrop close it, the page behind is inert.
  *  `onClose` runs after any way of closing, so the parent just drops it from its state. */
 export default function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);

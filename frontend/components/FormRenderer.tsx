@@ -5,7 +5,7 @@
 // a summary at the top that links to each field. It validates nothing itself: the page passes `errors` (lib/forms.ts, the server's
 // answer, or both). Used by the Form tab's preview now and by the application form (step 3).
 
-import { ErrorFilled } from "@carbon/icons-react";
+import { ErrorFilled } from "@/components/icons";
 import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {

@@ -2,13 +2,14 @@
 
 import {
   CheckmarkFilled, Download, ErrorFilled, InformationFilled, WarningAltFilled, CircleDash, InProgress, Time,
-} from "@carbon/icons-react";
+} from "@/components/icons";
 import { useEffect, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import type { Icon } from "@/components/icons";
 import type { Confidence } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import Illustration, { type Scene } from "./brand/Illustration";
 
-type IconType = ComponentType<{ size?: number | string; "aria-hidden"?: boolean }>;
+type IconType = Icon;
 export type TagTone = "green" | "yellow" | "red" | "blue" | "gray";
 
 export function Tag({ tone = "gray", icon: Icon, children, title }: { tone?: TagTone; icon?: IconType; children: ReactNode; title?: string }) {
@@ -90,7 +91,7 @@ export function PageHead({ title, sub, actions, docTitle }: { title: ReactNode; 
 
 export type SegOption<T extends string> = { value: T; label: string; count?: number };
 
-/** Carbon content switcher with a sliding selection. */
+/** Segmented switcher (a soft pill with a sliding ink selection). */
 export function Segmented<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: SegOption<T>[]; label: string;
 }) {

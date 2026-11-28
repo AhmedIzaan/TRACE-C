@@ -1,6 +1,6 @@
 "use client";
 
-import { Logout, UserAvatar } from "@carbon/icons-react";
+import { Logout, UserAvatar } from "@/components/icons";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
