@@ -86,6 +86,10 @@ def main():
         print("active content")
         codes = lambda data: [c["code"] for c in intake.open_upload(data, "a.pdf")[2]]
         check(codes(make()) == [], "a clean PDF passes")
+        with pymupdf.open(stream=make(), filetype="pdf") as clean:
+            # A font whose subset name begins with JS must pass the intake scan.
+            clean.xref_set_key(clean[0].get_fonts()[0][0], "BaseFont", "/JSDRXJ+SampleFont")
+            check(codes(clean.tobytes()) == [], "a JS-prefixed font subset name is accepted")
         check(codes(make(attach=True)) == [], "an attached file alone is not refused")
         js = make("<</S/JavaScript/JS(app.alert\\(1\\))>>")
         c = intake.open_upload(js, "a.pdf")[2]

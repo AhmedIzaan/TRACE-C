@@ -77,6 +77,16 @@ def fake(prefix="", extra_facts=()):
 
 
 def test_engine():
+    from pipeline.fact_read import convert
+
+    for value, unit, quote, expected in (
+        ("50%", None, "reduced by 50%", 0.5),
+        ("50", "percent", "reduced by 50 percent", 0.5),
+        ("50", None, "the frictional resistance is reduced by 50%", 0.5),
+        ("0.5", "ratio", "ratio 0.5 with a 50% cap", 0.5),
+        ("1/2", None, "ratio 1/2", 0.5),
+    ):
+        assert convert("passive_reduction_combined", value, unit, None, quote) == (expected, None)
     cmp_ = DrawingsVsReports().run(fake(), {})
     assert [f.kind for f in cmp_] == ["compare.older_report", "compare.differs", "compare.differs"], [f.kind for f in cmp_]   # topic order of fact_topics.yaml
     assert [f.severity for f in cmp_] == ["possible", "issue", "issue"]

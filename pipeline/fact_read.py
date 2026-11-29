@@ -20,6 +20,8 @@ WORDS = DATA["words"]
 ALIASES = sorted(((k.lower(), v.lower()) for k, v in (DATA.get("aliases") or {}).items()), key=lambda kv: -len(kv[0]))
 REPORT_PARTS = DATA.get("report_parts", ["front", "body"])
 BUDGET = 16000      # characters of text per call
+PERCENT_SUFFIX = r"\s*(?:%|percent\b|per\s+cent\b)"
+QUOTED_PERCENT = re.compile(r"(?<![\d.,])([-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+))" + PERCENT_SUFFIX, re.IGNORECASE)
 TOLERANCE = 0.005   # numbers within 0.5% are the same
 
 
@@ -165,11 +167,17 @@ def convert(topic, value, unit, per, quote=""):
     want = TOPICS[topic]["unit"]
     if want == "text":
         return None, None
+    if want == "ratio":
+        plain = re.sub(PERCENT_SUFFIX + r"\s*$", "", str(value or ""), flags=re.IGNORECASE)
+        n = number(plain)
+        if n is None:
+            return None, "value is not a number"
+        explicit_percent = plain != str(value or "") or re.fullmatch(PERCENT_SUFFIX, str(unit or "").strip(), re.IGNORECASE)
+        quoted_percent = any(number(match.group(1)) == n for match in QUOTED_PERCENT.finditer(quote or ""))
+        return (n / 100 if explicit_percent or quoted_percent else n), None
     n = number(value)
     if n is None:
         return None, "value is not a number"
-    if want == "ratio":
-        return n, None
     u = " ".join(str(unit or "").lower().split())
     canon, factor = _unit(u)
     if want.endswith("/ft") and canon != want:

@@ -17,6 +17,8 @@ from .text import text_pieces
 MAX_MB = 250
 MAX_PAGES = 1500              # pages in one file; a larger file is split by the applicant (D11)
 ACTIVE = {"/JavaScript": "JavaScript", "/Launch": "a program-launch action", "/RichMedia": "embedded media", "/SubmitForm": "a form that sends data out", "/ImportData": "a form import action"}
+SCRIPT_KEY = re.compile(r"/JS(?=[\s\x00()<>\[\]{}/%]|$)")
+ACTION_KEY = re.compile(r"/S(?=[\s\x00()<>\[\]{}/%]|$)")
 MAX_XREF_SCAN = 300_000      # objects looked at when searching for active content
 DRAWING_MIN_IN = 17          # shorter side of a drawing sheet, inches (11x17 and up)
 TEXT_WORDS = 30              # a page with fewer words is treated as having no text layer
@@ -79,7 +81,7 @@ def active_content(doc):
             except Exception:
                 continue
             for key, name in ACTIVE.items():
-                if key in body or (key == "/JavaScript" and "/JS" in body and "/S" in body):
+                if key in body or (key == "/JavaScript" and SCRIPT_KEY.search(body) and ACTION_KEY.search(body)):
                     found.add(name)
     except Exception:
         found.add("content we could not read safely")

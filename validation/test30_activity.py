@@ -82,6 +82,7 @@ IMPORT_DOC = "key: act_imported\nname: Imported\ncontent:\n  form: {schema: {typ
 
 # Routes with an unsafe method that write no activity, and why. Everything else must have a step below.
 NO_ACTIVITY = {
+    ("PUT", "/auth/me"): "profile changes are global and write profile.updated to the platform audit log (test78)",
     **{("POST", f"/auth/{name}"): "accounts are global (no county): an activity row needs a jurisdiction; the events go to the platform "
                                   "audit log `platform_events` (T1.4; test32 checks each one)"
        for name in ("signup", "login", "logout", "password/forgot", "password/reset", "password/change", "verify")},

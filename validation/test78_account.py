@@ -35,6 +35,9 @@ try:
     ca = a.client()
     r = ca.put("/auth/me", json={"name": "  Ann   Changed  "})
     check(r.status_code == 200 and r.json()["name"] == "Ann Changed", "a name is trimmed and squeezed")
+    with owner.connect() as c:
+        events = c.execute(text("select count(*) from platform_events where event = 'profile.updated' and actor_user_id = :id"), {"id": a.id}).scalar_one()
+    check(events == 1, "a successful name change writes one platform audit event")
     check(ca.get("/auth/me").json()["name"] == "Ann Changed", "/auth/me shows the new name")
     check(ca.put("/auth/me", json={"name": "   "}).status_code == 422, "an empty name is refused")
     check(ca.put("/auth/me", json={"name": "x" * 121}).status_code == 422, "a 121-character name is refused")
