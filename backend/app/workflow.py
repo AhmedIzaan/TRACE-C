@@ -1,8 +1,7 @@
 """The workflow runner (T5.1, F6, F8, F9; ARCHITECTURE §8): our own small runner on Postgres and RQ.
 
-A **template** is a graph in JSON (`config/workflows/<key>.json`, the format the phase 2 builder will edit):
-    {"key", "name", "description", "nodes": [{"id", "type": "agent"|"human", "agent"?, "queue"?, "title"?}], "edges": [{"from", "to"}]}
-An `agent` node runs a registered agent (a machine step); a `human` node waits until a person completes it. A node starts when every
+A **template** is a JSON graph of steps and `{from, to}` edges. An `agent` runs a registered check, a `human` waits for a person,
+and a root `condition` reads the pinned permit form to control automatic checks. A node starts when every
 node with an edge into it is done (or skipped); nodes with nothing before them start with the run.
 
 A **run** (`workflow_runs`) is one template on one version of an application. It keeps a snapshot of the graph (F8), so editing a template
@@ -32,7 +31,7 @@ from sqlalchemy.exc import IntegrityError
 
 from pipeline import agents
 
-from . import activity, config, county_settings, settingscontent, states
+from . import activity, config, county_settings, jsonlogic, settingscontent, states, workflow_conditions
 from .db import Session, use_jurisdiction
 from .models import Project, StepRun, Version, WorkflowRun, now
 
@@ -45,7 +44,7 @@ MAX_NODES = 100
 MAX_ATTEMPTS = 3
 STALE_RUNNING = timedelta(minutes=15)
 STALE_QUEUED = timedelta(minutes=5)
-TYPES = ("agent", "human")
+TYPES = ("agent", "human", "condition")
 
 
 # ---------- templates ----------
@@ -71,6 +70,8 @@ def validate(graph):
             errors.append(f"Step {n.get('id')!r}: there is no agent {n.get('agent')!r}.")
         elif kind == "human" and not n.get("queue"):
             errors.append(f"Step {n.get('id')!r}: a human step needs a queue.")
+        elif kind == "condition" and jsonlogic.check(n.get("rule")):
+            errors.append(f"Step {n.get('id')!r}: a condition needs a valid rule.")
     known = set(ids)
     pairs = []
     for e in edges if isinstance(edges, list) else []:
@@ -182,6 +183,19 @@ def advance(session, run):
         return []
     steps = {s.node_id: s for s in run.steps}
     before = _predecessors(run.graph)
+    gates = workflow_conditions.targets(run.graph)
+    skipped = {target: gate for target, gate in gates.items()
+               if steps[target].status == "pending" and steps[gate].result.get("outcome") == "not_matched"}
+    # A skipped check still waits for its own prerequisites. Walk past consecutive skips before scheduling their followers.
+    while skipped:
+        ready = [target for target in skipped if all(steps[p].status in ("done", "skipped") for p in before[target])]
+        if not ready:
+            break
+        for target in ready:
+            step = steps[target]
+            step.status, step.finished_at = "skipped", now()
+            step.result = {"condition_id": skipped.pop(target), "outcome": "not_matched"}
+
     queued = []
     for node_id, step in steps.items():
         if step.status != "pending":
@@ -191,7 +205,7 @@ def advance(session, run):
             if step.kind == "agent":
                 step.status, step.queued_at = "queued", now()
                 queued.append(step.id)
-            else:
+            elif step.kind == "human":
                 step.status, step.started_at = "waiting", now()
                 step.due_on = due_on(session, run)
     states = [s.status for s in steps.values()]
@@ -237,6 +251,7 @@ def start(session, who, project, version_id, template_key=None, *, replace=False
         graph, problems = effective(template_key, choices)
     if problems:
         raise HTTPException(422, {"message": "The workflow cannot run.", "errors": problems})
+    outcomes = workflow_conditions.outcomes(session, project, graph)
     running = session.scalars(select(WorkflowRun).where(WorkflowRun.version_id == version_id, WorkflowRun.status == "running").with_for_update()).first()
     if running is not None:
         if not replace:
@@ -251,11 +266,15 @@ def start(session, who, project, version_id, template_key=None, *, replace=False
         session.rollback()
         raise HTTPException(409, "A workflow is already running for this version.") from None
     for n in graph["nodes"]:
+        result = outcomes.get(n["id"])
+        evaluated_at = now() if result is not None else None
         session.add(StepRun(run_id=run.id, node_id=n["id"], kind=n["type"], agent=n.get("agent"), queue=n.get("queue"),
-                            title=n.get("title") or n.get("agent") or n["id"]))
+                            title=n.get("title") or n.get("agent") or n["id"], status="done" if result is not None else "pending",
+                            result=result or {}, started_at=evaluated_at, finished_at=evaluated_at))
     session.flush()
     activity.record(session, who, "workflow.started", project_id=project.id, version_id=version_id, target=("workflow_run", run.id),
-                    payload={"template": template_key, "steps": len(graph["nodes"]), "replaced": bool(running)})
+                    payload={"template": template_key, "steps": len(graph["nodes"]), "replaced": bool(running),
+                             **({"conditions": outcomes} if outcomes else {})})
     queued = advance(session, run)
     return run, queued
 

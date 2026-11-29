@@ -1,4 +1,5 @@
 import type { components } from "./api-types";
+import type { Rule } from "./forms";
 import { t } from "./i18n";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -276,7 +277,7 @@ export type ProjectSlot = {
 };
 /** A starter workflow a county can choose for a permit type (T5.3), and the county's choices (`settings.workflow`). */
 export type WorkflowTemplate = { key: string; name: string; description: string; steps: { id: string; type: "agent" | "human"; agent: string | null; queue: string | null; title: string }[] };
-export type WorkflowNode = { id: string; title: string } & ({ type: "agent"; agent: string } | { type: "human"; queue: string });
+export type WorkflowNode = { id: string; title: string } & ({ type: "agent"; agent: string } | { type: "human"; queue: string } | { type: "condition"; rule: Rule });
 export type WorkflowEdge = { from: string; to: string };
 export type WorkflowGraph = { key: string; name: string; description: string; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
 export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string>; graph?: WorkflowGraph };
@@ -362,8 +363,8 @@ export type StaffProgress = { state: string | null; busy: boolean; done: boolean
 /** A workflow run on an application (T5.1; backend/app/workflow.py). */
 export type StepState = "pending" | "queued" | "running" | "waiting" | "done" | "failed" | "skipped";
 export type WorkflowStep = {
-  id: string; node_id: string; kind: "agent" | "human"; agent: string | null; title: string; queue: string | null; status: StepState; attempts: number;
-  error: string | null; result: { findings?: number }; after: string[]; started_at: string | null; finished_at: string | null;
+  id: string; node_id: string; kind: "agent" | "human" | "condition"; agent: string | null; title: string; queue: string | null; status: StepState; attempts: number;
+  error: string | null; result: { findings?: number; outcome?: "matched" | "not_matched" | "unavailable"; condition_id?: string }; after: string[]; started_at: string | null; finished_at: string | null;
   assignee_user_id: string | null; assignee_name: string | null; due_on: string | null; overdue: boolean;
 };
 /** A comment (for the applicant, sent with its round) or an internal note (staff only) on an application (T6.3). */

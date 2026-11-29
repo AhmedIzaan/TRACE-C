@@ -8,7 +8,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
 import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
 import { api, ApiError, type AnswersCheck, type ConfigContent, type WorkflowChoice, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
-import { initialAnswers, validate as validateAnswers, type Answers, type FormDef } from "@/lib/forms";
+import { initialAnswers, validate as validateAnswers, type Answers, type FieldSpec, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 
@@ -534,7 +534,7 @@ function PermitTypeView() {
       {(access.loading || detail.loading) && !d && <TableSkeleton rows={4} cols={4} />}
 
       {builder && d && content && <WorkflowBuilder key={key} permitKey={key} choice={workflowChoice(content)} disabled={!manage || busy}
-        problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} />}
+        formFields={(content.form.schema.properties ?? {}) as Record<string, FieldSpec>} problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} />}
       {!builder && d && content && (
         <>
           <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[

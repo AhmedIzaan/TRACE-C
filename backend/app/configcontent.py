@@ -101,11 +101,11 @@ def check(content, *, workflow_queues=None):
         if not jsonlogic.check(rule):
             for name in sorted(jsonlogic.var_names(rule) - set(props)):
                 problems.append({"path": f"slots/{i}/required_if", "message": f"The condition reads {name!r}, which is not a field of the form."})
-    problems += workflow_problems((content.get("settings") or {}).get("workflow"), queues=workflow_queues)
+    problems += workflow_problems((content.get("settings") or {}).get("workflow"), queues=workflow_queues, fields=props)
     return problems[:MAX_ERRORS]
 
 
-def workflow_problems(setting, *, queues=None):
+def workflow_problems(setting, *, queues=None, fields=()):
     """Check either the starter overrides or the edited graph stored in a configuration."""
     if setting is None:
         return []
@@ -116,7 +116,7 @@ def workflow_problems(setting, *, queues=None):
         from . import workflow_editor
         if set(setting) != {"template", "graph"}:
             return [{"path": "settings/workflow", "message": "An edited graph needs its starter and contains its own checks and queues."}]
-        return workflow_editor.problems(setting["graph"], setting["template"], queues)
+        return workflow_editor.problems(setting["graph"], setting["template"], queues, fields)
     for part in ("agents", "queues"):
         if part in setting and not isinstance(setting[part], dict):
             return [{"path": f"settings/workflow/{part}", "message": f"{part} must be an object."}]

@@ -2,7 +2,7 @@
 
 import re
 
-from . import tasks, workflow
+from . import jsonlogic, tasks, workflow
 
 
 def catalog():
@@ -17,7 +17,7 @@ def queues_for(session):
     return tasks.known_queues() | tasks.queue_members(session).keys()
 
 
-def problems(graph, starter_key, queues=None):
+def problems(graph, starter_key, queues=None, fields=()):
     """Check the editable subset before saving or publishing, with paths into the graph."""
     def error(path, message):
         return {"path": "/".join(filter(None, ("settings/workflow/graph", path))), "message": message}
@@ -60,8 +60,14 @@ def problems(graph, starter_key, queues=None):
                 errors.append(error(path, "Keep the human review steps from the starter workflow."))
             if not isinstance(node["queue"], str) or node["queue"] not in queues:
                 errors.append(error(path + "/queue", "Select an existing review queue."))
+        elif kind == "condition" and set(node) == {"id", "type", "title", "rule"}:
+            rule_errors = jsonlogic.check(node["rule"])
+            errors.extend(error(path + "/rule", message) for message in rule_errors)
+            if not rule_errors:
+                errors.extend(error(path + "/rule", f"The condition reads {name!r}, which is not a field of the form.")
+                              for name in sorted(jsonlogic.var_names(node["rule"]) - set(fields)))
         else:
-            errors.append(error(path, "Use a registered check or a human review step."))
+            errors.append(error(path, "Use a registered check, a human review step, or a condition."))
     if errors:
         return errors
     if not human.keys() <= {step_id for step_id, node in by_id.items() if node["type"] == "human"}:
@@ -69,7 +75,7 @@ def problems(graph, starter_key, queues=None):
 
     fixed = {(edge["from"], edge["to"]) for edge in starter["edges"] if edge["from"] in human}
     lead_steps = {target for _, target in fixed}
-    pairs = set()
+    pairs, gated = set(), set()
     for index, edge in enumerate(edges):
         path = f"edges/{index}"
         if (not isinstance(edge, dict) or set(edge) != {"from", "to"}
@@ -80,6 +86,14 @@ def problems(graph, starter_key, queues=None):
         source, target = pair
         if source == target or pair in pairs:
             errors.append(error(path, "Each connection must be unique and go to a different step."))
+        elif by_id[target]["type"] == "condition":
+            errors.append(error(path, "A condition reads the form at the start of the workflow and cannot have an incoming connection."))
+        elif by_id[source]["type"] == "condition":
+            if by_id[target]["type"] != "agent":
+                errors.append(error(path, "A condition can only control automatic checks."))
+            elif target in gated:
+                errors.append(error(path, "An automatic check can have only one condition."))
+            gated.add(target)
         elif pair not in fixed and (source in human or target in lead_steps):
             errors.append(error(path, "Connect checks to other checks or to a reviewer. Keep the lead's review dependencies."))
         pairs.add(pair)
@@ -92,4 +106,6 @@ def problems(graph, starter_key, queues=None):
     sources = {source for source, _ in pairs}
     errors.extend(error(f"nodes/{index}", f"Connect {node['title']} to a check or reviewer.")
                   for index, node in enumerate(nodes) if node["type"] == "agent" and node["id"] not in sources)
+    errors.extend(error(f"nodes/{index}", "Connect the condition to an automatic check.")
+                  for index, node in enumerate(nodes) if node["type"] == "condition" and node["id"] not in sources)
     return errors

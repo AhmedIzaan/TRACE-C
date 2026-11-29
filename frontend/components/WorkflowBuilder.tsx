@@ -2,27 +2,31 @@
 
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Connection, type Node, type NodeProps } from "@xyflow/react";
 import { useState } from "react";
-import { Add, ArrowRight, Checkmark, Close, Task, TrashCan, UserAvatar } from "@/components/icons";
+import { Add, ArrowRight, Checkmark, Close, Compare, Task, TrashCan, UserAvatar } from "@/components/icons";
 import { LoadError, Notice, Skeleton, Tag } from "@/components/ui";
 import { api, type ConfigProblem, type WorkflowChoice, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "@/lib/api";
+import type { FieldSpec } from "@/lib/forms";
 import { useApi } from "@/lib/useApi";
+import WorkflowConditionRule, { defaultConditionValue } from "./WorkflowConditionRule";
 import "@xyflow/react/dist/style.css";
 import styles from "./workflow-builder.module.css";
 
 type CanvasStep = Node<{ step: WorkflowNode; invalid: boolean }, "step">;
 const edgeId = (edge: WorkflowEdge) => `${edge.from}-${edge.to}`;
-const kindLabel = (step: WorkflowNode) => step.type === "agent" ? "Automatic check" : "Human review";
+const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition"};
+const kindIcons = {agent: Task, human: UserAvatar, condition: Compare};
+const kindLabel = (step: WorkflowNode) => kindLabels[step.type];
 const displayQueue = (queue: string) => queue.replaceAll("_", " ");
 
 function StepCard({ data, selected, isConnectable }: NodeProps<CanvasStep>) {
   const { step, invalid } = data;
-  const Icon = step.type === "agent" ? Task : UserAvatar;
+  const Icon = kindIcons[step.type];
   return <div className={styles.step} data-kind={step.type} data-selected={selected} data-invalid={invalid}>
-    <Handle type="target" position={Position.Left} isConnectable={isConnectable} />
+    {step.type !== "condition" && <Handle type="target" position={Position.Left} isConnectable={isConnectable} />}
     <span className={styles.kind}><Icon aria-hidden />{kindLabel(step)}</span>
     <strong>{step.title}</strong>
     {step.type === "human" && <small>{displayQueue(step.queue)} queue</small>}
-    <Handle type="source" position={Position.Right} isConnectable={isConnectable && step.type === "agent"} />
+    <Handle type="source" position={Position.Right} isConnectable={isConnectable && step.type !== "human"} />
   </div>;
 }
 
@@ -47,9 +51,10 @@ function positions(graph: WorkflowGraph) {
   return positions;
 }
 
-export default function WorkflowBuilder({ permitKey, choice, disabled, onChange, problems }: {
+export default function WorkflowBuilder({ permitKey, choice, formFields, disabled, onChange, problems }: {
   permitKey: string;
   choice: WorkflowChoice;
+  formFields: Record<string, FieldSpec>;
   disabled: boolean;
   onChange: (choice: WorkflowChoice) => void;
   problems: ConfigProblem[];
@@ -76,6 +81,9 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
   const agent = selected.type === "agent" ? catalog.find((item) => item.id === selected.agent) : undefined;
   const connections = graph.edges.filter(({ from, to }) => from === selected.id || to === selected.id);
   const protectedTargets = new Set(graph.edges.filter(({ from }) => byId.get(from)?.type === "human").map(({ to }) => to));
+  const gatedTargets = new Set(graph.edges.filter(({ from }) => byId.get(from)?.type === "condition").map(({ to }) => to));
+  const conditionFields = Object.entries(formFields).filter(([, spec]) => ["boolean", "string", "number", "integer"].includes(spec.type));
+  const firstField = conditionFields.find(([, spec]) => spec.type === "boolean") ?? conditionFields[0];
   const graphPath = "settings/workflow/graph";
   const invalidNodes = new Set(problems.map(({ path }) => path.match(/^settings\/workflow\/graph\/nodes\/(\d+)/)?.[1]));
   const invalidEdges = new Set(problems.map(({ path }) => path.match(/^settings\/workflow\/graph\/edges\/(\d+)/)?.[1]));
@@ -84,8 +92,13 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
   const label = (id: string) => byId.get(id)?.title ?? id;
   const replace = (next: Partial<Pick<WorkflowGraph, "nodes" | "edges">>) => onChange({ template: graph.key, graph: { ...graph, ...next } });
   const select = (id: string) => { setSelectedId(id); setTargetId(""); setPalette(false); setInspector(true); };
-  const canConnect = (from: string, to: string) => canEdit && from !== to && byId.get(from)?.type === "agent"
-    && byId.has(to) && !protectedTargets.has(to) && !graph.edges.some((edge) => edge.from === from && edge.to === to);
+  function canConnect(from: string, to: string) {
+    if (!canEdit || from === to || graph.edges.some((edge) => edge.from === from && edge.to === to)) return false;
+    const source = byId.get(from)?.type;
+    const target = byId.get(to)?.type;
+    if (source === "condition") return target === "agent" && !gatedTargets.has(to);
+    return source === "agent" && (target === "agent" || target === "human") && !protectedTargets.has(to);
+  }
 
   function connect(from: string, to: string) {
     if (!canConnect(from, to)) return;
@@ -100,6 +113,17 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
     setPalette(false);
     select(id);
     setNotice(`${item.title} added. Connect it to another step.`);
+  }
+
+  function addCondition() {
+    if (!firstField) return;
+    let number = 1;
+    while (byId.has(`condition_${number}`) || catalog.some((item) => item.id === `condition_${number}`)) number++;
+    const id = `condition_${number}`;
+    const [key, field] = firstField;
+    replace({ nodes: [...graph.nodes, { id, type: "condition", title: `Condition ${number}`, rule: { "==": [{ var: key }, defaultConditionValue(field)] } }] });
+    select(id);
+    setNotice(`Condition ${number} added. Choose a form answer and connect an automatic check.`);
   }
 
   function changeQueue(queue: string) {
@@ -123,7 +147,11 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
     <div className={styles.workspace}>
       <aside className={styles.palette} data-open={palette} aria-label="Check library">
         <div className={styles.panelHead}><h3>Check library</h3><button className={`btn btn--ghost btn--sm ${styles.paletteToggle}`} aria-label="Close check library" onClick={() => setPalette(false)}><Close aria-hidden /></button></div>
-        <ul>{catalog.map((item) => {
+        <ul>
+          {preview.data.editable && <li><button className={styles.libraryItem} disabled={!canEdit || !firstField || graph.nodes.length >= 100} onClick={addCondition}>
+            <Compare aria-hidden /><span>Add condition<small>Use a form answer</small></span><Add aria-hidden />
+          </button></li>}
+          {catalog.map((item) => {
           const used = graph.nodes.some((node) => node.type === "agent" && node.agent === item.id);
           return <li key={item.id}><button className={styles.libraryItem} disabled={!canEdit || used || byId.has(item.id)} onClick={() => addCheck(item)}>
             <Task aria-hidden /><span>{item.title}<small>{item.discipline}</small></span>{used ? <Checkmark aria-label="Added" /> : <Add aria-hidden />}
@@ -137,7 +165,10 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
           edges={graph.edges.map((edge, index) => {
             const invalid = invalidConnections || invalidEdges.has(String(index));
             const color = invalid ? "var(--red-ink)" : "var(--ink-helper)";
-            return { id: edgeId(edge), source: edge.from, target: edge.to, type: "smoothstep", markerEnd: { type: MarkerType.ArrowClosed, color }, style: { stroke: color, strokeWidth: 1.5 }, ariaLabel: `${label(edge.from)} before ${label(edge.to)}` };
+            const conditional = byId.get(edge.from)?.type === "condition";
+            return { id: edgeId(edge), source: edge.from, target: edge.to, type: "smoothstep", markerEnd: { type: MarkerType.ArrowClosed, color }, style: { stroke: color, strokeWidth: 1.5 },
+              ...(conditional ? { label: "If matched", labelShowBg: true } : {}),
+              ariaLabel: conditional ? `${label(edge.to)} runs if ${label(edge.from)} matches` : `${label(edge.from)} before ${label(edge.to)}` };
           })}
           nodeTypes={nodeTypes}
           nodesDraggable={false}
@@ -167,15 +198,25 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
         {selected.type === "human" && <label className="field"><span className="field__label">Review queue</span><select className="select" value={selected.queue} disabled={!canEdit} onChange={(event) => changeQueue(event.target.value)}>
           {(!queues.includes(selected.queue) ? [...queues, selected.queue] : queues).map((queue) => <option key={queue} value={queue}>{displayQueue(queue)}</option>)}
         </select></label>}
+        {selected.type === "condition" && <>
+          <label className="field"><span className="field__label">Condition name</span>
+            <input className="input" value={selected.title} maxLength={120} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, title: event.target.value } : node) })} />
+          </label>
+          <WorkflowConditionRule fields={conditionFields} rule={selected.rule} disabled={!canEdit}
+            onChange={(rule) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, rule } : node) })} />
+        </>}
         <div className={styles.dependencies}>
           <h4>Dependencies</h4>
           {connections.length === 0 && <p className="helper">No connections.</p>}
-          <ul>{connections.map((edge) => <li key={edgeId(edge)}><span>{edge.to === selected.id ? "After " + label(edge.from) : "Before " + label(edge.to)}</span>
-            {canEdit && byId.get(edge.from)?.type === "agent" && <button className="btn btn--ghost btn--sm" aria-label={`Remove connection from ${label(edge.from)} to ${label(edge.to)}`} onClick={() => replace({ edges: graph.edges.filter((item) => edgeId(item) !== edgeId(edge)) })}><Close aria-hidden /></button>}
+          <ul>{connections.map((edge) => <li key={edgeId(edge)}><span>{byId.get(edge.from)?.type === "condition"
+            ? (edge.to === selected.id ? `If ${label(edge.from)} matches` : `Controls ${label(edge.to)}`)
+            : (edge.to === selected.id ? "After " + label(edge.from) : "Before " + label(edge.to))}</span>
+            {canEdit && byId.get(edge.from)?.type !== "human" && <button className="btn btn--ghost btn--sm" aria-label={`Remove connection from ${label(edge.from)} to ${label(edge.to)}`} onClick={() => replace({ edges: graph.edges.filter((item) => edgeId(item) !== edgeId(edge)) })}><Close aria-hidden /></button>}
           </li>)}</ul>
         </div>
-        {canEdit && selected.type === "agent" && <>
-          <label className="field"><span className="field__label">Connect before</span><select className="select" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
+        {canEdit && selected.type !== "human" && <>
+          <label className="field"><span className="field__label">{selected.type === "condition" ? "Control check" : "Connect before"}</span><select className="select" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
             <option value="">Select a step</option>
             {graph.nodes.filter((node) => canConnect(selected.id, node.id))
               .map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
@@ -185,7 +226,7 @@ export default function WorkflowBuilder({ permitKey, choice, disabled, onChange,
             replace({ nodes: graph.nodes.filter(({ id }) => id !== selected.id), edges: graph.edges.filter(({ from, to }) => from !== selected.id && to !== selected.id) });
             setTargetId("");
             setNotice(`${selected.title} removed.`);
-          }}><TrashCan aria-hidden /> Remove check</button>
+          }}><TrashCan aria-hidden /> {selected.type === "condition" ? "Remove condition" : "Remove check"}</button>
         </>}
       </aside>
     </div>

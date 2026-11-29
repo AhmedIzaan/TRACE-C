@@ -160,7 +160,7 @@ Rules that follow from this:
 | **F** | **Assistant layer (agents and workflows)** | | |
 | F1 | How workflows are set up | ✅ | Visual workflow builder, per county |
 | F2 | People in the loop | ✅ | Staff confirm every finding |
-| F3 | Block kinds in the first version | ⬜ |  |
+| F3 | Block kinds in the first version | ⬜ | Initial conditions gate automatic checks using pinned form answers (T11.2) |
 | F4 | How the workflow maps to the county's staff | ⬜ |  |
 | F5 | Builder library | ✅ | React Flow, with TRACE-C's JSON graph as the data contract |
 | F6 | Workflow runner (engine) | ⬜ |  |
@@ -887,6 +887,7 @@ Rules that follow from this:
 - Options: **staff confirm every finding** *(chosen)*, configurable per step, agents send directly.
 
 **F3. ⬜ Block kinds in the first version**
+- T11.2 decision (2026-11-29): explicit form conditions can gate automatic checks. Revisit broader branching and joins after T11.9, with a decision on review authority before enabling conditions on human steps.
 - What it is: what a county can place in its workflow.
   - **Check blocks:** our agents: completeness, sheets & index, references, seals, report citations, drawings vs
     reports, code checks.
@@ -1883,6 +1884,7 @@ Rules that follow from this:
 ## Part 4. Decision log
 | Date | Decision | Choice |
 |---|---|---|
+| 2026-11-29 | F3 Condition block scope | Use pinned form answers to gate automatic checks. Revisit broader routing after T11.9. |
 | 2026-11-29 | F5 Builder library | React Flow for the permit-type editor, with TRACE-C JSON for storage and execution |
 | 2026-11-08 | A1 Scope | Plan-review platform; other modules maybe later |
 | 2026-11-08 | A2 First permit | Building permit |

@@ -370,10 +370,17 @@ def publish(ctx, key, expected=None):
 def preview_workflow(ctx, key, body):
     from . import workflow, workflow_editor
 
-    _type(ctx.session, key)
+    permit = _type(ctx.session, key)
     choice = body.workflow or {}
     queues = workflow_editor.queues_for(ctx.session)
-    problems = configcontent.workflow_problems(choice, queues=queues)
+    fields = ()
+    if "graph" in choice:
+        version = ctx.session.scalar(select(ConfigVersion).where(ConfigVersion.permit_type_id == permit.id, ConfigVersion.state == "draft"))
+        if version is None and permit.current_version_id:
+            version = ctx.session.get(ConfigVersion, permit.current_version_id)
+        if version is not None:
+            fields = version.content["form"]["schema"].get("properties", {})
+    problems = configcontent.workflow_problems(choice, queues=queues, fields=fields)
     if problems:
         raise invalid(problems)
     starter = choice.get("template") or workflow.DEFAULT_TEMPLATE

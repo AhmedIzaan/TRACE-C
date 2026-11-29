@@ -91,7 +91,11 @@ export default function WorkflowPanel({ projectId, state }: { projectId: string;
                   <div className="applist__text">
                     <span className="applist__name">{s.title}</span>
                     <span className="applist__meta">
-                      {s.kind === "human" ? `A person${s.queue ? ` · ${s.queue} queue` : ""}` : "Automatic check"}
+                      {s.kind === "human" ? `A person${s.queue ? ` · ${s.queue} queue` : ""}` : s.kind === "condition" ? "Condition" : "Automatic check"}
+                      {s.kind === "condition" && s.result.outcome === "matched" && " · Matched"}
+                      {s.kind === "condition" && s.result.outcome === "not_matched" && " · No match"}
+                      {s.kind === "condition" && s.result.outcome === "unavailable" && " · Answer unavailable, checks still run"}
+                      {s.kind === "agent" && s.result.condition_id && ` · ${r.steps.find((item) => item.node_id === s.result.condition_id)?.title ?? "Condition"} did not match`}
                       {s.status === "done" && s.kind === "agent" && s.result.findings !== undefined ? ` · ${s.result.findings} finding${s.result.findings === 1 ? "" : "s"}` : ""}
                       {s.attempts > 1 && s.status !== "done" ? ` · attempt ${s.attempts}` : ""}
                     </span>

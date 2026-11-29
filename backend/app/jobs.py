@@ -498,8 +498,24 @@ def run_agent(session, project_id, version_id, agent_id, step_run_id=None):
 def step_agents(session, job, project, share):
     """Step 6: run every registered agent on the version and store its findings. An agent that fails keeps its old findings and is
     named under `errors`."""
+    from . import workflow, workflow_conditions
+
     summary = {"agents": {}, "findings": 0, "dropped_no_evidence": 0, "errors": {}}
+    _, setting = workflow.configured(session, project)
+    graph = setting.get("graph")
+    skipped = {}
+    if graph:
+        outcomes = workflow_conditions.outcomes(session, project, graph)
+        gates = workflow_conditions.targets(graph)
+        if outcomes:
+            summary["conditions"] = outcomes
+        skipped = {node["agent"]: gates[node["id"]] for node in graph["nodes"]
+                   if node["id"] in gates and outcomes[gates[node["id"]]]["outcome"] == "not_matched"}
+    if skipped:
+        summary["skipped_checks"] = skipped
     for agent_id in sorted(agents.REGISTRY):
+        if agent_id in skipped:
+            continue
         try:
             done = run_agent(session, project.id, job.version_id, agent_id)
         except Exception as error:
@@ -511,7 +527,7 @@ def step_agents(session, job, project, share):
         summary["dropped_no_evidence"] += done["dropped_no_evidence"]
     activity.record(session, None, "agents.run", project_id=project.id, version_id=job.version_id, target=("job", job.id),
                     payload={"agents": {a: v["findings"] for a, v in summary["agents"].items()}, "findings": summary["findings"],
-                             "failed_agents": sorted(summary["errors"])})
+                             "failed_agents": sorted(summary["errors"]), **({"skipped_checks": skipped} if skipped else {})})
     session.commit()
     return summary
 

@@ -399,12 +399,12 @@ class WorkflowRun(Tenant, Base):
 
 
 class StepRun(Tenant, Base):
-    """One node of a run: a machine step (an agent, on the RQ queue, safe to repeat) or a human step (waits until a person completes it)."""
+    """A queued check, a human review task, or a condition evaluated at run start."""
     __tablename__ = "step_runs"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("workflow_runs.id", ondelete="CASCADE"), index=True)
     node_id: Mapped[str] = mapped_column(String(60))
-    kind: Mapped[str] = mapped_column(String(10))                           # agent | human
+    kind: Mapped[str] = mapped_column(String(10))                           # agent | human | condition
     agent: Mapped[str | None] = mapped_column(String(60))
     title: Mapped[str | None] = mapped_column(String(200))
     queue: Mapped[str | None] = mapped_column(String(60))                   # a human step's discipline queue (T5.2)
