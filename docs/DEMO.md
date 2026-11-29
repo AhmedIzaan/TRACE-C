@@ -2,6 +2,8 @@
 
 A 15-minute walk through TRACE-C / Airproof v2 for the FYP committee. It uses the **demo county** with a small cast and applications stopped at each stage of the journey.
 
+> Co-founders who want the **same demo data as this machine** (the real Oaks and SGRCG extraction, not just the generated cast): see `docs/DEMO_BUNDLE.md` (one zip, two commands).
+
 ## Set up (once, before the demo)
 
 1. Start the stack (`docker compose up -d`) and the frontend dev server (port 3002 in our setup; `npm run dev` in `frontend/`).
