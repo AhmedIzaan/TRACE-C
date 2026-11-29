@@ -1478,7 +1478,7 @@ approve.
 **Workflows and agents**
 
 ### T11.1 Visual workflow builder
-- Status: building (builder implemented, full Oaks score gate open)
+- Status: done (2026-11-29)
 - Goal: county admins can edit and publish the review workflow for a permit type using TRACE-C's existing JSON graph.
 - Depends on: T5.1–T5.3. T15.1 interviews remain open. The founders authorized implementation in parallel with Phase 1 and ahead of the interviews.
 - Exploration (2026-11-29): the prototype's legacy manual view suggested a check library, connected canvas, and step inspector. Its navigable prompt and preview were inspected at 1366×768 and 1280×800. The T5.3 permit-type tab saves starter selection, agent toggles, and queue overrides. The runner resolves those choices from the project's pinned configuration and snapshots each run. The existing `WorkflowPanel` shows application run status. The cleanup branch's proposed `design_checks` is outside this ticket. The palette uses the production registry.
@@ -1500,6 +1500,7 @@ approve.
 - T11.8 Shared agent library across counties (F13)
 - T11.9 Merging duplicate findings across agents, refined (F14)
 
+- Outcome (2026-11-29): recovered the complete Oaks version 1 from `demo_bundle-20261129-2209.zip` and restored it in an isolated database. All four bundled PDF hashes matched the restored file records. All 155 pages matched the rebuilt fixture in text, geometry, rotation, and rendered pixels. Both scorers ran through the current API with zero live model calls. References scored 45/45 correct and facts scored 76/76 with zero wrong. Page 35 had six discipline references against five expected, which matches the recorded baseline in `SYSTEM_DESIGN_V2.md`. This closes the Oaks gate for the builder released in `7c40f0e`.
 **Applicants and records**
 - T12.1 Applicant companies (C5)
 - T12.2 Deferred submittals as sub-applications (A10)
