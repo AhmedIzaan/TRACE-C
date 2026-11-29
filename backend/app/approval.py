@@ -62,25 +62,39 @@ def stamp_page(page, lines):
                pymupdf.Rect(frame.width - margin - width, frame.height - margin - height, frame.width - margin, frame.height - margin),
                pymupdf.Rect(margin, margin, margin + width, margin + height),
                pymupdf.Rect(frame.width - margin - width, margin, frame.width - margin, margin + height)]
-    busy = _busy(page)
+    busy = [rect * page.rotation_matrix for rect in _busy(page)]
     box = min(corners, key=lambda c: _overlap(c, busy))
-    page.draw_rect(box, color=(0.1, 0.1, 0.1), fill=(1, 1, 1), width=1.2, overlay=True)
+    if not frame.contains(box):
+        raise ValueError("The stamp does not fit on the page.")
+    to_page = page.derotation_matrix
+    stamp_rect = box * to_page
+    page.draw_rect(stamp_rect, color=(0.1, 0.1, 0.1), fill=(1, 1, 1), width=1.2, overlay=True)
     top = box.y0 + pad
     for n, line in enumerate(lines):
-        page.insert_text((box.x0 + pad, top + fs * (1.05 + 1.35 * n)), line, fontsize=fs * (1.2 if n == 0 else 1.0), fontname="hebo" if n == 0 else "helv", color=(0.1, 0.1, 0.1), overlay=True)
-    return box
+        point = pymupdf.Point(box.x0 + pad, top + fs * (1.05 + 1.35 * n)) * to_page
+        if page.insert_text(point, line, fontsize=fs * (1.2 if n == 0 else 1.0), fontname="hebo" if n == 0 else "helv",
+                            rotate=page.rotation, color=(0.1, 0.1, 0.1), overlay=True) != 1:
+            raise ValueError("The stamp text could not be placed on the page.")
+    return stamp_rect
 
 
 def stamped_copy(data, lines):
     """(bytes, pages) of `data` (a PDF) with the stamp on every page. The input bytes are not touched."""
-    doc = pymupdf.open(stream=data, filetype="pdf")
-    try:
+    stamp_rects = []
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
         for page in doc:
-            stamp_page(page, lines)
+            try:
+                stamp_rects.append(stamp_page(page, lines))
+            except ValueError as error:
+                raise ValueError(f"Page {page.number + 1}: {error}") from error
         out = doc.tobytes(garbage=3, deflate=True)
-        return out, len(doc)
-    finally:
-        doc.close()
+    with pymupdf.open(stream=out, filetype="pdf") as stamped:
+        if len(stamped) != len(stamp_rects):
+            raise ValueError("The stamped copy has a different page count.")
+        for page, rect in zip(stamped, stamp_rects):
+            if not page.search_for(lines[0], clip=rect) or not page.search_for(lines[2], clip=rect):
+                raise ValueError(f"Page {page.number + 1}: the approval stamp could not be verified inside its box.")
+    return out, len(stamp_rects)
 
 
 def blockers(session, project):
@@ -117,7 +131,10 @@ def approve(session, who, project):
         raise HTTPException(413, f"The drawing sets have over {MAX_PAGES} pages: they are too large to stamp here.")
     copies = []
     for n, f in enumerate(files):
-        data, pages = stamped_copy(storage.get(f.object_key), lines)
+        try:
+            data, pages = stamped_copy(storage.get(f.object_key), lines)
+        except ValueError as error:
+            raise HTTPException(422, f"Could not stamp {f.name}. {error}") from error
         key = f"stamped/{project.id}/v{version.number}/{n}-{hashlib.sha256(f.sha256.encode()).hexdigest()[:12]}.pdf"
         storage.put(key, data)
         copies.append({"n": n, "name": f.name, "slot": f.slot, "key": key, "sha256": hashlib.sha256(data).hexdigest(), "pages": pages, "size": len(data), "original_sha256": f.sha256})

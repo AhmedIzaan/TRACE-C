@@ -11,6 +11,7 @@ docker compose logs -f api worker
   `docker compose run --rm api alembic revision --autogenerate -m "<what>"`.
 - Object storage: SeaweedFS, because MinIO no longer publishes Docker images. The code uses plain S3 (boto3), so any S3 store works (set `S3_*` in `backend/dev.env`).
 - Storage refuses unsigned requests; its dev keys are in `config/storage/s3.dev.json` (same as `backend/dev.env`). Browsers upload straight to it with signed URLs, so `S3_PUBLIC_ENDPOINT` must be the address a browser reaches (`http://localhost:8333` in dev).
+- Set `NEXT_PUBLIC_S3_UPLOAD_URL` to the same public endpoint when building the frontend for a different storage address. The production browser policy allows uploads to that origin. The frontend defaults to `http://localhost:8333`.
 - The worker (RQ) runs the queues `outbox`, `intake` and `extraction`. Restart it after editing `pipeline/` or `backend/app/jobs.py`: `docker compose restart worker`.
 
 ## Database roles and jurisdictions (T1.1)

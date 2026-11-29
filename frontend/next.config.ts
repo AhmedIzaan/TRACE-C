@@ -4,13 +4,15 @@ import type { NextConfig } from "next";
 // from the API (page previews, logos); nothing may frame the app. Next.js writes small inline scripts and styles, so those two allow 'unsafe-inline'; in development the
 // hot-reload tooling also needs 'unsafe-eval' and a websocket, so the policy is sent only for a production build.
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Match the backend's S3_PUBLIC_ENDPOINT so browsers can use signed upload URLs.
+const uploadOrigin = new URL(process.env.NEXT_PUBLIC_S3_UPLOAD_URL ?? "http://localhost:8333").origin;
 const production = process.env.NODE_ENV === "production";
 const policy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${api}`,
-  `connect-src 'self' ${api}`,
+  `connect-src 'self' ${api} ${uploadOrigin}`,
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",

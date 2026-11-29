@@ -1,0 +1,64 @@
+{
+  "sources": {
+    "drawings": {
+      "filename": "drawings.pdf",
+      "url": "https://www.morganhill.ca.gov/DocumentCenter/View/43928/DRAWING-PACKAGE---DWG-PDF",
+      "sha256": "8491c8b8b6015588726213c679603bb35c9c79308ec88fa052b07712bb8cec60"
+    },
+    "geotech": {
+      "filename": "geotech.pdf",
+      "url": "https://www.morganhill.ca.gov/DocumentCenter/View/43930/GEOTECHNICAL-REPORT---GIR-PDF",
+      "sha256": "bc27144426ed2b9f8b13f5902fd9c2b1d7a6e8bd1b9af1267917e5a72dd926ba"
+    },
+    "calculations": {
+      "filename": "calculations.pdf",
+      "url": "https://www.morganhill.ca.gov/DocumentCenter/View/43931/STRUCTURAL-CALCULATIONS---CAL-PDF",
+      "sha256": "cbd79e7b6a218a2e2b674008a0ee012ab110b930d1344f929ed8726d1292782a"
+    }
+  },
+  "cases": [
+    {
+      "id": "S0.1", "source": "drawings", "page": 74, "kind": "sheet",
+      "fields": [
+        {"field": "sheet_number", "anchor": "S0.1", "expected": ["S0.1"], "critical": true},
+        {"field": "sheet_title", "anchor": "GENERAL NOTES", "expected": ["GENERAL NOTES"], "critical": true}
+      ]
+    },
+    {
+      "id": "S2.1", "source": "drawings", "page": 80, "kind": "sheet",
+      "fields": [
+        {"field": "sheet_number", "anchor": "S2.1", "expected": ["S2.1"], "critical": true},
+        {"field": "sheet_title", "anchor": "FOUNDATION PLAN", "expected": ["FOUNDATION PLAN"], "critical": true},
+        {"field": "plan_region", "anchor": "FOUNDATION PLAN", "expected": ["FOUNDATION PLAN", "MAIN FOUNDATION PLAN"]}
+      ]
+    },
+    {
+      "id": "S4.1", "source": "drawings", "page": 85, "kind": "sheet",
+      "fields": [
+        {"field": "sheet_number", "anchor": "S4.1", "expected": ["S4.1"], "critical": true},
+        {"field": "sheet_title", "anchor": "FOUNDATION DETAILS", "expected": ["FOUNDATION DETAILS"], "critical": true}
+      ]
+    },
+    {
+      "id": "bearing", "source": "geotech", "page": 14, "kind": "facts",
+      "fields": [
+        {"field": "allowable_bearing", "anchor": "3,000 pounds per square foot", "expected": ["3,000"], "units": ["pounds per square foot", "psf"], "qualifiers": ["dead", "live"], "critical": true},
+        {"field": "passive_pressure", "anchor": "300 pounds per cubic foot", "expected": ["300"], "units": ["pounds per cubic foot", "pcf"], "critical": true},
+        {"field": "friction_coefficient", "anchor": "0.30 for concrete against soil", "expected": ["0.30"], "units": [null], "qualifiers": ["concrete", "soil"]},
+        {"field": "wind_speed", "absent": true, "critical": true}
+      ]
+    },
+    {
+      "id": "seismic", "source": "calculations", "page": 15, "kind": "facts",
+      "fields": [
+        {"field": "site_class", "anchor": "Soil Site Class: D", "expected": ["D"], "units": [null], "critical": true},
+        {"field": "ss", "anchor": "1.582g", "expected": ["1.582"], "units": ["g"], "critical": true},
+        {"field": "s1", "anchor": "0.600g", "expected": ["0.600"], "units": ["g"], "critical": true},
+        {"field": "fv", "anchor": "Site Coefficient Fv = 1.70", "expected": ["1.70"], "units": [null], "critical": true},
+        {"field": "sds", "anchor": "1.055", "expected": ["1.055"], "units": [null, "g"], "critical": true},
+        {"field": "sd1", "anchor": "0.680", "expected": ["0.680"], "units": [null, "g"], "critical": true},
+        {"field": "seismic_design_category", "anchor": "Seismic Design Category D", "expected": ["D"], "units": [null], "critical": true}
+      ]
+    }
+  ]
+}

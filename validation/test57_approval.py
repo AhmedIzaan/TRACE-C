@@ -25,7 +25,7 @@ from sqlalchemy import text  # noqa: E402
 
 import authkit  # noqa: E402
 import test43_submit as t  # noqa: E402
-from app import states, storage, workflow  # noqa: E402
+from app import approval, states, storage, workflow  # noqa: E402
 
 check = t.check
 workflow.dispatch = lambda jid, ids: None
@@ -34,9 +34,10 @@ CROWD = pymupdf.Rect(20, 1100, 420, 1135)         # page 1's bottom-left corner 
 
 def drawing_set():
     doc = pymupdf.open()
-    for n in range(3):
+    for n, rotation in enumerate((0, 90, 180, 270)):
         page = doc.new_page(width=1728, height=1152)
         page.insert_text((72, 72), f"S-0{n + 1} FOUNDATION PLAN", fontsize=24)
+        page.set_rotation(rotation)
         if n == 0:
             for k in range(30):          # a dense strip of text and lines in the bottom-left corner
                 page.insert_text((CROWD.x0 + 4, CROWD.y0 + 12 + (k % 3) * 10), "NOTES NOTES NOTES NOTES NOTES NOTES NOTES NOTES", fontsize=8)
@@ -88,16 +89,33 @@ def main():
         check(lead.get(f"/projects/{pid}/approval/check").json()["problems"] == [], "with the step passed and the comment withdrawn, nothing stops it")
 
         print("approving")
+        stamp_page = approval.stamp_page
+
+        def omit_one_stamp(page, lines):
+            return page.rect if page.number == 1 else stamp_page(page, lines)
+
+        approval.stamp_page = omit_one_stamp
+        try:
+            r = lead.post(f"/projects/{pid}/approve")
+            check(r.status_code == 422 and "Page 2" in r.json()["detail"], "a missing stamp blocks approval and names the page")
+            check(lead.get(f"/projects/{pid}/approval").json() is None, "the failed stamp leaves no approval record")
+        finally:
+            approval.stamp_page = stamp_page
         before_objects = t.scalar("select count(distinct object_key) from files where project_id = :p", p=pid)
         r = lead.post(f"/projects/{pid}/approve")
-        check(r.status_code == 201 and r.json()["approved_by_name"] == "Lena Lead" and len(r.json()["files"]) == 1 and r.json()["files"][0]["pages"] == 3, "approved: one stamped file of three pages (the drawing set only)")
+        check(r.status_code == 201 and r.json()["approved_by_name"] == "Lena Lead" and len(r.json()["files"]) == 1 and r.json()["files"][0]["pages"] == 4, "approved: one stamped file of four pages (the drawing set only)")
         check(t.scalar("select state from projects where id = :p", p=pid) == "approved", "the state is approved")
         row = t.owner.connect().execute(text("select stamp, files, approved_by from approvals where project_id = :p"), {"p": pid}).one()
         check(row.approved_by == lead_u.id and row.stamp["date"] == date.today().isoformat() and len(row.files) == 1, "the approval is recorded")
         copy = row.files[0]
         stamped = storage.get(copy["key"])
         doc = pymupdf.open(stream=stamped, filetype="pdf")
-        check(len(doc) == 3 and all("APPROVED" in p.get_text() for p in doc), "every page of the copy says APPROVED")
+        check(len(doc) == 4 and all("APPROVED" in p.get_text() for p in doc), "every page of the copy says APPROVED")
+        check([page.rotation for page in doc] == [0, 90, 180, 270], "the copy preserves all four page rotations")
+        for page in doc:
+            stamp = page.search_for("Record " + record)
+            check(len(stamp) == 1 and page.rect.contains(stamp[0] * page.rotation_matrix),
+                  f"page {page.number + 1}: the stamp is inside the displayed sheet")
         page_text = doc[0].get_text()
         check("Submit County" in page_text and record in page_text and date.today().isoformat() in page_text and "Lena Lead" in page_text,
               "with the county, the record number, the date and the approver")
