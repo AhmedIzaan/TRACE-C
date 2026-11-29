@@ -10,6 +10,7 @@
     "gen:api": "openapi-typescript http://localhost:8002/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
+    "@xyflow/react": "^13.0.3",
     "lucide-react": "^1.82.0",
     "next": "16.4.5",
     "react": "19.3.0",

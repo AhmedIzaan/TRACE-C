@@ -276,7 +276,11 @@ export type ProjectSlot = {
 };
 /** A starter workflow a county can choose for a permit type (T5.3), and the county's choices (`settings.workflow`). */
 export type WorkflowTemplate = { key: string; name: string; description: string; steps: { id: string; type: "agent" | "human"; agent: string | null; queue: string | null; title: string }[] };
-export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string> };
+export type WorkflowNode = { id: string; title: string } & ({ type: "agent"; agent: string } | { type: "human"; queue: string });
+export type WorkflowEdge = { from: string; to: string };
+export type WorkflowGraph = { key: string; name: string; description: string; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
+export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string>; graph?: WorkflowGraph };
+export type WorkflowPreview = { graph: WorkflowGraph; catalog: { id: string; title: string; discipline: string; version: string }[]; queues: string[]; editable: boolean };
 export type ConfigContent = { form: { schema: Record<string, unknown>; ui: Record<string, unknown> }; slots: ConfigSlot[]; settings: Record<string, unknown> };
 export type ConfigVersionSummary = {
   id: string; number: number; state: "draft" | "published"; content_sha256: string; created_at: string; updated_at: string;
@@ -506,9 +510,10 @@ export const api = {
   createPermitType: (input: { template?: string; key?: string; name?: string }) => call<PermitTypeDetail>(cfg("/permit-types"), json(input)),
   importPermitType: (yaml: string) => call<PermitTypeDetail>(cfg("/permit-types/import"), { method: "POST", headers: { "Content-Type": "text/yaml" }, body: yaml }),
   updatePermitType: (key: string, input: { name?: string; active?: boolean }) => call<PermitTypeDetail>(cfg(`/permit-types/${key}`), { ...json(input), method: "PATCH" }),
-  saveDraft: (key: string, content: ConfigContent) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/draft`), { ...json({ content }), method: "PUT" }),
-  discardDraft: (key: string) => call<void>(cfg(`/permit-types/${key}/draft`), { method: "DELETE" }),
-  publish: (key: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/publish`), { method: "POST" }),
+  saveDraft: (key: string, content: ConfigContent, expected?: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/draft`), { ...json({ content, expected }), method: "PUT" }),
+  discardDraft: (key: string, expected: string) => call<void>(cfg(`/permit-types/${key}/draft?expected=${encodeURIComponent(expected)}`), { method: "DELETE" }),
+  publish: (key: string, expected: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/publish?expected=${encodeURIComponent(expected)}`), { method: "POST" }),
+  workflowPreview: (key: string, workflow: WorkflowChoice) => call<WorkflowPreview>(cfg(`/permit-types/${key}/workflow-preview`), json({ workflow })),
   /** Check answers on the server. With `form`, the form being edited (unsaved) is used; else the draft, else the current version. */
   validateAnswers: (key: string, answers: Record<string, unknown>, form?: ConfigContent["form"]) =>
     call<AnswersCheck>(cfg(`/permit-types/${key}/validate-answers`), json(form ? { answers, form } : { answers })),
@@ -605,7 +610,7 @@ export const api = {
   queueStaff: () => call<{ user_id: string; name: string; email: string; role: string }[]>("/queue-staff"),
   setQueueMembers: (queue: string, userIds: string[]) => call<QueueRow[]>(`/queues/${queue}/members`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_ids: userIds }) }),
   workflowTemplates: () => call<WorkflowTemplate[]>("/workflow-templates"),
-  runWorkflow: (id: string, template = "one_reviewer") => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
+  runWorkflow: (id: string, template?: string) => call<WorkflowRun>(`/projects/${id}/workflow/run`, json({ template })),
   completeStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/complete`, { method: "POST" }),
   retryStep: (id: string, stepId: string) => call<WorkflowRun>(`/projects/${id}/workflow/steps/${stepId}/retry`, { method: "POST" }),
   retryProcessing: (id: string) => call<Job>(`/projects/${id}/retry`, { method: "POST" }),

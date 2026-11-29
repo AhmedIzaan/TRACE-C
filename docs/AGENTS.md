@@ -110,13 +110,13 @@ Its key is the slot key.
 Each new agent's ticket decides its exact checks after exploring the data (see `TICKETS.md`).
 
 ## 6. Templates (phase 1)
-Templates are JSON graphs (`ARCHITECTURE.md` §8) seeded in `config/templates/`:
+Templates are JSON graphs (`ARCHITECTURE.md` §8) seeded in `config/workflows/`:
 1. **One reviewer does everything:** all agents → one review queue → approval.
 2. **Structural + geotech queues:** agents → structural queue and geotech queue in parallel → lead releases →
    approval.
 3. **House quick review:** completeness, seals, `house_foundation`, `code_residential` → one queue → approval.
 
-A county admin can switch agents on or off, set agent config, and choose queues and due days.
+A county admin can switch agents on or off and choose queues and due days. The commercial workflow builder offers registered checks once per graph because the runner replaces an agent's findings by agent ID. Keep registry IDs referenced by published graphs resolvable when evolving the catalog.
 
 ## 7. Adding an agent (checklist)
 1. Explore the data the check needs. Is it in extraction? If not, write an extraction ticket first.

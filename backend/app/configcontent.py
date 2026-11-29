@@ -66,7 +66,7 @@ def _refs(node, at=()):
             yield from _refs(v, at + (i,))
 
 
-def check(content):
+def check(content, *, workflow_queues=None):
     """Every problem with `content` as [{path, message}] (empty when valid)."""
     try:
         size = len(canonical(content))
@@ -101,18 +101,22 @@ def check(content):
         if not jsonlogic.check(rule):
             for name in sorted(jsonlogic.var_names(rule) - set(props)):
                 problems.append({"path": f"slots/{i}/required_if", "message": f"The condition reads {name!r}, which is not a field of the form."})
-    problems += _workflow_problems(content.get("settings") or {})
+    problems += workflow_problems((content.get("settings") or {}).get("workflow"), queues=workflow_queues)
     return problems[:MAX_ERRORS]
 
 
-def _workflow_problems(settings):
-    """`settings.workflow` (T5.3): {template?, agents?: {agent id: bool}, queues?: {step id: queue name}} must make a workflow that can run."""
-    setting = settings.get("workflow")
+def workflow_problems(setting, *, queues=None):
+    """Check either the starter overrides or the edited graph stored in a configuration."""
     if setting is None:
         return []
     from . import workflow          # here: workflow imports the agents, which configuration does not otherwise need
-    if not isinstance(setting, dict) or set(setting) - {"template", "agents", "queues"}:
-        return [{"path": "settings/workflow", "message": "The workflow setting holds only template, agents and queues."}]
+    if not isinstance(setting, dict) or set(setting) - {"template", "agents", "queues", "graph"}:
+        return [{"path": "settings/workflow", "message": "Use a starter with settings or an edited workflow graph."}]
+    if "graph" in setting:
+        from . import workflow_editor
+        if set(setting) != {"template", "graph"}:
+            return [{"path": "settings/workflow", "message": "An edited graph needs its starter and contains its own checks and queues."}]
+        return workflow_editor.problems(setting["graph"], setting["template"], queues)
     for part in ("agents", "queues"):
         if part in setting and not isinstance(setting[part], dict):
             return [{"path": f"settings/workflow/{part}", "message": f"{part} must be an object."}]

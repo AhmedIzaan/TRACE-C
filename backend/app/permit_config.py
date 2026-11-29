@@ -48,6 +48,11 @@ class PatchIn(BaseModel):
 
 class DraftIn(BaseModel):
     content: dict
+    expected: str | None = None
+
+
+class WorkflowPreviewIn(BaseModel):
+    workflow: dict | None = None
 
 
 class AnswersIn(BaseModel):
@@ -82,6 +87,27 @@ def _type(session, key):
     if pt is None:
         raise HTTPException(404, "Permit type not found")
     return pt
+
+
+def _lock_type(session, key):
+    pt = session.scalar(select(PermitType).where(PermitType.key == key).with_for_update())
+    if pt is None:
+        raise HTTPException(404, "Permit type not found")
+    return pt
+
+
+def _check_revision(expected, version):
+    if expected is None:
+        return
+    actual = f"{version.state}:{version.id}:{version.content_sha256}" if version else "empty"
+    if expected != actual:
+        raise HTTPException(409, "This permit type changed since you opened it. Reload before saving or publishing.")
+
+
+def _check_content(ctx, content):
+    from . import workflow_editor
+
+    return configcontent.check(content, workflow_queues=workflow_editor.queues_for(ctx.session))
 
 
 def _names(session, ids):
@@ -240,7 +266,7 @@ def import_type(ctx, text):
         doc = configcontent.document(text)
     except ValueError as e:
         raise HTTPException(422, str(e))
-    problems = configcontent.check(doc["content"])
+    problems = _check_content(ctx, doc["content"])
     if problems:
         raise invalid(problems, "The file's configuration has errors.")
     pt = ctx.session.scalar(select(PermitType).where(PermitType.key == doc["key"]))
@@ -286,12 +312,14 @@ def patch_type(ctx, key, body):
 
 def save_draft(ctx, key, body):
     """Replace the draft's content (or start a draft with it). The content is checked first: 422 with every problem and its path."""
-    pt = _type(ctx.session, key)
-    problems = configcontent.check(body.content)
+    pt = _lock_type(ctx.session, key)
+    problems = _check_content(ctx, body.content)
     if problems:
         raise invalid(problems)
     sha = configcontent.sha256(body.content)
     draft = ctx.session.scalar(select(ConfigVersion).where(ConfigVersion.permit_type_id == pt.id, ConfigVersion.state == "draft").with_for_update())
+    current = ctx.session.get(ConfigVersion, pt.current_version_id) if pt.current_version_id else None
+    _check_revision(body.expected, draft or current)
     created = draft is None
     try:
         if created:
@@ -307,28 +335,28 @@ def save_draft(ctx, key, body):
     return detail(ctx.session, pt)
 
 
-def discard_draft(ctx, key):
-    pt = _type(ctx.session, key)
+def discard_draft(ctx, key, expected=None):
+    pt = _lock_type(ctx.session, key)
     draft = ctx.session.scalar(select(ConfigVersion).where(ConfigVersion.permit_type_id == pt.id, ConfigVersion.state == "draft").with_for_update())
     if draft is None:
         raise HTTPException(404, "There is no draft to discard.")
+    _check_revision(expected, draft)
     ctx.session.delete(draft)
     _log(ctx, "config.draft_discarded", ("permit_type", pt.id), {"key": pt.key, "version": draft.number})
     ctx.session.commit()
 
 
-def publish(ctx, key):
+def publish(ctx, key, expected=None):
     """The draft becomes the next version and the permit type's current one. 409 when there is no draft or it equals the current version."""
-    pt = ctx.session.scalar(select(PermitType).where(PermitType.key == key).with_for_update())     # one publish at a time per permit type
-    if pt is None:
-        raise HTTPException(404, "Permit type not found")
+    pt = _lock_type(ctx.session, key)
     draft = ctx.session.scalar(select(ConfigVersion).where(ConfigVersion.permit_type_id == pt.id, ConfigVersion.state == "draft"))
     if draft is None:
         raise HTTPException(409, "There is no draft to publish.")
+    _check_revision(expected, draft)
     current = ctx.session.get(ConfigVersion, pt.current_version_id) if pt.current_version_id else None
     if current is not None and current.content_sha256 == draft.content_sha256:
         raise HTTPException(409, f"No changes: the draft is the same as version {current.number}.")
-    problems = configcontent.check(draft.content)
+    problems = _check_content(ctx, draft.content)
     if problems:
         raise invalid(problems)
     draft.state, draft.published_at, draft.published_by = "published", now(), ctx.who.user.id
@@ -337,6 +365,21 @@ def publish(ctx, key):
          {"key": pt.key, "version": draft.number, "sha": draft.content_sha256[:12], "slots": len(draft.content["slots"])})
     ctx.session.commit()
     return detail(ctx.session, pt)
+
+
+def preview_workflow(ctx, key, body):
+    from . import workflow, workflow_editor
+
+    _type(ctx.session, key)
+    choice = body.workflow or {}
+    queues = workflow_editor.queues_for(ctx.session)
+    problems = configcontent.workflow_problems(choice, queues=queues)
+    if problems:
+        raise invalid(problems)
+    starter = choice.get("template") or workflow.DEFAULT_TEMPLATE
+    graph = choice["graph"] if "graph" in choice else workflow.effective(starter, choice)[0]
+    return {"graph": graph, "catalog": workflow_editor.catalog(), "queues": sorted(queues),
+            "editable": starter in workflow.EDITABLE_TEMPLATES}
 
 
 # ---------- applications pin a version ----------
@@ -407,13 +450,18 @@ def register(router, base, ctx_dep, **route_args):
         return save_draft(ctx, key, body)
 
     @router.delete(path + "/{key}/draft", status_code=204, **route_args)
-    def discard_route(key: str, ctx=Depends(manage)):
-        discard_draft(ctx, key)
+    def discard_route(key: str, expected: str | None = None, ctx=Depends(manage)):
+        discard_draft(ctx, key, expected)
 
     @router.post(path + "/{key}/publish", **route_args)
-    def publish_route(key: str, ctx=Depends(manage)):
+    def publish_route(key: str, expected: str | None = None, ctx=Depends(manage)):
         """The draft becomes the next version. 409 when there is no draft or nothing changed since the current version."""
-        return publish(ctx, key)
+        return publish(ctx, key, expected)
+
+    @router.post(path + "/{key}/workflow-preview", **route_args)
+    def workflow_preview_route(key: str, body: WorkflowPreviewIn, ctx=Depends(read)):
+        """Resolve the editor's working copy without changing or running the workflow."""
+        return preview_workflow(ctx, key, body)
 
     @router.get(path + "/{key}/versions/{number}", **route_args)
     def version_route(key: str, number: int, ctx=Depends(read)):

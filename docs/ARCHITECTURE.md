@@ -525,7 +525,11 @@ What a county sets about itself (B3: core set + email templates, due days, numbe
 
 ## 8. Workflow runner
 - **Templates** are our own JSON graph: steps with an agent id and config, or a human step with a queue, plus edges.
-  The phase 2 React Flow builder edits the same format.
+  The React Flow builder in the permit type editor (T11.1) edits the same format. Template choices resolve from the
+  starter plus agent/queue overrides. A topology edit saves the full graph in the permit configuration's JSONB
+  `settings.workflow.graph`, with its commercial starter key in `settings.workflow.template`. The starter identifies the required
+  human steps and their dependencies. The server checks the graph when saving and publishing. The canvas derives layout from
+  dependencies in the browser. A new run takes its graph from the pinned configuration unless an explicit starter was requested.
 - **Starting a run (built, T5.1):** a `workflow_run` is created when staff accept a submission into review (extraction has finished by then), or by "run again" (the running run is cancelled). It keeps a snapshot of the template graph. One running run per version.
 - **Machine steps** (built) are enqueued to RQ (queue `workflow`) and are safe to retry: the job runs only if its step is `queued`, and an agent replaces its own findings for the version in one transaction. They write findings (stamped with `step_run_id`) and a `step_run` result. Three attempts, then `failed`; `workflow.recover_stale` (scheduler) re-queues a step whose worker died or whose job was lost.
 - **Human steps** create `tasks` in a discipline queue. Completing the task advances the run.

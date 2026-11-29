@@ -162,7 +162,7 @@ Rules that follow from this:
 | F2 | People in the loop | ✅ | Staff confirm every finding |
 | F3 | Block kinds in the first version | ⬜ |  |
 | F4 | How the workflow maps to the county's staff | ⬜ |  |
-| F5 | Builder library | ⬜ |  |
+| F5 | Builder library | ✅ | React Flow, with TRACE-C's JSON graph as the data contract |
 | F6 | Workflow runner (engine) | ⬜ |  |
 | F7 | What agents may do (agent design) | ⬜ |  |
 | F8 | Workflow versions | ⬜ |  |
@@ -920,7 +920,7 @@ Rules that follow from this:
   - Assign to named people directly.
   - Assign by role only.
 
-**F5. ⬜ Builder library**
+**F5. ✅ Builder library** — *React Flow* (2026-11-29)
 - Context: React Flow (xyflow) is MIT-licensed. n8n uses a 'Sustainable Use' licence that limits commercial embedding. Node-RED is Apache 2.0, but it is a separate app.
 - Implications:
   - React Flow: we build the block UI, but own the format and data.
@@ -1883,6 +1883,7 @@ Rules that follow from this:
 ## Part 4. Decision log
 | Date | Decision | Choice |
 |---|---|---|
+| 2026-11-29 | F5 Builder library | React Flow for the permit-type editor, with TRACE-C JSON for storage and execution |
 | 2026-11-08 | A1 Scope | Plan-review platform; other modules maybe later |
 | 2026-11-08 | A2 First permit | Building permit |
 | 2026-11-08 | B1 Tenancy | One app, shared DB |

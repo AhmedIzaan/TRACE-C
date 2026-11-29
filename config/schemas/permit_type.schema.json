@@ -116,6 +116,10 @@
                 "type": "string",
                 "maxLength": 60
               }
+            },
+            "graph": {
+              "type": "object",
+              "description": "An edited TRACE-C workflow graph. The selected starter identifies its required human review steps. Graph validation is performed in workflow_editor.py."
             }
           }
         }

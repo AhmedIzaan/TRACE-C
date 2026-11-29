@@ -1,6 +1,7 @@
 "use client";
 
 import { Add, ArrowDown, ArrowUp, Download, TrashCan } from "@/components/icons";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -18,10 +19,17 @@ const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 // ---------- review workflow (T5.3): which workflow runs, which checks are on, which queue a person's step goes to ----------
 
 const DEFAULT_WORKFLOW = "one_reviewer";
+const WorkflowBuilder = dynamic(() => import("@/components/WorkflowBuilder"), { ssr: false, loading: () => <TableSkeleton rows={5} cols={3} /> });
+const workflowChoice = (content: ConfigContent) => (content.settings as { workflow?: WorkflowChoice }).workflow ?? {};
+const withWorkflow = (content: ConfigContent, workflow: WorkflowChoice): ConfigContent => ({ ...content, settings: { ...content.settings, workflow } });
+const revisionOf = (detail: PermitTypeDetail) => {
+  const source = detail.draft ?? detail.current;
+  return source ? `${source.state}:${source.id}:${source.content_sha256}` : "empty";
+};
 
-function WorkflowTab({ content, disabled, onChange }: { content: ConfigContent; disabled: boolean; onChange: (c: ConfigContent) => void }) {
+function WorkflowTab({ content, disabled, onChange, openBuilder }: { content: ConfigContent; disabled: boolean; onChange: (c: ConfigContent) => void; openBuilder: () => void }) {
   const templates = useApi("workflow-templates", api.workflowTemplates);
-  const choice = ((content.settings as { workflow?: WorkflowChoice }).workflow ?? {}) as WorkflowChoice;
+  const choice = workflowChoice(content);
   const key = choice.template ?? DEFAULT_WORKFLOW;
   const chosen = templates.data?.find((t) => t.key === key);
   const queueNames = [...new Set((templates.data ?? []).flatMap((t) => t.steps.map((s) => s.queue).filter(Boolean) as string[]))];
@@ -44,17 +52,22 @@ function WorkflowTab({ content, disabled, onChange }: { content: ConfigContent; 
   return (
     <div className="wftab">
       <p className="helper" style={{ maxWidth: "64ch" }}>
-        Which review workflow runs for applications of this permit type. It starts when the county accepts a submission into review. Switch a check off to leave it out;
-        give a person&apos;s step another queue to send it to other staff (who is in each queue is set under Queues).
+        The workflow starts when the county accepts a submission into review. Queue membership is managed under Queues.
       </p>
+      <div className="form-actions" style={{ marginTop: 12 }}>
+        <button className="btn btn--tertiary" onClick={openBuilder}>Open builder</button>
+        {choice.graph && <Tag tone="blue">Edited workflow · {choice.graph.nodes.length} steps</Tag>}
+      </div>
       <label className="field" style={{ maxWidth: 420, marginTop: 16 }}>
         <span className="field__label">Workflow</span>
-        <select className="select" disabled={disabled} value={key} onChange={(e) => save({ template: e.target.value })}>
+        <select className="select" disabled={disabled} value={key} onChange={(e) => {
+          if (!choice.graph || window.confirm("Replace the edited workflow with this starter?")) save({ template: e.target.value });
+        }}>
           {templates.data.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
         </select>
-        {chosen && <span className="helper">{chosen.description}</span>}
+        {chosen && <span className="helper">{choice.graph ? "Open the builder to change checks, queues, and dependencies." : chosen.description}</span>}
       </label>
-      {chosen && (
+      {chosen && !choice.graph && (
         <ul className="applist" style={{ marginTop: 24 }} aria-label="Steps">
           {chosen.steps.map((s) => (
             <li key={s.id} className="applist__item">
@@ -422,7 +435,9 @@ function PermitTypeView() {
   const manage = actions.includes("config.manage");
   const detail = useApi(read ? `permit-types/${key}` : null, () => api.permitType(key));
   const [tab, setTab] = useState<Tab>("slots");
+  const [builder, setBuilder] = useState(false);
   const [content, setContent] = useState<ConfigContent | null>(null);
+  const [revision, setRevision] = useState("empty");
   const [dirty, setDirty] = useState(false);
   const [rev, setRev] = useState(0);
   const [problems, setProblems] = useState<ConfigProblem[]>([]);
@@ -434,14 +449,16 @@ function PermitTypeView() {
   // The working copy starts as the draft, else the published version; a new answer from the server replaces it.
   const loaded = detail.data;
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || dirty) return;
     const source = loaded.draft ?? loaded.current;
     setContent(source ? clone(source.content) : null);
-    setDirty(false);
+    setRevision(revisionOf(loaded));
     setRev((r) => r + 1);
+    // A refresh must preserve the working copy and its base revision while there are edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 
-  const edit = (next: ConfigContent) => { setContent(next); setDirty(true); setNotice(""); };
+  const edit = (next: ConfigContent) => { setContent(next); setDirty(true); setNotice(""); setProblems([]); setError(""); };
   function fail(e: unknown) {
     setProblems((e as ApiError).errors ?? []);
     setError((e as Error).message);
@@ -454,12 +471,19 @@ function PermitTypeView() {
     try { await work(); invalidate("permit-types"); setNotice(message); } catch (e) { fail(e); }
     setBusy(false);
   }
-  const save = () => run(() => api.saveDraft(key, content!), "Draft saved.");
+  async function saveContent() {
+    const saved = await api.saveDraft(key, content!, revision);
+    setRevision(revisionOf(saved));
+    setDirty(false);
+    return saved;
+  }
+  const save = () => run(saveContent, "Draft saved.");
   const publish = () => run(async () => {
-    if (dirty) await api.saveDraft(key, content!);
-    await api.publish(key);
+    const expected = dirty ? revisionOf(await saveContent()) : revision;
+    try { await api.publish(key, expected); }
+    catch (error) { if (dirty) invalidate("permit-types"); throw error; }
   }, "Published. Applications that start now use this version; ones already started keep theirs.");
-  const discard = () => run(() => api.discardDraft(key), "Draft discarded.");
+  const discard = () => run(async () => { await api.discardDraft(key, revision); setDirty(false); }, "Draft discarded.");
 
   if (access.data && !read) {
     return (
@@ -474,18 +498,21 @@ function PermitTypeView() {
   const canPublish = manage && !!content && (dirty || hasDraft);
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
-      <PageHead title={d?.name ?? "Permit type"} docTitle={d ? `${d.name} · Permit types` : "Permit type"}
+    <div className="page" style={{ maxWidth: builder ? 1600 : 1056, margin: "0 auto" }}>
+      <PageHead title={builder ? "Workflow builder" : d?.name ?? "Permit type"} docTitle={d ? `${d.name} · Permit types` : "Permit type"}
         sub={d ? (
           <>
-            <Link href="/settings/permit-types">Permit types</Link> · <span className="mono">{d.key}</span> ·{" "}
+            {builder ? d.name : <Link href="/settings/permit-types">Permit types</Link>} · <span className="mono">{d.key}</span> ·{" "}
             {d.current ? `Version ${d.current.number} is published` : "Nothing published yet"}
             {hasDraft && <> · <Tag tone="yellow">{dirty ? "Unsaved changes" : `Draft ${d.draft!.number}`}</Tag></>}
             {!hasDraft && dirty && <> · <Tag tone="yellow">Unsaved changes</Tag></>}
             {!d.active && <> · <Tag>Switched off</Tag></>}
           </>
         ) : undefined}
-        actions={manage && d ? (
+        actions={builder ? <>
+          <button className="btn btn--tertiary" disabled={busy} onClick={() => setBuilder(false)}>Back to Review workflow</button>
+          {manage && <button className="btn btn--primary" disabled={busy || !dirty} onClick={save}>Save draft</button>}
+        </> : manage && d ? (
           <>
             <button className="btn btn--ghost" disabled={busy} onClick={() => run(() => api.updatePermitType(key, { active: !d.active }), d.active ? "Switched off: no new applications." : "Accepting applications again.")}>
               {d.active ? "Switch off" : "Switch on"}
@@ -506,19 +533,21 @@ function PermitTypeView() {
       {detail.error && !d && <LoadError what="this permit type" message={detail.error} onRetry={detail.reload} />}
       {(access.loading || detail.loading) && !d && <TableSkeleton rows={4} cols={4} />}
 
-      {d && content && (
+      {builder && d && content && <WorkflowBuilder key={key} permitKey={key} choice={workflowChoice(content)} disabled={!manage || busy}
+        problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} />}
+      {!builder && d && content && (
         <>
           <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[
             { value: "slots", label: `Slots (${content.slots.length})` }, { value: "form", label: "Form" }, { value: "workflow", label: "Review workflow" }, { value: "settings", label: "Settings" }, { value: "versions", label: `Versions (${d.versions.length})` }]} />
           <div style={{ marginTop: 24 }}>
-            {tab === "slots" && <SlotsEditor content={content} disabled={!manage} onChange={edit} />}
+            {tab === "slots" && <SlotsEditor content={content} disabled={!manage || busy} onChange={edit} />}
             {tab === "form" && (
-              <FormTab pkey={key} content={content} disabled={!manage} rev={rev} answers={previewAnswers} setAnswers={setPreviewAnswers}
+              <FormTab pkey={key} content={content} disabled={!manage || busy} rev={rev} answers={previewAnswers} setAnswers={setPreviewAnswers}
                 onChange={(form) => edit({ ...content, form })} />
             )}
-            {tab === "workflow" && <WorkflowTab content={content} disabled={!manage} onChange={edit} />}
+            {tab === "workflow" && <WorkflowTab content={content} disabled={!manage || busy} onChange={edit} openBuilder={() => setBuilder(true)} />}
             {tab === "settings" && (
-              <JsonEditor key={`settings${rev}`} label="Settings (JSON)" disabled={!manage} value={content.settings} onChange={(v) => edit({ ...content, settings: v })} />
+              <JsonEditor key={`settings${rev}`} label="Settings (JSON)" disabled={!manage || busy} value={content.settings} onChange={(v) => edit({ ...content, settings: v })} />
             )}
             {tab === "versions" && <Versions detail={d} working={content} />}
           </div>

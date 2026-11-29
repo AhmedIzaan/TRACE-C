@@ -40,6 +40,7 @@ log = logging.getLogger("workflow")
 
 QUEUE = "workflow"
 DEFAULT_TEMPLATE = "one_reviewer"
+EDITABLE_TEMPLATES = ("one_reviewer", "structural_geotech")
 MAX_NODES = 100
 MAX_ATTEMPTS = 3
 STALE_RUNNING = timedelta(minutes=15)
@@ -105,7 +106,7 @@ def _has_cycle(ids, pairs):
 
 def template(key):
     """A template's graph from `config/workflows/<key>.json`, or None."""
-    if not key or not key.replace("_", "").isalnum():
+    if not isinstance(key, str) or not key.replace("_", "").isalnum():
         return None
     path = config.CONFIG_DIR / "workflows" / f"{key}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
@@ -150,7 +151,7 @@ def configured(session, project):
     version = session.get(ConfigVersion, project.config_version_id) if project.config_version_id else None
     setting = ((version.content or {}).get("settings") or {}).get("workflow") if version else None
     setting = setting if isinstance(setting, dict) else {}
-    return setting.get("template") or DEFAULT_TEMPLATE, {"agents": setting.get("agents") or {}, "queues": setting.get("queues") or {}}
+    return setting.get("template") or DEFAULT_TEMPLATE, setting
 
 
 def template_keys():
@@ -226,9 +227,14 @@ def start(session, who, project, version_id, template_key=None, *, replace=False
         template_key, choices = configured(session, project)
     else:
         choices = {}
-    if template(template_key) is None:
-        raise HTTPException(404, "There is no such workflow.")
-    graph, problems = effective(template_key, choices)
+    if "graph" in choices:
+        # This graph was validated at publication and belongs to the pinned configuration.
+        graph = choices["graph"]
+        problems = validate(graph)
+    else:
+        if template(template_key) is None:
+            raise HTTPException(404, "There is no such workflow.")
+        graph, problems = effective(template_key, choices)
     if problems:
         raise HTTPException(422, {"message": "The workflow cannot run.", "errors": problems})
     running = session.scalars(select(WorkflowRun).where(WorkflowRun.version_id == version_id, WorkflowRun.status == "running").with_for_update()).first()
