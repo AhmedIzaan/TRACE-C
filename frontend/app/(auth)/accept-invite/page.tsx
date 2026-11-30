@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import AuthCard from "@/components/AuthCard";
+import PasswordField from "@/components/PasswordField";
 import { Notice } from "@/components/ui";
 import { api, ROLE_LABELS, type InvitePreview, type Me } from "@/lib/api";
 import { t } from "@/lib/i18n";
@@ -62,19 +63,15 @@ function Accept() {
   if (step.kind === "loading") return <AuthCard title={t("invite.title")} sub={t("invite.checking")} />;
   if (step.kind === "invalid") {
     return (
-      <AuthCard title={t("invite.title")}>
-        <Notice tone="red" title={step.message} />
-        <Link href="/login" className="btn btn--ghost">{t("login.submit.login")}</Link>
+      <AuthCard scene="error" title={t("auth.broken.title")} sub={`${step.message} ${t("invite.broken.text")}`}>
+        <Link href="/login" className="btn btn--primary signin__wide">{t("login.submit.login")} <ArrowRight size={16} aria-hidden /></Link>
       </AuthCard>
     );
   }
   if (step.kind === "done") {
     return (
-      <AuthCard title={t("invite.done.title")}>
-        <Notice tone="green" title={t("invite.done", { county: step.county })}>
-          {step.newAccount ? t("invite.done.new") : t("invite.done.old")}
-        </Notice>
-        <Link href={step.newAccount ? "/login" : "/"} className="btn btn--primary">{step.newAccount ? t("login.submit.login") : t("invite.open")} <ArrowRight size={16} aria-hidden /></Link>
+      <AuthCard scene="done" title={t("invite.done", { county: step.county })} sub={step.newAccount ? t("invite.done.new") : t("invite.done.old")}>
+        <Link href={step.newAccount ? "/login" : "/"} className="btn btn--primary signin__wide">{step.newAccount ? t("login.submit.login") : t("invite.open")} <ArrowRight size={16} aria-hidden /></Link>
       </AuthCard>
     );
   }
@@ -120,14 +117,8 @@ function Accept() {
           <span className="field__label">{t("login.name")}</span>
           <input className="input" required maxLength={200} autoFocus autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="field__label">{t("invite.password")}</span>
-          <input className="input" type="password" autoComplete="new-password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="field__label">{t("login.again")}</span>
-          <input className="input" type="password" autoComplete="new-password" required minLength={12} value={again} onChange={(e) => setAgain(e.target.value)} />
-        </label>
+        <PasswordField label={t("invite.password")} value={password} onChange={setPassword} autoComplete="new-password" minLength={12} />
+        <PasswordField label={t("login.again")} value={again} onChange={setAgain} autoComplete="new-password" minLength={12} />
         <div className="form-actions auth__actions">
           <button className="btn btn--primary" disabled={busy}>{t("invite.create")} <ArrowRight size={16} aria-hidden /></button>
         </div>

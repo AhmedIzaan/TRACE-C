@@ -96,15 +96,6 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 @media (max-width: 560px) { .empty { flex-direction: column; align-items: flex-start; gap: 16px; } .empty__art { width: 120px; } }
 
 /* ---------- Sign-in: the form and the idea beside it ---------- */
-.auth-shell { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%; }
-.auth-shell .auth { margin: 0 auto; padding: 96px 24px 64px; align-content: start; width: 100%; max-width: 448px; }
-.auth-shell .auth .mark { margin-bottom: 8px; }
-.auth-art { display: none; }
-@media (min-width: 1000px) {
-  .auth-shell { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-  .auth-art { display: grid; place-content: center; justify-items: start; gap: 32px; padding: 64px; background: var(--surface-1); border-left: 1px solid var(--hairline); }
-  .auth-art__line { max-width: 34ch; font-size: 20px; line-height: 1.4; font-weight: 500; color: var(--ink); letter-spacing: 0; }
-}
 .portal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; max-width: 1056px; margin: 0 auto; padding: 24px 32px 48px; border-top: 1px solid var(--hairline); }
 .portal-foot .helper { max-width: 60ch; }
 .topbar__brand .lockup__word { color: var(--ink); font-weight: 500; }
@@ -239,7 +230,6 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .stray { display: grid; gap: 16px; justify-items: start; padding-top: 80px; }
 .portal-foot { flex-wrap: wrap; }
 .portal-foot__contact { flex-basis: 100%; margin: 0 0 8px; font-size: 14px; color: var(--ink); }
-.auth__hint { margin-top: 24px; max-width: 40ch; }
 
 /* ---------- Sidebar groups, Overview ---------- */
 .sidenav__group + .sidenav__group { margin-top: 8px; }
@@ -417,3 +407,43 @@ a:hover { color: var(--action-blue); text-decoration-color: var(--action-blue); 
 .journey__node, .steps__node { border-radius: 50%; }
 .steps__item { border-top-width: 1px; }
 .conf__bars i { border-radius: 2px; }
+
+/* ---------- Sign in ---------- */
+.field__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.field__aside { font-size: 13px; }
+.pwfield { position: relative; display: flex; }
+.pwfield .input { width: 100%; padding-right: 72px; }
+.pwfield__toggle { position: absolute; right: 4px; top: 4px; bottom: 4px; min-width: 56px; border: 0; background: none; font: 500 13px/1 var(--font); color: var(--ink-muted); cursor: pointer; border-radius: var(--r-sm); }
+.pwfield__toggle:hover { color: var(--ink); background: var(--surface-1); }
+.pwfield__toggle:focus-visible { outline: 2px solid var(--focus, #4c6ee6); outline-offset: -2px; }
+.signin__wide { width: 100%; justify-content: center; height: 48px; gap: 8px; }
+.signin__alt { margin: 0; text-align: center; color: var(--ink-muted); font-size: 14px; }
+.signin__alt a { color: var(--ink); font-weight: 500; }
+
+/* Pages that belong to no county: one card on a soft page */
+.authc { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 48px 16px 64px; background: var(--surface-1); }
+.authc__card.auth { width: 100%; max-width: 440px; margin: 0; padding: 40px; gap: 24px; background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r); }
+.authc__head { display: grid; gap: 8px; }
+.auth .authc__head h1 { font-size: 32px; font-weight: 400; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+.authc__sub { margin: 0; color: var(--ink-muted); }
+.authc__foot { max-width: 440px; text-align: center; font-size: 14px; color: var(--ink-muted); }
+
+/* A county's sign in: the county beside the form */
+.signin { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+.signin__form { display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px 40px; }
+.signin__card.auth { width: 100%; max-width: 400px; margin: 0; padding: 0; gap: 24px; }
+.signin__county { display: grid; gap: 24px; align-content: start; justify-items: start; padding: 40px 24px 56px; background: var(--surface-2); }
+.signin__name { font-family: var(--font-display, var(--font)); font-size: 32px; font-weight: 400; line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+.signin__kind { margin: 8px 0 0; color: var(--ink-muted); }
+.signin__does { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 420px; }
+.signin__does li { padding: 14px 0; border-top: 1px solid var(--hairline); }
+.signin__does li:last-child { border-bottom: 1px solid var(--hairline); }
+.signin__help { display: grid; gap: 4px; justify-items: start; font-size: 14px; }
+.signin__help p { margin: 0; color: var(--ink-muted); }
+.signin__browse { font-weight: 500; }
+@media (min-width: 900px) {
+  .signin { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .signin__county { order: -1; grid-template-columns: minmax(0, 1fr); align-content: center; padding: 64px clamp(32px, 6vw, 96px); }
+  .signin__form { align-items: center; padding: 64px 32px; }
+}
+@media (max-width: 560px) { .authc { justify-content: flex-start; padding: 24px 12px 48px; } .authc__card.auth { padding: 24px 20px; } }

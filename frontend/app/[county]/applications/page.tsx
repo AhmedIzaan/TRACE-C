@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import JourneyStrip from "@/components/JourneyStrip";
-import { usePortal } from "@/components/PortalShell";
+import { usePortal, useRequireLogin } from "@/components/PortalShell";
 import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
 import { api, STATE_WORD } from "@/lib/api";
 import { byAttention, turnWords } from "@/lib/applicant";
@@ -13,16 +13,16 @@ import { useApi } from "@/lib/useApi";
 
 /** The applicant's applications to this county (T3.7), newest first, each with its status and whose move it is. All text goes through `t` (T3.9). */
 export default function Applications() {
-  const { slug, county, me } = usePortal();
+  const { slug, county } = usePortal();
+  const me = useRequireLogin();
   const mine = useApi(me ? `my-applications:${me.id}` : null, () => api.myApplications());
   const here = byAttention((mine.data ?? []).filter((a) => a.county.slug === slug));
   return (
     <div className="portal portal--narrow enter">
       <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {county.branding.display_name || county.name}</Link>
       <h1 className="page-title">{t("applications.title")}</h1>
-      {me === null && <Empty scene="sheets" title={t("applications.login")} action={<Link className="btn btn--primary" href={`/${slug}/login`}>{t("applications.login.button")}</Link>} />}
       {mine.error && !mine.data && <LoadError what={t("applications.error.what")} message={mine.error} onRetry={mine.reload} />}
-      {me && mine.loading && !mine.data && <Skeleton h={120} style={{ marginTop: 24 }} />}
+      {!mine.data && !mine.error && <Skeleton h={120} style={{ marginTop: 24 }} />}
       {mine.data && here.length === 0 && <Empty title={t("applications.empty.title")} action={<Link className="btn btn--primary" href={`/${slug}`}>{t("applications.empty.button")}</Link>}>{t("applications.empty.text")}</Empty>}
       <ul className="applist" style={{ marginTop: 24 }}>
         {here.map((a) => (

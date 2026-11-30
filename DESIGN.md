@@ -61,7 +61,7 @@ The rulebook is the founders' Cohere-derived file, kept in `docs/design/cohere-r
 | Applicant portal (`/[county]/...`) | Persuade at the county landing, Operate in forms and status pages | Architects, engineers, owners; often on a phone | The county's name and logo lead. TRACE-C sits in the footer. |
 | Review workspace (`/`, `/projects/...`) | Operate | County reviewers at a desk, long sessions | Dense and calm: 240px sidebar, white table cards, the drawing and the checking list stay on screen. |
 | County admin and platform screens | Operate | County admins, platform staff | Plain forms and tables. |
-| Sign-in, invitation, reset | Persuade (briefly) | Anyone | Form on the left, the drawn idea on the right at 1000px and up. |
+| Sign-in, reset, verify, invitation | Operate | Anyone | See Sign-in below. No product sales line or drawing beside a form. |
 
 ## Colour roles
 
@@ -92,6 +92,13 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 - **Journey strip, form steps, review steps**: small rounded squares on a rail; done is ink with a check, current is a blue frame and blue dot, to do is empty.
 - **Evidence thumbnail and viewer boxes**: the boxed region in blue on the page image.
 - **Checking bar**: one cell per finding, ink once checked.
+
+## Sign-in
+
+- **A county's sign-in** (`/[county]/login`): the county is the host. At 900px and up a soft-stone county panel on the left (badge, name in the display face, three plain facts about what an account does, contact, a link to the permit types) and the form on the right; below 900px the form comes first. No TRACE-C mark in the body.
+- **Pages with no county** (staff sign-in, reset, verify, invitation, second step; `AuthCard`): one white card, 440px, centred on a soft page. A broken or finished link draws `error` or `done` above a plain title, says what happened, and offers one primary action.
+- Log in, create account and forgot password are separate addresses (`?mode=`), switched by text links, never tabs. A full-width primary button. Passwords have a Show/Hide toggle (`PasswordField`); "Forgot password?" sits beside the password label.
+- A page that needs a login redirects to sign-in with `next` and returns there; no page renders only a "log in" placeholder. Sent to sign-in on the way to a permit, the page names it.
 
 ## The idea we draw
 

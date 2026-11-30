@@ -2,7 +2,7 @@
 
 import { Logout, UserAvatar } from "@/components/icons";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, type Me, type PublicCounty } from "@/lib/api";
 import { t } from "@/lib/i18n";
@@ -17,6 +17,15 @@ export function usePortal(): Portal {
   const portal = useContext(Ctx);
   if (!portal) throw new Error("usePortal is used inside a county's portal");
   return portal;
+}
+
+/** For a page that is only for a person who is logged in: nobody logged in goes to the county's sign in, and comes back here afterwards. */
+export function useRequireLogin() {
+  const { slug, me } = usePortal();
+  const router = useRouter();
+  const path = usePathname();
+  useEffect(() => { if (me === null) router.replace(`/${slug}/login?next=${encodeURIComponent(path)}`); }, [me, slug, path, router]);
+  return me;
 }
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "error"; message: string } | { state: "ok"; county: PublicCounty };
@@ -97,7 +106,7 @@ function Shell({ children }: { children: ReactNode }) {
         {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
         {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
         <footer className="portal-foot">
-          {load.state === "ok" && (load.county.branding.contact_email || load.county.branding.contact_phone) && (
+          {!onLogin && load.state === "ok" && (load.county.branding.contact_email || load.county.branding.contact_phone) && (
             <p className="portal-foot__contact">{t("portal.foot.contact", { list: [load.county.branding.contact_email, load.county.branding.contact_phone].filter(Boolean).join(" · ") })}</p>
           )}
           <Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span>

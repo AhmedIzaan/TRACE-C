@@ -36,6 +36,8 @@
     "components/welcome/SheetCut.tsx",
     "components/welcome/ChecksGrid.tsx",
     "components/welcome/ReviewDesk.tsx",
-    "components/welcome/Mismatch.tsx"
+    "components/welcome/Mismatch.tsx",
+    "components/PasswordField.tsx",
+    "components/AuthCard.tsx"
   ]
 }
