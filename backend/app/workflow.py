@@ -31,7 +31,7 @@ from sqlalchemy.exc import IntegrityError
 
 from pipeline import agents
 
-from . import activity, config, county_settings, jsonlogic, settingscontent, states, workflow_conditions
+from . import activity, config, county_settings, custom_checks, jsonlogic, settingscontent, states, workflow_conditions
 from .db import Session, use_jurisdiction
 from .models import Project, StepRun, Version, WorkflowRun, now
 
@@ -44,7 +44,7 @@ MAX_NODES = 100
 MAX_ATTEMPTS = 3
 STALE_RUNNING = timedelta(minutes=15)
 STALE_QUEUED = timedelta(minutes=5)
-TYPES = ("agent", "human", "condition")
+TYPES = ("agent", "human", "condition", "custom")
 
 
 # ---------- templates ----------
@@ -68,6 +68,8 @@ def validate(graph):
             errors.append(f"Step {n.get('id')!r}: type must be one of {', '.join(TYPES)}.")
         elif kind == "agent" and n.get("agent") not in agents.REGISTRY:
             errors.append(f"Step {n.get('id')!r}: there is no agent {n.get('agent')!r}.")
+        elif kind == "custom" and not custom_checks.valid(n):
+            errors.append(f"Step {n.get('id')!r}: enter an instruction and choose approved data reads.")
         elif kind == "human" and not n.get("queue"):
             errors.append(f"Step {n.get('id')!r}: a human step needs a queue.")
         elif kind == "condition" and jsonlogic.check(n.get("rule")):
@@ -268,7 +270,8 @@ def start(session, who, project, version_id, template_key=None, *, replace=False
     for n in graph["nodes"]:
         result = outcomes.get(n["id"])
         evaluated_at = now() if result is not None else None
-        session.add(StepRun(run_id=run.id, node_id=n["id"], kind=n["type"], agent=n.get("agent"), queue=n.get("queue"),
+        session.add(StepRun(run_id=run.id, node_id=n["id"], kind="agent" if n["type"] == "custom" else n["type"],
+                            agent=n["id"] if n["type"] == "custom" else n.get("agent"), queue=n.get("queue"),
                             title=n.get("title") or n.get("agent") or n["id"], status="done" if result is not None else "pending",
                             result=result or {}, started_at=evaluated_at, finished_at=evaluated_at))
     session.flush()
@@ -361,7 +364,11 @@ def run_step(step_id, jurisdiction_id):
         step.status, step.attempts, step.started_at = "running", step.attempts + 1, now()
         session.commit()
         try:
-            result = jobs.run_agent(session, run.project_id, run.version_id, step.agent, step.id)
+            if step.agent.startswith("custom_"):
+                node = next(n for n in run.graph["nodes"] if n["id"] == step.node_id)
+                result = jobs.run_custom_check(session, run, step, node)
+            else:
+                result = jobs.run_agent(session, run.project_id, run.version_id, step.agent, step.id)
         except Exception as error:
             session.rollback()
             message = "".join(traceback.format_exception_only(error)).strip()
@@ -384,9 +391,13 @@ def run_step(step_id, jurisdiction_id):
 def _failed(session, jurisdiction_id, step_id, message):
     step = session.get(StepRun, step_id)
     run = session.get(WorkflowRun, step.run_id)
+    _lock(session, run)
+    session.refresh(step)
+    if step.status != "running":
+        return
     queued = []
     step.error = message[:2000]
-    if step.attempts < MAX_ATTEMPTS:
+    if not (step.agent or "").startswith("custom_") and step.attempts < MAX_ATTEMPTS:
         step.status, step.queued_at = "queued", now()
         queued = [step.id]
     else:

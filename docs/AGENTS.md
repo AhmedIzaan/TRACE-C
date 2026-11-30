@@ -47,7 +47,7 @@ reviewer corrections applied (sheets and facts):
   return extraction as read. `Context(session, version_id, apply_corrections=False)` gives the uncorrected extraction.
   Rules and match keys: ARCHITECTURE §4, `backend/app/corrections.py`.
 
-In phase 2, custom AI agent blocks get a subset of these methods as tools.
+In phase 2 (T11.3), review-only `custom` AI check blocks read a bounded, revision- and tenant-scoped subset of `Context` data (`sheets`, `facts`, and `references`, split evenly up to `MAX_ROWS = 60` with sheet number/box fallback) in one structured Gemini request guarded by `GEMINI_VISION=1`, county AI budget limits, and strict evidence-reference validation; findings are recorded under the node's `custom_<uuid>` ID (`discipline="building"`) and resolve their human title via `StepRun.title`.
 
 **The registry:** agents register in `pipeline/agents/__init__.py` (`REGISTRY = {id: Agent class}`; `references` is the first).
 Templates refer to agents by `id@version`. `Context` is `backend/app/context.py`; `Agent`, `Finding` and `fingerprint`

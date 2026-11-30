@@ -850,6 +850,7 @@ Done when: a demo county is set up in the app (from a starter template), with no
   from Oaks's row at test time, files copied by sha256); every required slot filled except structural calcs, which Oaks
   truly lacks (same `slot_empty` as before). Oaks/SGRCG fingerprints identical; test23, test26–36, scores pass.
   Left: must-be-true consent checkbox; recheck sources for newer editions.
+- Follow-up outcome (2026-11-29, local): the regression rerun found that test37 selected applicant drafts named Oaks along with the intended staff-entered fixture. Restrict the fixture lookup to staff-entered, unpinned records and keep the single-match assertion. The rerun passed 104 checks. The test fix is still local.
 
 ### T2.5 House permit config
 - Status: todo
@@ -858,6 +859,8 @@ Done when: a demo county is set up in the app (from a starter template), with no
 - Explore first: Real county house forms; Texas foundation requirements.
 - Done when: a house set from T0.14 can be submitted through it.
 - Depends on: T2.2, T2.3
+- Verification note (2026-11-29): a published House form was used to exercise fresh signup, PDF upload, submission, corrections and approval in the local test county. The Tide drawings used in that run are for an apartment building. The T0.14 house dataset and house-specific acceptance case are still needed.
+- Sequencing note (2026-11-29): genuine house sets are currently unavailable. Defer T0.14 collection and T2.5 acceptance while independent Phase 1 work continues.
 
 ### T2.6 Code library
 - Status: done
@@ -954,6 +957,7 @@ Done when: an applicant submits Oaks and a house set, and they reach "processing
   (a 120 MB set took about 1 s locally, 5 s from the browser). S3 multipart later if real users on slow links need it.
   UI: a Documents step in the application form, one row per slot, add, replace, remove, drop, state per file.
   Checks: test42 (26), test41, test30, test29, e2e wizard with a 120 MB file at desktop and 390 px.
+- Follow-up outcome (2026-11-29, `63d2253`): the production frontend blocked signed PUTs because its connection policy omitted the public storage origin. Added the configured origin to `connect-src` and verified in laptop Chrome that the original 117 MB, 157-page Tide PDF uploaded, passed intake with a bookmark warning, and submitted as HOU-26-0006.
 
 ### T3.5 Contacts
 - Status: dropped (2026-11-15). C9 decided: only the submitting user. Status emails go to the applicant's account email.
@@ -1334,6 +1338,8 @@ Done when: a two-round test passes on Oaks (v1 → corrections → v2 → approv
   UI: an **Approve** panel (with what stops it) and an **Approved** panel with the downloads on the Comments page; an **Approved set** tab on the applicant's page. Checks: test57 (31), test30 (171), test29, test26 (34 tenant
   tables); tsc. Step 7's "two-round test on Oaks" is covered by test54 + test55 + test57 on a test county; the Oaks run itself needs the Gemini cache and was not run.
 
+- Follow-up outcome for T7.5 (2026-11-29, `63d2253`): 38 rotated Tide sheets were visually unstamped. Place the stamp using the page rotation transforms and verify the stamp heading and record number on each generated page before recording approval. `test57_approval.py` passed 38 checks, covering all four rotations and rejection when a stamp is missing. All 157 sheets passed on the corrected local copy. The test approval HOU-26-0006 was reissued with an audit entry and its authenticated download matched the verified copy.
+
 ## Step 8. Code checks
 Done when: code findings with sections appear on Oaks and a house set, with scores.
 
@@ -1360,6 +1366,8 @@ Done when: code findings with sections appear on Oaks and a house set, with scor
   - Answer keys for code findings on Oaks/SGRCG.
 - Depends on: T8.1, T0.5
 - Outcome (2026-11-18, partly): **first version, rules only**: `pipeline/agents/code_structural.py` (`code_structural`, structural, in the one-reviewer and structural/geotech templates). From the facts already stored, per document: (1) the seismic chain of ASCE 7 11.4.3 and 11.4.4 (`SMS = Fa x Ss`, `SM1 = Fv x S1`, `SDS = 2/3 SMS`, `SD1 = 2/3 SM1`; rounding allowed; one finding per document listing each broken link: `code.seismic_values`); (2) the stated seismic design category against the one the document's own SDS, SD1, S1 and risk category give by the library's tables (`code.seismic_category`; limits read from `ctx.code`, so it says nothing where the county adopted no ASCE 7 edition). A topic a document states with different values, or a fact that failed the facts step's checks, is skipped. Not done: looking up Fa and Fv from the site class (the library has no site-coefficient tables yet: they need to be entered and checked against the standard), wind, IBC 16-18 footing and soil checks. test71 (24 checks). **On the samples**: Oaks gives one finding (the Oct 2016 report prints Fv 1.5 for site class B but SM1 0.976, which is 1.0 x S1; the report's own SD1 follows SM1): I checked the page image (report page 6, section 4.4.2): the report really does print Fv 1.5 for site class B next to SM1 0.976, so this is a true inconsistency in the report, not an extraction error (needs your confirmation as the answer key). SGRCG gives none. Answer keys for code findings are not written (your verdicts).
+
+- Follow-up evidence for T8.2 (2026-11-29, `f470fdf`): percentages used as ratios are normalized to fractions. The Butterfield report's 50% becomes 0.5 even when the model omits the unit. The live comparison harness from `63d2253` was extended locally to label four source pages in Oaks and SGRCG. Flash-Lite matched 25 labeled sheet, seal and fact checks after 11 provider failures, and the structural agent reproduced the Oaks SM1 inconsistency from the live-extracted values. This covers a small sample. Full Oaks reference and fact scores, broader code checks, and founder verdicts remain open.
 
 ### T8.3 Residential code agent (IRC 3–5)
 - Status: todo
@@ -1463,6 +1471,8 @@ approve.
   Checks: test65 (18), test43, test45, test29; tsc not affected.
 - Update (2026-11-18): the screens' Content-Security-Policy was run in a production build (0 violations on login, county, apply and the staff viewer); the 80 Python packages in the API image were checked against OSV (0 advisories; versions are not pinned); uploads now also refuse JavaScript, launch actions, embedded media and forms that send data out, and files over 1,500 pages; an optional ClamAV scan (`app/antivirus.py`) is built and tested against a stand-in but ClamAV is not deployed (test69, 16 checks). Still open: `dev.env` tracked, pinning, ClamAV service, a penetration test, nonces for the policy.
 
+- Follow-up outcome for T10.6 (2026-11-29, `63d2253`, `f470fdf`): the production CSP now permits the configured signed-upload storage origin. Tightened the PDF action-token check after a San Gabriel font name beginning with `/JS` was misclassified. The original 76-page report passed applicant intake and the upload-safety suite still rejected PDFs with JavaScript (17 checks passed).
+
 ### T10.7 Data-use terms
 - Status: partly done (draft written; needs the founders' decisions)
 - Goal: decide opt-in or opt-out for using county data to improve the AI, and AI provider privacy settings; write the
@@ -1490,6 +1500,7 @@ approve.
 - Oaks follow-up (2026-11-29): confirmed that the stored file hashes match all four PDFs in the Oaks package. Replayed version 1 in a scratch application with `GEMINI_OFFLINE=1`. All 155 pages were processed, but all 53 model requests missed the cache (44 sheets, 9 facts). The scratch scores were 0/45 references and 0/76 facts. The seven backend suites and frontend type and text checks passed again. The gate still needs a complete extracted fixture, a matching cache, or founder approval for a capped live replay.
 - Cache search (2026-11-29): the earlier TRACE-C chat describes the local stack as a fresh database with rebuilt PDF packages and a small model benchmark. The original development notes point to `FYP/cache/gemini` and the adjacent `fyp_local/backups/snapshots/` outside this checkout. `RUNNING.md` records a successful restore on 2026-11-12. Prefer the original snapshot's `db.dump` with stored Oaks extraction rows. The project folders and archives available here contain no copy of that original snapshot or matching Gemini cache.
 - Release decision (2026-11-29): push the tested builder implementation to `main` at the user's direction while keeping the Oaks score gate and T11.1 open.
+- Outcome (2026-11-29): recovered the complete Oaks version 1 from `demo_bundle-20261129-2209.zip` and restored it in an isolated database. All four bundled PDF hashes matched the restored file records. All 155 pages matched the rebuilt fixture in text, geometry, rotation, and rendered pixels. Both scorers ran through the current API with zero live model calls. References scored 45/45 correct and facts scored 76/76 with zero wrong. Page 35 had six discipline references against five expected, which matches the recorded baseline in `SYSTEM_DESIGN_V2.md`. This closes the Oaks gate for the builder released in `7c40f0e`.
 
 ### T11.2 Condition blocks
 - Status: done (2026-11-29)
@@ -1502,7 +1513,17 @@ approve.
 - Proposed verification: reject invalid rules, unknown fields, conflicting gates, and gates attached to human steps. Test true, false, and unavailable answers, logged reasons, both agent entry points, the structural/geotech parallel join, and old configuration pins. Verify keyboard editing, branch labels, and draft errors at laptop widths. Rerun the Oaks reference and fact scores with the recovered fixture. Keep sample execution in T11.5.
 - Outcome (2026-11-29): implemented the form-rule block, condition links, draft validation, and recorded outcomes in the editor and staff workflow view. Extraction and review use the same evaluator. A skipped check still waits for its prerequisites before downstream review can open. Verified at 1366×768 and 1280×800 with a save, publish, reload, and recorded skip. Passed `test79`, `test49`, `test47`, `test48`, `test34`, `test29`, and `test57` (502 checks), plus the frontend production build and text checks. Oaks version 1 scored 45/45 references and 76/76 facts with zero wrong facts. Verification used no live model calls.
 
-- T11.3 Custom AI agent blocks with tool access and limits (F3, F7, F13)
+### T11.3 Custom AI agent blocks with tool access and limits
+- Status: done
+- Goal: county admins can add a custom check to a permit workflow and staff can review its evidence-backed findings.
+- Starting decisions: F3 (block types), F7 (tool access and limits), F8 (versioning), and F13 (county authoring). Sample runs are T11.5 and cross-county sharing is T11.8.
+- Exploration (2026-11-29): today's registry contains code-defined agents. Extraction runs the registry and the review runner dispatches configured nodes. `Context` provides stored revision data and `run_agent` already drops findings without evidence, deduplicates findings, and carries forward staff decisions. The Gemini adapter has a response cache, retries, and usage hooks. The county budget check covers model-backed extraction steps and would also need enforcement for custom workflow execution. Oaks and SGRCG provide real commercial evidence without repeating extraction.
+- Options: **A**, execute only in the review workflow using a bounded set of approved data reads and one structured model request. Moderate effort and a predictable call limit. **B**, let the model call approved read tools in a bounded loop. More flexible for checks that need follow-up searches, with more orchestration, cost, and prompt-injection exposure. **C**, start with deterministic county-authored rules over extracted fields. Zero model cost and easier verification, with fewer checks expressible from plain-English instructions.
+- Recommendation for Decide: **A**. Store the custom check and its stable identity in the pinned permit graph. Let county admins choose approved data reads and write an instruction. Bound input rows, input and output size, provider attempts, and time. Pass document text as data and validate every returned evidence reference against the same plan revision before saving a finding. Use the existing county AI budget and staff review path. Confirm tool scope and limits before building. Use a stubbed model and stored Oaks or SGRCG data for the initial verification.
+- Decision (2026-11-30): build A as a review-only check with a fixed set of reads and one bounded structured model request.
+- Plan: add a versioned custom-check node to graph validation and the builder inspector. Start with stored sheet metadata, extracted facts, and references scoped to the application revision. Enforce data and execution limits server-side. Reuse the workflow worker, county usage accounting, and findings review path. Validate output and evidence before writing findings, and surface offline, budget, and model failures in the step status. Test permissions, version pinning, tenant and revision isolation, invalid evidence, retry behavior, and the human review join with a stubbed model. Check the editor at both laptop widths and rerun the Oaks baseline before release.
+- Outcome (2026-11-30): added review-only `custom` workflow blocks (`custom_<uuid>`, `title`, `instruction`, and approved `reads` over `sheets`, `facts`, and `references`) in graph validation, the Workflow builder inspector, and the workflow worker. `custom_checks.collect()` reads revision- and tenant-scoped data through `Context` (honoring reviewer corrections and sheet number/box fallback) with an even quota split up to `MAX_ROWS = 60`; `custom_checks.evaluate()` runs one bounded structured Gemini request after `GEMINI_VISION=1` and county budget guards (`budget.check_before_run`) and validates returned evidence indices against the same revision before saving `building` findings. Added `condition` gating support for `custom` nodes, `"Custom AI check"` step labels, and title resolution via `FindingOut.agent_label` and supervisor report `findings.agent_labels`. Verified with `validation/test80_custom_checks.py` (32 checks), regression suites, Oaks baseline, and Playwright laptop browser QA (`1366x768`, `1280x800`).
+
 - T11.4 Notify blocks (F3)
 - T11.5 Test runs on sample applications (F12)
 - T11.6 AI workflow builder (drafts a workflow from a description or checklist) (F15)
@@ -1510,7 +1531,6 @@ approve.
 - T11.8 Shared agent library across counties (F13)
 - T11.9 Merging duplicate findings across agents, refined (F14)
 
-- Outcome (2026-11-29): recovered the complete Oaks version 1 from `demo_bundle-20261129-2209.zip` and restored it in an isolated database. All four bundled PDF hashes matched the restored file records. All 155 pages matched the rebuilt fixture in text, geometry, rotation, and rendered pixels. Both scorers ran through the current API with zero live model calls. References scored 45/45 correct and facts scored 76/76 with zero wrong. Page 35 had six discipline references against five expected, which matches the recorded baseline in `SYSTEM_DESIGN_V2.md`. This closes the Oaks gate for the builder released in `7c40f0e`.
 **Applicants and records**
 - T12.1 Applicant companies (C5)
 - T12.2 Deferred submittals as sub-applications (A10)
@@ -1584,6 +1604,7 @@ Cut from the review (not tickets): county finder on `/`, help centre, terms and 
 - Design: reuse `NavMenu`; one page, two cards (Name, Password). Password change uses `POST /password/change` and shows the strength rules the sign-up form already shows.
 - Acceptance: wrong current password and a weak new one show errors; success says so and keeps the session; axe clean.
 - Later (own ticket if wanted, T16.5b): per-person email preferences (needs a user preference column and the reminders respecting it).
+- Follow-up outcome (2026-11-29, `f470fdf`): classify `PUT /auth/me` as a platform audit write in the activity regression. The account test verifies one `profile.updated` event for a successful name change. The activity suite passed 183 checks.
 
 ### T16.6 Applicants: "your turn" first, and what happens next
 - Status: done (2026-11-19)

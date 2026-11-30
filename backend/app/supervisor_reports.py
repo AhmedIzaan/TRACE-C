@@ -66,8 +66,12 @@ def summary(session, days=90):
     for v in by_agent.values():
         total = sum(v.values())
         v["decided"], v["dismissed_share"] = total, round(v["dismissed"] / total, 3) if total else None
+    custom_agents = [a for a in by_agent if a.startswith("custom_")]
+    agent_labels = dict(session.execute(text(
+        "select distinct on (agent) agent, title from step_runs where agent = any(:agents) and title is not null "
+        "order by agent, created_at desc"), {"agents": custom_agents}).all()) if custom_agents else {}
     findings = {"by_agent": dict(sorted(by_agent.items())), "decided": sum(v["decided"] for v in by_agent.values()),
-                "dismissed": sum(v["dismissed"] for v in by_agent.values())}
+                "dismissed": sum(v["dismissed"] for v in by_agent.values()), "agent_labels": agent_labels}
     return {"days": days, "since": since, "backlog": backlog, "rounds": rounds, "rounds_per_application": per_app, "findings": findings}
 
 

@@ -22,8 +22,9 @@ WORKERS = int(os.environ.get("GEMINI_WORKERS", "16"))   # requests in flight at 
 
 
 class Gemini:
-    def __init__(self, model=MODEL, offline=False, on_call=None, limiter=None):
+    def __init__(self, model=MODEL, offline=False, on_call=None, limiter=None, timeout_ms=None, before_request=None):
         """offline=True answers only from the cache and returns None for anything not cached."""
+        self.timeout_ms, self.before_request = timeout_ms, before_request
         self.model, self.offline, self.client, self.key = model, offline, None, ""
         self.on_call, self.limiter = on_call, limiter
         self.asks = 0     # every ask, answered from the cache or not
@@ -40,8 +41,11 @@ class Gemini:
             from google import genai
 
             load_dotenv(ROOT / ".env")
-            self.key = os.environ["GEMINI_API_KEY"]
-            self.client = genai.Client(api_key=self.key)
+            self.key = os.environ.get("GEMINI_API_KEY", "")
+            if not self.key:
+                raise ValueError("GEMINI_API_KEY is not configured.")
+            options = {"timeout": self.timeout_ms, "retry_options": {"attempts": 1}} if self.timeout_ms else None
+            self.client = genai.Client(api_key=self.key, http_options=options)
 
     def map(self, fn, items, done=None):
         """fn(item) for every item, WORKERS at a time (calls are network-bound). Results in item order.
@@ -66,7 +70,7 @@ class Gemini:
             except Exception as problem:   # logging must never break an answer
                 print("  gemini: could not log the call:", str(problem)[:100])
 
-    def ask(self, prompt, images=(), schema=None, label="", attempts=4, pause=2):
+    def ask(self, prompt, images=(), schema=None, label="", attempts=4, pause=2, max_output_tokens=None, validate=None):
         """Ask about PNG images (Pixmaps or bytes). Returns a dict if a Pydantic schema is given, else text.
 
         A str in images is sent as text in that place, so several sheets can go in one call, each labeled.
@@ -89,24 +93,26 @@ class Gemini:
         if self.offline:
             self._log(label, False, error="offline: not in the cache")
             return None
+        if self.before_request:
+            self.before_request()
         self._connect()
         parts = [images[n] if n in texts else types.Part.from_bytes(data=d, mime_type="image/png")
                  for n, d in enumerate(data)] + [prompt]
-        config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema) if schema else None
+        config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema, max_output_tokens=max_output_tokens) if schema else None
         for attempt in range(attempts):
             start = time.time()
             try:
                 if self.limiter:
-                    self.limiter.wait()
+                    if self.timeout_ms:
+                        self.limiter.wait(timeout=15)
+                    else:
+                        self.limiter.wait()
                     start = time.time()
                 response = self.client.models.generate_content(model=self.model, contents=parts, config=config)
                 answer = response.parsed.model_dump() if schema else response.text.strip()
                 usage = response.usage_metadata
                 print(f"  gemini {label}: {time.time() - start:.1f}s, tokens in {usage.prompt_token_count}, out {usage.candidates_token_count}")
                 self._log(label, False, usage.prompt_token_count, usage.candidates_token_count, time.time() - start)
-                path.write_text(json.dumps({"model": self.model, "label": label, "answer": answer}, ensure_ascii=False), encoding="utf-8")
-                time.sleep(pause)
-                return answer
             except Exception as error:
                 message = str(error).replace(self.key, "[key]") if self.key else str(error)
                 print(f"  gemini {label} attempt {attempt + 1}:", message[:140])
@@ -115,5 +121,12 @@ class Gemini:
                     print("  gemini: out of credit, answering only from the cache from now on")
                     self.offline = True
                     return None
-                time.sleep(10 * (attempt + 1))
+                if attempt + 1 < attempts:
+                    time.sleep(10 * (attempt + 1))
+            else:
+                if validate:
+                    validate(answer)
+                path.write_text(json.dumps({"model": self.model, "label": label, "answer": answer}, ensure_ascii=False), encoding="utf-8")
+                time.sleep(pause)
+                return answer
         return None

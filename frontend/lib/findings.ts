@@ -21,6 +21,7 @@ export type Finding = {
   /** The fingerprint: stable across runs, so it is also the tick id kept in the browser. */
   id: string;
   agent: string;
+  agentLabel: string;
   kind: string;
   severity: FindingRow["severity"];
   tone: "red" | "yellow" | "gray";
@@ -95,7 +96,7 @@ export function buildFindings(rows: FindingRow[], src: FindingSources): Finding[
     const first = paged[0];
     const form = f.evidence.some((e) => e.source === "form");
     return {
-      id: f.fingerprint, agent: f.agent, kind: f.kind, severity: f.severity,
+      id: f.fingerprint, agent: f.agent, agentLabel: f.agent_label ?? agentLabel(f.agent), kind: f.kind, severity: f.severity,
       tone: f.severity === "issue" ? "red" : f.severity === "possible" ? "yellow" : "gray",
       status: f.info.label ?? f.info.status ?? words(f.kind.split(".").pop() ?? f.kind),
       sentence: f.sentence, sub: f.info.sub ?? f.info.hint ?? f.info.note,

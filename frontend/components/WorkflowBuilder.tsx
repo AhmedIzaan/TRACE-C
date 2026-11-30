@@ -3,7 +3,7 @@
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Connection, type Node, type NodeProps } from "@xyflow/react";
 import { useState } from "react";
 import { Add, ArrowRight, Checkmark, Close, Compare, Task, TrashCan, UserAvatar } from "@/components/icons";
-import { LoadError, Notice, Skeleton, Tag } from "@/components/ui";
+import { Checkbox, LoadError, Notice, Skeleton, Tag } from "@/components/ui";
 import { api, type ConfigProblem, type WorkflowChoice, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "@/lib/api";
 import type { FieldSpec } from "@/lib/forms";
 import { useApi } from "@/lib/useApi";
@@ -13,10 +13,11 @@ import styles from "./workflow-builder.module.css";
 
 type CanvasStep = Node<{ step: WorkflowNode; invalid: boolean }, "step">;
 const edgeId = (edge: WorkflowEdge) => `${edge.from}-${edge.to}`;
-const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition"};
-const kindIcons = {agent: Task, human: UserAvatar, condition: Compare};
+const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition", custom: "Custom AI check"};
+const kindIcons = {agent: Task, human: UserAvatar, condition: Compare, custom: Task};
 const kindLabel = (step: WorkflowNode) => kindLabels[step.type];
 const displayQueue = (queue: string) => queue.replaceAll("_", " ");
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function StepCard({ data, selected, isConnectable }: NodeProps<CanvasStep>) {
   const { step, invalid } = data;
@@ -96,8 +97,8 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
     if (!canEdit || from === to || graph.edges.some((edge) => edge.from === from && edge.to === to)) return false;
     const source = byId.get(from)?.type;
     const target = byId.get(to)?.type;
-    if (source === "condition") return target === "agent" && !gatedTargets.has(to);
-    return source === "agent" && (target === "agent" || target === "human") && !protectedTargets.has(to);
+    if (source === "condition") return (target === "agent" || target === "custom") && !gatedTargets.has(to);
+    return (source === "agent" || source === "custom") && (target === "agent" || target === "custom" || target === "human") && !protectedTargets.has(to);
   }
 
   function connect(from: string, to: string) {
@@ -113,6 +114,13 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
     setPalette(false);
     select(id);
     setNotice(`${item.title} added. Connect it to another step.`);
+  }
+
+  function addCustom() {
+    const id = `custom_${crypto.randomUUID().replaceAll("-", "")}`;
+    replace({ nodes: [...graph.nodes, { id, type: "custom", title: "Custom AI check", instruction: "", reads: ["facts"] }] });
+    select(id);
+    setNotice("Custom AI check added. Set its instruction and connect it to another step.");
   }
 
   function addCondition() {
@@ -151,10 +159,13 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
           {preview.data.editable && <li><button className={styles.libraryItem} disabled={!canEdit || !firstField || graph.nodes.length >= 100} onClick={addCondition}>
             <Compare aria-hidden /><span>Add condition<small>Use a form answer</small></span><Add aria-hidden />
           </button></li>}
+          {preview.data.editable && <li><button className={styles.libraryItem} disabled={!canEdit || graph.nodes.length >= 100} onClick={addCustom}>
+            <Task aria-hidden /><span>Add custom AI check<small>Review extracted data</small></span><Add aria-hidden />
+          </button></li>}
           {catalog.map((item) => {
           const used = graph.nodes.some((node) => node.type === "agent" && node.agent === item.id);
           return <li key={item.id}><button className={styles.libraryItem} disabled={!canEdit || used || byId.has(item.id)} onClick={() => addCheck(item)}>
-            <Task aria-hidden /><span>{item.title}<small>{item.discipline}</small></span>{used ? <Checkmark aria-label="Added" /> : <Add aria-hidden />}
+            <Task aria-hidden /><span>{item.title}<small>{cap(item.discipline)}</small></span>{used ? <Checkmark aria-label="Added" /> : <Add aria-hidden />}
           </button></li>;
         })}</ul>
       </aside>
@@ -198,6 +209,29 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
         {selected.type === "human" && <label className="field"><span className="field__label">Review queue</span><select className="select" value={selected.queue} disabled={!canEdit} onChange={(event) => changeQueue(event.target.value)}>
           {(!queues.includes(selected.queue) ? [...queues, selected.queue] : queues).map((queue) => <option key={queue} value={queue}>{displayQueue(queue)}</option>)}
         </select></label>}
+        {selected.type === "custom" && <>
+          <label className="field"><span className="field__label">Check name</span>
+            <input className="input" value={selected.title} maxLength={120} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, title: event.target.value } : node) })} />
+          </label>
+          <label className="field"><span className="field__label">Review instruction</span>
+            <textarea className="textarea" rows={4} value={selected.instruction} maxLength={2000} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, instruction: event.target.value } : node) })} />
+          </label>
+          <div className="field" role="group" aria-labelledby="custom-reads-label">
+            <span id="custom-reads-label" className="field__label">Data the check can read</span>
+            <div className={styles.readChecks}>
+              {Object.entries({ sheets: "Sheet metadata", facts: "Extracted facts", references: "Drawing references" }).map(([key, title]) =>
+                <Checkbox key={key} label={title} checked={selected.reads.includes(key)} disabled={!canEdit}
+                  onChange={() => {
+                    if (!canEdit) return;
+                    const checked = !selected.reads.includes(key);
+                    const reads = checked ? [...selected.reads, key] : selected.reads.filter((read) => read !== key);
+                    replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, reads } : node) });
+                  }} />)}
+            </div>
+          </div>
+        </>}
         {selected.type === "condition" && <>
           <label className="field"><span className="field__label">Condition name</span>
             <input className="input" value={selected.title} maxLength={120} disabled={!canEdit}

@@ -11,8 +11,9 @@ class RateLimiter:
     def __init__(self, redis, per_minute, key="fyp:gemini:rpm", clock=time.time, sleep=time.sleep):
         self.redis, self.per_minute, self.key, self.clock, self.sleep = redis, per_minute, key, clock, sleep
 
-    def wait(self):
+    def wait(self, timeout=None):
         """Return when one more request is allowed (it is counted). per_minute <= 0 means no limit."""
+        deadline = self.clock() + timeout if timeout is not None else None
         while self.per_minute > 0:
             now = self.clock()
             window = int(now // 60)
@@ -22,4 +23,7 @@ class RateLimiter:
                 self.redis.expire(name, 120)
             if count <= self.per_minute:
                 return
-            self.sleep(max(0.5, (window + 1) * 60 - now + 0.05))
+            delay = max(0.5, (window + 1) * 60 - now + 0.05)
+            if deadline is not None and now + delay >= deadline:
+                raise TimeoutError("The shared model rate limit is busy. Try again shortly.")
+            self.sleep(delay)

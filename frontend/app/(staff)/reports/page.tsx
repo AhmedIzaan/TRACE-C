@@ -59,7 +59,7 @@ export default function ReportsPage() {
                 <thead><tr><th>Check</th><th className="shrink num">Confirmed</th><th className="shrink num">Edited</th><th className="shrink num">Dismissed</th><th className="shrink num">Dismissed share</th></tr></thead>
                 <tbody>
                   {Object.entries(d.findings.by_agent).map(([agent, v]) => (
-                    <tr key={agent}><td>{agent.replace(/_/g, " ")}</td><td className="num">{v.confirmed}</td><td className="num">{v.edited}</td><td className="num">{v.dismissed}</td><td className="num">{v.dismissed_share === null ? "–" : `${Math.round(v.dismissed_share * 100)}%`}</td></tr>
+                    <tr key={agent}><td>{d.findings.agent_labels?.[agent] ?? agent.replace(/_/g, " ")}</td><td className="num">{v.confirmed}</td><td className="num">{v.edited}</td><td className="num">{v.dismissed}</td><td className="num">{v.dismissed_share === null ? "–" : `${Math.round(v.dismissed_share * 100)}%`}</td></tr>
                   ))}
                 </tbody>
               </table></div>

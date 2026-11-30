@@ -136,12 +136,12 @@ function roving(e: React.KeyboardEvent<HTMLElement>, count: number, at: number, 
   (e.currentTarget.querySelectorAll<HTMLElement>("button")[next])?.focus();
 }
 
-export function Checkbox({ checked, onChange, label, hideLabel }: {
-  checked: boolean; onChange: () => void; label: string; hideLabel?: boolean;
+export function Checkbox({ checked, onChange, label, hideLabel, disabled }: {
+  checked: boolean; onChange: () => void; label: string; hideLabel?: boolean; disabled?: boolean;
 }) {
   return (
     <label className="check" onClick={(e) => e.stopPropagation()}>
-      <input type="checkbox" checked={checked} onChange={onChange} />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
       <span className="check__box" aria-hidden>
         <svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.4 6.6 11.5 12.5 4.8" /></svg>
       </span>
