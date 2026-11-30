@@ -1,0 +1,15 @@
+# One address for everything (plain http on port 80 of the instance):
+#   /api-proxy/*   -> the API (the prefix is removed)
+#   /submissions/* -> the object store, for the signed upload and download links (the bucket name is the first path segment, so nothing is stripped and the signatures stay valid)
+#   everything else -> the frontend
+:80 {
+	handle_path /api-proxy/* {
+		reverse_proxy api:8000
+	}
+	handle /submissions/* {
+		reverse_proxy storage:8333
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
