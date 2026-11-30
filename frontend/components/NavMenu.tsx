@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-export type NavLink = { href: string; label: string; icon?: ReactNode };
+export type NavLink = { href?: string; label: string; icon?: ReactNode; onSelect?: () => void };
 
 /** A disclosure for the links that do not fit in the bar: a button that opens a short list. Escape and a click outside close it, and so does going to another page; focus goes back to the button. */
 export default function NavMenu({ label, links, className, title, ariaLabel }: { label: ReactNode; links: NavLink[]; className?: string; title?: string; ariaLabel?: string }) {
@@ -32,7 +32,9 @@ export default function NavMenu({ label, links, className, title, ariaLabel }: {
       {open && (
         <ul id={id} className="menu__panel">
           {links.map((l) => (
-            <li key={l.href}><Link href={l.href} className="menu__item">{l.icon}<span>{l.label}</span></Link></li>
+            <li key={l.label}>{l.href
+              ? <Link href={l.href} className="menu__item">{l.icon}<span>{l.label}</span></Link>
+              : <button type="button" className="menu__item menu__action" onClick={() => { setOpen(false); l.onSelect?.(); }}>{l.icon}<span>{l.label}</span></button>}</li>
           ))}
         </ul>
       )}

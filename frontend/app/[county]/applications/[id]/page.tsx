@@ -52,7 +52,7 @@ export default function ApplicationPage() {
   useEffect(() => { if (a?.state === "draft") router.replace(`/${slug}/applications/${id}/edit`); }, [a?.state, slug, id, router]);
   useEffect(() => { document.title = a ? `${a.record_number ?? a.name} · ${county.branding.display_name || county.name}` : t("app.title.none"); }, [a, county]);
 
-  const back = <Link href={`/${slug}/applications`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("applications.title")}</Link>;
+  const back = <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("applications.title")}</Link>;
   if (app.error && !a) return <div className="portal portal--narrow enter">{back}<LoadError what={t("app.what")} message={app.error} onRetry={app.reload} /></div>;
   if (!a || a.state === "draft") return <div className="portal portal--narrow">{back}<Skeleton w="50%" h={32} /><Skeleton h={140} style={{ marginTop: 24 }} /></div>;
 

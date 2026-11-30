@@ -41,7 +41,7 @@ function Form() {
   const { slug, county, me } = usePortal();
   const params = useSearchParams();
   const asked = params.get("next");
-  const next = safeNext(asked, `/${slug}/applications`);
+  const next = safeNext(asked, `/${slug}`);
   const raw = params.get("mode");
   const mode: Mode = raw === "signup" || raw === "forgot" ? raw : "login";
   const [name, setName] = useState("");

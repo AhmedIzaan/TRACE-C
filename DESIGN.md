@@ -100,6 +100,13 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 - Log in, create account and forgot password are separate addresses (`?mode=`), switched by text links, never tabs. A full-width primary button. Passwords have a Show/Hide toggle (`PasswordField`); "Forgot password?" sits beside the password label.
 - A page that needs a login redirects to sign-in with `next` and returns there; no page renders only a "log in" placeholder. Sent to sign-in on the way to a permit, the page names it.
 
+## Applicant portal
+
+- **Frame**: the county badge and name lead the bar; signed in, two links (Your applications, New application) and the account menu; on phones one Menu. The footer is pinned to the bottom on short pages: the county's contact, then the quiet TRACE-C line.
+- **County home, signed out** (`/[county]`): a stone header (badge, name, one line, "Log in to follow an application"), "What are you applying for?" as rows that lead to each permit, four numbered steps of how it goes. No product drawing, no document checklists.
+- **County home, signed in**: the applications grouped as Needs your action, With the county, Closed; each row offers one next action (Continue, Answer corrections, Fix and resend, View approval, View). Only the first needing action is primary. `/[county]/applications` leads here.
+- **A permit** (`/[county]/apply/[permitType]`, public): name and description, documents grouped Always needed, Depending on your project, Optional, and a sticky card with Start (or Continue your draft). Sign-in is asked on Start.
+
 ## The idea we draw
 
 A finding is traced to a box on a sheet. That is the whole product, so it is the whole identity: viewfinder corner marks, a straight trace line, a blue square where it lands.

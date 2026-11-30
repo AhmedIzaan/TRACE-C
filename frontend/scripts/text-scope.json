@@ -38,6 +38,9 @@
     "components/welcome/ReviewDesk.tsx",
     "components/welcome/Mismatch.tsx",
     "components/PasswordField.tsx",
-    "components/AuthCard.tsx"
+    "components/AuthCard.tsx",
+    "components/PermitList.tsx",
+    "components/MyApplications.tsx",
+    "app/[county]/apply/page.tsx"
   ]
 }

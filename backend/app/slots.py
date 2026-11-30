@@ -126,18 +126,34 @@ def resolve(content, answers):
     return out
 
 
+def _yes_field(rule, props):
+    """The title of the one yes/no question this rule asks about (`{"var": f}` or `{"==": [{"var": f}, true]}`), else None."""
+    if not isinstance(rule, dict) or len(rule) != 1:
+        return None
+    (op, args), = rule.items()
+    if op == "==" and isinstance(args, list) and len(args) == 2 and args[1] is True and _is_var(args[0]):
+        field = args[0]["var"]
+    elif op == "var":
+        field = args[0] if isinstance(args, list) else args
+    else:
+        return None
+    return _name(field, props) if (props.get(field) or {}).get("type") == "boolean" else None
+
+
 def public_summary(content):
     """What an applicant is told before starting (T3.1), for each slot in order: `{key, label, kind, help, requirement, reason}`. `requirement`
     is `required` (the rule is `true`), `conditional` (a rule over the answers, which are not known yet; `reason` says it in words, e.g.
-    "Needed if new foundations is Yes") or `optional` (`false`). Nothing about any application."""
+    'Needed if you answer yes to "New foundations"') or `optional` (`false`). Nothing about any application."""
     out = []
     for slot, resolved in zip(content["slots"], resolve(content, {})):
         rule = slot["required_if"]
         condition = resolved["condition"] or ""
         words = condition[:1].lower() + condition[1:] if condition[1:2].islower() else condition
+        field = _yes_field(rule, content["form"]["schema"].get("properties", {}))
+        said = f'Needed if you answer yes to "{field}"' if field else f"Needed if {words}"
         out.append({"key": slot["key"], "label": slot["label"], "kind": slot["kind"], "help": slot.get("help") or "",
                     "requirement": "required" if rule is True else "optional" if rule is False else "conditional",
-                    "reason": f"Needed if {words}" if rule is not True and rule is not False else None})
+                    "reason": said if rule is not True and rule is not False else None})
     return out
 
 
