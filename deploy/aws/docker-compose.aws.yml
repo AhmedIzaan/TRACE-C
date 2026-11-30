@@ -25,7 +25,8 @@ services:
   api:
     ports: !reset []
     restart: unless-stopped
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"
+    # The API is reachable only from the proxy, so its X-Forwarded-For is trusted: the login rate limit then counts each visitor, not the proxy.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips='*'"
     environment: *app-env
   worker:
     restart: unless-stopped
