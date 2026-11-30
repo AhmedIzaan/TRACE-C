@@ -536,3 +536,32 @@ a:hover { color: var(--action-blue); text-decoration-color: var(--action-blue); 
 /* A menu's words stay visible where the bar's own spans hide on narrow screens */
 .topbar__user .menu__item span { display: inline; max-width: none; overflow: visible; }
 .portal__menu .menu__button { font-size: 14px; }
+
+/* ---------- One application ---------- */
+.nextstep { display: grid; gap: 24px; padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r); }
+.nextstep--you { background: var(--surface-1); border-color: var(--ink); }
+.nextstep__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; }
+.nextstep__words { display: grid; gap: 8px; justify-items: start; }
+.nextstep__title { font-size: 24px; font-weight: 400; line-height: 1.25; }
+.nextstep .journey { max-width: 640px; }
+.appcols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.appcols__main { min-width: 0; scroll-margin-top: 16px; }
+.appside { display: grid; gap: 24px; align-content: start; }
+.appside__facts { margin: 0; display: grid; border-top: 1px solid var(--ink); }
+.appside__facts div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hairline); font-size: 14px; }
+.appside__facts dt { color: var(--ink-muted); }
+.appside__facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.appside__help { display: grid; gap: 4px; justify-items: start; font-size: 14px; }
+.appside__help p { margin: 0; color: var(--ink-muted); }
+@media (min-width: 900px) { .appcols { grid-template-columns: minmax(0, 1fr) 280px; gap: 56px; } }
+.tocorrect { margin: 0; padding: 0; list-style: none; counter-reset: c; border-top: 1px solid var(--hairline); }
+.tocorrect li { counter-increment: c; display: grid; grid-template-columns: 28px minmax(0, 1fr); padding: 16px 0; border-bottom: 1px solid var(--hairline); }
+.tocorrect li::before { content: counter(c); font-family: var(--mono); font-size: 13px; color: var(--ink-muted); grid-row: span 2; }
+
+/* ---------- The form: actions stay in reach ---------- */
+.wizard__actions { position: sticky; bottom: 0; z-index: 3; background: var(--canvas); padding-block: 16px; border-top: 1px solid var(--hairline); }
+.review__empty { margin: 0; color: var(--ink-muted); }
+.moredocs { border-top: 1px solid var(--hairline); padding-top: 16px; }
+.moredocs > summary { cursor: pointer; font-weight: 500; padding: 8px 0; }
+.moredocs[open] > summary { margin-bottom: 8px; }
+.review__empty > span { white-space: nowrap; margin-right: 4px; }

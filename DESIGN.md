@@ -107,6 +107,9 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 - **County home, signed in**: the applications grouped as Needs your action, With the county, Closed; each row offers one next action (Continue, Answer corrections, Fix and resend, View approval, View). Only the first needing action is primary. `/[county]/applications` leads here.
 - **A permit** (`/[county]/apply/[permitType]`, public): name and description, documents grouped Always needed, Depending on your project, Optional, and a sticky card with Start (or Continue your draft). Sign-in is asked on Start.
 
+- **One application** (`/[county]/applications/[id]`): titled by its name; a next-step panel (state, whose turn, journey, one action; ink-edged when it is the applicant's turn); tabs beside a summary column. The corrections tab lists what to answer before the button that starts.
+- **The form**: Back and Next stay at the bottom of the window; the documents step shows what is needed now and folds the rest under "Other documents you can add"; the review lists only answered sections and names the unanswered ones in one line.
+
 ## The idea we draw
 
 A finding is traced to a box on a sheet. That is the whole product, so it is the whole identity: viewfinder corner marks, a straight trace line, a blue square where it lands.

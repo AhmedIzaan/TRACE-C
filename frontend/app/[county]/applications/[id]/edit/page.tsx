@@ -230,8 +230,8 @@ export default function EditApplication() {
       {back}
       <header className="wizard__head">
         <div>
-          <h1 className="page-title">{app.permit_type?.name ?? t("app.title.none")}</h1>
-          <p className="page-sub">{t("edit.draft")}</p>
+          <h1 className="page-title">{app.name || (app.permit_type?.name ?? t("app.title.none"))}</h1>
+          <p className="page-sub">{app.permit_type && app.name !== app.permit_type.name ? `${app.permit_type.name} · ` : ""}{t("edit.draft")}</p>
         </div>
         <p className={`wizard__save wizard__save--${save.state}`} role="status" aria-live="polite">
           {save.state === "failed" && <WarningAltFilled size={16} aria-hidden />}
@@ -270,7 +270,7 @@ export default function EditApplication() {
           ) : step === docsStep ? (
             <>
               <p className="page-sub">{t("edit.upload.help")}</p>
-              <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={refresh} />
+              <Documents slug={slug} app={app} onChange={refresh} />
             </>
           ) : current ? (
             <FormRenderer form={only(app.form, { ...current, title: "" })} answers={answers} onChange={change}
@@ -326,6 +326,24 @@ function missingDocs(slots: ProjectSlot[], files: SubmittedFile[]): ProjectSlot[
 
 const fileWord = (status: SubmittedFile["status"]): string => t(`edit.file.${status}`);
 
+/** The documents step: what this application needs now (and anything already added) first; the rest folded away. */
+function Documents({ slug, app, onChange }: { slug: string; app: Application; onChange: () => void }) {
+  const needed = app.slots.filter((s) => s.required || app.files.some((f) => f.slot === s.key));
+  const others = app.slots.filter((s) => !needed.includes(s));
+  if (!needed.length) return <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={onChange} />;
+  return (
+    <>
+      <SlotUploads slug={slug} projectId={app.id} slots={needed} files={app.files} onChange={onChange} />
+      {others.length > 0 && (
+        <details className="moredocs">
+          <summary>{t("edit.docs.more", { n: others.length })}</summary>
+          <SlotUploads slug={slug} projectId={app.id} slots={others} files={app.files} onChange={onChange} />
+        </details>
+      )}
+    </>
+  );
+}
+
 function Review({ app, answers, sections, errors, stepOf, onEdit, docsStep, missing }: {
   app: Application; answers: Answers; sections: Section[]; errors: FormError[]; stepOf: (path: string) => number; onEdit: (step: number) => void;
   docsStep: number; missing: ProjectSlot[];
@@ -333,6 +351,7 @@ function Review({ app, answers, sections, errors, stepOf, onEdit, docsStep, miss
   const props = app.form.schema.properties;
   const visible = (() => { try { return resolve(app.form, answers).visible; } catch { return answers; } })();
   const labelOf = (path: string) => { const [a, b] = path.split("/"); return (b ? props[a]?.properties?.[b]?.title : props[a]?.title) ?? path; };
+  const empty = sections.map((s, i) => ({ i, title: s.title || t("app.more"), n: s.fields.filter((f) => visible[f] !== undefined).length })).filter((s) => s.n === 0);
   return (
     <div className="review">
       {errors.length + missing.length > 0 ? (
@@ -351,36 +370,41 @@ function Review({ app, answers, sections, errors, stepOf, onEdit, docsStep, miss
       )}
       {sections.map((s, i) => {
         const rows = s.fields.filter((f) => visible[f] !== undefined);
+        if (!rows.length) return null;
         return (
           <section key={i} className="review__section" aria-labelledby={`rv-${i}`}>
             <div className="review__head">
               <h3 id={`rv-${i}`} className="review__title">{s.title || t("app.more")}</h3>
               <button type="button" className="link-btn" onClick={() => onEdit(i)}>{t("edit.review.edit")}<span className="sr-only"> {s.title}</span></button>
             </div>
-            {rows.length ? (
-              <dl className="review__list">
-                {rows.map((f) => <div key={f}><dt>{labelOf(f)}</dt><dd>{show(visible[f])}</dd></div>)}
-              </dl>
-            ) : <p className="helper">{t("edit.review.none")}</p>}
+            <dl className="review__list">
+              {rows.map((f) => <div key={f}><dt>{labelOf(f)}</dt><dd>{show(visible[f])}</dd></div>)}
+            </dl>
           </section>
         );
       })}
+      {empty.length > 0 && (
+        <p className="review__empty">{t("edit.review.unanswered")} {empty.map((e, k) => (
+          <span key={e.i}><button type="button" className="link-btn" onClick={() => onEdit(e.i)}>{e.title}</button>{k < empty.length - 1 && ", "}</span>
+        ))}</p>
+      )}
       <section className="review__section" aria-labelledby="rv-docs">
         <div className="review__head">
           <h3 id="rv-docs" className="review__title">{t("edit.step.documents")}</h3>
           <button type="button" className="link-btn" onClick={() => onEdit(docsStep)}>{t("edit.review.edit")}<span className="sr-only"> {t("edit.step.documents").toLowerCase()}</span></button>
         </div>
         <dl className="review__list">
-          {app.slots.map((s) => {
+          {app.slots.filter((s) => s.required || app.files.some((f) => f.slot === s.key)).map((s) => {
             const mine = app.files.filter((f) => f.slot === s.key);
             return (
               <div key={s.key}>
                 <dt>{s.label}{s.required ? "" : ` ${t("edit.review.optional")}`}</dt>
-                <dd>{mine.length ? mine.map((f) => `${f.name} (${fileWord(f.status)})`).join(", ") : s.required ? t("edit.review.not_uploaded") : t("edit.review.no_files")}</dd>
+                <dd>{mine.length ? mine.map((f) => `${f.name} (${fileWord(f.status)})`).join(", ") : t("edit.review.not_uploaded")}</dd>
               </div>
             );
           })}
         </dl>
+        {!app.slots.some((s) => s.required || app.files.some((f) => f.slot === s.key)) && <p className="helper">{t("edit.review.no_files")}</p>}
       </section>
     </div>
   );
