@@ -10,10 +10,16 @@ import { t } from "@/lib/i18n";
 export default function NewApplication() {
   const { slug, county, me } = usePortal();
   return (
-    <div className="portal portal--home enter">
-      <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {me ? t("applications.title") : county.branding.display_name || county.name}</Link>
-      <h1 className="page-title">{t("permits.question")}</h1>
-      <PermitList slug={slug} />
+    <div className="enter">
+      <header className="band">
+        <div className="band__in">
+          <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {me ? t("applications.title") : county.branding.display_name || county.name}</Link>
+          <h1 className="band__title">{t("permits.question")}</h1>
+        </div>
+      </header>
+      <div className="portal portal--home">
+        <PermitList slug={slug} />
+      </div>
     </div>
   );
 }

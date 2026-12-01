@@ -54,12 +54,15 @@ export default function Permit() {
   const p = type.data;
   const waiting = me === undefined || (!!me && !mine.data && !mine.error);
   return (
-    <div className="portal portal--home enter">
-      {back}
-      <header className="permit__head">
-        <h1 className="permit__title">{p.name}</h1>
-        {p.description && <p className="permit__desc">{p.description}</p>}
+    <div className="enter">
+      <header className="band band--lift">
+        <div className="band__in">
+          {back}
+          <h1 className="band__title">{p.name}</h1>
+          {p.description && <p className="band__lead">{p.description}</p>}
+        </div>
       </header>
+      <div className="portal portal--home">
       <div className="permit">
         <div className="permit__main">
           <section aria-labelledby="needs-title" className="homesec">
@@ -110,6 +113,7 @@ export default function Permit() {
             </div>
           )}
         </aside>
+      </div>
       </div>
     </div>
   );

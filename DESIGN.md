@@ -95,20 +95,30 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 
 ## Sign-in
 
-- **A county's sign-in** (`/[county]/login`): the county is the host. At 900px and up a soft-stone county panel on the left (badge, name in the display face, three plain facts about what an account does, contact, a link to the permit types) and the form on the right; below 900px the form comes first. No TRACE-C mark in the body.
-- **Pages with no county** (staff sign-in, reset, verify, invitation, second step; `AuthCard`): one white card, 440px, centred on a soft page. A broken or finished link draws `error` or `done` above a plain title, says what happened, and offers one primary action.
+- **A county's sign-in** (`/[county]/login`): the county is the host. At 900px and up a deep-green county panel (22px, inset) on the left (badge, name in the display face, three plain facts about what an account does, contact, a link to the permit types) and the form on the right; below 900px the form comes first. No TRACE-C mark in the body.
+- **Pages with no county** (staff sign-in, reset, verify, invitation, second step; `AuthCard`): one white card, 440px, 22px, centred on deep green. A broken or finished link draws `error` or `done` above a plain title, says what happened, and offers one primary action.
 - Log in, create account and forgot password are separate addresses (`?mode=`), switched by text links, never tabs. A full-width primary button. Passwords have a Show/Hide toggle (`PasswordField`); "Forgot password?" sits beside the password label.
 - A page that needs a login redirects to sign-in with `next` and returns there; no page renders only a "log in" placeholder. Sent to sign-in on the way to a permit, the page names it.
 
 ## Applicant portal
 
 - **Frame**: the county badge and name lead the bar; signed in, two links (Your applications, New application) and the account menu; on phones one Menu. The footer is pinned to the bottom on short pages: the county's contact, then the quiet TRACE-C line.
-- **County home, signed out** (`/[county]`): a stone header (badge, name, one line, "Log in to follow an application"), "What are you applying for?" as rows that lead to each permit, four numbered steps of how it goes. No product drawing, no document checklists.
+- **County home, signed out** (`/[county]`): a deep-green header (badge, name, one line, "Log in to follow an application"), "What are you applying for?" as rows that lead to each permit, four numbered steps of how it goes. No product drawing, no document checklists.
 - **County home, signed in**: the applications grouped as Needs your action, With the county, Closed; each row offers one next action (Continue, Answer corrections, Fix and resend, View approval, View). Only the first needing action is primary. `/[county]/applications` leads here.
 - **A permit** (`/[county]/apply/[permitType]`, public): name and description, documents grouped Always needed, Depending on your project, Optional, and a sticky card with Start (or Continue your draft). Sign-in is asked on Start.
 
 - **One application** (`/[county]/applications/[id]`): titled by its name; a next-step panel (state, whose turn, journey, one action; ink-edged when it is the applicant's turn); tabs beside a summary column. The corrections tab lists what to answer before the button that starts.
 - **The form**: Back and Next stay at the bottom of the window; the documents step shows what is needed now and folds the rest under "Other documents you can add"; the review lists only answered sections and names the unanswered ones in one line.
+
+## Colour in the product (portal and staff frame)
+
+The same surfaces as the landing page, used by job:
+- **Deep green** is the product band: the county home header (signed out and in), the permit and permit-list headers, the county panel on sign-in, the background of sign-in and link pages, the staff side menu, and the application's next-step panel when it is the applicant's turn. White text; the primary flips to a white pill, secondary to a white outline; focus rings white.
+- **Soft stone** holds secondary blocks: How it works, a next step that is the county's turn, the approval, a restricted page.
+- **Near-black** closes the portal (footer) and is the one action on light surfaces.
+- **Coral** marks where you are (journey node, the dot beside the current side-menu item). Never a surface.
+- **22px** radius on these blocks and the white card that sits on or overlaps a band; **Space Grotesk** for band titles and page titles; Source Code Pro uppercase only for the side menu's group labels.
+- No pale blue or pale green washes.
 
 ## The idea we draw
 

@@ -630,3 +630,87 @@ a:hover { color: var(--action-blue); text-decoration-color: var(--action-blue); 
   .workspace .sidenav li { flex: 1 0 44px; display: flex; }
   .workspace .sidenav .sidenav__link { flex: 1; height: 100%; }
 }
+
+/* ================= The system's colour on the portal and the staff frame =================
+   Deep green is the product band (headers, the sign-in's county panel, the staff menu, "your turn"); near-black closes the portal; soft stone holds secondary blocks; coral marks where you
+   are; media cards are 22px; on dark the primary flips to a white pill. */
+.band { background: var(--green-deep); color: #fff; }
+.band__in { max-width: 1056px; margin: 0 auto; padding: 48px 32px; display: grid; gap: 12px; }
+.band--lift .band__in { padding-bottom: 88px; }
+.band__title { font-family: var(--font-display); font-size: clamp(32px, 5vw, 56px); font-weight: 400; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
+.band__lead { margin: 0; font-size: 18px; line-height: 1.45; max-width: 56ch; color: rgb(255 255 255 / .86); }
+.band .portal__back { color: #fff; }
+.band .homehead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.band--lift + .portal > .permit .permit__start { margin-top: -64px; border: 0; border-radius: var(--r-lg); outline: 1px solid var(--hairline); }
+@media (max-width: 899px) { .band--lift + .portal > .permit .permit__start { margin-top: -88px; } }
+@media (max-width: 560px) { .band__in { padding: 32px 16px; } .band--lift .band__in { padding-bottom: 72px; } .band--lift + .portal > .permit .permit__start { margin-top: -72px; } }
+/* on any dark field */
+.band .btn--primary, .nextstep--you .btn--primary, .countyhome__head .btn--primary { background: #fff; color: var(--ink); border-color: #fff; }
+.band .btn--primary:hover, .nextstep--you .btn--primary:hover { background: var(--surface-2); color: var(--ink); }
+.band .btn--tertiary, .countyhome__head .btn--tertiary { color: #fff; border-color: #fff; background: transparent; }
+.band .btn--tertiary:hover, .countyhome__head .btn--tertiary:hover { background: #fff; color: var(--ink); }
+.band :focus-visible, .countyhome__head :focus-visible, .signin__county :focus-visible, .nextstep--you :focus-visible, .pfoot :focus-visible, .gnav :focus-visible { outline-color: #fff; }
+
+/* County home, signed out */
+.countyhome__head { background: var(--green-deep); color: #fff; }
+.countyhome__in { padding-block: 72px; }
+.countyhome__title { font-size: clamp(36px, 5vw, 60px); line-height: 1.04; }
+.countyhome__lead { color: rgb(255 255 255 / .86); font-size: 18px; margin-top: 12px; }
+.countyhome__head .monogram, .countyhome__head .county-badge { outline: 1px solid rgb(255 255 255 / .5); }
+.countyhome__body .homesec + .homesec { background: var(--surface-2); border-radius: var(--r-lg); padding: 40px; }
+.how__step { border-top-color: var(--green-deep); }
+.how__n { color: var(--green-deep); }
+.permits { border-top-color: var(--green-deep); }
+.permits__name { font-size: 24px; font-weight: 400; }
+@media (max-width: 760px) { .countyhome__in { padding-block: 40px; } .countyhome__body .homesec + .homesec { padding: 24px 16px; } }
+
+/* One application */
+.nextstep { border: 0; border-radius: var(--r-lg); background: var(--surface-2); padding: 32px; }
+.nextstep--you { background: var(--green-deep); color: #fff; }
+.nextstep__title { font-family: var(--font-display); font-size: 32px; letter-spacing: -0.01em; }
+.nextstep--you .journey__step { color: rgb(255 255 255 / .72); }
+.nextstep--you .journey__step[data-status="done"], .nextstep--you .journey__step[data-status="current"] { color: #fff; }
+.nextstep--you .journey__step::before { background: rgb(255 255 255 / .3); }
+.nextstep--you .journey__step[data-status="done"]::before { background: #fff; }
+.nextstep--you .journey__node { background: var(--green-deep); border-color: rgb(255 255 255 / .5); }
+.nextstep--you .journey__step[data-status="done"] .journey__node { background: #fff; border-color: #fff; color: var(--green-deep); }
+.nextstep--you .journey__step[data-status="done"] .journey__node svg { color: var(--green-deep); }
+.nextstep--you .journey__step[data-status="current"] .journey__node { border-color: var(--coral); background: var(--green-deep); }
+.nextstep--you .intake__said { color: #fff; }
+@media (max-width: 560px) { .nextstep { padding: 24px 16px; } .nextstep__title { font-size: 24px; } }
+.certificate { background: var(--surface-2); border: 0; border-radius: var(--r-lg); }
+.permit__start, .restricted { border-radius: var(--r-lg); }
+
+/* The portal's close */
+.pfoot { background: var(--night); color: #fff; border-top: 0; }
+.pfoot__county ul, .pfoot__by .helper { color: rgb(255 255 255 / .72); }
+.pfoot a { color: #fff; text-decoration-color: rgb(255 255 255 / .5); }
+.pfoot a:hover { color: #fff; text-decoration-color: #fff; }
+.pfoot .lockup__word, .pfoot .lockup__sub, .pfoot .mark { color: #fff; }
+
+/* Sign in: the county panel is the product band; the pages with no county sit a white card on it */
+.signin__county { background: var(--green-deep); color: #fff; }
+.signin__kind, .signin__help p { color: rgb(255 255 255 / .75); }
+.signin__does li, .signin__does li:last-child { border-color: rgb(255 255 255 / .28); }
+.signin__county a { color: #fff; text-decoration-color: rgb(255 255 255 / .5); }
+.signin__county a:hover { color: #fff; text-decoration-color: #fff; }
+.signin__name { font-size: 40px; }
+@media (min-width: 900px) { .signin__county { margin: 16px 0 16px 16px; border-radius: var(--r-lg); } .signin { height: 100%; } }
+.authc { background: var(--green-deep); }
+.authc__card.auth { border: 0; border-radius: var(--r-lg); }
+.auth .authc__head h1, .signin__card .authc__head h1 { font-family: var(--font-display); }
+.authc__foot { color: rgb(255 255 255 / .82); }
+
+/* Staff: the side menu is a deep-green field; where you are is a white pill with the coral mark */
+.gnav { background: var(--green-deep); border-right: 0; }
+.gnav__heading { color: rgb(255 255 255 / .66); font-family: var(--mono); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; }
+.gnav__link { color: #fff; }
+.gnav__link svg { color: rgb(255 255 255 / .78); }
+.gnav__link:hover { background: rgb(255 255 255 / .12); color: #fff; }
+.gnav__link[aria-current="page"] { background: #fff; color: var(--green-deep); font-weight: 500; }
+.gnav__link[aria-current="page"] svg { color: var(--green-deep); }
+.gnav__link[aria-current="page"] .gnav__label::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 2px; background: var(--coral); vertical-align: middle; }
+.gnav--rail .gnav__group + .gnav__group { border-top-color: rgb(255 255 255 / .25); }
+@media (max-width: 1100px) { .gnav__group + .gnav__group { border-top-color: rgb(255 255 255 / .25); } }
+.page-title { font-family: var(--font-display); }
+.restricted { background: var(--surface-2); border: 0; }

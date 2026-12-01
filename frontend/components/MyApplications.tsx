@@ -27,11 +27,14 @@ export default function MyApplications({ slug, userId }: { slug: string; userId:
   const none = !!mine.data && here.length === 0;
 
   return (
-    <div className="portal portal--home enter">
-      <header className="homehead">
-        <h1 className="page-title">{t("applications.title")}</h1>
-        {!none && <Link href={`/${slug}/apply`} className={`btn ${first ? "btn--tertiary" : "btn--primary"}`}>{t("home.new")} <Add size={16} aria-hidden /></Link>}
+    <div className="enter">
+      <header className="band">
+        <div className="band__in homehead">
+          <h1 className="band__title">{t("applications.title")}</h1>
+          {!none && <Link href={`/${slug}/apply`} className={`btn ${first ? "btn--tertiary" : "btn--primary"}`}>{t("home.new")} <Add size={16} aria-hidden /></Link>}
+        </div>
       </header>
+      <div className="portal portal--home">
       {mine.error && !mine.data && <LoadError what={t("applications.error.what")} message={mine.error} onRetry={mine.reload} />}
       {!mine.data && !mine.error && <div style={{ display: "grid", gap: 12 }} aria-busy="true"><Skeleton h={88} /><Skeleton h={88} /></div>}
       {none && (
@@ -61,6 +64,7 @@ export default function MyApplications({ slug, userId }: { slug: string; userId:
           </ul>
         </section>
       ))}
+      </div>
     </div>
   );
 }
