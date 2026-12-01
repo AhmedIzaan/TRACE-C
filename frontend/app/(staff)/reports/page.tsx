@@ -14,7 +14,7 @@ export default function ReportsPage() {
   const n = (v: number | null | undefined, unit = "") => (v === null || v === undefined ? "–" : `${v}${unit}`);
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="Reports" docTitle="Reports" sub="How review is going. Counts for the county as a whole; nothing is shown per person." />
       <div className="tools">
         <Segmented label="Period" value={days} onChange={setDays} options={[{ value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "365", label: "Year" }]} />

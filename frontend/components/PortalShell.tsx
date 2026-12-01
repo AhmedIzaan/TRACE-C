@@ -1,13 +1,15 @@
 "use client";
 
-import { Add, Building, Document, Logout, UserAvatar } from "@/components/icons";
+import { Building, Logout, UserAvatar } from "@/components/icons";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, type Me, type PublicCounty } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
 import { t } from "@/lib/i18n";
 import { CountyBadge, Lockup } from "./brand/Mark";
 import NavMenu, { type NavLink } from "./NavMenu";
+import PortalNav from "./portal/PortalNav";
 import { Empty, LoadError, Skeleton } from "./ui";
 
 /** What every page of a county's public portal knows: which county, its public data, who is logged in (null: nobody; undefined: not known yet). */
@@ -80,11 +82,10 @@ function Shell({ children }: { children: ReactNode }) {
     window.location.assign(`/${slug}`);
   }
 
-  const path = usePathname();
-  const links = me ? [
-    { href: `/${slug}`, label: t("applications.title"), current: path === `/${slug}` || path.startsWith(`/${slug}/applications`) },
-    { href: `/${slug}/apply`, label: t("home.new"), current: path.startsWith(`/${slug}/apply`) },
-  ] : [];
+  // Signed in, the portal is a dashboard: the side menu counts what is waiting for this person in this county.
+  const mine = useApi(me ? `my-applications:${me.id}` : null, () => api.myApplications());
+  const waiting = (mine.data ?? []).filter((a) => a.county.slug === slug && (a.state === "corrections_sent" || a.state === "returned")).length;
+  const dash = !!me && !onLogin && load.state === "ok";
   const account: NavLink[] = me ? [
     { href: `/${slug}/account`, label: t("account.title"), icon: <UserAvatar size={16} aria-hidden /> },
     ...(staff ? [{ href: "/", label: t("portal.staff"), icon: <Building size={16} aria-hidden /> }] : []),
@@ -99,49 +100,52 @@ function Shell({ children }: { children: ReactNode }) {
           {county && <CountyBadge name={name ?? ""} src={b?.logo ? api.publicLogoUrl(slug, b.logo) : null} size={32} />}
           <span className="portal__name">{name ?? (load.state === "missing" ? t("portal.permits") : "")}</span>
         </Link>
-        {links.length > 0 && (
-          <nav className="portalnav" aria-label={t("portal.nav")}>
-            {links.map((l) => <Link key={l.href} href={l.href} className="portalnav__link" aria-current={l.current ? "page" : undefined}>{l.label}</Link>)}
-          </nav>
-        )}
         <div className="topbar__spacer" />
         <div className="topbar__user">
           {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--tertiary btn--sm portal__login">{t("login.submit.login")}</Link>}
           {me && <NavMenu className="portal__account" label={<><span className="topbar__who-name">{me.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.email} ariaLabel={t("account.menu", { name: me.name })} links={account} />}
-          {me && <NavMenu className="portal__menu" label={t("portal.menu")} links={[...links.map((l, i) => ({ href: l.href, label: l.label, icon: i === 0 ? <Document size={16} aria-hidden /> : <Add size={16} aria-hidden /> })), ...account]} />}
         </div>
       </header>
-      <main className="app-body" id="main" tabIndex={-1}>
-        <div className="portalpage">
-          <div className="portalpage__body">
-            {load.state === "loading" && <div className="portal"><Skeleton w="50%" h={40} /><Skeleton w="70%" h={14} style={{ marginTop: 16 }} /></div>}
-            {load.state === "missing" && (
-              <div className="portal">
-                <Empty scene="error" title={t("portal.missing.title")}>
-                  {t("portal.missing.text")}
-                </Empty>
-              </div>
-            )}
-            {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
-            {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
-          </div>
-          <footer className="pfoot">
-            <div className="pfoot__in">
-              {!onLogin && contact && (
-                <div className="pfoot__county">
-                  <p className="pfoot__name">{name}</p>
-                  <ul aria-label={t("county.contact.label")}>
-                    {contact.contact_email && <li><a href={`mailto:${contact.contact_email}`}>{contact.contact_email}</a></li>}
-                    {contact.contact_phone && <li><a href={`tel:${contact.contact_phone.replace(/[^+\d]/g, "")}`}>{contact.contact_phone}</a></li>}
-                    {contact.address && <li>{contact.address}</li>}
-                  </ul>
+      {dash && load.state === "ok" ? (
+        <div className="pframe">
+          <PortalNav county={load.county} name={name ?? ""} staff={staff} waiting={waiting} />
+          <main className="app-body app-body--dash" id="main" tabIndex={-1}>
+            <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>
+          </main>
+        </div>
+      ) : (
+        <main className="app-body" id="main" tabIndex={-1}>
+          <div className="portalpage">
+            <div className="portalpage__body">
+              {load.state === "loading" && <div className="portal"><Skeleton w="50%" h={40} /><Skeleton w="70%" h={14} style={{ marginTop: 16 }} /></div>}
+              {load.state === "missing" && (
+                <div className="portal">
+                  <Empty scene="error" title={t("portal.missing.title")}>
+                    {t("portal.missing.text")}
+                  </Empty>
                 </div>
               )}
-              <div className="pfoot__by"><Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span></div>
+              {load.state === "error" && <div className="portal"><LoadError what={t("portal.what")} message={load.message} onRetry={() => setAttempt((n) => n + 1)} /></div>}
+              {load.state === "ok" && <Ctx.Provider value={{ slug, county: load.county, me, staff }}>{children}</Ctx.Provider>}
             </div>
-          </footer>
-        </div>
-      </main>
+            <footer className="pfoot">
+              <div className="pfoot__in">
+                {!onLogin && contact && (
+                  <div className="pfoot__county">
+                    <p className="pfoot__name">{name}</p>
+                    <ul aria-label={t("county.contact.label")}>
+                      {contact.contact_email && <li><a href={`mailto:${contact.contact_email}`}>{contact.contact_email}</a></li>}
+                      {contact.contact_phone && <li><a href={`tel:${contact.contact_phone.replace(/[^+\d]/g, "")}`}>{contact.contact_phone}</a></li>}
+                      {contact.address && <li>{contact.address}</li>}
+                    </ul>
+                  </div>
+                )}
+                <div className="pfoot__by"><Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span></div>
+              </div>
+            </footer>
+          </div>
+        </main>
+      )}
     </>
   );
 }

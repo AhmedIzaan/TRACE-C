@@ -3,21 +3,21 @@
 import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { CountyBadge } from "@/components/brand/Mark";
-import MyApplications from "@/components/MyApplications";
+import PortalDashboard from "@/components/portal/PortalDashboard";
 import PermitList from "@/components/PermitList";
 import { usePortal } from "@/components/PortalShell";
 import { Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
-/** A county's home (T3.1). Signed out: a short service page (whose it is, what can be applied for, how it goes). Signed in: the person's applications. The permit checklists live on
+/** A county's home (T3.1). Signed out: a short service page (whose it is, what can be applied for, how it goes). Signed in: the person's dashboard. The permit checklists live on
  * each permit's own page. */
 export default function County() {
   const { slug, county, me } = usePortal();
   const b = county.branding;
   const name = b.display_name || county.name;
   if (me === undefined) return <div className="portal portal--home" aria-busy="true"><Skeleton w="50%" h={40} /><Skeleton h={120} /></div>;
-  if (me) return <MyApplications slug={slug} userId={me.id} />;
+  if (me) return <PortalDashboard slug={slug} userId={me.id} />;
 
   return (
     <div className="countyhome enter">

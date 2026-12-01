@@ -4,7 +4,7 @@ import { Add, UserFollow } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import Modal from "@/components/Modal";
-import { Empty, LoadError, Notice, PageBand, Restricted, TableSkeleton, Tag } from "@/components/ui";
+import { Empty, LoadError, Notice, PageHead, Restricted, TableSkeleton, Tag } from "@/components/ui";
 import { api, type CountyUsage } from "@/lib/api";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
@@ -111,11 +111,10 @@ export default function Platform() {
   const counties = list.data ?? [];
 
   return (
-    <>
-      <PageBand title="Counties"
+    <div className="page dashpage">
+      <PageHead title="Counties"
         sub="Counties and how much they use. A county's applications stay closed to us unless its admin gives a time-limited support grant."
         actions={<><Link href="/platform/usage" className="btn btn--tertiary">AI usage</Link><button className="btn btn--primary" onClick={() => { setNotice(""); setDialog({ kind: "county" }); }}>New county <Add size={16} aria-hidden /></button></>} />
-      <div className="page">
         {notice && <Notice tone="green" title={notice} />}
         {me.error && !me.data && <LoadError what="your account" message={me.error} onRetry={me.reload} />}
         {list.error && !list.data && <LoadError what="counties" message={list.error} onRetry={list.reload} />}
@@ -153,7 +152,6 @@ export default function Platform() {
 
         {dialog?.kind === "county" && <CountyForm onClose={() => setDialog(null)} onDone={done} />}
         {dialog?.kind === "admin" && <AdminForm county={dialog.county} onClose={() => setDialog(null)} onDone={done} />}
-      </div>
-    </>
+    </div>
   );
 }

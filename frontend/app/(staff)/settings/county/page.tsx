@@ -116,7 +116,7 @@ function CodesTab({ c, set, meta, disabled, bad }: EditorProps) {
         </div>
         {adopted.data && adopted.data.codes.length === 0 && <p className="muted">No code was in force on {date}.</p>}
         {adopted.data && adopted.data.codes.length > 0 && (
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0} role="region" aria-label="Codes in force, table">
             <table className="dt">
               <thead><tr><th>Code</th><th>Edition</th><th>In force</th><th>Amendments</th></tr></thead>
               <tbody>
@@ -188,7 +188,7 @@ function NumberingTab({ c, set, meta, disabled, bad }: EditorProps) {
         <div className="section__head"><h2 className="section__title">By permit type</h2></div>
         {keys.length === 0 && <Empty title="No permit types yet">Create a permit type first; its prefix and numbering are set here.</Empty>}
         {keys.length > 0 && (
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0} role="region" aria-label="Numbering by permit type, table">
             <table className="dt">
               <thead><tr><th>Permit type</th><th>Prefix</th><th>Own format (optional)</th><th>Next number</th></tr></thead>
               <tbody>
@@ -438,7 +438,7 @@ function History() {
   if (!list.data) return <TableSkeleton rows={4} cols={4} />;
   if (list.data.length === 0) return <Empty title="Nothing saved yet">The first save of these settings starts the history.</Empty>;
   return (
-    <div className="tablewrap">
+    <div className="tablewrap" tabIndex={0} role="region" aria-label="Settings history, table">
       <table className="dt">
         <thead><tr><th>Version</th><th>When</th><th>Who</th><th>Changed</th></tr></thead>
         <tbody>
@@ -510,7 +510,7 @@ function CountySettings() {
   const props = content && meta ? { c: content, set, meta, disabled: !manage, bad } : null;
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="County settings" docTitle="County settings"
         sub={access.data ? (
           <>

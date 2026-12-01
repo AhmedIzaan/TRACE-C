@@ -214,7 +214,7 @@ export default function Members() {
   const invites = list.data?.invitations ?? [];
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="Members"
         sub={access.data ? `People who can sign in to ${access.data.county.name}, and invitations waiting to be accepted.` : undefined}
         actions={manage ? <button className="btn btn--primary" onClick={() => { setNotice(""); setDialog({ kind: "invite" }); }}>Invite a member <Add size={16} aria-hidden /></button> : undefined} />
@@ -229,7 +229,7 @@ export default function Members() {
         <>
           <section className="section" style={{ marginTop: 0 }}>
             <div className="section__head"><h2 className="section__title">Members</h2><span className="section__aside count-line">{plural(members.length, "member")}</span></div>
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0} role="region" aria-label="Member list">
               <table className="dt">
                 <thead><tr><th>Person</th><th>Role</th><th>Access</th><th className="shrink">Joined</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
@@ -262,7 +262,7 @@ export default function Members() {
             {invites.length === 0 ? (
               <Empty title="No invitations waiting">Invite a colleague or an outside firm. They get an email with a link that works for 7 days.</Empty>
             ) : (
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0} role="region" aria-label="Invitation list">
                 <table className="dt">
                   <thead><tr><th>Email</th><th>Role</th><th>Status</th><th className="shrink">Sent</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>
@@ -298,7 +298,7 @@ export default function Members() {
             </div>
             {grants.data && grants.data.length === 0 && <Empty title="No support access given">Nobody from the platform team can open this county.</Empty>}
             {grants.data && grants.data.length > 0 && (
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0} role="region" aria-label="Support grants">
                 <table className="dt">
                   <thead><tr><th>Person</th><th>Why</th><th>Window</th><th>Status</th><th className="num">Requests</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>

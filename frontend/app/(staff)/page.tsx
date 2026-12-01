@@ -1,39 +1,39 @@
 "use client";
 
-import { Add, ArrowRight, Search } from "@/components/icons";
+import { Add, ArrowRight } from "@/components/icons";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Panel, Stats } from "@/components/Dash";
 import FirstRun from "@/components/FirstRun";
-import { Empty, LoadError, Notice, PageBand, Segmented, TableSkeleton, Tag } from "@/components/ui";
-import { api, STAFF_STATE } from "@/lib/api";
+import { LoadError, Notice, PageHead, Skeleton, Tag } from "@/components/ui";
+import { api, STAFF_STATE, type ApplicationState, type Project, type TaskRow } from "@/lib/api";
 import { useCounty } from "@/lib/county";
-import { fmtDate, plural } from "@/lib/format";
-import { rowKeys } from "@/lib/rows";
+import { fmtDate, plural, queueName } from "@/lib/format";
+import { staffGroup, stateTone } from "@/lib/projects";
 import { useApi } from "@/lib/useApi";
 
-export default function Projects() {
-  const router = useRouter();
+/** The staff dashboard: what is waiting, this person's tasks, the applications the county has to act on (oldest first), where the open ones
+ *  stand, and, for those who may read them, the review times. */
+export default function Dashboard() {
   const { active } = useCounty();
+  const access = useApi(active ? `access:${active.slug}` : null, api.access);
+  const may = (action: string) => !!access.data?.actions.includes(action);
   const projects = useApi("projects", api.projects);
+  const tasks = useApi(may("task.read") ? "tasks" : null, api.tasks);
   const closedToRoot = active?.role === "platform" && !!projects.error && !projects.data;     // no support grant here: the API answers 404 (T1.4)
-  const [q, setQ] = useState("");
-  const [group, setGroup] = useState<"all" | "now" | "waiting" | "closed">("all");
-  const needle = q.trim().toLowerCase();
-  // Where a project is, in the words staff use: work for us now, waiting on the applicant, finished.
-  const groupOf = (s: string | null | undefined) => (s === "approved" || s === "withdrawn" || s === "expired" ? "closed" : s === "corrections_sent" || s === "returned" ? "waiting" : "now");
+
   const all = projects.data ?? [];
-  const counts = { all: all.length, now: all.filter((p) => groupOf(p.state) === "now").length, waiting: all.filter((p) => groupOf(p.state) === "waiting").length, closed: all.filter((p) => groupOf(p.state) === "closed").length };
-  const rows = all.filter((p) => (group === "all" || groupOf(p.state) === group)).filter((p) => !needle || `${p.name} ${p.jurisdiction} ${p.address ?? ""} ${p.record_number ?? ""} ${p.applicant_name ?? ""} ${p.permit_type ?? ""}`.toLowerCase().includes(needle));
+  const count = (g: ReturnType<typeof staffGroup>) => (projects.data ? all.filter((p) => staffGroup(p.state) === g).length : undefined);
+  const mine = (tasks.data ?? []).filter((t) => t.mine);
+  const open = (tasks.data ?? []).filter((t) => !t.assignee && t.can_claim);
+  const overdue = mine.filter((t) => t.overdue).length;
+  const county = all.filter((p) => staffGroup(p.state) === "intake" || staffGroup(p.state) === "progress")
+    .sort((a, b) => (a.priority === b.priority ? a.created_at.localeCompare(b.created_at) : a.priority === "expedited" ? -1 : 1));
 
   return (
-    <>
-      <PageBand title="Projects"
-        sub="Each project is one permit application: the application form and the documents submitted with it."
+    <div className="page dashpage">
+      <PageHead title="Dashboard"
+        sub={projects.data ? (county.length ? `${plural(county.length, "application")} waiting on the county.` : "Nothing is waiting on the county.") : undefined}
         actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New project <Add size={16} aria-hidden /></Link>} />
-      <div className="page">
-
-      {!closedToRoot && projects.data && <FirstRun hasProjects={projects.data.length > 0} />}
 
       {closedToRoot && (
         <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}
@@ -42,44 +42,115 @@ export default function Projects() {
         </Notice>
       )}
       {projects.error && !projects.data && !closedToRoot && <LoadError what="projects" message={projects.error} onRetry={projects.reload} />}
-      {projects.loading && !projects.data && <TableSkeleton rows={4} cols={4} />}
-      {projects.data && projects.data.length === 0 && (
-        <Empty title="No projects yet" action={<Link href="/projects/new" className="btn btn--primary">Create the first project <ArrowRight size={16} aria-hidden /></Link>}>
-          Create a project, upload the drawings and geotechnical reports, then run extraction to review them here.
-        </Empty>
-      )}
-      {projects.data && projects.data.length > 0 && (
-        <>
-          <div className="tools">
-            <div className="input-wrap">
-              <Search size={16} aria-hidden />
-              <input className="input input--search" placeholder="Name, record number or address" aria-label="Filter projects" value={q} onChange={(e) => setQ(e.target.value)} />
+      {!closedToRoot && projects.data && <FirstRun hasProjects={projects.data.length > 0} />}
+
+      {!closedToRoot && (
+        <div className="dash__stack">
+          <Stats label="What is waiting" items={[
+            { id: "intake", label: "At intake", value: count("intake"), href: "/projects?tab=intake" },
+            { id: "progress", label: "In progress", value: count("progress"), href: "/projects?tab=progress" },
+            { id: "waiting", label: "Waiting on applicant", value: count("waiting"), href: "/projects?tab=waiting" },
+            ...(may("task.read") ? [{ id: "tasks", label: "My tasks", value: tasks.data ? mine.length : undefined, href: "/queue", strong: true, note: overdue ? <Tag tone="red">{overdue} overdue</Tag> : undefined }] : []),
+          ]} />
+          <div className="dgrid">
+            <div className="dgrid__main">
+              {may("task.read") && <Tasks mine={mine} open={open} loading={!tasks.data && !tasks.error} error={tasks.error && !tasks.data ? tasks.error : ""} retry={tasks.reload} />}
+              <Waiting rows={county} loading={!projects.data && !projects.error} />
             </div>
-            <Segmented label="Show projects" value={group} onChange={setGroup} options={[
-              { value: "all", label: "All", count: counts.all }, { value: "now", label: "With us", count: counts.now },
-              { value: "waiting", label: "Waiting", count: counts.waiting }, { value: "closed", label: "Closed", count: counts.closed }]} />
-            <span className="count-line">{plural(rows.length, "project")}</span>
+            <div className="dgrid__side">
+              {projects.data && <ByState rows={all} />}
+              {may("report.read") && <Times />}
+            </div>
           </div>
-          <div className="tablewrap" onKeyDown={rowKeys}>
-            <table className="dt">
-              <thead><tr><th>Name</th><th data-col="mid">Jurisdiction</th><th data-col="mid">Submission</th><th>Status</th><th className="shrink" data-col="mid">Created</th></tr></thead>
-              <tbody>
-                {rows.map((p, i) => (
-                  <tr key={p.id} data-row tabIndex={0} style={{ "--i": i } as React.CSSProperties} onClick={() => router.push(`/projects/${p.id}`)}>
-                    <td><Link href={`/projects/${p.id}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link>{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.record_number && <div className="helper mono" title="Record number">{p.record_number}</div>}{p.address && <div className="helper">{p.address}</div>}</td>
-                    <td data-col="mid">{p.jurisdiction}</td>
-                    <td data-col="mid">{p.submission_type === "resubmittal" ? <Tag tone="blue">Resubmittal, cycle {p.cycle}</Tag> : <Tag>Initial</Tag>}</td>
-                    <td>{p.state && <Tag tone={p.state === "intake" ? "blue" : p.state === "returned" || p.state === "corrections_sent" ? "yellow" : p.state === "approved" ? "green" : "gray"}>{STAFF_STATE[p.state]}</Tag>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</td>
-                    <td className="shrink" data-col="mid">{fmtDate(p.created_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rows.length === 0 && <Empty scene="search" title="No projects match">Clear the filter to see all projects.</Empty>}
-        </>
+        </div>
       )}
-      </div>
-    </>
+    </div>
+  );
+}
+
+const More = ({ href, children }: { href: string; children: string }) => <Link href={href} className="textlink">{children} <ArrowRight size={16} aria-hidden /></Link>;
+
+/** This person's tasks; when they have none, the ones they could take. */
+function Tasks({ mine, open, loading, error, retry }: { mine: TaskRow[]; open: TaskRow[]; loading: boolean; error: string; retry: () => void }) {
+  const rows = (mine.length ? mine : open).slice(0, 5);
+  const title = !mine.length && open.length ? "Tasks you can take" : "My tasks";
+  return (
+    <Panel title={title} flush={rows.length > 0} action={<More href="/queue">All tasks</More>}>
+      {loading ? <Skeleton h={120} /> : error ? <LoadError what="your tasks" message={error} onRetry={retry} />
+        : !rows.length ? <p className="helper">Nothing is yours right now, and nothing is waiting in your queues.</p>
+        : (
+          <table className="apptable" aria-label={title}>
+            <thead><tr><th scope="col">Application</th><th scope="col">Task</th><th scope="col" className="apptable__when">Due</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+            <tbody>
+              {rows.map((t) => (
+                <tr key={t.id}>
+                  <th scope="row"><Link href={`/projects/${t.project.id}`} className="apptable__name">{t.project.name}</Link><span className="apptable__meta">{[t.project.record_number, t.project.address].filter(Boolean).join(" · ")}</span></th>
+                  <td>{t.title}<span className="apptable__meta">{t.queue ? `${queueName(t.queue)} queue` : ""}</span></td>
+                  <td className="apptable__when">{t.overdue ? <Tag tone="red">Overdue</Tag> : t.due_on ? fmtDate(t.due_on) : "–"}</td>
+                  <td className="apptable__act"><Link href={`/projects/${t.project.id}`} className="btn btn--tertiary btn--sm" aria-label={`Open ${t.project.name}`}>Open <ArrowRight size={16} aria-hidden /></Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </Panel>
+  );
+}
+
+function Waiting({ rows, loading }: { rows: Project[]; loading: boolean }) {
+  return (
+    <Panel title="Waiting on the county, oldest first" flush={rows.length > 0} action={<More href="/projects">All projects</More>}>
+      {loading ? <Skeleton h={160} /> : !rows.length ? <p className="helper">Nothing is waiting on the county.</p> : (
+        <table className="apptable" aria-label="Applications waiting on the county">
+          <thead><tr><th scope="col">Application</th><th scope="col">Status</th><th scope="col" className="apptable__when">Opened</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+          <tbody>
+            {rows.slice(0, 6).map((p) => (
+              <tr key={p.id}>
+                <th scope="row"><Link href={`/projects/${p.id}`} className="apptable__name">{p.name}</Link><span className="apptable__meta">{[p.record_number, p.address || p.jurisdiction].filter(Boolean).join(" · ")}</span></th>
+                <td>{p.state && <Tag tone={stateTone(p.state)}>{STAFF_STATE[p.state]}</Tag>}{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</td>
+                <td className="apptable__when">{fmtDate(p.created_at)}</td>
+                <td className="apptable__act"><Link href={`/projects/${p.id}`} className="btn btn--tertiary btn--sm" aria-label={`Open ${p.name}`}>Open <ArrowRight size={16} aria-hidden /></Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
+/** The open applications by state, as bars of one scale. */
+function ByState({ rows }: { rows: Project[] }) {
+  const open = rows.filter((p) => p.state && staffGroup(p.state) !== "closed");
+  const counts = open.reduce((m, p) => m.set(p.state!, (m.get(p.state!) ?? 0) + 1), new Map<ApplicationState, number>());
+  const most = Math.max(1, ...counts.values());
+  return (
+    <Panel title="Open applications">
+      {!open.length ? <p className="helper">None open.</p> : (
+        <ul className="bars">
+          {[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([s, n]) => (
+            <li key={s} style={{ "--share": n / most } as React.CSSProperties}><span className="bars__name">{STAFF_STATE[s]}</span><span className="bars__n">{n}</span><i aria-hidden /></li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function Times() {
+  const data = useApi("reports:90", () => api.reportsSummary(90));
+  const d = data.data;
+  const days = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v} days`);
+  return (
+    <Panel title="Last 90 days" action={<More href="/reports">Reports</More>}>
+      {data.error && !d ? <LoadError what="the reports" message={data.error} onRetry={data.reload} /> : !d ? <Skeleton h={100} /> : (
+        <dl className="facts">
+          <div><dt>Rounds sent</dt><dd>{d.rounds.released}</dd></div>
+          <div><dt>Average days per round</dt><dd>{days(d.rounds.average_days)}</dd></div>
+          <div><dt>Average days to the intake decision</dt><dd>{days(d.rounds.submission_to_intake_decision_days.average)}</dd></div>
+          <div><dt>Approved</dt><dd>{d.rounds_per_application.approved}</dd></div>
+        </dl>
+      )}
+    </Panel>
   );
 }

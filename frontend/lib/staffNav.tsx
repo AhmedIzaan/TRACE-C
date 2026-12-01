@@ -1,6 +1,6 @@
 "use client";
 
-import { Analytics, Building, Catalog, Chat, Dashboard, Document, Settings, Task, UserFollow, UserMultiple } from "@/components/icons";
+import { Analytics, Building, Catalog, Chat, Dashboard, Document, Folder, Settings, Task, UserFollow, UserMultiple } from "@/components/icons";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
@@ -21,7 +21,8 @@ export function useStaffGroups(): StaffGroup[] {
   const link = (show: boolean, href: string, label: string, icon: ReactNode, current = under(href)): StaffLink[] => (show ? [{ href, label, icon, current }] : []);
   const groups: StaffGroup[] = [
     { id: "work", label: "Work", links: [
-      ...link(!!access.data, "/", "Projects", <Dashboard size={20} aria-hidden />, path === "/" || path.startsWith("/projects")),
+      ...link(!!access.data, "/", "Dashboard", <Dashboard size={20} aria-hidden />, path === "/"),
+      ...link(!!access.data, "/projects", "Projects", <Folder size={20} aria-hidden />),
       ...link(may("task.read"), "/queue", "My work", <Task size={20} aria-hidden />),
       ...link(may("report.read"), "/reports", "Reports", <Analytics size={20} aria-hidden />),
     ] },

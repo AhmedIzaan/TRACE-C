@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DashHead } from "@/components/Dash";
 import { usePortal } from "@/components/PortalShell";
 import Illustration from "@/components/brand/Illustration";
 import JourneyStrip from "@/components/JourneyStrip";
@@ -53,9 +54,9 @@ export default function ApplicationPage() {
   useEffect(() => { if (a?.state === "draft") router.replace(`/${slug}/applications/${id}/edit`); }, [a?.state, slug, id, router]);
   useEffect(() => { document.title = a ? `${a.record_number ?? a.name} · ${county.branding.display_name || county.name}` : t("app.title.none"); }, [a, county]);
 
-  const back = <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("applications.title")}</Link>;
-  if (app.error && !a) return <div className="portal portal--home enter">{back}<LoadError what={t("app.what")} message={app.error} onRetry={app.reload} /></div>;
-  if (!a || a.state === "draft") return <div className="portal portal--home">{back}<Skeleton w="50%" h={32} /><Skeleton h={140} style={{ marginTop: 24 }} /></div>;
+  const back = <Link href={`/${slug}/applications`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("pnav.applications")}</Link>;
+  if (app.error && !a) return <div className="dash enter">{back}<LoadError what={t("app.what")} message={app.error} onRetry={app.reload} /></div>;
+  if (!a || a.state === "draft") return <div className="dash">{back}<Skeleton w="50%" h={32} /><Skeleton h={140} style={{ marginTop: 24 }} /></div>;
 
   const tone = a.state === "approved" ? "green" : a.turn === "applicant" ? "yellow" : a.turn === "none" ? "gray" : "blue";
   const next = a.state === "corrections_sent" ? { label: t("home.act.corrections"), to: "respond" as const }
@@ -65,13 +66,12 @@ export default function ApplicationPage() {
   const b = county.branding;
   const files = a.versions[0]?.files.length ?? a.files.length;
   return (
-    <div className="portal portal--home enter">
-      {back}
-      <header className="apphead">
-        <h1 className="page-title">{a.name}</h1>
-        <p className="apphead__meta">{[a.permit_type?.name, a.record_number, a.submitted_at ? t("app.submitted", { when: fmtDateTime(a.submitted_at) }) : null].filter(Boolean).join(" · ")}</p>
-      </header>
+    <div className="dash enter">
+      <DashHead back={back} title={a.name}
+        sub={[a.permit_type?.name, a.record_number, a.submitted_at ? t("app.submitted", { when: fmtDateTime(a.submitted_at) }) : null].filter(Boolean).join(" · ")} />
 
+      <div className="appcols">
+      <div className="appcols__main">
       <section className={`nextstep${a.turn === "applicant" ? " nextstep--you" : ""}`} aria-labelledby="next-state">
         <div className="nextstep__top">
           <div className="nextstep__words">
@@ -96,8 +96,7 @@ export default function ApplicationPage() {
         {a.state === "returned" && <p className="intake__said">{a.return_message ?? t("app.returned.default")}</p>}
       </section>
 
-      <div className="appcols">
-      <div className="appcols__main" ref={panel}>
+      <div className="panel apppanel" ref={panel}>
       <Tabs label={t("app.tabs")} value={tab} onChange={setTab} options={[
         { value: "details", label: t("app.tab.details") }, ...(approvedInfo.data ? [{ value: "approved" as const, label: t("app.tab.approved") }] : []), ...(responding ? [{ value: "respond" as const, label: t("app.tab.respond") }] : []), ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
         { value: "files", label: t("app.tab.files") }, { value: "activity", label: t("app.tab.activity") },
@@ -136,6 +135,7 @@ export default function ApplicationPage() {
             : !history.data ? <Skeleton h={120} />
             : <Activity events={history.data} slotLabel={(k) => a.slots.find((s) => s.key === k)?.label ?? k} />
         )}
+      </div>
       </div>
       </div>
       <aside className="appside" aria-label={t("app.side.label")}>

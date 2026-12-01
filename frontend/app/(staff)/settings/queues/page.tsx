@@ -51,7 +51,7 @@ export default function QueuesPage() {
 
   const loading = !error && !queues.error && !staff.error && (!queues.data || !staff.data);
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="Queues"
         sub="Review work waits in a queue for each discipline. Tick who does that work: only they can take its tasks. A queue with nobody ticked is open to all staff." />
       {queues.error && !queues.data && <LoadError what="the queues" message={queues.error} onRetry={queues.reload} />}

@@ -39,7 +39,7 @@ export default function QueuePage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="My work" docTitle="My work" sub="Review tasks waiting for a person. Expedited applications and overdue tasks come first." />
       {tasks.error && !tasks.data && <LoadError what="your work" message={tasks.error} onRetry={tasks.reload} />}
       {tasks.loading && !tasks.data && <TableSkeleton rows={5} cols={5} />}

@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 /** The staff member's own account (T16.5). */
 export default function Account() {
   return (
-    <div className="page" style={{ maxWidth: 720, margin: "0 auto" }}>
+    <div className="page dashpage dashpage--narrow">
       <PageHead title={t("account.title")} sub={t("account.sub")} />
       <AccountForm />
     </div>

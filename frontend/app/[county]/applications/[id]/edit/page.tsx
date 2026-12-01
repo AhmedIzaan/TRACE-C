@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
 import SlotUploads from "@/components/SlotUploads";
+import { DashHead } from "@/components/Dash";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
 import Illustration from "@/components/brand/Illustration";
@@ -168,10 +169,10 @@ export default function EditApplication() {
     }
   }
 
-  const back = <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {county.branding.display_name || county.name}</Link>;
+  const back = <Link href={`/${slug}/applications`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("pnav.applications")}</Link>;
   if (loadError) {
     return (
-      <div className="portal portal--narrow enter">
+      <div className="dash dash--narrow enter">
         {back}
         {/not found/i.test(loadError)
           ? <Empty scene="error" title={t("edit.missing.title")}>{t("edit.missing.text")}</Empty>
@@ -181,7 +182,7 @@ export default function EditApplication() {
   }
   if (!app) {
     return (
-      <div className="portal wizard-page" aria-busy="true">
+      <div className="dash wizard-page" aria-busy="true">
         <Skeleton w="40%" h={32} />
         <div className="wizard"><Skeleton h={200} /><div style={{ display: "grid", gap: 16 }}><Skeleton w="50%" h={20} /><Skeleton h={48} /><Skeleton h={48} /><Skeleton h={48} /></div></div>
       </div>
@@ -189,7 +190,7 @@ export default function EditApplication() {
   }
   if (app.state !== "draft") {
     return (
-      <div className="portal portal--narrow enter">
+      <div className="dash dash--narrow enter">
         {back}
         <div className="submitted">
           <Illustration scene="done" width={160} animate />
@@ -226,24 +227,16 @@ export default function EditApplication() {
   const current = step < docsStep ? sections[step] : undefined;
 
   return (
-    <div className="enter">
-      <header className="band band--compact">
-        <div className="band__in">
-          {back}
-          <div className="wizard__head">
-            <div>
-              <h1 className="band__title">{app.name || (app.permit_type?.name ?? t("app.title.none"))}</h1>
-              <p className="band__lead">{app.permit_type && app.name !== app.permit_type.name ? `${app.permit_type.name} · ` : ""}{t("edit.draft")}</p>
-            </div>
-            <p className={`wizard__save wizard__save--${save.state}`} role="status" aria-live="polite">
-              {save.state === "failed" && <WarningAltFilled size={16} aria-hidden />}
-              {status}
-              {save.state === "failed" && <button type="button" className="link-btn" onClick={() => flush(answers)}>{t("edit.try_again")}</button>}
-            </p>
-          </div>
-        </div>
-      </header>
-      <div className="portal wizard-page">
+    <div className="dash enter">
+      <DashHead back={back} title={app.name || (app.permit_type?.name ?? t("app.title.none"))}
+        sub={`${app.permit_type && app.name !== app.permit_type.name ? `${app.permit_type.name} · ` : ""}${t("edit.draft")}`}
+        actions={
+          <p className={`wizard__save wizard__save--${save.state}`} role="status" aria-live="polite">
+            {save.state === "failed" && <WarningAltFilled size={16} aria-hidden />}
+            {status}
+            {save.state === "failed" && <button type="button" className="link-btn" onClick={() => flush(answers)}>{t("edit.try_again")}</button>}
+          </p>
+        } />
       {save.state === "failed" && save.message && <Notice tone="red" title={t("edit.save.notice")}>{save.message}</Notice>}
 
       <div className="wizard">
@@ -310,7 +303,6 @@ export default function EditApplication() {
             <button type="button" className="link-btn link-btn--danger" onClick={remove} disabled={deleting}>{deleting ? t("edit.deleting") : t("edit.delete")}</button>
           </div>
         </div>
-      </div>
       </div>
     </div>
   );

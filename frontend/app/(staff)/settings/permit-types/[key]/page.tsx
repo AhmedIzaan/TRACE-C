@@ -445,7 +445,7 @@ function PermitTypeView() {
 
   if (access.data && !read) {
     return (
-      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+      <div className="page dashpage">
         <PageHead title="Permit type" />
         <Notice tone="yellow" title="You cannot see the configuration." />
       </div>
@@ -456,7 +456,7 @@ function PermitTypeView() {
   const canPublish = manage && !!content && (dirty || hasDraft);
 
   return (
-    <div className="page" style={{ maxWidth: builder ? 1600 : tab === "form" ? 1280 : 1056, margin: "0 auto" }}>
+    <div className={`page dashpage${builder ? " dashpage--full" : tab === "form" ? " dashpage--wide" : ""}`}>
       <PageHead title={builder ? "Workflow builder" : d?.name ?? "Permit type"} docTitle={d ? `${d.name} · Permit types` : "Permit type"}
         sub={d ? (
           <>

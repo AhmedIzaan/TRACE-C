@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import FormRenderer from "@/components/FormRenderer";
-import { Checkbox, Notice, PageBand, Skeleton } from "@/components/ui";
+import { Checkbox, Notice, PageHead, Skeleton } from "@/components/ui";
 import { api, ProjectForm, type NewApplicationForm, type StaffCertification } from "@/lib/api";
 import { useCounty } from "@/lib/county";
 import { validate, type Answers, type FormError } from "@/lib/forms";
@@ -79,9 +79,8 @@ export default function NewProject() {
   );
 
   return (
-    <form className="enter" onSubmit={save}>
-      <PageBand title="New project" sub="Record an application the county received. You add the drawings and reports on the next page." />
-      <div className="page formpage">
+    <form className="page dashpage formpage" onSubmit={save}>
+      <PageHead title="New project" sub="Record an application the county received. You add the drawings and reports on the next page." />
         <Row title="Permit type" help="It decides which questions are asked and which documents are expected.">
           {!types.data && !types.error && <Skeleton h={160} />}
           {types.error && !types.data && <Notice tone="red" title="The permit types did not load">{types.error} <button type="button" className="linkbtn" onClick={types.reload}>Try again</button></Notice>}
@@ -194,10 +193,9 @@ export default function NewProject() {
         {error && <Notice tone="red" title="The project was not created">{error}</Notice>}
         <div className="form-actions wizard__actions">
           {ready && <button className="btn btn--primary" disabled={saving}>{saving ? "Creating…" : "Create project"} <ArrowRight size={16} aria-hidden /></button>}
-          <Link href="/" className="btn btn--ghost">Cancel</Link>
+          <Link href="/projects" className="btn btn--ghost">Cancel</Link>
           {!ready && typeKey === null && <span className="helper">Choose a permit type to continue.</span>}
         </div>
-      </div>
     </form>
   );
 }

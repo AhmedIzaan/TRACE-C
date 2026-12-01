@@ -100,20 +100,28 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 - Log in, create account and forgot password are separate addresses (`?mode=`), switched by text links, never tabs. A full-width primary button. Passwords have a Show/Hide toggle (`PasswordField`); "Forgot password?" sits beside the password label.
 - A page that needs a login redirects to sign-in with `next` and returns there; no page renders only a "log in" placeholder. Sent to sign-in on the way to a permit, the page names it.
 
+## Dashboards
+
+Signed in, both sides of the product are the same kind of screen: a deep-green side menu, a soft working surface (`--surface-1`), white panels with a hairline and 16px corners, and one near-black action.
+- **Head** (`DashHead` / `PageHead`): the page name in the display face at 32px, one line under it, the action on the right. No colour band inside the signed-in app.
+- **Counts** (`Stats`): four tiles, each leading to its list (`?tab=`). The one that is waiting for this person turns deep green when it is above zero.
+- **Panels** (`Panel`): a title, a "see all" text link, rows inside. Never a panel inside a panel.
+- **Rows** (`.apptable`): what it is, where it stands, how far, one action; columns drop as the panel narrows, and rows stack on a phone.
+- **Two columns**: the work on the left, a 320px column for activity, help and numbers; one column below 1180px.
+
 ## Applicant portal
 
-- **Frame**: the county badge and name lead the bar; signed in, two links (Your applications, New application) and the account menu; on phones one Menu. The footer is pinned to the bottom on short pages: the county's contact, then the quiet TRACE-C line.
-- **County home, signed out** (`/[county]`): a deep-green header (badge, name, one line, "Log in to follow an application"), "What are you applying for?" as rows that lead to each permit, four numbered steps of how it goes. No product drawing, no document checklists.
-- **County home, signed in**: the applications grouped as Needs your action, With the county, Closed; each row offers one next action (Continue, Answer corrections, Fix and resend, View approval, View). Only the first needing action is primary. `/[county]/applications` leads here.
-- **A permit** (`/[county]/apply/[permitType]`, public): name and description, documents grouped Always needed, Depending on your project, Optional, and a sticky card with Start (or Continue your draft). Sign-in is asked on Start.
-
-- **One application** (`/[county]/applications/[id]`): titled by its name; a next-step panel (state, whose turn, journey, one action; ink-edged when it is the applicant's turn); tabs beside a summary column. The corrections tab lists what to answer before the button that starts.
-- **The form**: Back and Next stay at the bottom of the window; the documents step shows what is needed now and folds the rest under "Other documents you can add"; the review lists only answered sections and names the unanswered ones in one line.
+- **Signed out** the portal is public pages: the county bar, a deep-green header (county home, permit list, one permit), the near-black footer. Sign-in is asked on Start.
+- **Signed in** it is a dashboard (`PortalNav`): Dashboard, My applications (with the number waiting), New application, Account; the county's contact at the foot of the menu. Icons only while the form is open and on tablets; a bottom bar on phones.
+- **Dashboard** (`/[county]`): counts (Needs your action, Drafts, With the county, Closed), the next thing to do as the one deep-green panel (journey and button), the other applications, recent activity, permit types. A new person sees the permit types and how it goes.
+- **My applications** (`/[county]/applications`): every application, filtered by list, searchable.
+- **One application**: titled by its name; the next-step panel (deep green when it is the applicant's turn), tabs in a panel, a summary column. The corrections tab lists what to answer before the button that starts.
+- **The form**: in one panel; Back and Next stay at the bottom of the window; the documents step shows what is needed now and folds the rest under "Other documents you can add"; the review lists only answered sections and names the unanswered ones in one line.
 
 ## Colour in the product (portal and staff frame)
 
 The same surfaces as the landing page, used by job:
-- **Deep green** is the product band: the county home header (signed out and in), the permit and permit-list headers, the application form and applicant account headers, the staff pages work starts from (Projects, a project's Overview, New project, Counties), the error and unknown-address pages, the county panel on sign-in, the background of sign-in and link pages, the staff side menu, and the application's next-step panel when it is the applicant's turn. White text; the primary flips to a white pill, secondary to a white outline; focus rings white.
+- **Deep green** is the product colour: the public headers (county home, permit and permit list, signed out), the error and unknown-address pages, the county panel on sign-in, the background of sign-in and link pages, the side menus, the count that is waiting for this person, and the next-step panel when it is the applicant's turn. White text; the primary flips to a white pill, secondary to a white outline; focus rings white.
 - **Soft stone** holds secondary blocks: How it works, a next step that is the county's turn, the approval, a restricted page.
 - **Near-black** closes the portal (footer) and is the one action on light surfaces.
 - **Coral** marks where you are (journey node, the dot beside the current side-menu item). Never a surface.
@@ -122,8 +130,9 @@ The same surfaces as the landing page, used by job:
 
 ## Staff pages
 
-- **Side menu** (deep green, 232px; icons only inside a project; one "Menu" on phones), grouped Work, Administration, Platform. A page the person may open but not use says who can, with the way back.
-- **Band or plain head:** pages you start work from get the green band (`PageBand`). Working screens (findings, the viewer, evidence tables, settings) stay white with a plain head.
+- **Side menu** (deep green, 232px; icons only inside a project; one "Menu" on phones), grouped Work (Dashboard, Projects, My work, Reports), Administration, Platform. A page the person may open but not use says who can, with the way back.
+- **Dashboard** (`/`): counts of what is at intake, in progress, waiting on the applicant and mine; my tasks; applications waiting on the county, oldest first; open applications by state; review times for those who may read them. The projects list is `/projects`.
+- **Surface:** list, settings and overview pages sit on the soft surface with white panels. The review screens (findings, the viewer, evidence tables) stay white.
 - **Forms** are rows (`.frow`): what the part is on the left, its fields on the right, a rule between parts, the actions pinned at the bottom.
 - **Choosing among a few things** with explanations: radio rows (`.choice`); the chosen row sits on stone.
 - **People by group** (queues): one table, people down the side, groups across, one save for all changes; stacked per person on phones.

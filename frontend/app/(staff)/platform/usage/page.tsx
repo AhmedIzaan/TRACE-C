@@ -60,7 +60,7 @@ export default function PlatformUsage() {
   const [editing, setEditing] = useState<County | null>(null);
   const [notice, setNotice] = useState("");
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="AI usage, all counties" docTitle="AI usage, all counties" sub="Model calls sent to the provider, answers from the cache, and each county's budget for this month. Counts only."
         actions={<Link href="/platform" className="btn btn--ghost"><ArrowLeft size={16} aria-hidden /> Counties</Link>} />
       <div className="tools"><Segmented label="Period" value={days} onChange={setDays} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} /></div>

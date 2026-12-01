@@ -89,7 +89,7 @@ export default function PermitTypes() {
 
   if (access.data && !read) {
     return (
-      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+      <div className="page dashpage">
         <PageHead title="Permit types" />
         <Notice tone="yellow" title="You cannot see the configuration.">Staff of {access.data.county.name} can read permit types; county admins change them.</Notice>
       </div>
@@ -98,7 +98,7 @@ export default function PermitTypes() {
   const rows = list.data ?? [];
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="Permit types"
         sub={access.data ? `The kinds of permit ${access.data.county.name} accepts: each has a form, the documents it asks for and settings. Changes are drafts until published.` : undefined}
         actions={manage ? (
@@ -116,7 +116,7 @@ export default function PermitTypes() {
         <Empty title="No permit types yet">{manage ? "Create one from a starter template, then edit it to match how your county works." : "A county admin has not set up any permit type yet."}</Empty>
       )}
       {rows.length > 0 && (
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0} role="region" aria-label="Permit types">
           <table className="dt">
             <thead><tr><th>Permit type</th><th>Published</th><th>Draft</th><th>Status</th></tr></thead>
             <tbody>

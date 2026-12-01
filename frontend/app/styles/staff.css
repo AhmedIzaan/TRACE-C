@@ -1,15 +1,6 @@
 /* Staff pages (DESIGN.md "Staff pages"): the product band on the pages you start work from, rows divided by rules for forms and
    settings, soft stone for a block that needs to stand apart. */
 
-/* ---------- The product band, staff size ---------- */
-.band--staff .band__in { max-width: 1056px; padding-block: 40px; gap: 24px; }
-.band--staff .band__title { font-size: clamp(32px, 3.6vw, 44px); overflow-wrap: anywhere; }
-.band__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; }
-.band__text { display: grid; gap: 12px; min-width: min(100%, 320px); flex: 1; }
-.band--staff .band__lead { font-size: 16px; line-height: 1.5; }
-.band__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-@media (max-width: 560px) { .band--staff .band__in { padding: 24px 16px; } }
-
 /* ---------- A form in rows: what the part is on the left, its fields on the right ---------- */
 .formpage { display: flex; flex-direction: column; }
 .frow { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px 48px; padding: 32px 0; border-top: 1px solid var(--hairline); }
@@ -37,13 +28,6 @@
 .certify__say { margin: 0; font-size: 14px; line-height: 1.5; }
 .formpage .form-actions { align-items: center; flex-wrap: wrap; }
 
-/* The band and the page under it share one centred column, also inside a project */
-.band + .page, .main .band + .page { max-width: 1056px; margin-inline: auto; padding-top: 32px; }
-.band .ovfacts { margin: 0; border: 0; border-top: 1px solid rgb(255 255 255 / .28); padding: 20px 0 0; }
-.band .ovfacts dt { color: rgb(255 255 255 / .72); }
-.band--staff a { color: #fff; }
-.band--staff .btn--primary { color: var(--ink); }
-.band .ovfacts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .formpage .wizard__actions { justify-content: flex-start; }
 
 /* ---------- Queues: people down the side, queues across ---------- */

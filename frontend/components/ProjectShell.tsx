@@ -47,7 +47,7 @@ function SideNav() {
   return (
     <nav className="sidenav" aria-label="Project">
       <div className="sidenav__project">
-        <Link href="/" className="sidenav__back"><ArrowLeft size={16} aria-hidden /> All projects</Link>
+        <Link href="/projects" className="sidenav__back"><ArrowLeft size={16} aria-hidden /> All projects</Link>
         {project.data ? (
           <>
             <p className="sidenav__name">{project.data.name}</p>
