@@ -6,7 +6,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
-import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
+import FormBuilder from "@/components/permit/FormBuilder";
+import JsonEditor from "@/components/permit/JsonEditor";
+import RuleEditor from "@/components/permit/RuleEditor";
+import { Checkbox, Empty, LoadError, Notice, PageHead, Segmented, TableSkeleton, Tabs, Tag } from "@/components/ui";
 import { api, ApiError, type AnswersCheck, type ConfigContent, type WorkflowChoice, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
 import { initialAnswers, validate as validateAnswers, type Answers, type FieldSpec, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
@@ -96,81 +99,11 @@ function WorkflowTab({ content, disabled, onChange, openBuilder }: { content: Co
   );
 }
 
-// ---------- conditions: "<field> equals <value>" with a raw JSONLogic fallback ----------
-
-type Mode = "always" | "never" | "equals" | "custom";
-
-function modeOf(rule: ConfigSlot["required_if"]): Mode {
-  if (rule === true) return "always";
-  if (rule === false) return "never";
-  const eq = (rule as { "==": unknown })["=="];
-  if (Object.keys(rule).length === 1 && Array.isArray(eq) && eq.length === 2) {
-    const [a, b] = eq as [unknown, unknown];
-    if (a && typeof a === "object" && Object.keys(a).length === 1 && typeof (a as { var?: unknown }).var === "string" && ["string", "number", "boolean"].includes(typeof b)) return "equals";
-  }
-  return "custom";
-}
-const equalsParts = (rule: ConfigSlot["required_if"]) => {
-  const [a, b] = (rule as { "==": [{ var: string }, string | number | boolean] })["=="];
-  return { field: a.var, value: String(b) };
-};
-/** What a person typed as the value: true/false and numbers are typed, anything else is text. */
-const typed = (text: string): string | number | boolean => (text === "true" ? true : text === "false" ? false : text.trim() !== "" && !Number.isNaN(Number(text)) ? Number(text) : text);
-
-function RawRule({ rule, disabled, onChange }: { rule: ConfigSlot["required_if"]; disabled: boolean; onChange: (rule: ConfigSlot["required_if"]) => void }) {
-  const [text, setText] = useState(JSON.stringify(rule));
-  const [bad, setBad] = useState("");
-  return (
-    <>
-      <textarea className="textarea mono" rows={2} disabled={disabled} value={text} aria-label="Condition as JSONLogic" aria-invalid={!!bad}
-        onChange={(e) => {
-          setText(e.target.value);
-          try {
-            const parsed = JSON.parse(e.target.value);
-            if (typeof parsed !== "boolean" && (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))) throw new Error("A rule is an object, or true or false.");
-            setBad("");
-            onChange(parsed);
-          } catch (err) { setBad((err as Error).message); }
-        }} />
-      {bad && <div className="helper" style={{ color: "var(--red-ink)" }}>{bad}</div>}
-    </>
-  );
-}
-
-function Condition({ slot, fields, disabled, onChange }: { slot: ConfigSlot; fields: string[]; disabled: boolean; onChange: (rule: ConfigSlot["required_if"]) => void }) {
-  const mode = modeOf(slot.required_if);
-  const eq = mode === "equals" ? equalsParts(slot.required_if) : null;
-  const set = (m: Mode) => {
-    if (m === "always") onChange(true);
-    else if (m === "never") onChange(false);
-    else if (m === "equals") onChange({ "==": [{ var: fields[0] ?? "" }, true] });
-    else onChange(mode === "custom" ? slot.required_if : { and: [slot.required_if === true || slot.required_if === false ? slot.required_if : true] });
-  };
-  return (
-    <div className="cond">
-      <select className="select" disabled={disabled} value={mode} aria-label="When is it required" onChange={(e) => set(e.target.value as Mode)}>
-        <option value="always">Always required</option>
-        <option value="never">Optional</option>
-        <option value="equals">Required when a field equals…</option>
-        <option value="custom">Custom rule (JSONLogic)</option>
-      </select>
-      {eq && (
-        <div className="cond__eq">
-          <select className="select" disabled={disabled} value={eq.field} aria-label="Field" onChange={(e) => onChange({ "==": [{ var: e.target.value }, typed(eq.value)] })}>
-            {!fields.includes(eq.field) && <option value={eq.field}>{eq.field}</option>}
-            {fields.map((f) => <option key={f} value={f}>{f}</option>)}
-          </select>
-          <span aria-hidden>equals</span>
-          <input className="input" disabled={disabled} value={eq.value} aria-label="Value" onChange={(e) => onChange({ "==": [{ var: eq.field }, typed(e.target.value)] })} />
-        </div>
-      )}
-      {mode === "custom" && <RawRule rule={slot.required_if} disabled={disabled} onChange={onChange} />}
-    </div>
-  );
-}
+// ---------- the documents ----------
 
 function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; disabled: boolean; onChange: (c: ConfigContent) => void }) {
-  const fields = Object.keys((content.form.schema.properties as Record<string, unknown> | undefined) ?? {});
+  const form = content.form as unknown as FormDef;
+  const fields = Object.entries(form.schema.properties ?? {}).filter(([, spec]) => spec.type !== "object").map(([name]) => name);
   const slots = content.slots;
   const put = (next: ConfigSlot[]) => onChange({ ...content, slots: next });
   const patch = (i: number, change: Partial<ConfigSlot>) => put(slots.map((s, j) => (j === i ? { ...s, ...change } : s)));
@@ -203,7 +136,9 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
                 <label className="field"><span className="field__label">Help for the applicant (optional)</span>
                   <input className="input" disabled={disabled} value={s.help ?? ""} maxLength={500} onChange={(e) => patch(i, { help: e.target.value || undefined })} /></label>
                 <div className="slotrow__line">
-                  <div className="field slotrow__when"><span className="field__label">Required</span><Condition slot={s} fields={fields} disabled={disabled} onChange={(rule) => patch(i, { required_if: rule })} /></div>
+                  <div className="field slotrow__when"><span className="field__label">Required</span>
+                    <RuleEditor form={form} fields={fields} rule={s.required_if} disabled={disabled} name={`When ${s.label} is required`} always={{ label: "Always required", value: true }}
+                      never={{ label: "Optional" }} when="Required when an answer…" onChange={(rule) => patch(i, { required_if: rule ?? true })} /></div>
                   <label className="field"><span className="field__label">If it is missing</span>
                     <select className="select" disabled={disabled} value={s.if_missing ?? "blocked"} onChange={(e) => patch(i, { if_missing: e.target.value as "blocked" | "warning" })}>
                       <option value="blocked">Blocks the submission</option>
@@ -211,7 +146,7 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
                     </select></label>
                 </div>
                 <div className="slotrow__foot">
-                  <label className="slotrow__check"><input type="checkbox" disabled={disabled} checked={s.multiple} onChange={(e) => patch(i, { multiple: e.target.checked })} /> Several files allowed</label>
+                  <Checkbox label="Several files allowed" checked={s.multiple} disabled={disabled} onChange={() => patch(i, { multiple: !s.multiple })} />
                   <details className="slotrow__adv">
                     <summary>Key</summary>
                     <input className="input mono" disabled={disabled} value={s.key} aria-label={`Key of ${s.label}`} onChange={(e) => patch(i, { key: e.target.value })} />
@@ -224,36 +159,14 @@ function SlotsEditor({ content, disabled, onChange }: { content: ConfigContent; 
         </ol>
       )}
       {!disabled && <div className="tools" style={{ marginTop: 16 }}><button className="btn btn--tertiary" onClick={add}>Add a document slot <Add size={16} aria-hidden /></button></div>}
-      <p className="helper" style={{ marginTop: 8 }}>Keys are lower-case letters, digits and underscores. A condition can only read fields of the Form tab.</p>
+      <p className="helper" style={{ marginTop: 8 }}>A condition reads the answers to the questions on the Form tab. A document&apos;s key is lower-case letters, digits and underscores.</p>
     </>
   );
 }
 
-/** A JSON editor: invalid text stays in the box with its error and is not applied. */
-function JsonEditor({ value, disabled, label, onChange }: { value: unknown; disabled: boolean; label: string; onChange: (value: Record<string, unknown>) => void }) {
-  const [text, setText] = useState(() => JSON.stringify(value, null, 2));
-  const [bad, setBad] = useState("");
-  return (
-    <label className="field">
-      <span className="field__label">{label}</span>
-      <textarea className="textarea mono json" rows={24} spellCheck={false} disabled={disabled} value={text} aria-invalid={!!bad}
-        onChange={(e) => {
-          setText(e.target.value);
-          try {
-            const parsed = JSON.parse(e.target.value);
-            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("This must be a JSON object.");
-            setBad("");
-            onChange(parsed);
-          } catch (err) { setBad((err as Error).message); }
-        }} />
-      {bad ? <span className="helper" style={{ color: "var(--red-ink)" }}>Not applied: {bad}</span> : <span className="helper">Applied as you type. Save draft checks it against the schema.</span>}
-    </label>
-  );
-}
+// ---------- the form: the builder (or its JSON) on the left, a live preview on the right ----------
 
-// ---------- the form: JSON on the left, a live preview on the right ----------
-
-const errorKey = (e: ConfigProblem) => `${e.path} ${e.message}`;
+const errorKey = (e: ConfigProblem) => `${e.path}|${e.message}`;
 
 function FormTab({ pkey, content, disabled, rev, answers, setAnswers, onChange }: {
   pkey: string; content: ConfigContent; disabled: boolean; rev: number; answers: Answers | null; setAnswers: (a: Answers) => void;
@@ -267,6 +180,7 @@ function FormTab({ pkey, content, disabled, rev, answers, setAnswers, onChange }
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState(0);
+  const [mode, setMode] = useState<"build" | "json">("build");
 
   const client = useMemo<ConfigProblem[]>(() => { try { return validateAnswers(form, current); } catch { return []; } }, [form, current]);
   const shown = useMemo(() => {
@@ -298,8 +212,13 @@ function FormTab({ pkey, content, disabled, rev, answers, setAnswers, onChange }
 
   return (
     <div className="formtab">
-      <JsonEditor key={`form${rev}`} label="Form: a JSON Schema of the answers (schema) and display hints (ui)" disabled={disabled} value={content.form}
-        onChange={(v) => onChange(v as ConfigContent["form"])} />
+      <div className="formtab__edit">
+        <Segmented label="How to edit the form" value={mode} onChange={setMode} options={[{ value: "build", label: "Builder" }, { value: "json", label: "JSON" }]} />
+        {mode === "build"
+          ? <FormBuilder key={rev} form={form} documents={content.slots} disabled={disabled} onChange={(next) => { setServer(null); onChange(next as unknown as ConfigContent["form"]); }} />
+          : <JsonEditor key={`form${rev}`} label="Form: a JSON Schema of the answers (schema) and display hints (ui)" disabled={disabled} value={content.form}
+              onChange={(v) => onChange(v as ConfigContent["form"])} />}
+      </div>
       <aside className="formtab__preview" aria-label="Form preview">
         <div>
           <h2>Preview</h2>
@@ -325,6 +244,43 @@ function FormTab({ pkey, content, disabled, rev, answers, setAnswers, onChange }
           </Notice>
         )}
       </aside>
+    </div>
+  );
+}
+
+// ---------- settings ----------
+
+function SettingsTab({ content, disabled, rev, onChange }: { content: ConfigContent; disabled: boolean; rev: number; onChange: (c: ConfigContent) => void }) {
+  const description = (content.settings as { description?: string }).description ?? "";
+  // The box is refilled from the settings when they are edited as JSON.
+  const [json, setJson] = useState(0);
+  const describe = (text: string) => {
+    const { description: _old, ...rest } = content.settings as Record<string, unknown>;  // eslint-disable-line @typescript-eslint/no-unused-vars
+    setJson((n) => n + 1);
+    onChange({ ...content, settings: text ? { ...rest, description: text } : rest });
+  };
+  return (
+    <div className="ptsettings">
+      <section className="frow">
+        <div className="frow__head"><h2 className="frow__title">Public description</h2><p className="frow__help">One or two sentences under the permit type&apos;s name on your county&apos;s page, so people choose the right one.</p></div>
+        <div className="frow__body">
+          <label className="field">
+            <span className="field__label">Description</span>
+            <textarea className="textarea" rows={3} maxLength={300} disabled={disabled} value={description} onChange={(e) => describe(e.target.value)} />
+            <span className="helper">{description.length} of 300 characters</span>
+          </label>
+          {description && <figure className="ptpreview"><figcaption>On the county page</figcaption><p className="ptpreview__name">Permit type</p><p>{description}</p></figure>}
+        </div>
+      </section>
+      <section className="frow">
+        <div className="frow__head"><h2 className="frow__title">Advanced</h2><p className="frow__help">All settings as stored. The review workflow has its own tab.</p></div>
+        <div className="frow__body">
+          <details className="advanced">
+            <summary>Edit as JSON</summary>
+            <JsonEditor key={`settings${rev}:${json}`} label="Settings (JSON)" disabled={disabled} value={content.settings} onChange={(v) => onChange({ ...content, settings: v })} />
+          </details>
+        </div>
+      </section>
     </div>
   );
 }
@@ -500,7 +456,7 @@ function PermitTypeView() {
   const canPublish = manage && !!content && (dirty || hasDraft);
 
   return (
-    <div className="page" style={{ maxWidth: builder ? 1600 : 1056, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: builder ? 1600 : tab === "form" ? 1280 : 1056, margin: "0 auto" }}>
       <PageHead title={builder ? "Workflow builder" : d?.name ?? "Permit type"} docTitle={d ? `${d.name} · Permit types` : "Permit type"}
         sub={d ? (
           <>
@@ -548,9 +504,7 @@ function PermitTypeView() {
                 onChange={(form) => edit({ ...content, form })} />
             )}
             {tab === "workflow" && <WorkflowTab content={content} disabled={!manage || busy} onChange={edit} openBuilder={() => setBuilder(true)} />}
-            {tab === "settings" && (
-              <JsonEditor key={`settings${rev}`} label="Settings (JSON)" disabled={!manage || busy} value={content.settings} onChange={(v) => edit({ ...content, settings: v })} />
-            )}
+            {tab === "settings" && <SettingsTab content={content} disabled={!manage || busy} rev={rev} onChange={edit} />}
             {tab === "versions" && <Versions detail={d} working={content} />}
           </div>
         </>
