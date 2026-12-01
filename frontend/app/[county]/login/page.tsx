@@ -11,6 +11,7 @@ import PasswordField from "@/components/PasswordField";
 import { usePortal } from "@/components/PortalShell";
 import { Notice } from "@/components/ui";
 import { api, safeNext } from "@/lib/api";
+import { landingAfterLogin } from "@/lib/landing";
 import { t } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 
@@ -83,7 +84,9 @@ function Form() {
       } else {
         const user = await api.login(email, password);
         // A full load, so nothing of the previous user stays in memory. A platform root also enters a code first (T1.8).
-        window.location.assign(user.mfa === "required" || user.mfa === "setup_required" ? `/mfa?next=${encodeURIComponent(next)}` : next);
+        // Staff who used the applicants' door still arrive at their work; an explicit `next` is always followed.
+        const target = asked ? next : await landingAfterLogin(slug, next);
+        window.location.assign(user.mfa === "required" || user.mfa === "setup_required" ? `/mfa?next=${encodeURIComponent(target)}` : target);
         return;
       }
     } catch (e) {

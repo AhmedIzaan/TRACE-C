@@ -33,6 +33,6 @@ Stopping them first frees memory for the build.
 - **http only**: passwords travel unencrypted, and browsers show "Not secure". With a domain name, set it in the Caddyfile instead of `:80`, set `PUBLIC_URL=https://...` and `COOKIE_SECURE=1` in `.env`, and rebuild `web`.
 - The address changes if the instance is stopped and started, unless an Elastic IP is attached. After any change of address, on the instance: `bash deploy/aws/set-url.sh http://<new address>` (a few minutes, site down meanwhile).
 - No Gemini key on the instance: new documents that need the model fail at extraction. Adding a key spends credit, and anyone with a demo login could trigger it.
-- No email is sent (`MAILER=log`: mails are files in `cache/mail` on the instance).
+- No email is sent by default (`MAILER=log`: mails are files in `cache/mail` on the instance). To send real mail, put `MAILER=smtp`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` in `.env` and run `docker compose up -d worker scheduler`. Use a sender address your provider has verified.
 - The database, storage and Redis keep the development passwords; they are not reachable from outside.
 - To remove it all: terminate the instance.

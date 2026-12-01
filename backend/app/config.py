@@ -36,6 +36,11 @@ SCRIPT_JURISDICTION = os.environ.get("SCRIPT_JURISDICTION", "demo")
 MAILER = os.environ.get("MAILER", "log")
 MAIL_FROM = os.environ.get("MAIL_FROM", "noreply@example.invalid")
 _ROOT = Path(__file__).resolve().parents[2]          # the repo root (/code in the containers)
+# MAILER=smtp sends through a real server (any provider's SMTP relay). Port 587 starts TLS; 465 is TLS from the first byte. Credentials are optional (a relay on a private network).
+SMTP_HOST = os.environ.get("SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 MAIL_DIR = Path(os.environ.get("MAIL_DIR", _ROOT / "cache" / "mail"))
 CONFIG_DIR = Path(os.environ.get("CONFIG_DIR", _ROOT / "config"))
 # Where the examples counties allowed us to keep are collected (B6, T10.7; app/improvement_export.py). Not in git.

@@ -8,6 +8,7 @@ import AuthCard from "@/components/AuthCard";
 import DemoLogin from "@/components/DemoLogin";
 import PasswordField from "@/components/PasswordField";
 import { api, safeNext } from "@/lib/api";
+import { landingAfterLogin } from "@/lib/landing";
 import { t } from "@/lib/i18n";
 
 /** Staff sign in, and "forgot password" at `?mode=forgot`. */
@@ -39,7 +40,7 @@ function LoginForm() {
       } else {
         const me = await api.login(email, password);
         // A full load, so nothing of the previous user stays in memory. Only paths of this site are followed.
-        const target = safeNext(next, me.is_platform_root ? "/platform" : "/");
+        const target = safeNext(next, me.is_platform_root ? "/platform" : await landingAfterLogin(null, "/"));
         // A platform root also enters a code (or enrols) before anything else opens (T1.8).
         window.location.assign(me.mfa === "required" || me.mfa === "setup_required" ? `/mfa?next=${encodeURIComponent(target)}` : target);
         return;

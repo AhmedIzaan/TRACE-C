@@ -11,6 +11,8 @@ provider's mailer passes `key` as its idempotency header. Templates: `config/ema
 import logging
 import os
 import re
+import smtplib
+import ssl
 from email.message import EmailMessage
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -59,10 +61,47 @@ class LogMailer:
         log.info("mail %s to %s: %s", key, to, subject)
 
 
+def _message(to, subject, text, html, key):
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = config.MAIL_FROM, to, subject
+    msg["X-Idempotency-Key"] = key
+    msg.set_content(text)
+    if html:
+        msg.add_alternative(html, subtype="html")
+    return msg
+
+
+class SmtpMailer:
+    """Sends through an SMTP server (`SMTP_HOST`, `SMTP_PORT`, optional `SMTP_USER`/`SMTP_PASSWORD`). A failure raises, so the outbox keeps the mail and
+    tries again later; `key` travels as the `X-Idempotency-Key` header and the Message-ID, so a retry after a crash is recognisable as the same mail."""
+
+    def send(self, to, subject, text, html, key):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", key):
+            raise ValueError(f"bad mail key {key!r}")
+        msg = _message(to, subject, text, html, key)
+        msg["Message-ID"] = f"<{key}@{config.MAIL_FROM.rpartition('@')[2] or 'localhost'}>"
+        context = ssl.create_default_context()
+        if config.SMTP_PORT == 465:
+            server = smtplib.SMTP_SSL(config.SMTP_HOST, config.SMTP_PORT, context=context, timeout=30)
+        else:
+            server = smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=30)
+        with server:
+            if config.SMTP_PORT != 465:
+                server.starttls(context=context)
+            if config.SMTP_USER:
+                server.login(config.SMTP_USER, config.SMTP_PASSWORD)
+            server.send_message(msg)
+        log.info("mail %s to %s: %s", key, to, subject)
+
+
 def get_mailer():
     if config.MAILER == "log":
         return LogMailer()
-    raise RuntimeError(f"Unknown MAILER {config.MAILER!r}: only 'log' exists until a provider is chosen")
+    if config.MAILER == "smtp":
+        if not config.SMTP_HOST:
+            raise RuntimeError("MAILER=smtp needs SMTP_HOST")
+        return SmtpMailer()
+    raise RuntimeError(f"Unknown MAILER {config.MAILER!r}: use 'log' or 'smtp'")
 
 
 def fill(text, template, context):
