@@ -202,3 +202,8 @@
 .advanced summary { cursor: pointer; min-height: 32px; text-decoration: underline; text-underline-offset: 4px; }
 .advanced[open] summary { margin-bottom: 16px; }
 @media (max-width: 640px) { .fb__pair { grid-template-columns: minmax(0, 1fr); } .rule__when { grid-template-columns: minmax(0, 1fr); } .fb__remove { margin-left: 0; } .fb__head { flex-wrap: wrap; } .fb__names { flex-basis: 100%; } }
+
+/* ---------- Evidence tables: quieter row actions and gaps ---------- */
+.rowfix { font-size: 12px; color: var(--ink-muted); min-height: 24px; }
+.missed { background: var(--surface-1); border-bottom: 1px solid var(--hairline-soft); }
+@media (pointer: coarse) { .rowfix { min-height: 44px; } }
