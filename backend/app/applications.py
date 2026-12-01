@@ -427,6 +427,28 @@ def delete(county: str, project_id: str, user=Depends(_user)):
         session.commit()
 
 
+class WithdrawIn(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+@router.post("/portal/{county}/applications/{project_id}/withdraw", response_model=None)
+def withdraw(county: str, project_id: str, body: WithdrawIn, user=Depends(_user)):
+    """The applicant takes the application back. It becomes a closed record (withdrawn); a review under way is stopped. Allowed while it waits at
+    intake, is in review, has had comments sent, or was returned. Not while the system is still reading it, and not once it is approved."""
+    county_id = _county(county)
+    with use_jurisdiction(county_id), Session() as session:
+        project = _own(session, user, project_id)
+        if not states.can_move(project.state, "withdrawn"):
+            raise HTTPException(409, "This application cannot be withdrawn now." if project.state != "draft" else "A draft can be deleted instead.")
+        from . import workflow
+        from .models import WorkflowRun
+        for run in session.scalars(select(WorkflowRun).where(WorkflowRun.project_id == project.id, WorkflowRun.status == "running")).all():
+            workflow.cancel(session, _who(user, county_id), run)
+        states.move(session, _who(user, county_id), project, "withdrawn", reason=activity.clip(body.reason.strip()) if body.reason.strip() else None)
+        session.commit()
+        return {"state": project.state}
+
+
 def _check_ready(session, project, files):
     """The same checks before every submit and resubmit: the answers are valid, every required document has a usable file, nothing is still uploading or
     being checked, nothing is blocked. Raises 422 or 409 with the reason."""

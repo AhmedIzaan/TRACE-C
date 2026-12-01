@@ -483,6 +483,7 @@ export const api = {
   removeFile: (slug: string, fileId: string) => call<void>(`/files/${fileId}`, { method: "DELETE", headers: { "X-Jurisdiction": slug } }),
   submitApplication: (slug: string, id: string, body: { certify: boolean; name: string }) =>
     call<Application>(`/portal/${slug}/applications/${id}/submit`, json(body)),
+  withdrawApplication: (slug: string, id: string, reason: string) => call<{ state: string }>(`/portal/${slug}/applications/${id}/withdraw`, json({ reason })),
   deleteApplication: (slug: string, id: string) => call<void>(`/portal/${slug}/applications/${id}`, { method: "DELETE" }),
   /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
   /** Server-sent-event streams (T4.1). A stream cannot send the county header, so it goes in the query. */
