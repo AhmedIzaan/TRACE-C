@@ -113,12 +113,23 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 ## Colour in the product (portal and staff frame)
 
 The same surfaces as the landing page, used by job:
-- **Deep green** is the product band: the county home header (signed out and in), the permit and permit-list headers, the county panel on sign-in, the background of sign-in and link pages, the staff side menu, and the application's next-step panel when it is the applicant's turn. White text; the primary flips to a white pill, secondary to a white outline; focus rings white.
+- **Deep green** is the product band: the county home header (signed out and in), the permit and permit-list headers, the application form and applicant account headers, the staff pages work starts from (Projects, a project's Overview, New project, Counties), the error and unknown-address pages, the county panel on sign-in, the background of sign-in and link pages, the staff side menu, and the application's next-step panel when it is the applicant's turn. White text; the primary flips to a white pill, secondary to a white outline; focus rings white.
 - **Soft stone** holds secondary blocks: How it works, a next step that is the county's turn, the approval, a restricted page.
 - **Near-black** closes the portal (footer) and is the one action on light surfaces.
 - **Coral** marks where you are (journey node, the dot beside the current side-menu item). Never a surface.
 - **22px** radius on these blocks and the white card that sits on or overlaps a band; **Space Grotesk** for band titles and page titles; Source Code Pro uppercase only for the side menu's group labels.
 - No pale blue or pale green washes.
+
+## Staff pages
+
+- **Side menu** (deep green, 232px; icons only inside a project; one "Menu" on phones), grouped Work, Administration, Platform. A page the person may open but not use says who can, with the way back.
+- **Band or plain head:** pages you start work from get the green band (`PageBand`). Working screens (findings, the viewer, evidence tables, settings) stay white with a plain head.
+- **Forms** are rows (`.frow`): what the part is on the left, its fields on the right, a rule between parts, the actions pinned at the bottom.
+- **Choosing among a few things** with explanations: radio rows (`.choice`); the chosen row sits on stone.
+- **People by group** (queues): one table, people down the side, groups across, one save for all changes; stacked per person on phones.
+- **Many similar items to word** (emails): a list on the left (a drop-down on phones), one editor, a stone preview.
+- **Configuration** is built from the thing itself (questions, conditions picked from questions). Stored names and raw JSON sit under "advanced"; they are never the first way in.
+- Internal ids are never shown as labels: queues, emails and checks have words (`queueName`, the email names).
 
 ## The idea we draw
 
