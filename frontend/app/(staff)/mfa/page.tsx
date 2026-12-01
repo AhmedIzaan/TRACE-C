@@ -23,6 +23,9 @@ function Mfa() {
   const started = useRef(false);
 
   const go = () => window.location.assign(next);
+  // What was last copied, so the button can say so; a browser that refuses the clipboard leaves the text to select by hand.
+  const [copied, setCopied] = useState("");
+  const copy = (what: string, text: string) => navigator.clipboard?.writeText(text).then(() => setCopied(what), () => setError("The browser did not allow copying. Select the text instead."));
 
   useEffect(() => {
     if (started.current) return;       // one secret per visit: setup replaces the previous one (React strict mode runs effects twice)
@@ -60,9 +63,10 @@ function Mfa() {
     return (
       <AuthCard title="Save your recovery codes" sub="Two-factor sign-in is on. Each code works once if you lose your authenticator app.">
         <Notice tone="yellow" title="These are shown only now.">Store them somewhere safe, apart from your password.</Notice>
-        <ul className="mono" aria-label="Recovery codes" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <ul className="codes" aria-label="Recovery codes">
           {recovery.map((c) => <li key={c}>{c}</li>)}
         </ul>
+        <button type="button" className="link-btn codes__copy" onClick={() => copy("codes", recovery.join("\n"))} aria-live="polite">{copied === "codes" ? "Copied" : "Copy all the codes"}</button>
         <div className="form-actions auth__actions">
           <button className="btn btn--primary" onClick={go}>I saved them, continue <ArrowRight size={16} aria-hidden /></button>
         </div>
@@ -77,7 +81,8 @@ function Mfa() {
           <form className="auth__form" onSubmit={submit}>
             <div className="field">
               <span className="field__label">1. Add this account to your authenticator app</span>
-              <span className="mono" style={{ wordBreak: "break-all" }} aria-label="Secret key">{setup.secret.match(/.{1,4}/g)?.join(" ")}</span>
+              <span className="secret" aria-label="Secret key">{setup.secret.match(/.{1,4}/g)?.join(" ")}</span>
+              <button type="button" className="link-btn codes__copy" onClick={() => copy("key", setup.secret)} aria-live="polite">{copied === "key" ? "Copied" : "Copy the key"}</button>
               <span className="helper">Choose &quot;enter a setup key&quot; (time based). On a phone, <a href={setup.otpauth_uri}>open it in the app</a>. If you reload this page a new key is made: remove the old entry.</span>
             </div>
             <label className="field">

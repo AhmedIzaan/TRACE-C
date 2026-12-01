@@ -207,3 +207,23 @@
 .rowfix { font-size: 12px; color: var(--ink-muted); min-height: 24px; }
 .missed { background: var(--surface-1); border-bottom: 1px solid var(--hairline-soft); }
 @media (pointer: coarse) { .rowfix { min-height: 44px; } }
+
+/* ---------- Platform: counties as rows with their counts; the two-step key and codes ---------- */
+.dt .num { white-space: nowrap; }
+.counties { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 16px; }
+.counties__item { display: grid; gap: 20px; padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-lg); }
+.counties__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; }
+.counties__name { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 400; overflow-wrap: anywhere; }
+.counties__meta { margin: 4px 0 0; font-size: 14px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.counties__side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.counties__facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 16px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.counties__facts div { display: grid; gap: 4px; }
+.counties__facts dt { font-size: 12px; color: var(--ink-muted); }
+.counties__facts dd { margin: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .counties__item { padding: 16px; } }
+.secret { display: block; padding: 16px; background: var(--surface-2); border-radius: var(--r-md); font-family: var(--mono); font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.codes { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; background: var(--surface-2); border-radius: var(--r-md); font-family: var(--mono); font-size: 14px; }
+.codes__copy { justify-self: start; align-self: start; min-height: 32px; font-size: 14px; }
+.codes { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 12px; padding: 12px; font-size: 13px; }
+.codes li { white-space: nowrap; }
+.section__head { flex-wrap: wrap; }
