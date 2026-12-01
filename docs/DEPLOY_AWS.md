@@ -19,8 +19,15 @@ Only Caddy publishes ports (80, 443). One origin: `/api-proxy/*` goes to the API
 7. **Disable the platform root** (its password and second-factor secret are in `backend/dev.env`):
    `docker compose exec -T db psql -U fyp -d fyp -c "update users set disabled_at = now() where is_platform_root" -c "delete from sessions"`
 
+## Demo logins
+Add `DEMO_LOGIN=1` to `.env` on the instance and run `docker compose up -d api`. The sign-in pages then offer the demo accounts as
+one-press, **view-only** buttons: no password, nothing can be changed or run. Anyone who can reach the site can look at everything
+those accounts see, including downloading the sample drawings. Remove the line (and `up -d api` again) to switch it off.
+
 ## Update after a code change
-Repeat step 3, then `docker compose stop web worker && docker compose build web api && docker compose up -d`. Stopping them first frees memory for the build.
+First save the database: `docker compose exec -T db pg_dump -U fyp fyp | gzip > ~/db-before-update.sql.gz`.
+Then repeat step 3, and `docker compose stop web worker && docker compose build web api worker scheduler && docker compose up -d`.
+Stopping them first frees memory for the build.
 
 ## Limits of this setup
 - **http only**: passwords travel unencrypted, and browsers show "Not secure". With a domain name, set it in the Caddyfile instead of `:80`, set `PUBLIC_URL=https://...` and `COOKIE_SECURE=1` in `.env`, and rebuild `web`.

@@ -27,7 +27,10 @@ services:
     restart: unless-stopped
     # The API is reachable only from the proxy, so its X-Forwarded-For is trusted: the login rate limit then counts each visitor, not the proxy.
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips='*'"
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # One-click, view-only demo logins: anyone who can reach the site can then look around it. Off unless `.env` says DEMO_LOGIN=1.
+      DEMO_LOGIN: ${DEMO_LOGIN:-0}
   worker:
     restart: unless-stopped
     deploy: {replicas: 1}
