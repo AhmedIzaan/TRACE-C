@@ -226,19 +226,24 @@ export default function EditApplication() {
   const current = step < docsStep ? sections[step] : undefined;
 
   return (
-    <div className="portal wizard-page enter">
-      {back}
-      <header className="wizard__head">
-        <div>
-          <h1 className="page-title">{app.name || (app.permit_type?.name ?? t("app.title.none"))}</h1>
-          <p className="page-sub">{app.permit_type && app.name !== app.permit_type.name ? `${app.permit_type.name} · ` : ""}{t("edit.draft")}</p>
+    <div className="enter">
+      <header className="band band--compact">
+        <div className="band__in">
+          {back}
+          <div className="wizard__head">
+            <div>
+              <h1 className="band__title">{app.name || (app.permit_type?.name ?? t("app.title.none"))}</h1>
+              <p className="band__lead">{app.permit_type && app.name !== app.permit_type.name ? `${app.permit_type.name} · ` : ""}{t("edit.draft")}</p>
+            </div>
+            <p className={`wizard__save wizard__save--${save.state}`} role="status" aria-live="polite">
+              {save.state === "failed" && <WarningAltFilled size={16} aria-hidden />}
+              {status}
+              {save.state === "failed" && <button type="button" className="link-btn" onClick={() => flush(answers)}>{t("edit.try_again")}</button>}
+            </p>
+          </div>
         </div>
-        <p className={`wizard__save wizard__save--${save.state}`} role="status" aria-live="polite">
-          {save.state === "failed" && <WarningAltFilled size={16} aria-hidden />}
-          {status}
-          {save.state === "failed" && <button type="button" className="link-btn" onClick={() => flush(answers)}>{t("edit.try_again")}</button>}
-        </p>
       </header>
+      <div className="portal wizard-page">
       {save.state === "failed" && save.message && <Notice tone="red" title={t("edit.save.notice")}>{save.message}</Notice>}
 
       <div className="wizard">
@@ -305,6 +310,7 @@ export default function EditApplication() {
             <button type="button" className="link-btn link-btn--danger" onClick={remove} disabled={deleting}>{deleting ? t("edit.deleting") : t("edit.delete")}</button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

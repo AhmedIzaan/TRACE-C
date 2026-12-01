@@ -13,11 +13,17 @@ export default function Account() {
   const me = useRequireLogin();
   if (!me) return <div className="portal portal--narrow"><Skeleton w="50%" h={32} /><Skeleton h={160} /></div>;
   return (
-    <div className="portal portal--narrow">
-      <Link href={`/${slug}`} className="back"><ArrowLeft size={16} aria-hidden /> {t("account.back")}</Link>
-      <h1 className="page-title">{t("account.title")}</h1>
-      <p className="page-sub">{t("account.sub")}</p>
-      <AccountForm />
+    <div className="enter">
+      <header className="band band--compact band--narrow">
+        <div className="band__in">
+          <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {t("account.back")}</Link>
+          <h1 className="band__title">{t("account.title")}</h1>
+          <p className="band__lead">{t("account.sub")}</p>
+        </div>
+      </header>
+      <div className="portal portal--narrow">
+        <AccountForm />
+      </div>
     </div>
   );
 }

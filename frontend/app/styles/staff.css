@@ -97,3 +97,36 @@
 @media (max-width: 900px) { .mails { grid-template-columns: minmax(0, 1fr); gap: 24px; } .mails__list { display: none; } .mails__pick { display: flex; } }
 @media (max-width: 560px) { .queuesum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .queuesum li { padding: 12px 16px; } .queuesum__name { font-size: 16px; } }
 .savebar.form-actions { border-top: 0; }
+
+/* ---------- Colour on the rest: the form and account heads, error pages, report summaries ---------- */
+.band--compact .band__in { padding-block: 32px; }
+.band--compact .band__title { font-size: clamp(28px, 3.4vw, 40px); overflow-wrap: anywhere; }
+.band--compact .band__lead { font-size: 16px; margin-top: 8px; }
+.band--narrow .band__in { max-width: 720px; }
+@media (max-width: 560px) { .band--compact .band__in { padding: 24px 16px; } }
+.band .wizard__save { color: rgb(255 255 255 / .82); }
+.band .wizard__save--failed { color: #fff; }
+.band .wizard__save--failed svg { color: var(--coral); }
+.band .link-btn { color: #fff; }
+.band + .portal { padding-top: 32px; gap: 24px; }
+.band + .wizard-page .wizard { border-top: 0; padding-top: 0; }
+.submitted .next { padding: 24px; background: var(--surface-2); border-radius: var(--r-lg); }
+
+.app-body--stray { display: grid; place-items: center; background: var(--green-deep); padding: 32px 16px; }
+.stray { width: min(560px, 100%); padding: 48px 40px; background: var(--card); border-radius: var(--r-lg); }
+.stray .page-title { font-size: 32px; }
+.app-body--stray :focus-visible { outline-color: var(--focus); }
+@media (max-width: 560px) { .stray { padding: 32px 24px; } }
+
+.repsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 16px; align-items: start; }
+.repsum > .section { margin: 0; padding: 24px; background: var(--surface-2); border-radius: var(--r-lg); }
+.repsum > .section:first-child { grid-row: span 2; }
+.repsum .applist { border-top-color: var(--ink); }
+.repsum .applist__item { border-bottom-color: var(--select-line); }
+.repsum .applist__item--bar { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 3ch; }
+.repsum + .section { margin-top: 48px; }
+@media (max-width: 900px) { .repsum > .section:first-child { grid-row: auto; } }
+@media (max-width: 560px) { .repsum > .section { padding: 16px; } .repsum .applist__item--bar { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) 3ch; } }
+.repsum .mono { white-space: nowrap; }
+.band + .portal .account { margin-top: 0; }
+.band + .portal .account__card:first-child { border-top: 0; padding-top: 0; }
