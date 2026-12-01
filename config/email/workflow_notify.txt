@@ -1,0 +1,6 @@
+Subject: {{ subject }}
+Hello {{ name }},
+
+{{ message }}
+
+View application ({{ record_number }}): {{ link }}

@@ -13,6 +13,12 @@ const TONE: Record<StepState, "gray" | "blue" | "green" | "red" | "yellow"> = { 
 const ICON = { done: CheckmarkFilled, failed: ErrorFilled, running: InProgress, queued: InProgress, waiting: UserAvatar, pending: CircleDash, skipped: CircleDash } as const;
 const RUN_WORD = { running: "Running", done: "Finished", failed: "Stopped: a step failed", cancelled: "Cancelled" } as const;
 
+const notifyLabel = (s: WorkflowStep) => {
+  if (s.result.target === "applicant") return "Notify · Applicant";
+  if (s.result.target === "queue") return `Notify · ${(s.result.queue ?? s.queue ?? "").replaceAll("_", " ")} queue`;
+  return "Notify · Review leads";
+};
+
 /** A waiting person's step as a task (T5.2): who has it, and pick up / put back / assign / mark done. */
 function Task({ step, busy, lead, members, act, done }: {
   step: WorkflowStep; busy: boolean; lead: boolean; members: { user_id: string; name: string }[]; act: (fn: () => Promise<unknown>) => void; done: () => void;
@@ -91,11 +97,12 @@ export default function WorkflowPanel({ projectId, state }: { projectId: string;
                   <div className="applist__text">
                     <span className="applist__name">{s.title}</span>
                     <span className="applist__meta">
-                      {s.kind === "human" ? `A person${s.queue ? ` · ${queueName(s.queue)} queue` : ""}` : s.kind === "condition" ? "Condition" : s.agent?.startsWith("custom_") ? "Custom AI check" : "Automatic check"}
+                      {s.kind === "human" ? `A person${s.queue ? ` · ${queueName(s.queue)} queue` : ""}` : s.kind === "condition" ? "Condition" : s.kind === "notify" ? notifyLabel(s) : s.agent?.startsWith("custom_") ? "Custom AI check" : "Automatic check"}
                       {s.kind === "condition" && s.result.outcome === "matched" && " · Matched"}
                       {s.kind === "condition" && s.result.outcome === "not_matched" && " · No match"}
                       {s.kind === "condition" && s.result.outcome === "unavailable" && " · Answer unavailable, checks still run"}
-                      {s.kind === "agent" && s.result.condition_id && ` · ${r.steps.find((item) => item.node_id === s.result.condition_id)?.title ?? "Condition"} did not match`}
+                      {s.kind === "notify" && s.status === "done" && s.result.queued !== undefined && (s.result.queued > 0 ? ` · ${s.result.queued} email${s.result.queued === 1 ? "" : "s"} queued` : " · No one to email")}
+                      {(s.kind === "agent" || s.kind === "notify") && s.result.condition_id &&` · ${r.steps.find((item) => item.node_id === s.result.condition_id)?.title ?? "Condition"} did not match`}
                       {s.status === "done" && s.kind === "agent" && s.result.findings !== undefined ? ` · ${s.result.findings} finding${s.result.findings === 1 ? "" : "s"}` : ""}
                       {s.attempts > 1 && s.status !== "done" ? ` · attempt ${s.attempts}` : ""}
                     </span>
@@ -119,7 +126,7 @@ export default function WorkflowPanel({ projectId, state }: { projectId: string;
             ? <button className="btn btn--tertiary" disabled={busy} onClick={() => (r ? setConfirm(true) : act(() => api.runWorkflow(projectId)))}>{r ? "Run again" : "Run the workflow"} <Renew size={16} aria-hidden /></button>
             : (
               <>
-                <span className="helper">This cancels the current run and replaces what the checks found with a new result.</span>
+                <span className="helper">This cancels the current run and replaces what the checks found with a new result. Notification steps send their emails again.</span>
                 <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => act(() => api.runWorkflow(projectId))}>Run again</button>
                 <button className="btn btn--ghost btn--sm" onClick={() => setConfirm(false)}>Cancel</button>
               </>

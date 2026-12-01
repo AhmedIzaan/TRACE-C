@@ -3,7 +3,7 @@ import {
   ChartColumn, CircleCheck, CircleDashed, CircleDot, CircleUser, CircleX, ClipboardCheck, Download as LDownload, Ellipsis, ExternalLink, FileText, Flag as LFlag, Info, LoaderCircle,
   LockOpen, LogOut, Menu as LMenu, MessageSquare, Minus, Pencil, Play as LPlay, Plus, RefreshCw, Search as LSearch, Settings as LSettings, Trash2, TriangleAlert, Upload as LUpload,
   UserPlus, Users, X,
-  Clock, Expand, FileCheck2, Files, GitCompare, History, Keyboard as LKeyboard, FolderOpen, LayoutDashboard, Library, Link2, Maximize2, MessageSquarePlus, Minimize2, NotebookPen, ScanSearch, Table as LTable, ZoomIn as LZoomIn, ZoomOut as LZoomOut,
+  Clock, Expand, FileCheck2, Files, GitCompare, History, Keyboard as LKeyboard, FolderOpen, LayoutDashboard, Library, Link2, Mail, Maximize2, MessageSquarePlus, Minimize2, NotebookPen, ScanSearch, Table as LTable, ZoomIn as LZoomIn, ZoomOut as LZoomOut,
   type LucideProps,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -33,6 +33,7 @@ export const Close = make(X);
 export const Document = make(FileText);
 export const Download = make(LDownload);
 export const Edit = make(Pencil);
+export const Email = make(Mail);
 export const ErrorFilled = make(CircleX);
 export const Flag = make(LFlag);
 export const FlagFilled = make(LFlag);

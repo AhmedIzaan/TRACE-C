@@ -3,9 +3,9 @@
 import { queueName } from "@/lib/format";
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Connection, type Node, type NodeProps } from "@xyflow/react";
 import { useState } from "react";
-import { Add, ArrowRight, Checkmark, Close, Compare, Task, TrashCan, UserAvatar } from "@/components/icons";
+import { Add, ArrowRight, Checkmark, Close, Compare, Email, Task, TrashCan, UserAvatar } from "@/components/icons";
 import { Checkbox, LoadError, Notice, Skeleton, Tag } from "@/components/ui";
-import { api, type ConfigProblem, type WorkflowChoice, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "@/lib/api";
+import { api, type ConfigProblem, type NotifyTarget, type WorkflowChoice, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "@/lib/api";
 import type { FieldSpec } from "@/lib/forms";
 import { useApi } from "@/lib/useApi";
 import WorkflowConditionRule, { defaultConditionValue } from "./WorkflowConditionRule";
@@ -14,11 +14,15 @@ import styles from "./workflow-builder.module.css";
 
 type CanvasStep = Node<{ step: WorkflowNode; invalid: boolean }, "step">;
 const edgeId = (edge: WorkflowEdge) => `${edge.from}-${edge.to}`;
-const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition", custom: "Custom AI check"};
-const kindIcons = {agent: Task, human: UserAvatar, condition: Compare, custom: Task};
+const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition", custom: "Custom AI check", notify: "Notification"};
+const kindIcons = {agent: Task, human: UserAvatar, condition: Compare, custom: Task, notify: Email};
+const notifyTargets: Record<NotifyTarget, string> = { leads: "Review leads and admins", queue: "Review queue", applicant: "Applicant" };
+const checks = ["agent", "custom", "notify"];
 const kindLabel = (step: WorkflowNode) => kindLabels[step.type];
 const displayQueue = (queue: string) => queueName(queue);
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const notifySummary = (step: Extract<WorkflowNode, { type: "notify" }>) =>
+  step.target === "queue" ? `Emails ${step.queue ? displayQueue(step.queue) : "a"} queue` : `Emails ${notifyTargets[step.target].toLowerCase()}`;
 
 function StepCard({ data, selected, isConnectable }: NodeProps<CanvasStep>) {
   const { step, invalid } = data;
@@ -28,6 +32,7 @@ function StepCard({ data, selected, isConnectable }: NodeProps<CanvasStep>) {
     <span className={styles.kind}><Icon aria-hidden />{kindLabel(step)}</span>
     <strong>{step.title}</strong>
     {step.type === "human" && <small>{displayQueue(step.queue)} queue</small>}
+    {step.type === "notify" && <small>{notifySummary(step)}</small>}
     <Handle type="source" position={Position.Right} isConnectable={isConnectable && step.type !== "human"} />
   </div>;
 }
@@ -98,8 +103,8 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
     if (!canEdit || from === to || graph.edges.some((edge) => edge.from === from && edge.to === to)) return false;
     const source = byId.get(from)?.type;
     const target = byId.get(to)?.type;
-    if (source === "condition") return (target === "agent" || target === "custom") && !gatedTargets.has(to);
-    return (source === "agent" || source === "custom") && (target === "agent" || target === "custom" || target === "human") && !protectedTargets.has(to);
+    if (source === "condition") return checks.includes(target ?? "") && !gatedTargets.has(to);
+    return checks.includes(source ?? "") && (checks.includes(target ?? "") || target === "human") && !protectedTargets.has(to);
   }
 
   function connect(from: string, to: string) {
@@ -122,6 +127,13 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
     replace({ nodes: [...graph.nodes, { id, type: "custom", title: "Custom AI check", instruction: "", reads: ["facts"] }] });
     select(id);
     setNotice("Custom AI check added. Set its instruction and connect it to another step.");
+  }
+
+  function addNotify() {
+    const id = `notify_${crypto.randomUUID().replaceAll("-", "")}`;
+    replace({ nodes: [...graph.nodes, { id, type: "notify", title: "Notification", target: "leads", queue: "", subject: "", message: "" }] });
+    select(id);
+    setNotice("Notification added. Choose who it emails and write the subject and message.");
   }
 
   function addCondition() {
@@ -162,6 +174,9 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
           </button></li>}
           {preview.data.editable && <li><button className={styles.libraryItem} disabled={!canEdit || graph.nodes.length >= 100} onClick={addCustom}>
             <Task aria-hidden /><span>Add custom AI check<small>Review extracted data</small></span><Add aria-hidden />
+          </button></li>}
+          {preview.data.editable && <li><button className={styles.libraryItem} disabled={!canEdit || graph.nodes.length >= 100} onClick={addNotify}>
+            <Email aria-hidden /><span>Add notification<small>Email staff or the applicant</small></span><Add aria-hidden />
           </button></li>}
           {catalog.map((item) => {
           const used = graph.nodes.some((node) => node.type === "agent" && node.agent === item.id);
@@ -205,7 +220,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
         <label className="field"><span className="field__label">Selected step</span><select className="select" value={selected.id} onChange={(event) => select(event.target.value)}>
           {graph.nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
         </select></label>
-        <div><Tag tone={selected.type === "human" ? "green" : "blue"}>{kindLabel(selected)}</Tag><p className={`helper ${styles.stepId}`}>{selected.id}</p></div>
+        <div><Tag tone={selected.type === "human" ? "green" : selected.type === "notify" ? "yellow" : "blue"}>{kindLabel(selected)}</Tag><p className={`helper ${styles.stepId}`}>{selected.id}</p></div>
         {agent && <p className="helper">{agent.discipline} · check v{agent.version}</p>}
         {selected.type === "human" && <label className="field"><span className="field__label">Review queue</span><select className="select" value={selected.queue} disabled={!canEdit} onChange={(event) => changeQueue(event.target.value)}>
           {(!queues.includes(selected.queue) ? [...queues, selected.queue] : queues).map((queue) => <option key={queue} value={queue}>{displayQueue(queue)}</option>)}
@@ -233,6 +248,38 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
             </div>
           </div>
         </>}
+        {selected.type === "notify" && <>
+          <label className="field"><span className="field__label">Notification name</span>
+            <input className="input" value={selected.title} maxLength={120} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, title: event.target.value } : node) })} />
+          </label>
+          <label className="field"><span className="field__label">Send to</span>
+            <select className="select" value={selected.target} disabled={!canEdit}
+              onChange={(event) => {
+                const target = event.target.value as NotifyTarget;
+                const queue = target === "queue" ? (selected.queue || queues[0] || "") : "";
+                replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, target, queue } : node) });
+              }}>
+              {Object.entries(notifyTargets).map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+            </select>
+          </label>
+          {selected.target === "queue" && <label className="field"><span className="field__label">Review queue</span>
+            <select className="select" value={selected.queue} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, queue: event.target.value } : node) })}>
+              {(selected.queue && !queues.includes(selected.queue) ? [...queues, selected.queue] : queues).map((queue) => <option key={queue} value={queue}>{displayQueue(queue)}</option>)}
+            </select>
+            <span className="helper">Everyone in the queue gets the email. If nobody is in it, review leads and admins get it.</span>
+          </label>}
+          <label className="field"><span className="field__label">Email subject</span>
+            <input className="input" value={selected.subject} maxLength={200} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, subject: event.target.value } : node) })} />
+          </label>
+          <label className="field"><span className="field__label">Message</span>
+            <textarea className="textarea" rows={4} value={selected.message} maxLength={2000} disabled={!canEdit}
+              onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, message: event.target.value } : node) })} />
+            <span className="helper">You can use {"{name}"}, {"{county}"}, {"{record_number}"}, {"{permit_type}"}, {"{project}"} and {"{step}"}. The email already starts with “Hello” and the person’s name and ends with a link to the application.</span>
+          </label>
+        </>}
         {selected.type === "condition" && <>
           <label className="field"><span className="field__label">Condition name</span>
             <input className="input" value={selected.title} maxLength={120} disabled={!canEdit}
@@ -251,7 +298,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
           </li>)}</ul>
         </div>
         {canEdit && selected.type !== "human" && <>
-          <label className="field"><span className="field__label">{selected.type === "condition" ? "Control check" : "Connect before"}</span><select className="select" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
+          <label className="field"><span className="field__label">{selected.type === "condition" ? "Control step" : "Connect before"}</span><select className="select" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
             <option value="">Select a step</option>
             {graph.nodes.filter((node) => canConnect(selected.id, node.id))
               .map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}
@@ -261,7 +308,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
             replace({ nodes: graph.nodes.filter(({ id }) => id !== selected.id), edges: graph.edges.filter(({ from, to }) => from !== selected.id && to !== selected.id) });
             setTargetId("");
             setNotice(`${selected.title} removed.`);
-          }}><TrashCan aria-hidden /> {selected.type === "condition" ? "Remove condition" : "Remove check"}</button>
+          }}><TrashCan aria-hidden /> {selected.type === "condition" ? "Remove condition" : selected.type === "notify" ? "Remove notification" : "Remove check"}</button>
         </>}
       </aside>
     </div>

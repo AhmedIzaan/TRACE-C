@@ -82,6 +82,7 @@
 
 .step[data-kind="human"] { background: var(--green-bg); border-color: var(--green-line); }
 .step[data-kind="condition"] { background: var(--purple-bg); border-color: var(--purple-ink); }
+.step[data-kind="notify"] { background: var(--yellow-bg); border-color: var(--yellow-line); }
 .step[data-selected="true"] { outline: 2px solid var(--focus); outline-offset: 2px; }
 .step[data-invalid="true"] { border: 2px solid var(--red-ink); }
 .step strong { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }

@@ -2,7 +2,7 @@
 
 Run in the container (it uses the real database and Redis):
 
-    docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test81_demo_login.py
+    docker compose run --rm --no-deps -v "$PWD/validation:/code/validation" api python /code/validation/test82_demo_login.py
 
 Creates throwaway users `*@authkit.invalid`; removes them and every row they made at the end.
 
@@ -60,10 +60,10 @@ def main():
     try:
         with owner.connect() as c:
             demo = c.execute(text("select id from jurisdictions where slug = 'demo'")).scalar()
-        lead = authkit.new_user(owner, "t81lead", "Test Lead")
+        lead = authkit.new_user(owner, "t82lead", "Test Lead")
         authkit.add_membership(owner, lead, demo, "review_lead")
-        root = authkit.new_user(owner, "t81root", "Test Root", root=True)
-        gone = authkit.new_user(owner, "t81gone", "Test Gone")
+        root = authkit.new_user(owner, "t82root", "Test Root", root=True)
+        gone = authkit.new_user(owner, "t82gone", "Test Gone")
         with owner.begin() as c:
             c.execute(text("update users set disabled_at = now() where id = :i"), {"i": gone.id})
         config.DEMO_ACCOUNTS = {"lead": lead.email, "root": root.email, "gone": gone.email, "nobody": "nobody@authkit.invalid", "real": "someone@example.com"}
@@ -105,7 +105,7 @@ def main():
         config.DEMO_LOGIN, config.DEMO_ACCOUNTS = kept
         authkit.remove_users(owner)
     with owner.connect() as c:
-        left = c.execute(text("select count(*) from users where email like :p"), {"p": f"t81%@{authkit.DOMAIN}"}).scalar()
+        left = c.execute(text("select count(*) from users where email like :p"), {"p": f"t82%@{authkit.DOMAIN}"}).scalar()
     check(left == 0, "cleanup: the test's users are gone")
     print(f"\nALL OK ({len(checks)} checks)")
 
