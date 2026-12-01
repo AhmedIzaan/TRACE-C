@@ -38,6 +38,8 @@ export const en = {
   "restricted.ask": "Ask an admin of {county} if you need it.",
   "restricted.ask.own": "Ask your county admin if you need it.",
   "restricted.back": "Back to projects",
+  "portal.staff.signin": "Staff sign in",
+  "signin.staff": "Work for the county?",
   "pnav.dashboard": "Dashboard",
   "pnav.dashboard.short": "Home",
   "pnav.applications": "My applications",

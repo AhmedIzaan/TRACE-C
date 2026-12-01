@@ -224,3 +224,11 @@
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A table too wide for a phone scrolls inside its panel; words are not broken letter by letter */
 @media (max-width: 640px) { .dashpage .tablewrap .dt td, .dashpage .tablewrap .dt th { overflow-wrap: break-word; } }
+
+/* The staff door on the county's public pages: quiet beside the applicant's Log in; on a phone it is in the footer */
+.portal__stafflink { display: inline-flex; align-items: center; min-height: 44px; margin-right: 8px; padding: 0 8px; color: var(--ink-muted); font-size: 14px; white-space: nowrap; }
+.portal__stafflink:hover { color: var(--ink); }
+@media (max-width: 560px) { .portal__stafflink { display: none; } }
+.pfoot__staff { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; }
+.signin__staff { margin: 0; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 14px; text-align: center; color: var(--ink-muted); }
+.signin__staff a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

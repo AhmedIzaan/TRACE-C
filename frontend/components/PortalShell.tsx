@@ -102,6 +102,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         <div className="topbar__spacer" />
         <div className="topbar__user">
+          {me === null && load.state === "ok" && !onLogin && <Link href="/login" className="portal__stafflink">{t("portal.staff.signin")}</Link>}
           {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--tertiary btn--sm portal__login">{t("login.submit.login")}</Link>}
           {me && <NavMenu className="portal__account" label={<><span className="topbar__who-name">{me.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.email} ariaLabel={t("account.menu", { name: me.name })} links={account} />}
         </div>
@@ -140,7 +141,7 @@ function Shell({ children }: { children: ReactNode }) {
                     </ul>
                   </div>
                 )}
-                <div className="pfoot__by"><Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span></div>
+                <div className="pfoot__by"><Lockup compact size={18} /><span className="helper">{t("portal.foot")}</span>{me === null && <Link href="/login" className="pfoot__staff">{t("portal.staff.signin")}</Link>}</div>
               </div>
             </footer>
           </div>

@@ -157,7 +157,12 @@ function Form() {
 
   return (
     <div className="signin">
-      <div className="signin__form"><div className="auth signin__card enter">{card}</div></div>
+      <div className="signin__form">
+        <div className="auth signin__card enter">
+          {card}
+          {!me && <p className="signin__staff">{t("signin.staff")} <Link href="/login">{t("portal.staff.signin")}</Link></p>}
+        </div>
+      </div>
       <aside className="signin__county" aria-labelledby="signin-county">
         <CountyBadge name={countyName} src={b.logo ? api.publicLogoUrl(slug, b.logo) : null} size={64} />
         <div>

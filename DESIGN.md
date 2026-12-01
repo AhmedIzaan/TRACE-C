@@ -111,7 +111,7 @@ Signed in, both sides of the product are the same kind of screen: a deep-green s
 
 ## Applicant portal
 
-- **Signed out** the portal is public pages: the county bar, a deep-green header (county home, permit list, one permit), the near-black footer. Sign-in is asked on Start.
+- **Signed out** the portal is public pages: the county bar, a deep-green header (county home, permit list, one permit), the near-black footer. Sign-in is asked on Start. County staff have their own door on these pages: "Staff sign in" in the bar (in the footer on phones) and a line under the county sign-in form.
 - **Signed in** it is a dashboard (`PortalNav`): Dashboard, My applications (with the number waiting), New application, Account; the county's contact at the foot of the menu. Icons only while the form is open and on tablets; a bottom bar on phones.
 - **Dashboard** (`/[county]`): counts (Needs your action, Drafts, With the county, Closed), the next thing to do as the one deep-green panel (journey and button), the other applications, recent activity, permit types. A new person sees the permit types and how it goes.
 - **My applications** (`/[county]/applications`): every application, filtered by list, searchable.
