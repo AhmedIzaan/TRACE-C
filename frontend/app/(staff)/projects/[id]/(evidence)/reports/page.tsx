@@ -89,7 +89,7 @@ export default function ReportsPage() {
 
   return (
     <div className="page">
-      <PageHead title="Reports"
+      <PageHead title="Report outlines"
         sub="The outline of each geotechnical report. Open a heading to see it boxed on its page." />
 
       {loadingDocs && <TableSkeleton rows={10} cols={2} />}

@@ -3,6 +3,7 @@
 import { ArrowRight, Checkmark } from "@/components/icons";
 import Link from "next/link";
 import DecisionPanel from "@/components/DecisionPanel";
+import IntakeDecision from "@/components/IntakeDecision";
 import { LoadError, PageHead, Skeleton, Tag } from "@/components/ui";
 import { api, STAFF_STATE, type ApplicationState } from "@/lib/api";
 import { useProjectData } from "@/lib/data";
@@ -22,7 +23,7 @@ export default function Overview() {
   const state = p?.state;
   const base = `/projects/${id}`;
 
-  if (project.error && !p) return <div className="page"><LoadError what="the project" message={project.error} onRetry={project.reload} /></div>;
+  if (project.error && !p) return <div className="page"><LoadError what="the application" message={project.error} onRetry={project.reload} /></div>;
   if (!p || !state) return <div className="page dashpage"><Skeleton h={32} w="40%" /><Skeleton h={180} style={{ marginTop: 24 }} /></div>;
 
   const total = findings.length;
@@ -34,7 +35,7 @@ export default function Overview() {
   const sentRound = (round.data?.round ?? 1) - (round.data?.released ? 0 : 1);
 
   const intake: Step = state === "intake"
-    ? { key: "intake", title: "Intake", status: "current", detail: "Waiting for a decision: accept into review, or return to the applicant.", to: { href: `${base}/intake`, label: "Decide at intake" } }
+    ? { key: "intake", title: "Intake", status: "current", detail: "Waiting for your decision, above: accept into review, or return to the applicant." }
     : state === "returned"
       ? { key: "intake", title: "Intake", status: "attention", detail: "Returned to the applicant. It comes back when they resubmit.", to: { href: `${base}/intake`, label: "See what was asked" } }
       : BEFORE_REVIEW.includes(state)
@@ -83,6 +84,14 @@ export default function Overview() {
       <dl className="ovfacts">
         {facts.filter(([, v]) => v !== "–").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+
+      {state === "intake" && (
+        <section className="panel nextup-intake" aria-labelledby="ov-intake">
+          <div className="panel__head"><h2 id="ov-intake" className="panel__title">This application is waiting for your decision</h2><Link href={`${base}/intake`} className="textlink">See the intake checks <ArrowRight size={16} aria-hidden /></Link></div>
+          <p className="helper">{p.intake.status === "blocked" ? "Something it needs cannot be used." : p.intake.status === "warnings" ? "It has warnings to look at." : "The checks found nothing blocking."} You decide: accept it into review, or send it back with what to fix.</p>
+          <IntakeDecision />
+        </section>
+      )}
 
       <section className="section" aria-labelledby="ov-steps">
         <h2 id="ov-steps" className="section__title">The review, step by step</h2>

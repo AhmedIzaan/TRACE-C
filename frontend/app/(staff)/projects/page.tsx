@@ -29,9 +29,9 @@ function Projects() {
 
   return (
     <div className="page dashpage">
-      <PageHead title="Projects"
+      <PageHead title="Applications"
         sub="Each project is one permit application: the application form and the documents submitted with it."
-        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New project <Add size={16} aria-hidden /></Link>} />
+        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
 
       {closedToRoot && (
         <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}
@@ -39,11 +39,11 @@ function Projects() {
           Platform staff configure a county at any time (Permit types, County). Its applications open only while a county admin has given you a support grant (Members, Support access).
         </Notice>
       )}
-      {projects.error && !projects.data && !closedToRoot && <LoadError what="projects" message={projects.error} onRetry={projects.reload} />}
+      {projects.error && !projects.data && !closedToRoot && <LoadError what="applications" message={projects.error} onRetry={projects.reload} />}
       {projects.loading && !projects.data && <TableSkeleton rows={4} cols={4} />}
       {projects.data && projects.data.length === 0 && (
-        <Empty title="No projects yet" action={<Link href="/projects/new" className="btn btn--primary">Create the first project <ArrowRight size={16} aria-hidden /></Link>}>
-          Create a project, upload the drawings and geotechnical reports, then run extraction to review them here.
+        <Empty title="No applications yet" action={<Link href="/projects/new" className="btn btn--primary">Record the first application <ArrowRight size={16} aria-hidden /></Link>}>
+          Applicants submit them online, or you can record one that arrived on paper or by email. They are listed here once they come in.
         </Empty>
       )}
       {projects.data && projects.data.length > 0 && (
@@ -51,12 +51,12 @@ function Projects() {
           <div className="tools">
             <div className="input-wrap">
               <Search size={16} aria-hidden />
-              <input className="input input--search" placeholder="Name, record number or address" aria-label="Filter projects" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input input--search" placeholder="Name, record number or address" aria-label="Filter applications" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <Segmented label="Show projects" value={group} onChange={setGroup} options={[
+            <Segmented label="Show applications" value={group} onChange={setGroup} options={[
               { value: "all", label: "All", count: all.length }, { value: "intake", label: "At intake", count: of("intake") }, { value: "progress", label: "In progress", count: of("progress") },
               { value: "waiting", label: "Waiting", count: of("waiting") }, { value: "closed", label: "Closed", count: of("closed") }]} />
-            <span className="count-line">{plural(rows.length, "project")}</span>
+            <span className="count-line">{plural(rows.length, "application")}</span>
           </div>
           <div className="tablewrap" onKeyDown={rowKeys}>
             <table className="dt">
@@ -74,7 +74,7 @@ function Projects() {
               </tbody>
             </table>
           </div>
-          {rows.length === 0 && <Empty scene="search" title="No projects match">Clear the filter to see all projects.</Empty>}
+          {rows.length === 0 && <Empty scene="search" title="No applications match">Clear the filter to see all applications.</Empty>}
         </>
       )}
     </div>

@@ -2,14 +2,13 @@
 
 import { ArrowRight, CheckmarkFilled, ErrorFilled, InformationFilled, WarningAltFilled } from "@/components/icons";
 import Link from "next/link";
-import { useState } from "react";
+import IntakeDecision from "@/components/IntakeDecision";
 import { Empty, LoadError, Notice, PageHead, Skeleton, Tag } from "@/components/ui";
 import { api, STAFF_STATE, type Check } from "@/lib/api";
-import { useCounty } from "@/lib/county";
 import { useProjectData } from "@/lib/data";
 import { agentLabel } from "@/lib/findings";
 import { plural } from "@/lib/format";
-import { invalidate, useApi } from "@/lib/useApi";
+import { useApi } from "@/lib/useApi";
 import { useViewer } from "@/lib/viewer";
 
 const INTAKE_AGENTS = ["completeness", "sheet_index"];
@@ -18,15 +17,8 @@ const LEVEL = { blocked: { tone: "red", icon: ErrorFilled, word: "Cannot be used
 /** Intake (T4.2, D9): the checks on a submission, and the person's decision: accept it into review, or return it with a message. */
 export default function IntakePage() {
   const { id, project, findings, findingsApi } = useProjectData();
-  const { active } = useCounty();
   const viewer = useViewer();
-  const access = useApi(active ? `access:${active.slug}` : null, api.access);
-  const can = !!access.data?.actions.includes("intake.decide");
   const slots = useApi(`p:${id}:slots`, () => api.slots(id));
-  const [returning, setReturning] = useState(false);
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const p = project.data;
 
   if (project.error && !p) return <div className="page"><LoadError what="the application" message={project.error} onRetry={project.reload} /></div>;
@@ -36,22 +28,6 @@ export default function IntakePage() {
   const atIntake = state === "intake";
   const checks: Check[] = p.intake.project_checks;
   const mine = findings.filter((f) => INTAKE_AGENTS.includes(f.agent));
-
-  async function decide(run: () => Promise<unknown>) {
-    setBusy(true);
-    setError("");
-    try {
-      await run();
-      invalidate(`p:${id}:`);
-      await project.reload();
-      setReturning(false);
-      setMessage("");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="page" style={{ maxWidth: 1056 }}>
@@ -142,27 +118,7 @@ export default function IntakePage() {
       {atIntake && (
         <section className="intake__decide" aria-labelledby="in-decide">
           <h2 id="in-decide" className="section__title">Your decision</h2>
-          {!can && !access.loading && <p className="helper">Only county staff who review applications can decide at intake.</p>}
-          {error && <Notice tone="red" title="That did not go through">{error}</Notice>}
-          {can && !returning && (
-            <div className="form-actions">
-              <button className="btn btn--primary" disabled={busy} onClick={() => decide(() => api.acceptIntake(id))}>Accept into review <ArrowRight size={16} aria-hidden /></button>
-              <button className="btn btn--tertiary" disabled={busy} onClick={() => setReturning(true)}>Return to applicant</button>
-            </div>
-          )}
-          {can && returning && (
-            <div className="intake__return">
-              <label className="field">
-                <span className="field__label">What should the applicant fix? They will read this exactly as written.</span>
-                <textarea className="textarea" rows={5} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} autoFocus />
-                <span className="helper">{message.length} of 1000 characters</span>
-              </label>
-              <div className="form-actions">
-                <button className="btn btn--primary" disabled={busy || !message.trim()} onClick={() => decide(() => api.returnIntake(id, message.trim()))}>Return to applicant</button>
-                <button className="btn btn--ghost" disabled={busy} onClick={() => { setReturning(false); setError(""); }}>Cancel</button>
-              </div>
-            </div>
-          )}
+          <IntakeDecision />
         </section>
       )}
       {!atIntake && state === "in_review" && findings.length === 0 && !findingsApi.loading && <Empty title="No findings yet">Findings appear here once extraction has run.</Empty>}

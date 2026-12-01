@@ -81,7 +81,8 @@ const INTAKE_TEXT: Record<string, string> = {
   ok: "All intake checks passed.",
 };
 
-export default function FilesPanel() {
+/** The files of an application by document slot, their checks, and (when nothing has been read yet) the button that starts processing. */
+export default function FilesPanel({ startable = true }: { startable?: boolean }) {
   const { id, project, refresh, busy } = useProjectData();
   const [slots, setSlots] = useState<ProjectSlot[]>([]);
   const [uploading, setUploading] = useState<string[]>([]);
@@ -118,9 +119,11 @@ export default function FilesPanel() {
             {intake.status === "warnings" && (
               <Checkbox label="Accept warnings" checked={p.warnings_accepted} onChange={() => act(() => api.updateProject(id, { warnings_accepted: !p.warnings_accepted }))} />
             )}
-            <button className="btn btn--primary btn--sm" disabled={!intake.can_extract || busy} onClick={() => act(() => api.extract(id))}>
-              Run all steps <Play size={16} aria-hidden />
-            </button>
+            {startable && (
+              <button className="btn btn--primary btn--sm" disabled={!intake.can_extract || busy} onClick={() => act(() => api.extract(id))}>
+                Start processing <Play size={16} aria-hidden />
+              </button>
+            )}
           </div>}>
         {intake.project_checks.length > 0 && <Checks checks={intake.project_checks} />}
       </Notice>

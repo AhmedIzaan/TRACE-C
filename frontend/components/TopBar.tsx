@@ -31,12 +31,12 @@ function ProjectSearch({ id }: { id: string }) {
   useEffect(() => { if (onSearch) setQ(params.get("q") ?? ""); }, [onSearch, params]);
 
   return (
-    <form className="topbar__search" role="search" aria-label="Search this project" onSubmit={(e) => {
+    <form className="topbar__search" role="search" aria-label="Search this application" onSubmit={(e) => {
       e.preventDefault();
       if (q.trim()) router.push(`/projects/${id}/search?q=${encodeURIComponent(q.trim())}`);
     }}>
       <Search size={16} aria-hidden />
-      <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search every page (press /)" aria-label="Search every page of this project" />
+      <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search every page (press /)" aria-label="Search every page of this application" />
     </form>
   );
 }

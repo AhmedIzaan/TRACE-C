@@ -33,7 +33,7 @@ export default function Dashboard() {
     <div className="page dashpage">
       <PageHead title="Dashboard"
         sub={projects.data ? (county.length ? `${plural(county.length, "application")} waiting on the county.` : "Nothing is waiting on the county.") : undefined}
-        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New project <Add size={16} aria-hidden /></Link>} />
+        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
 
       {closedToRoot && (
         <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}
@@ -41,7 +41,7 @@ export default function Dashboard() {
           Platform staff configure a county at any time (Permit types, County). Its applications open only while a county admin has given you a support grant (Members, Support access).
         </Notice>
       )}
-      {projects.error && !projects.data && !closedToRoot && <LoadError what="projects" message={projects.error} onRetry={projects.reload} />}
+      {projects.error && !projects.data && !closedToRoot && <LoadError what="applications" message={projects.error} onRetry={projects.reload} />}
       {!closedToRoot && projects.data && <FirstRun hasProjects={projects.data.length > 0} />}
 
       {!closedToRoot && (
@@ -99,7 +99,7 @@ function Tasks({ mine, open, loading, error, retry }: { mine: TaskRow[]; open: T
 
 function Waiting({ rows, loading }: { rows: Project[]; loading: boolean }) {
   return (
-    <Panel title="Waiting on the county, oldest first" flush={rows.length > 0} action={<More href="/projects">All projects</More>}>
+    <Panel title="Waiting on the county, oldest first" flush={rows.length > 0} action={<More href="/projects">All applications</More>}>
       {loading ? <Skeleton h={160} /> : !rows.length ? <p className="helper">Nothing is waiting on the county.</p> : (
         <table className="apptable" aria-label="Applications waiting on the county">
           <thead><tr><th scope="col">Application</th><th scope="col">Status</th><th scope="col" className="apptable__when">Opened</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>

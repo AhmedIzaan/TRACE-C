@@ -37,7 +37,7 @@ export const en = {
   "how.4.text": "You get comments to answer, or the approved, stamped drawings to download.",
   "restricted.ask": "Ask an admin of {county} if you need it.",
   "restricted.ask.own": "Ask your county admin if you need it.",
-  "restricted.back": "Back to projects",
+  "restricted.back": "Back to applications",
   "demo.title": "Try a demo account",
   "demo.sub": "No password needed. You can look at everything, but nothing can be changed or run.",
   "demo.as.applicant": "View as an applicant",

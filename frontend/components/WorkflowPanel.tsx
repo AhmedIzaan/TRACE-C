@@ -35,7 +35,7 @@ function Task({ step, busy, lead, members, act, done }: {
           {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
         </select>
       )}
-      <button className="btn btn--primary btn--sm" disabled={busy} onClick={done}>Mark done</button>
+      <button className="btn btn--primary btn--sm" disabled={busy} onClick={done}>Mark my review done</button>
     </div>
   );
 }

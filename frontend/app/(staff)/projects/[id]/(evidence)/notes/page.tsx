@@ -101,13 +101,13 @@ export default function NotesPage() {
 
   return (
     <div className="page">
-      <PageHead title="Notes"
+      <PageHead title="Drawing notes"
         sub="Every note printed on the drawings, grouped by sheet and heading. Notes whose wording is not in the page text are marked so you can compare them with the sheet." />
 
       {notes.loading && !notes.data && <TableSkeleton rows={8} cols={2} />}
       {notes.error && !notes.data && <LoadError what="notes" message={notes.error} onRetry={notes.reload} />}
       {notes.data && !all.length && (ran
-        ? <Empty title="No notes were found">The sheets step finished without finding printed notes. If this project has not been re-read yet, run the sheets step again.</Empty>
+        ? <Empty title="No notes were found">The sheets step finished without finding printed notes. If this application has not been re-read yet, run the sheets step again.</Empty>
         : <StepGate step="sheets" title="Notes have not been extracted yet">Reads the general and specific notes on each drawing sheet.</StepGate>)}
 
       {all.length > 0 && (
