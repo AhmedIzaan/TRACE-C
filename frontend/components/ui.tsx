@@ -89,6 +89,27 @@ export function PageHead({ title, sub, actions, docTitle }: { title: ReactNode; 
   );
 }
 
+/** The head of a page you start work from (projects, a project's overview, a new project): the deep-green product band. Working screens
+ *  (findings, the viewer, tables of evidence) keep the plain PageHead. */
+export function PageBand({ title, sub, actions, docTitle, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; docTitle?: string; children?: ReactNode }) {
+  const name = docTitle ?? (typeof title === "string" ? title : undefined);
+  useEffect(() => { if (name) document.title = `${name} · TRACE-C`; }, [name]);
+  return (
+    <header className="band band--staff">
+      <div className="band__in">
+        <div className="band__head">
+          <div className="band__text">
+            <h1 className="band__title">{title}</h1>
+            {sub && <div className="band__lead">{sub}</div>}
+          </div>
+          {actions && <div className="band__actions">{actions}</div>}
+        </div>
+        {children}
+      </div>
+    </header>
+  );
+}
+
 /** A page the person may open but not use: it says who can, and offers the way back. Not an error, and nothing to retry. */
 export function Restricted({ title, who, county }: { title: string; who: string; county?: string }) {
   return (

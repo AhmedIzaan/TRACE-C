@@ -4,7 +4,7 @@ import { CheckmarkFilled, CircleDash, ErrorFilled, InProgress, Renew, UserAvatar
 import { useEffect, useState } from "react";
 import { api, type StepState, type WorkflowRun, type WorkflowStep } from "@/lib/api";
 import { useCounty } from "@/lib/county";
-import { fmtDate, fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime, queueName } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 import { LoadError, Notice, Skeleton, Tag } from "./ui";
 
@@ -91,7 +91,7 @@ export default function WorkflowPanel({ projectId, state }: { projectId: string;
                   <div className="applist__text">
                     <span className="applist__name">{s.title}</span>
                     <span className="applist__meta">
-                      {s.kind === "human" ? `A person${s.queue ? ` · ${s.queue} queue` : ""}` : s.kind === "condition" ? "Condition" : s.agent?.startsWith("custom_") ? "Custom AI check" : "Automatic check"}
+                      {s.kind === "human" ? `A person${s.queue ? ` · ${queueName(s.queue)} queue` : ""}` : s.kind === "condition" ? "Condition" : s.agent?.startsWith("custom_") ? "Custom AI check" : "Automatic check"}
                       {s.kind === "condition" && s.result.outcome === "matched" && " · Matched"}
                       {s.kind === "condition" && s.result.outcome === "not_matched" && " · No match"}
                       {s.kind === "condition" && s.result.outcome === "unavailable" && " · Answer unavailable, checks still run"}

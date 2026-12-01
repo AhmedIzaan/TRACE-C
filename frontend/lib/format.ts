@@ -35,3 +35,7 @@ export const pageRange = (first: number, last: number) => (first === last ? `p. 
 /** Matched words come back from the search API wrapped in [[ ]]. */
 export const splitHits = (text: string) => text.split(/(\[\[.*?\]\])/g).filter(Boolean).map((part) =>
   part.startsWith("[[") ? { hit: true, text: part.slice(2, -2) } : { hit: false, text: part });
+
+const QUEUE: Record<string, string> = { geotech: "Geotechnical", lead: "Review lead" };
+/** A queue's id in words. */
+export const queueName = (id: string) => QUEUE[id] ?? id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

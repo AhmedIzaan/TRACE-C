@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Checkbox, Empty, LoadError, Notice, PageHead, Segmented, TableSkeleton, Tag } from "@/components/ui";
 import { api, type TaskRow } from "@/lib/api";
 import { useCounty } from "@/lib/county";
-import { fmtDate, plural } from "@/lib/format";
+import { fmtDate, plural, queueName } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
 import { useApi } from "@/lib/useApi";
 
@@ -85,7 +85,7 @@ function Row({ t, i, lead, busy, act }: { t: TaskRow; i: number; lead: boolean; 
         {rush && <> <Tag tone="red" icon={FlagFilled}>Expedited</Tag></>}
         <div className="helper">{t.project.record_number && <span className="mono">{t.project.record_number}</span>}{t.project.address ? ` · ${t.project.address}` : ""}</div>
       </td>
-      <td>{t.title}<div className="helper">{t.queue?.replace(/_/g, " ")} queue</div></td>
+      <td>{t.title}{t.queue && <div className="helper">{queueName(t.queue)} queue</div>}</td>
       <td className="shrink">
         {t.due_on ? fmtDate(t.due_on) : <span className="muted">–</span>}
         {t.overdue && <div><Tag tone="red" icon={ErrorFilled}>Overdue</Tag></div>}

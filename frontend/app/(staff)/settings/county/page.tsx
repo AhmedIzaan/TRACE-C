@@ -6,6 +6,7 @@ import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Restricted
 import {
   api, ApiError, type AdoptedCode, type ConfigProblem, type DueRound, type DueRounds, type NumberPreview, type SettingsContent, type SettingsMeta,
 } from "@/lib/api";
+import EmailSettings from "@/components/EmailSettings";
 import { fmtDateTime } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 import { useUrlTab } from "@/lib/useUrlTab";
@@ -370,64 +371,6 @@ function BrandingTab({ c, set, meta, disabled, bad, dirty, onUploaded, onError }
   );
 }
 
-// ---------- Emails ----------
-
-const SAMPLE: Record<string, string> = { county: "Your County", inviter: "Alex Example", role: "reviewer", days: "7", name: "Pat Admin", grantee_name: "Sam Support", left: "3 hours" };
-const fillSample = (text: string, allowed: string[]) => text.replace(/\{([a-z_]+)\}/g, (m, k: string) => (allowed.includes(k) && SAMPLE[k] ? SAMPLE[k] : m));
-
-const STAFF_MAILS: [keyof NonNullable<SettingsContent["notifications"]>, string][] = [
-  ["task_assigned", "A task is given to someone: they are emailed"],
-  ["task_due_soon", "A task is due today or tomorrow: the person who has it is emailed, once"],
-  ["task_overdue", "A task becomes overdue: the person who has it (or its queue) is emailed, once"],
-  ["overdue_digest", "While any task is overdue: the county admins and review leads get one email a day listing them"],
-];
-
-function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
-  const patch = (name: string, p: { subject?: string; intro?: string }) => set((d) => { d.emails ??= {}; d.emails[name] = { ...d.emails[name], ...p }; });
-  return (
-    <>
-      <h2 className="section__title">Staff emails</h2>
-      <p className="muted" style={{ maxWidth: 720, margin: "8px 0 16px" }}>Which reminders your staff get. All are on unless you switch them off. A task that has no one assigned goes to its queue&apos;s members, or, when the queue is open to everyone, only to the leads.</p>
-      <div className="checks" style={{ marginBottom: 32 }}>
-        {STAFF_MAILS.map(([key, label]) => (
-          <Checkbox key={key} label={label} checked={c.notifications?.[key] !== false} onChange={() => { if (!disabled) set((d) => { d.notifications = { ...d.notifications, [key]: d.notifications?.[key] === false }; }); }} />
-        ))}
-      </div>
-      <h2 className="section__title">Wording of the emails</h2>
-      <p className="muted intro">
-        Reword the subject and add an introduction line to the emails sent in your county&apos;s name. Only the placeholders listed under a mail are filled in; the rest of the mail stays as it is.
-        Leave a field empty to keep the standard wording.
-      </p>
-      {meta.email_templates.map((t) => {
-        const o = c.emails?.[t.name] ?? {};
-        return (
-          <div className="rowcard" key={t.name}>
-            <strong className="mono">{t.name}</strong>
-            <div className="settings-grid" style={{ marginTop: 16 }}>
-              <Field label="Subject" invalid={bad(`emails/${t.name}/subject`)} helper={`Standard: ${t.default_subject}`} className="span-2">
-                <input className="input" value={o.subject ?? ""} disabled={disabled} maxLength={150} placeholder={t.default_subject} onChange={(e) => patch(t.name, { subject: e.target.value })} />
-              </Field>
-              <Field label="Introduction line (after the greeting)" invalid={bad(`emails/${t.name}/intro`)} className="span-2">
-                <input className="input" value={o.intro ?? ""} disabled={disabled} maxLength={500} onChange={(e) => patch(t.name, { intro: e.target.value })} />
-              </Field>
-            </div>
-            <div className="chips" aria-label="Placeholders you can use">
-              {t.placeholders.map((p) => (
-                <button type="button" key={p} className="chip" disabled={disabled} onClick={() => patch(t.name, { intro: `${o.intro ?? ""}{${p}}` })}>{`{${p}}`}</button>
-              ))}
-            </div>
-            {(o.subject || o.intro) && (
-              <div className="helper" style={{ marginTop: 12 }}>
-                Example: {o.subject ? <strong>{fillSample(o.subject, t.placeholders)}</strong> : "standard subject"}{o.intro && <> · {fillSample(o.intro, t.placeholders)}</>}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
 // ---------- Data use (B6) ----------
 
 /** The switch for reuse of the county's decisions to improve our checks. Off unless the county agreed in writing; says who and when; shows exactly what would be copied. */
@@ -610,7 +553,7 @@ function CountySettings() {
               <BrandingTab {...props} dirty={dirty} onError={(m) => { setError(m); setProblems([]); }}
                 onUploaded={() => { invalidate("settings"); invalidate("access"); setError(""); setNotice("Logo saved as a new version."); }} />
             )}
-            {tab === "emails" && <EmailsTab {...props} />}
+            {tab === "emails" && <EmailSettings {...props} />}
             {tab === "data" && <DataUseTab {...props} />}
             {tab === "history" && <History />}
           </div>

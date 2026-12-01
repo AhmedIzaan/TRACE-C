@@ -1,5 +1,6 @@
 "use client";
 
+import { queueName } from "@/lib/format";
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Connection, type Node, type NodeProps } from "@xyflow/react";
 import { useState } from "react";
 import { Add, ArrowRight, Checkmark, Close, Compare, Task, TrashCan, UserAvatar } from "@/components/icons";
@@ -16,7 +17,7 @@ const edgeId = (edge: WorkflowEdge) => `${edge.from}-${edge.to}`;
 const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition", custom: "Custom AI check"};
 const kindIcons = {agent: Task, human: UserAvatar, condition: Compare, custom: Task};
 const kindLabel = (step: WorkflowNode) => kindLabels[step.type];
-const displayQueue = (queue: string) => queue.replaceAll("_", " ");
+const displayQueue = (queue: string) => queueName(queue);
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function StepCard({ data, selected, isConnectable }: NodeProps<CanvasStep>) {

@@ -3,7 +3,7 @@
 import { ArrowRight, Checkmark } from "@/components/icons";
 import Link from "next/link";
 import DecisionPanel from "@/components/DecisionPanel";
-import { LoadError, PageHead, Skeleton, Tag } from "@/components/ui";
+import { LoadError, PageBand, Skeleton, Tag } from "@/components/ui";
 import { api, STAFF_STATE, type ApplicationState } from "@/lib/api";
 import { useProjectData } from "@/lib/data";
 import { fmtDate, plural } from "@/lib/format";
@@ -77,13 +77,14 @@ export default function Overview() {
   ];
 
   return (
-    <div className="page" style={{ maxWidth: 1056 }}>
-      <PageHead title="Overview" docTitle={`${p.name} overview`}
-        sub={<><Tag tone={state === "approved" ? "green" : state === "corrections_sent" || state === "returned" ? "yellow" : state === "intake" ? "blue" : "gray"}>{STAFF_STATE[state]}</Tag>{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</>} />
-
-      <dl className="ovfacts">
-        {facts.filter(([, v]) => v !== "–").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-      </dl>
+    <>
+      <PageBand title={p.name} docTitle={`${p.name} overview`}
+        sub={<><Tag tone={state === "approved" ? "green" : state === "corrections_sent" || state === "returned" ? "yellow" : state === "intake" ? "blue" : "gray"}>{STAFF_STATE[state]}</Tag>{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</>}>
+        <dl className="ovfacts">
+          {facts.filter(([, v]) => v !== "–").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      </PageBand>
+      <div className="page">
 
       <section className="section" aria-labelledby="ov-steps">
         <h2 id="ov-steps" className="section__title">The review, step by step</h2>
@@ -102,6 +103,7 @@ export default function Overview() {
       </section>
 
       <DecisionPanel id={id} />
-    </div>
+      </div>
+    </>
   );
 }

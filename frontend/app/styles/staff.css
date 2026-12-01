@@ -1,0 +1,99 @@
+/* Staff pages (DESIGN.md "Staff pages"): the product band on the pages you start work from, rows divided by rules for forms and
+   settings, soft stone for a block that needs to stand apart. */
+
+/* ---------- The product band, staff size ---------- */
+.band--staff .band__in { max-width: 1056px; padding-block: 40px; gap: 24px; }
+.band--staff .band__title { font-size: clamp(32px, 3.6vw, 44px); overflow-wrap: anywhere; }
+.band__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.band__text { display: grid; gap: 12px; min-width: min(100%, 320px); flex: 1; }
+.band--staff .band__lead { font-size: 16px; line-height: 1.5; }
+.band__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 560px) { .band--staff .band__in { padding: 24px 16px; } }
+
+/* ---------- A form in rows: what the part is on the left, its fields on the right ---------- */
+.formpage { display: flex; flex-direction: column; }
+.frow { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px 48px; padding: 32px 0; border-top: 1px solid var(--hairline); }
+.frow:first-child { border-top: 0; padding-top: 0; }
+.frow__head { display: grid; gap: 8px; align-content: start; }
+.frow__title { font-size: 20px; line-height: 1.3; font-weight: 400; margin: 0; }
+.frow__help { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-muted); }
+.frow__body { display: grid; gap: 24px; align-content: start; min-width: 0; }
+.frow__body > .checks { margin: 0; }
+@media (max-width: 860px) { .frow { grid-template-columns: minmax(0, 1fr); } }
+
+/* Radio rows with a line of explanation each */
+.choices { display: grid; border-top: 1px solid var(--hairline); }
+.radio.choice { display: flex; align-items: flex-start; gap: 12px; padding: 16px 12px; border-bottom: 1px solid var(--hairline); }
+.radio.choice:hover { background: var(--row-hover); }
+.radio.choice:has(input:checked) { background: var(--surface-2); }
+.radio.choice input { left: 12px; top: 18px; }
+.radio.choice .radio__dot { margin-top: 2px; flex: none; }
+.choice__text { display: grid; gap: 4px; }
+.choice__name { font-weight: 500; }
+.choice__about { font-size: 14px; line-height: 1.45; color: var(--ink-muted); }
+@media (pointer: coarse), (max-width: 640px) { .radio.choice input { left: -2px; top: 4px; } }
+
+.certify { border: 0; margin: 0; padding: 24px; display: grid; gap: 16px; background: var(--surface-2); border-radius: var(--r-lg); min-width: 0; }
+.certify__say { margin: 0; font-size: 14px; line-height: 1.5; }
+.formpage .form-actions { align-items: center; flex-wrap: wrap; }
+
+/* The band and the page under it share one centred column, also inside a project */
+.band + .page, .main .band + .page { max-width: 1056px; margin-inline: auto; padding-top: 32px; }
+.band .ovfacts { margin: 0; border: 0; border-top: 1px solid rgb(255 255 255 / .28); padding: 20px 0 0; }
+.band .ovfacts dt { color: rgb(255 255 255 / .72); }
+.band--staff a { color: #fff; }
+.band--staff .btn--primary { color: var(--ink); }
+.band .ovfacts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.formpage .wizard__actions { justify-content: flex-start; }
+
+/* ---------- Queues: people down the side, queues across ---------- */
+.queuesum { list-style: none; margin: 0 0 32px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.queuesum li { display: grid; gap: 4px; padding: 20px; background: var(--surface-2); border-radius: var(--r-md); }
+.queuesum__name { font-size: 18px; line-height: 1.3; }
+.queuesum__tasks { font-size: 14px; color: var(--ink-muted); }
+.matrixwrap { overflow-x: auto; }
+.matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
+.matrix th, .matrix td { padding: 12px 16px; border-bottom: 1px solid var(--hairline-soft); text-align: left; vertical-align: middle; }
+.matrix thead th { border-bottom-color: var(--ink); font-size: 12px; font-weight: 500; }
+.matrix .matrix__col, .matrix td { text-align: center; width: 128px; }
+.matrix td .check { justify-content: center; }
+.matrix tbody th { font-weight: 400; }
+.matrix__name { display: block; font-weight: 500; }
+.matrix__meta { display: block; color: var(--ink-muted); overflow-wrap: anywhere; }
+.matrix tbody tr:hover { background: var(--row-hover); }
+.savebar { align-items: center; flex-wrap: wrap; margin-top: 24px; position: sticky; bottom: 0; z-index: 3; background: var(--canvas); padding-bottom: 16px; }
+@media (max-width: 640px) {
+  .matrix, .matrix tbody, .matrix tr { display: block; }
+  .matrix thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .matrix tr { padding: 16px 0; border-bottom: 1px solid var(--hairline); }
+  .matrix tbody th { display: block; padding: 0 0 8px; border: 0; }
+  .matrix td { display: flex; align-items: center; gap: 12px; width: auto; min-height: 44px; padding: 0; border: 0; }
+  .matrix td::after { content: attr(data-queue); }
+}
+
+/* ---------- County emails: a list and one editor ---------- */
+.mails { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px; align-items: start; }
+.mails__list { display: grid; gap: 24px; }
+.mails__list ul { list-style: none; margin: 0; padding: 0; }
+.mails__heading { margin: 0 0 8px; font-family: var(--mono); font-size: 12px; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-muted); }
+.mails__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 6px 12px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.mails__item:hover { background: var(--surface-1); }
+.mails__item[aria-current="true"] { background: var(--green-deep); color: #fff; }
+.mails__item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mails__mark { flex: none; padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font-size: 12px; }
+.mails__mark--bad { background: var(--red-bg); color: var(--red-ink); }
+.mails__pick { display: none; }
+.mails__edit { display: grid; gap: 24px; min-width: 0; align-content: start; }
+.mails__edit .switch { justify-self: start; }
+.mails__head { display: grid; gap: 8px; }
+.mails__name { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 400; }
+.mails__when { margin: 0; color: var(--ink-muted); max-width: 62ch; }
+.mails__insert { display: grid; gap: 8px; }
+.mails__preview { margin: 0; display: grid; gap: 12px; padding: 24px; background: var(--surface-2); border-radius: var(--r-lg); overflow-wrap: anywhere; }
+.mails__preview figcaption { font-size: 12px; color: var(--ink-muted); }
+.mails__preview p { margin: 0; line-height: 1.5; }
+.mails__subject { font-weight: 500; font-size: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--select-line); }
+.mails__rest { color: var(--ink-muted); font-size: 14px; }
+@media (max-width: 900px) { .mails { grid-template-columns: minmax(0, 1fr); gap: 24px; } .mails__list { display: none; } .mails__pick { display: flex; } }
+@media (max-width: 560px) { .queuesum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .queuesum li { padding: 12px 16px; } .queuesum__name { font-size: 16px; } }
+.savebar.form-actions { border-top: 0; }
