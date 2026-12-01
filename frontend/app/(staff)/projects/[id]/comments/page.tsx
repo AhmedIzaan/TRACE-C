@@ -53,7 +53,7 @@ export default function CommentsPage() {
       <section className="section" style={{ marginTop: 0 }} aria-labelledby="cm-add">
         <h2 id="cm-add" className="section__title">Write one</h2>
         <div className="cm__add">
-          <select className="select" aria-label="Kind" style={{ width: 220 }} value={kind} onChange={(e) => setKind(e.target.value as "comment" | "note")}>
+          <select className="select" aria-label="Kind" style={{ width: 280, maxWidth: "100%" }} value={kind} onChange={(e) => setKind(e.target.value as "comment" | "note")}>
             <option value="comment">Comment to the applicant</option>
             <option value="note">Internal note</option>
           </select>

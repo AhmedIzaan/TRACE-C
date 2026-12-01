@@ -4,7 +4,7 @@ One global table, `platform_events`, append-only (like `activity`, but with no c
     audit.record(session, "password.changed", actor=user.id, ip=ip)        # in the caller's transaction, before the commit
     audit.log("login.failed", ip=ip, payload={"email_hash": ...})           # its own transaction, for a request that then fails
 
-Events: `login.ok`, `login.failed`, `logout`, `signup`, `password.reset`, `password.changed`, `invite.accepted`,
+Events: `login.ok`, `login.demo`, `login.failed`, `logout`, `signup`, `password.reset`, `password.changed`, `invite.accepted`,
 `jurisdiction.created`, `jurisdiction.updated`, `admin.invited`, `root.promoted`/`root.removed` (by the owner script). A county's own
 history (what its people and its support visitors did) is the `activity` log, not this one.
 

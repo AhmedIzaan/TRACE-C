@@ -1,33 +1,45 @@
 "use client";
 
 import { ArrowRight } from "@/components/icons";
-import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import AuthCard from "@/components/AuthCard";
-import { Notice } from "@/components/ui";
-import { api } from "@/lib/api";
+import DemoLogin from "@/components/DemoLogin";
+import PasswordField from "@/components/PasswordField";
+import { api, safeNext } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
+/** Staff sign in, and "forgot password" at `?mode=forgot`. */
 function LoginForm() {
-  const next = useSearchParams().get("next");
-  const [mode, setMode] = useState<"login" | "forgot" | "sent">("login");
+  const params = useSearchParams();
+  const next = params.get("next");
+  const forgot = params.get("mode") === "forgot";
+  const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => { setError(""); setPassword(""); setSent(false); }, [forgot]);
+  const href = (toForgot: boolean) => {
+    const q = new URLSearchParams();
+    if (toForgot) q.set("mode", "forgot");
+    if (next) q.set("next", next);
+    return `/login${q.size ? `?${q}` : ""}`;
+  };
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      if (mode === "forgot") {
+      if (forgot) {
         await api.forgotPassword(email);
-        setMode("sent");
+        setSent(true);
       } else {
         const me = await api.login(email, password);
         // A full load, so nothing of the previous user stays in memory. Only paths of this site are followed.
-        const target = next && next.startsWith("/") && !next.startsWith("//") ? next : me.is_platform_root ? "/platform" : "/";
+        const target = safeNext(next, me.is_platform_root ? "/platform" : "/");
         // A platform root also enters a code (or enrols) before anything else opens (T1.8).
         window.location.assign(me.mfa === "required" || me.mfa === "setup_required" ? `/mfa?next=${encodeURIComponent(target)}` : target);
         return;
@@ -38,36 +50,30 @@ function LoginForm() {
     setBusy(false);
   }
 
-  if (mode === "sent") {
+  if (forgot && sent) {
     return (
-      <AuthCard title={t("login.mail.title")}>
-        <Notice tone="green" title={t("login.reset_sent.title")}>{t("login.reset_sent.text")}</Notice>
-        <button className="btn btn--ghost" onClick={() => setMode("login")}>{t("login.back")}</button>
+      <AuthCard scene="done" title={t("login.mail.title")} sub={t("login.reset_sent.title")}>
+        <p>{t("login.reset_sent.text")}</p>
+        <Link href={href(false)} className="btn btn--primary signin__wide">{t("login.back")} <ArrowRight size={16} aria-hidden /></Link>
       </AuthCard>
     );
   }
   return (
-    <AuthCard title={mode === "login" ? t("login.submit.login") : t("login.forgot.title")}
-      sub={mode === "login" ? t("staff.login.sub") : t("login.forgot.sub")} error={error}>
-      <form className="auth__form" onSubmit={submit}>
+    <AuthCard title={forgot ? t("login.forgot.title") : t("staff.login.title")} sub={forgot ? t("login.forgot.sub") : t("staff.login.sub")} error={error}
+      foot={<p>{t("login.applicant_hint")}</p>}>
+      <form className="auth__form" onSubmit={submit} key={forgot ? "forgot" : "login"}>
         <label className="field">
           <span className="field__label">{t("county.contact.email")}</span>
           <input className="input" type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        {mode === "login" && (
-          <label className="field">
-            <span className="field__label">{t("login.password")}</span>
-            <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
+        {!forgot && (
+          <PasswordField label={t("login.password")} value={password} onChange={setPassword} autoComplete="current-password"
+            aside={<Link href={href(true)} className="field__aside">{t("login.forgot")}</Link>} />
         )}
-        <div className="form-actions auth__actions">
-          <button className="btn btn--primary" disabled={busy}>{mode === "login" ? t("login.submit.login") : t("login.submit.forgot")} <ArrowRight size={16} aria-hidden /></button>
-          <button type="button" className="btn btn--ghost" onClick={() => { setError(""); setMode(mode === "login" ? "forgot" : "login"); }}>
-            {mode === "login" ? t("login.forgot") : t("login.back")}
-          </button>
-        </div>
+        <button className="btn btn--primary signin__wide" disabled={busy}>{forgot ? t("login.submit.forgot") : t("login.submit.login")} <ArrowRight size={16} aria-hidden /></button>
       </form>
-      <p className="helper auth__hint">{t("login.applicant_hint")}</p>
+      {forgot && <p className="signin__alt"><Link href={href(false)}>{t("login.back")}</Link></p>}
+      {!forgot && <DemoLogin door="staff" next={safeNext(next, "/")} />}
     </AuthCard>
   );
 }

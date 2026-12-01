@@ -4,6 +4,8 @@ import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/viewer.css";
 import "./styles/identity.css";
+import "./styles/staff.css";
+import "./styles/dash.css";
 import { t } from "@/lib/i18n";
 
 /* The system's own faces (CohereText, Unica77) are proprietary; its documented stand-ins are Space Grotesk for display and Inter for the interface. */

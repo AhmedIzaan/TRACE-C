@@ -1,15 +1,20 @@
 "use client";
 
 import { ArrowRight, CheckmarkFilled, CircleDash } from "@/components/icons";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
-import AuthCard from "@/components/AuthCard";
+import { Suspense, useEffect, useState } from "react";
+import Illustration from "@/components/brand/Illustration";
+import DemoLogin from "@/components/DemoLogin";
+import { CountyBadge } from "@/components/brand/Mark";
+import PasswordField from "@/components/PasswordField";
 import { usePortal } from "@/components/PortalShell";
-import { Notice, Tabs } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { api, safeNext } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { useApi } from "@/lib/useApi";
 
-type Mode = "login" | "signup" | "forgot" | "reset-sent" | "signed-up";
+type Mode = "login" | "signup" | "forgot";
 const MIN_PASSWORD = 12;
 
 /** The password rules, as the server enforces them (backend/app/auth.py), shown as the person types. "Not too common" is only known to the server. */
@@ -31,21 +36,36 @@ function Rules({ password, again }: { password: string; again: string }) {
   );
 }
 
+/** A county's sign in, create account and forgot password, each at its own address (`?mode=`), so Back works. The county is the host: its badge, what an account is for here and how to
+ * reach it sit beside the form. After signing in a person lands where they were going (`next`), else on their applications. */
 function Form() {
   const { slug, county, me } = usePortal();
   const params = useSearchParams();
-  const home = `/${slug}`;
-  const next = safeNext(params.get("next"), home);
-  const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "login");
+  const asked = params.get("next");
+  const next = safeNext(asked, `/${slug}`);
+  const raw = params.get("mode");
+  const mode: Mode = raw === "signup" || raw === "forgot" ? raw : "login";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const title = county.branding.display_name || county.name;
+  const [sent, setSent] = useState<"signup" | "forgot" | null>(null);
+  useEffect(() => { setError(""); setPassword(""); setAgain(""); setSent(null); }, [mode]);
 
-  function go(to: Mode) { setError(""); setMode(to); }
+  const b = county.branding;
+  const countyName = b.display_name || county.name;
+  // Sent here on the way to a permit: say which one.
+  const permitKey = asked?.match(new RegExp(`^/${slug}/apply/([^/?]+)`))?.[1];
+  const types = useApi(permitKey ? `public-types:${slug}` : null, () => api.publicPermitTypes(slug));
+  const permit = types.data?.find((p) => p.key === permitKey)?.name;
+  const href = (to: Mode) => {
+    const q = new URLSearchParams();
+    if (to !== "login") q.set("mode", to);
+    if (asked) q.set("next", next);
+    return `/${slug}/login${q.size ? `?${q}` : ""}`;
+  };
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -55,11 +75,11 @@ function Form() {
     try {
       if (mode === "forgot") {
         await api.forgotPassword(email, slug);
-        setMode("reset-sent");
+        setSent("forgot");
       } else if (mode === "signup") {
         await api.signup(email, name, password, slug);
         setPassword(""); setAgain("");
-        setMode("signed-up");
+        setSent("signup");
       } else {
         const user = await api.login(email, password);
         // A full load, so nothing of the previous user stays in memory. A platform root also enters a code first (T1.8).
@@ -72,85 +92,100 @@ function Form() {
     setBusy(false);
   }
 
+  let card: React.ReactNode;
   if (me) {
-    return (
-      <AuthCard title={t("login.in.title")} sub={title}>
-        <Notice tone="green" title={t("login.in.as", { name: me.name })}>{me.email}</Notice>
-        <div className="form-actions auth__actions">
-          <a className="btn btn--primary" href={next}>{t("applications.continue")} <ArrowRight size={16} aria-hidden /></a>
-          <button className="btn btn--ghost" onClick={async () => { await api.logout().catch(() => {}); window.location.reload(); }}>{t("login.in.other")}</button>
-        </div>
-      </AuthCard>
+    card = (
+      <>
+        <div className="authc__head"><h1>{t("login.in.title")}</h1><p className="authc__sub">{t("login.in.as", { name: me.name })} · {me.email}</p></div>
+        <a className="btn btn--primary signin__wide" href={next}>{t("applications.continue")} <ArrowRight size={16} aria-hidden /></a>
+        <p className="signin__alt"><button type="button" className="link-btn" onClick={async () => { await api.logout().catch(() => {}); window.location.reload(); }}>{t("login.in.other")}</button></p>
+      </>
     );
-  }
-  if (mode === "signed-up") {
-    return (
-      <AuthCard title={t("login.mail.title")} sub={title}>
-        <Notice tone="green" title={t("login.signed_up.title", { email: email.trim().toLowerCase() })}>
-          {t("login.signed_up.text")}
-        </Notice>
-        <div className="form-actions auth__actions">
-          <button className="btn btn--primary" onClick={() => go("login")}>{t("login.submit.login")} <ArrowRight size={16} aria-hidden /></button>
+  } else if (sent) {
+    const signup = sent === "signup";
+    card = (
+      <>
+        <Illustration scene="done" width={112} className="authc__scene" />
+        <div className="authc__head" role="status">
+          <h1>{t("login.mail.title")}</h1>
+          <p className="authc__sub">{signup ? t("login.signed_up.title", { email: email.trim().toLowerCase() }) : t("login.reset_sent.title")}</p>
         </div>
-      </AuthCard>
+        <p>{signup ? t("login.signed_up.text") : t("login.reset_sent.text")}</p>
+        <Link href={href("login")} onClick={() => setSent(null)} className="btn btn--primary signin__wide">{signup ? t("login.submit.login") : t("login.back")} <ArrowRight size={16} aria-hidden /></Link>
+      </>
     );
-  }
-  if (mode === "reset-sent") {
-    return (
-      <AuthCard title={t("login.mail.title")} sub={title}>
-        <Notice tone="green" title={t("login.reset_sent.title")}>{t("login.reset_sent.text")}</Notice>
-        <div className="form-actions auth__actions"><button className="btn btn--ghost" onClick={() => go("login")}>{t("login.back")}</button></div>
-      </AuthCard>
+  } else {
+    const title = mode === "signup" ? t("signup.title") : mode === "forgot" ? t("login.forgot.title") : t("login.submit.login");
+    const sub = mode === "forgot" ? t("login.forgot.sub") : permit ? t(mode === "signup" ? "signup.apply" : "signin.apply", { permit }) : t(mode === "signup" ? "signup.sub" : "signin.sub");
+    card = (
+      <>
+        <div className="authc__head"><h1>{title}</h1><p className="authc__sub">{sub}</p></div>
+        {error && <Notice tone="red" title={error} />}
+        <form className="auth__form" onSubmit={submit} key={mode}>
+          {mode === "signup" && (
+            <label className="field">
+              <span className="field__label">{t("login.name")}</span>
+              <input className="input" autoComplete="name" required maxLength={200} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+          )}
+          <label className="field">
+            <span className="field__label">{t("county.contact.email")}</span>
+            <input className="input" type="email" autoComplete={mode === "signup" ? "email" : "username"} required autoFocus={mode !== "signup"} value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          {mode !== "forgot" && (
+            <PasswordField label={t("login.password")} value={password} onChange={setPassword} autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              minLength={mode === "signup" ? MIN_PASSWORD : undefined} aside={mode === "login" ? <Link href={href("forgot")} className="field__aside">{t("login.forgot")}</Link> : undefined} />
+          )}
+          {mode === "signup" && (
+            <>
+              <PasswordField label={t("login.again")} value={again} onChange={setAgain} autoComplete="new-password" />
+              <Rules password={password} again={again} />
+            </>
+          )}
+          <button className="btn btn--primary signin__wide" disabled={busy}>
+            {mode === "forgot" ? t("login.submit.forgot") : mode === "signup" ? t("login.submit.signup") : t("login.submit.login")} <ArrowRight size={16} aria-hidden />
+          </button>
+          {mode === "signup" && <p className="helper">{t("login.signup.note")}</p>}
+        </form>
+        <p className="signin__alt">
+          {mode === "login" && <>{t("signin.new")} <Link href={href("signup")}>{t("login.submit.signup")}</Link></>}
+          {mode === "signup" && <>{t("signup.have")} <Link href={href("login")}>{t("login.submit.login")}</Link></>}
+          {mode === "forgot" && <Link href={href("login")}>{t("login.back")}</Link>}
+        </p>
+      </>
     );
   }
 
-  const forgot = mode === "forgot";
   return (
-    <AuthCard title={forgot ? t("login.forgot.title") : t("login.title")} sub={forgot ? t("login.forgot.sub") : title} error={error}>
-      {!forgot && (
-        <>
-          <p className="helper">{t("login.note")}</p>
-          <Tabs label={t("login.tabs")} value={mode} onChange={go} options={[{ value: "login", label: t("login.submit.login") }, { value: "signup", label: t("login.submit.signup") }]} />
-        </>
-      )}
-      <form className="auth__form" onSubmit={submit} key={mode}>
-        {mode === "signup" && (
-          <label className="field">
-            <span className="field__label">{t("login.name")}</span>
-            <input className="input" autoComplete="name" required maxLength={200} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-        )}
-        <label className="field">
-          <span className="field__label">{t("county.contact.email")}</span>
-          <input className="input" type="email" autoComplete={mode === "signup" ? "email" : "username"} required autoFocus={mode !== "signup"} value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        {!forgot && (
-          <label className="field">
-            <span className="field__label">{t("login.password")}</span>
-            <input className="input" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required
-              minLength={mode === "signup" ? MIN_PASSWORD : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-        )}
-        {mode === "signup" && (
-          <>
-            <label className="field">
-              <span className="field__label">{t("login.again")}</span>
-              <input className="input" type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
-            </label>
-            <Rules password={password} again={again} />
-          </>
-        )}
-        <div className="form-actions auth__actions">
-          <button className="btn btn--primary" disabled={busy}>
-            {forgot ? t("login.submit.forgot") : mode === "signup" ? t("login.submit.signup") : t("login.submit.login")} <ArrowRight size={16} aria-hidden />
-          </button>
-          {mode !== "signup" && (
-            <button type="button" className="btn btn--ghost" onClick={() => go(forgot ? "login" : "forgot")}>{forgot ? t("login.back") : t("login.forgot")}</button>
-          )}
+    <div className="signin">
+      <div className="signin__form">
+        <div className="auth signin__card enter">
+          {card}
+          {!me && !sent && mode !== "forgot" && <DemoLogin door="applicant" next={next} />}
+          {!me && <p className="signin__staff">{t("signin.staff")} <Link href="/login">{t("portal.staff.signin")}</Link></p>}
         </div>
-        {mode === "signup" && <p className="helper">{t("login.signup.note")}</p>}
-      </form>
-    </AuthCard>
+      </div>
+      <aside className="signin__county" aria-labelledby="signin-county">
+        <CountyBadge name={countyName} src={b.logo ? api.publicLogoUrl(slug, b.logo) : null} size={64} />
+        <div>
+          <h2 id="signin-county" className="signin__name">{countyName}</h2>
+          <p className="signin__kind">{t("signin.portal")}</p>
+        </div>
+        <ul className="signin__does">
+          <li>{t("signin.does.apply")}</li>
+          <li>{t("signin.does.follow")}</li>
+          <li>{t("signin.does.answer")}</li>
+        </ul>
+        {(b.contact_email || b.contact_phone) && (
+          <div className="signin__help">
+            <p>{t("signin.help")}</p>
+            {b.contact_email && <a href={`mailto:${b.contact_email}`}>{b.contact_email}</a>}
+            {b.contact_phone && <a href={`tel:${b.contact_phone.replace(/[^+\d]/g, "")}`}>{b.contact_phone}</a>}
+          </div>
+        )}
+        <Link href={`/${slug}`} className="signin__browse">{t("signin.browse")}</Link>
+      </aside>
+    </div>
   );
 }
 

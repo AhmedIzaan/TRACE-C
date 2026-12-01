@@ -3,7 +3,7 @@
 import { Add, Close, Edit, Renew, TrashCan, Unlocked } from "@/components/icons";
 import { useState } from "react";
 import Modal from "@/components/Modal";
-import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
+import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag, Restricted } from "@/components/ui";
 import {
   api, MAX_GRANT_HOURS, ROLE_LABELS, type Invitation, type Limits, type Member, type MemberInput, type Project, type StaffRole, type SupportGrant,
 } from "@/lib/api";
@@ -209,19 +209,12 @@ export default function Members() {
     try { await api.resendInvite(invite.id); done(`A new link was sent to ${invite.email}. The old one stopped working.`); } catch (e) { setNotice(""); setError((e as Error).message); }
   }
 
-  if (access.data && !manage) {
-    return (
-      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
-        <PageHead title="Members" />
-        <Notice tone="yellow" title="Only county admins manage members.">Ask an admin of {access.data.county.name} to invite or change people.</Notice>
-      </div>
-    );
-  }
+  if (access.data && !manage) return <Restricted title="Members" who="Only county admins manage members." county={access.data.county.name} />;
   const members = list.data?.members ?? [];
   const invites = list.data?.invitations ?? [];
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="Members"
         sub={access.data ? `People who can sign in to ${access.data.county.name}, and invitations waiting to be accepted.` : undefined}
         actions={manage ? <button className="btn btn--primary" onClick={() => { setNotice(""); setDialog({ kind: "invite" }); }}>Invite a member <Add size={16} aria-hidden /></button> : undefined} />
@@ -236,15 +229,15 @@ export default function Members() {
         <>
           <section className="section" style={{ marginTop: 0 }}>
             <div className="section__head"><h2 className="section__title">Members</h2><span className="section__aside count-line">{plural(members.length, "member")}</span></div>
-            <div className="tablewrap">
-              <table className="dt">
+            <div className="tablewrap" tabIndex={0} role="region" aria-label="Member list">
+              <table className="dt dt--stack">
                 <thead><tr><th>Person</th><th>Role</th><th>Access</th><th className="shrink">Joined</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {members.map((m, i) => (
                     <tr key={m.id} style={{ "--i": i } as React.CSSProperties}>
                       <td>{m.name}{me.data?.id === m.user_id && <> <Tag>You</Tag></>}<div className="helper">{m.email}</div></td>
                       <td><Tag tone={m.role === "county_admin" ? "blue" : "gray"}>{ROLE_LABELS[m.role]}</Tag></td>
-                      <td>
+                      <td data-label="Access">
                         {m.role === "outside_reviewer" ? (
                           <>
                             {accessText(m.limits, projects.data)}
@@ -252,7 +245,7 @@ export default function Members() {
                           </>
                         ) : <span className="muted">Everything in the county</span>}
                       </td>
-                      <td className="shrink">{fmtDate(m.created_at)}</td>
+                      <td className="shrink" data-label="Joined">{fmtDate(m.created_at)}</td>
                       <td className="shrink">
                         <button className="btn btn--ghost btn--sm" onClick={() => { setError(""); setDialog({ kind: "edit", member: m }); }}>Change <Edit size={16} aria-hidden /></button>
                         <button className="btn btn--ghost btn--sm" onClick={() => { setError(""); setDialog({ kind: "end", member: m }); }}>End access <TrashCan size={16} aria-hidden /></button>
@@ -269,8 +262,8 @@ export default function Members() {
             {invites.length === 0 ? (
               <Empty title="No invitations waiting">Invite a colleague or an outside firm. They get an email with a link that works for 7 days.</Empty>
             ) : (
-              <div className="tablewrap">
-                <table className="dt">
+              <div className="tablewrap" tabIndex={0} role="region" aria-label="Invitation list">
+                <table className="dt dt--stack">
                   <thead><tr><th>Email</th><th>Role</th><th>Status</th><th className="shrink">Sent</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>
                     {invites.map((v, i) => (
@@ -305,8 +298,8 @@ export default function Members() {
             </div>
             {grants.data && grants.data.length === 0 && <Empty title="No support access given">Nobody from the platform team can open this county.</Empty>}
             {grants.data && grants.data.length > 0 && (
-              <div className="tablewrap">
-                <table className="dt">
+              <div className="tablewrap" tabIndex={0} role="region" aria-label="Support grants">
+                <table className="dt dt--stack">
                   <thead><tr><th>Person</th><th>Why</th><th>Window</th><th>Status</th><th className="num">Requests</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                   <tbody>
                     {grants.data.map((g, i) => (

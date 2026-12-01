@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, queueName } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 import { Tag } from "./ui";
 
@@ -24,7 +24,7 @@ export default function TaskBar({ projectId }: { projectId: string }) {
       {mine.map((t) => (
         <div key={t.id} className="taskbar__item">
           <span className="taskbar__title">{t.title}</span>
-          <span className="helper">{t.queue?.replace(/_/g, " ")} queue{t.due_on ? ` · due ${fmtDate(t.due_on)}` : ""}{t.assignee && !t.mine ? ` · with ${t.assignee.name ?? "someone"}` : ""}</span>
+          <span className="helper">{t.queue ? `${queueName(t.queue)} queue` : ""}{t.due_on ? ` · due ${fmtDate(t.due_on)}` : ""}{t.assignee && !t.mine ? ` · with ${t.assignee.name ?? "someone"}` : ""}</span>
           {t.overdue && <Tag tone="red">Overdue</Tag>}
           <span className="taskbar__spacer" />
           {!t.assignee && t.can_claim && <button className="btn btn--tertiary btn--sm" disabled={busy} onClick={() => act(() => api.claimTask(t.id))}>Take it</button>}

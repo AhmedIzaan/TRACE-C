@@ -9,6 +9,12 @@ S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "fypadmin123")
 S3_BUCKET = os.environ.get("S3_BUCKET", "submissions")
 CORS_ORIGINS = [o for o in os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(",") if o]
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "250"))
+# One-click demo logins on the sign-in pages (off unless set). Such a session is view only: it reads what its account may read and can
+# change or run nothing (`auth.VIEW_ONLY`, the guard in app/main.py). `DEMO_ACCOUNTS` names the buttons: "key:email,key:email"; only
+# `@...invalid` addresses (which no real person can have) are ever offered, and never a platform root.
+DEMO_LOGIN = os.environ.get("DEMO_LOGIN", "0") == "1"
+DEMO_ACCOUNTS = dict(pair.strip().split(":", 1) for pair in os.environ.get(
+    "DEMO_ACCOUNTS", "applicant:demo-applicant@demo.invalid,lead:demo-lead@demo.invalid,reviewer:demo-reviewer@demo.invalid").split(",") if ":" in pair)
 # Virus scan of uploads (D11): ClamAV's clamd. No host = no scan (the structural checks still run). docs/SECURITY.md.
 CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "")
 CLAMAV_PORT = int(os.environ.get("CLAMAV_PORT", "3310"))

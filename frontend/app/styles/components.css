@@ -75,18 +75,14 @@
 .count-line { color: var(--ink-muted); }
 
 /* ---------- Content switcher ---------- */
-.seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-1); height: 40px; border-radius: var(--r-pill); padding: 0; }
-.seg__thumb {
-  position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); background: var(--ink); border-radius: var(--r-pill);
-  transform: translateX(calc(var(--at) * 100%)); transition: transform var(--t-slow) var(--ease);
-}
+.seg { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: start; background: var(--surface-1); height: 40px; border-radius: var(--r-pill); padding: 0; }
 .seg__option {
   position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px;
   border: 0; background: none; cursor: pointer; white-space: nowrap; color: var(--ink); transition: color var(--t-base) var(--ease);
 }
-.seg__option[aria-checked="true"] { color: #fff; }
+.seg__option[aria-checked="true"] { background: var(--cta); color: #fff; }
 .seg__option { border-radius: var(--r-pill); font-weight: 500; }
-.seg__option:not([aria-checked="true"]):hover { background: var(--surface-2); }
+.seg__option:not([aria-checked="true"]):hover { background: var(--surface-2); color: var(--ink); }
 .seg__count { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
 
 /* ---------- Checkbox ---------- */

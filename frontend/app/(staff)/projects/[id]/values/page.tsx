@@ -108,7 +108,7 @@ export default function ValuesPage() {
                             {from === "reports" && <div className="helper">{label(f)}</div>}
                           </td>
                           <td className="shrink"><Mono>{factValue(f)}</Mono>{f.corrected && Object.keys(f.corrected).length > 0 && <div><Tag tone="blue" title="A reviewer corrected the reading">Corrected</Tag></div>}
-                            <div><button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setFixing(f); }}>Correct</button></div></td>
+                            <div><button className="link-btn rowfix" onClick={(e) => { e.stopPropagation(); setFixing(f); }}>Correct</button></div></td>
                           <td><div className="quote clip" title={f.quote}>{f.quote.replace(/\s+/g, " ")}</div><div className="helper">{SOURCE_LABEL[f.source]}</div></td>
                           <td className="shrink hide-narrow"><Mono>{where(f)}</Mono></td>
                           <td className="keep">

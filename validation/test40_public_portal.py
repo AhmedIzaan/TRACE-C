@@ -178,7 +178,7 @@ def public_data(w):
     by = {s["key"]: s for s in cb["slots"]}
     check(by["drawings"]["requirement"] == "required" and by["drawings"]["reason"] is None and by["drawings"]["label"] == "Drawing set" and by["drawings"]["help"],
           "an always-required slot: requirement required, no reason, with its label and help")
-    check(by["geotech_report"]["requirement"] == "conditional" and by["geotech_report"]["reason"] == "Needed if new foundations is Yes",
+    check(by["geotech_report"]["requirement"] == "conditional" and by["geotech_report"]["reason"] == 'Needed if you answer yes to "New foundations"',
           f"a conditional slot says why in words: {by['geotech_report']['reason']!r}")
     check(by["other"]["requirement"] == "optional" and by["other"]["reason"] is None, "a slot that is never required is optional")
     check([s["key"] for s in cb["slots"]] == [s["key"] for s in w.admin.get("/permit-types/commercial_building").json()["current"]["content"]["slots"]],

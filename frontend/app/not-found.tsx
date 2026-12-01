@@ -8,8 +8,8 @@ export default function NotFound() {
   return (
     <>
       <BrandBar />
-      <main className="app-body" id="main" tabIndex={-1}>
-        <div className="portal portal--narrow stray">
+      <main className="app-body app-body--stray" id="main" tabIndex={-1}>
+        <div className="stray">
           <Illustration scene="search" width={160} />
           <h1 className="page-title">{t("stray.missing.title")}</h1>
           <p className="page-sub">{t("stray.missing.text")}</p>
