@@ -1,0 +1,54 @@
+# Production-style override for one EC2 instance. Use it on top of the base file:
+#   docker compose -f docker-compose.yml -f deploy/aws/docker-compose.aws.yml up -d
+# Values come from `.env` in the project folder (written by deploy/aws/setup.sh): PUBLIC_URL, S3_ACCESS_KEY, S3_SECRET_KEY.
+# Only the proxy publishes ports (80, 443). No file reloading, one worker, no backup service (it writes to a host folder that does not exist here).
+x-app-env: &app-env
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY}
+  S3_PUBLIC_ENDPOINT: ${PUBLIC_URL}
+  CORS_ORIGINS: ${PUBLIC_URL}
+  APP_URL: ${PUBLIC_URL}
+  COOKIE_SECURE: ${COOKIE_SECURE:-0}      # plain http on a bare IP address: a Secure cookie would never be sent. Set 1 once there is https.
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+  storage:
+    ports: !reset []
+    restart: unless-stopped
+    volumes: !override
+      - objects:/data
+      - ./deploy/aws/s3.json:/etc/seaweedfs/s3.json:ro
+  api:
+    ports: !reset []
+    restart: unless-stopped
+    # The API is reachable only from the proxy, so its X-Forwarded-For is trusted: the login rate limit then counts each visitor, not the proxy.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips='*'"
+    environment: *app-env
+  worker:
+    restart: unless-stopped
+    deploy: {replicas: 1}
+    environment: *app-env
+  scheduler:
+    restart: unless-stopped
+    environment: *app-env
+  backup:
+    profiles: ["off"]
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api-proxy
+        NEXT_PUBLIC_S3_UPLOAD_URL: ${PUBLIC_URL}
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    depends_on: [api, web, storage]
+volumes:
+  caddy_data:

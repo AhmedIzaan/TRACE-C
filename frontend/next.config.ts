@@ -7,12 +7,14 @@ const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 // Match the backend's S3_PUBLIC_ENDPOINT so browsers can use signed upload URLs.
 const uploadOrigin = new URL(process.env.NEXT_PUBLIC_S3_UPLOAD_URL ?? "http://localhost:8333").origin;
 const production = process.env.NODE_ENV === "production";
+// A relative API path (a reverse proxy on this same origin) is already covered by 'self'; a bare path is not a valid policy source.
+const apiSource = api.startsWith("/") ? "" : api;
 const policy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${api}`,
-  `connect-src 'self' ${api} ${uploadOrigin}`,
+  `img-src 'self' data: blob: ${apiSource}`,
+  `connect-src 'self' ${apiSource} ${uploadOrigin}`,
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",
