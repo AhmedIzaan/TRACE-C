@@ -2,7 +2,7 @@
 
 import re
 
-from . import jsonlogic, tasks, workflow
+from . import custom_checks, jsonlogic, tasks, workflow
 
 
 def catalog():
@@ -55,6 +55,9 @@ def problems(graph, starter_key, queues=None, fields=()):
                 errors.append(error(path + "/agent", "Choose a registered check and use it once per workflow."))
             else:
                 agent_ids.add(agent)
+        elif kind == "custom" and set(node) == {"id", "type", "title", "instruction", "reads"}:
+            if not custom_checks.valid(node):
+                errors.append(error(path, "Enter a custom check instruction of 1 to 2000 characters and select approved data."))
         elif kind == "human" and set(node) == {"id", "type", "title", "queue"}:
             if step_id not in human or node["title"] != human[step_id]["title"]:
                 errors.append(error(path, "Keep the human review steps from the starter workflow."))
@@ -67,7 +70,7 @@ def problems(graph, starter_key, queues=None, fields=()):
                 errors.extend(error(path + "/rule", f"The condition reads {name!r}, which is not a field of the form.")
                               for name in sorted(jsonlogic.var_names(node["rule"]) - set(fields)))
         else:
-            errors.append(error(path, "Use a registered check, a human review step, or a condition."))
+            errors.append(error(path, "Use a registered check, custom AI check, human review step, or condition."))
     if errors:
         return errors
     if not human.keys() <= {step_id for step_id, node in by_id.items() if node["type"] == "human"}:
@@ -89,8 +92,8 @@ def problems(graph, starter_key, queues=None, fields=()):
         elif by_id[target]["type"] == "condition":
             errors.append(error(path, "A condition reads the form at the start of the workflow and cannot have an incoming connection."))
         elif by_id[source]["type"] == "condition":
-            if by_id[target]["type"] != "agent":
-                errors.append(error(path, "A condition can only control automatic checks."))
+            if by_id[target]["type"] not in ("agent", "custom"):
+                errors.append(error(path, "A condition can only control automatic or custom AI checks."))
             elif target in gated:
                 errors.append(error(path, "An automatic check can have only one condition."))
             gated.add(target)
@@ -105,7 +108,7 @@ def problems(graph, starter_key, queues=None, fields=()):
         errors.append(error("edges", "The connections form a loop. Remove a connection to break the loop."))
     sources = {source for source, _ in pairs}
     errors.extend(error(f"nodes/{index}", f"Connect {node['title']} to a check or reviewer.")
-                  for index, node in enumerate(nodes) if node["type"] == "agent" and node["id"] not in sources)
-    errors.extend(error(f"nodes/{index}", "Connect the condition to an automatic check.")
+                  for index, node in enumerate(nodes) if node["type"] in ("agent", "custom") and node["id"] not in sources)
+    errors.extend(error(f"nodes/{index}", "Connect the condition to an automatic or custom AI check.")
                   for index, node in enumerate(nodes) if node["type"] == "condition" and node["id"] not in sources)
     return errors

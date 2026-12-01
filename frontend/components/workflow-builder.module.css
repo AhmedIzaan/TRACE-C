@@ -62,7 +62,8 @@
 
 .libraryItem:hover:not(:disabled) { background: var(--surface-1); }
 .libraryItem:disabled { color: var(--ink-helper); cursor: default; }
-.libraryItem small { display: block; color: var(--ink-helper); text-transform: capitalize; }
+.libraryItem small { display: block; color: var(--ink-helper); }
+.readChecks { display: grid; gap: 6px; }
 
 .canvas { min-width: 0; min-height: 0; background: var(--surface-1); }
 .step {

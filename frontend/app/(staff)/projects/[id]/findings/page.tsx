@@ -38,6 +38,7 @@ export default function FindingsPage() {
   const ofKind = useMemo(() => findings.filter((f) => agent === "all" || f.agent === agent), [findings, agent]);
   const { mode, setMode, shown, counts } = useTriage(ofKind, (f) => f.id, () => true, checked);
   const agents = [...new Set(findings.map((f) => f.agent))];
+  const labelOfAgent = new Map(findings.map((f) => [f.agent, f.agentLabel]));
 
   const base = `/projects/${id}`;
   const loading = findingsApi.loading && !findingsApi.data;
@@ -51,7 +52,7 @@ export default function FindingsPage() {
 
   const exportChecked = () => downloadCsv("checked-findings.csv", [
     ["Source", "Status", "Finding", "Where"],
-    ...findings.filter((f) => checked.has(f.id)).map((f) => [agentLabel(f.agent), f.status, f.sentence, f.where]),
+    ...findings.filter((f) => checked.has(f.id)).map((f) => [f.agentLabel, f.status, f.sentence, f.where]),
   ]);
 
   return (
@@ -91,7 +92,7 @@ export default function FindingsPage() {
                 <Segmented label="Show" value={mode} onChange={setMode} options={TRIAGE_OPTIONS(counts)} />
                 <select className="select" style={{ width: 220 }} aria-label="Source" value={agent} onChange={(e) => setAgent(e.target.value)}>
                   <option value="all">All sources</option>
-                  {agents.map((a) => <option key={a} value={a}>{agentLabel(a)} ({findings.filter((f) => f.agent === a).length})</option>)}
+                  {agents.map((a) => <option key={a} value={a}>{labelOfAgent.get(a) ?? agentLabel(a)} ({findings.filter((f) => f.agent === a).length})</option>)}
                 </select>
                 <span className="count-line" aria-live="polite">{plural(shown.length, "finding")}</span>
               </div>
@@ -142,7 +143,7 @@ export default function FindingsPage() {
                               </div>
                             </td>
                             <td className="shrink thumbcell" data-col="low">{f.pageId && <EvidenceThumb page={pageById.get(f.pageId)} box={f.evidence.find((e) => e.page_id === f.pageId && e.box)?.box ?? null} width={160} height={100} />}</td>
-                            <td className="shrink hide-narrow"><div className="wcell">{f.where && <Mono>{f.where}</Mono>}<span className="muted">{agentLabel(f.agent)}</span></div></td>
+                            <td className="shrink hide-narrow"><div className="wcell">{f.where && <Mono>{f.where}</Mono>}<span className="muted">{f.agentLabel}</span></div></td>
                           </tr>
                         );
                       })}

@@ -345,6 +345,7 @@ class FindingOut(BaseModel):
     info: dict
     created_at: datetime
     decision: dict | None = None          # the newest decision on it by a person (T6.2): {decision, reason, edited_sentence, by, by_name, at}
+    agent_label: str | None = None
 
 
 class CodeSectionOut(BaseModel):

@@ -203,16 +203,18 @@ def _gemini(job, step):
     requests wait on the Redis limit shared by all workers (config.GEMINI_RPM)."""
     if os.environ.get("GEMINI_VISION") != "1":
         return None
+    return _model_for(job.jurisdiction_id, job.project_id, job.version_id, step, job_id=job.id)
+
+
+def _model_for(jurisdiction_id, project_id, version_id, step, *, job_id=None, timeout_ms=None, before_request=None):
     from pipeline.gemini import Gemini
     from pipeline.ratelimit import RateLimiter
-    project_id, version_id, job_id = job.project_id, job.version_id, job.id
-    jurisdiction_id = job.jurisdiction_id
 
     def log(record):   # called from the Gemini worker threads, which do not inherit the contextvar
         with use_jurisdiction(jurisdiction_id), Session() as session:
             session.add(LlmCall(project_id=project_id, version_id=version_id, job_id=job_id, step=step, **{**record, "label": record["label"][:200]}))
             session.commit()
-    return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1", on_call=log,
+    return Gemini(offline=os.environ.get("GEMINI_OFFLINE") == "1", on_call=log, timeout_ms=timeout_ms, before_request=before_request,
                   limiter=RateLimiter(Redis.from_url(config.REDIS_URL), config.GEMINI_RPM))
 
 
@@ -476,6 +478,31 @@ def run_agent(session, project_id, version_id, agent_id, step_run_id=None):
     Returns {"version", "findings", "dropped_no_evidence"}; an agent that raises propagates (the caller decides what a failure means)."""
     agent = agents.REGISTRY[agent_id]()
     found = agent.run(Context(session, version_id), {})
+    return _store_findings(session, project_id, version_id, agent_id, agent.version, agent.discipline, found, step_run_id)
+
+
+def run_custom_check(session, run, step, node):
+    from . import custom_checks, workflow
+    from .models import StepRun
+
+    def before_request():
+        if os.environ.get("GEMINI_VISION") != "1":
+            raise ValueError("Custom AI checks require model access (GEMINI_VISION=1) or an offline cache entry.")
+        budget.check_before_run(session)
+
+    data, evidence = custom_checks.collect(session, run.project_id, run.version_id, node["reads"])
+    model = _model_for(run.jurisdiction_id, run.project_id, run.version_id, "custom_check", timeout_ms=45000,
+                       before_request=before_request)
+    found = custom_checks.evaluate(model, node, run.version_id, data, evidence)
+    workflow._lock(session, run)
+    current = session.get(StepRun, step.id, populate_existing=True, with_for_update=True)
+    if current.status != "running":
+        return {"findings": 0}
+    return _store_findings(session, run.project_id, run.version_id, node["id"], custom_checks.revision(node),
+                           "building", found, step.id, commit=False)
+
+
+def _store_findings(session, project_id, version_id, agent_id, version, discipline, found, step_run_id, *, commit=True):
     rows, dropped = {}, 0
     for f in found:
         if not f.evidence:
@@ -487,12 +514,13 @@ def run_agent(session, project_id, version_id, agent_id, step_run_id=None):
     session.execute(delete(Finding).where(Finding.version_id == version_id, Finding.agent == agent_id))
     made = decisions.latest(session, project_id)       # a person's decision on a finding stays when the agent runs again (T6.2)
     for fingerprint, f in rows.items():
-        session.add(Finding(project_id=project_id, version_id=version_id, agent=agent_id, agent_version=agent.version,
-                            kind=f.kind, severity=f.severity, discipline=f.discipline or agent.discipline, sentence=f.sentence,
+        session.add(Finding(project_id=project_id, version_id=version_id, agent=agent_id, agent_version=version,
+                            kind=f.kind, severity=f.severity, discipline=f.discipline or discipline, sentence=f.sentence,
                             evidence=f.evidence, code_ref=f.code_ref, fingerprint=fingerprint, group_key=f.group_key, info=f.info,
                             step_run_id=step_run_id, status=decisions.status_for(made, agent_id, fingerprint)))
-    session.commit()
-    return {"version": agent.version, "findings": len(rows), "dropped_no_evidence": dropped}
+    if commit:
+        session.commit()
+    return {"version": version, "findings": len(rows), "dropped_no_evidence": dropped}
 
 
 def step_agents(session, job, project, share):
@@ -510,7 +538,7 @@ def step_agents(session, job, project, share):
         if outcomes:
             summary["conditions"] = outcomes
         skipped = {node["agent"]: gates[node["id"]] for node in graph["nodes"]
-                   if node["id"] in gates and outcomes[gates[node["id"]]]["outcome"] == "not_matched"}
+                   if node["type"] == "agent" and node["id"] in gates and outcomes[gates[node["id"]]]["outcome"] == "not_matched"}
     if skipped:
         summary["skipped_checks"] = skipped
     for agent_id in sorted(agents.REGISTRY):

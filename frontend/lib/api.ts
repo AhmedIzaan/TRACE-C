@@ -128,7 +128,7 @@ export type FindingInfo = { status?: string; label?: string; sub?: string; hint?
 /** A stored finding, as `GET /projects/{id}/findings` returns it. The OpenAPI schema leaves `evidence` and `info` open. */
 /** A person's decision on a finding (T6.2): the newest one; the history is GET /findings/{id}/decisions. */
 export type FindingDecision = { id: string; decision: "confirmed" | "edited" | "dismissed" | "reopened"; reason: string | null; edited_sentence: string | null; sentence: string; by: string; by_name: string | null; at: string };
-export type FindingRow = Omit<components["schemas"]["FindingOut"], "evidence" | "info" | "decision"> & { evidence: Evidence[]; info: FindingInfo; decision?: FindingDecision | null };
+export type FindingRow = Omit<components["schemas"]["FindingOut"], "evidence" | "info" | "decision"> & { evidence: Evidence[]; info: FindingInfo; decision?: FindingDecision | null; agent_label?: string | null };
 
 /** How a drawn reference came out. The backend sets this; the labels live in lib/refs.ts. */
 export type RefStatus =
@@ -277,7 +277,7 @@ export type ProjectSlot = {
 };
 /** A starter workflow a county can choose for a permit type (T5.3), and the county's choices (`settings.workflow`). */
 export type WorkflowTemplate = { key: string; name: string; description: string; steps: { id: string; type: "agent" | "human"; agent: string | null; queue: string | null; title: string }[] };
-export type WorkflowNode = { id: string; title: string } & ({ type: "agent"; agent: string } | { type: "human"; queue: string } | { type: "condition"; rule: Rule });
+export type WorkflowNode = { id: string; title: string } & ({ type: "agent"; agent: string } | { type: "human"; queue: string } | { type: "condition"; rule: Rule } | { type: "custom"; instruction: string; reads: string[] });
 export type WorkflowEdge = { from: string; to: string };
 export type WorkflowGraph = { key: string; name: string; description: string; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
 export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string>; graph?: WorkflowGraph };
@@ -403,7 +403,7 @@ export type ReportSummary = {
   backlog: { by_state: Record<string, number>; closed: Record<string, number>; open_total: number; tasks_waiting: number; tasks_overdue: number };
   rounds: { released: number; average_days: number | null; median_days: number | null; submission_to_intake_decision_days: { count: number; average: number | null; median: number | null } };
   rounds_per_application: { approved: number; average_rounds: number | null; distribution: Record<string, number> };
-  findings: { by_agent: Record<string, { confirmed: number; edited: number; dismissed: number; decided: number; dismissed_share: number | null }>; decided: number; dismissed: number };
+  findings: { by_agent: Record<string, { confirmed: number; edited: number; dismissed: number; decided: number; dismissed_share: number | null }>; decided: number; dismissed: number; agent_labels?: Record<string, string> };
 };
 /** A county's standard comment (T6.7). */
 export type CommentTemplate = { id: string; title: string; body: string; code: string | null; section: string | null; archived: boolean; created_at: string; updated_at: string };

@@ -690,11 +690,24 @@ def list_findings(project_id: str, agent: str | None = None, kind: str | None = 
     if disciplines is not None:
         query = query.where(Finding.discipline.in_(disciplines))
     rows = session.scalars(query.order_by(Finding.agent, Finding.kind, Finding.group_key, Finding.fingerprint)).all()
+    custom_rows = [f for f in rows if f.agent.startswith("custom_")]
+    step_titles = dict(session.execute(select(StepRun.id, StepRun.title).where(
+        StepRun.id.in_({f.step_run_id for f in custom_rows if f.step_run_id}))).all()) if custom_rows else {}
+    missing_agents = {f.agent for f in custom_rows if not f.step_run_id or f.step_run_id not in step_titles}
+    agent_titles = {}
+    if missing_agents:
+        for agent_id, title in session.execute(
+                select(StepRun.agent, StepRun.title).join(WorkflowRun, WorkflowRun.id == StepRun.run_id)
+                .where(WorkflowRun.project_id == project_id, StepRun.agent.in_(missing_agents), StepRun.title.is_not(None))
+                .order_by(StepRun.created_at.desc())).all():
+            agent_titles.setdefault(agent_id, title)
     made = decisions.latest(session, project_id)
     names = decisions.names_of(session, made.values())
     out = []
     for f in rows:
         item = FindingOut.model_validate(f)
+        if f.agent.startswith("custom_"):
+            item.agent_label = step_titles.get(f.step_run_id) or agent_titles.get(f.agent)
         row = made.get((f.agent, f.fingerprint))
         item.decision = decisions.shown(row, names) if row else None
         out.append(item)
