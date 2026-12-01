@@ -10,6 +10,7 @@ import { useCounty } from "@/lib/county";
 import { fmtDate, plural } from "@/lib/format";
 import { staffGroup, stateTone, type StaffListGroup } from "@/lib/projects";
 import { rowKeys } from "@/lib/rows";
+import { useMay } from "@/lib/may";
 import { useApi } from "@/lib/useApi";
 import { useUrlTab } from "@/lib/useUrlTab";
 
@@ -19,6 +20,7 @@ function Projects() {
   const router = useRouter();
   const { active } = useCounty();
   const projects = useApi("projects", api.projects);
+  const may = useMay();
   const closedToRoot = active?.role === "platform" && !!projects.error && !projects.data;     // no support grant here: the API answers 404 (T1.4)
   const [q, setQ] = useState("");
   const [group, setGroup] = useUrlTab<(typeof LISTS)[number]>(LISTS);
@@ -31,7 +33,7 @@ function Projects() {
     <div className="page dashpage">
       <PageHead title="Applications"
         sub="Each project is one permit application: the application form and the documents submitted with it."
-        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
+        actions={closedToRoot || !may("project.create") ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
 
       {closedToRoot && (
         <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}

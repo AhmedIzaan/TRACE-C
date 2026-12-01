@@ -52,7 +52,7 @@ export default function CommentsPage() {
       {round.data && !round.data.released && (
         <div className="sendstrip" role="status">
           <p>{round.data.ready === 0 ? "Nothing is ready to send to the applicant yet." : `${plural(round.data.ready, "comment")} will go to the applicant when round ${round.data.round} is released.`}</p>
-          {mayRelease
+          {round.data.ready === 0 ? null : mayRelease
             ? <Link href={`/projects/${id}#release`} className="btn btn--primary btn--sm">Review and release round {round.data.round} <ArrowRight size={16} aria-hidden /></Link>
             : <span className="helper">A review lead releases the round.</span>}
         </div>

@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import type { Icon as IconComponent } from "@/components/icons";
 import { ProjectDataProvider, useProjectData } from "@/lib/data";
 import { useEvidenceTabs } from "@/lib/evidence";
+import { useMay } from "@/lib/may";
 import { QueueProvider } from "@/lib/queue";
 import { ViewerProvider, useViewer } from "@/lib/viewer";
 import { Skeleton, Tag } from "./ui";
@@ -22,6 +23,7 @@ type NavItem = { href: string; label: string; icon: IconComponent; todo?: number
 function SideNav() {
   const { id, project, findings, findingsApi, checked } = useProjectData();
   const evidence = useEvidenceTabs();
+  const may = useMay();
   const path = usePathname();
   const base = `/projects/${id}`;
   const left = evidence.some((e) => e.todo !== undefined) ? evidence.reduce((n, e) => n + (e.todo ?? 0), 0) : undefined;
@@ -31,7 +33,7 @@ function SideNav() {
   const items: (NavItem & { on?: boolean })[] = [
     { href: base, label: "Overview", icon: Dashboard, group: "work", todo: project.data?.state === "intake" ? 1 : undefined },
     { href: `${base}/findings`, label: "Findings", icon: Flag, group: "work", todo: findingsApi.data && findings.length > 0 ? findings.filter((f) => !checked.has(f.id)).length : undefined },
-    { href: `${base}/comments`, label: "Corrections", icon: Chat, group: "work" },
+    ...(may("comment.read") ? [{ href: `${base}/comments`, label: "Corrections", icon: Chat, group: "work" } as NavItem] : []),
     { href: evidence[0].href, label: "Evidence", icon: DocumentMultiple_01, group: "evidence", todo: left, on: inEvidence },
   ];
   const groups: { id: "work" | "evidence"; label: string }[] = [{ id: "work", label: "Review" }];

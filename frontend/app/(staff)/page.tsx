@@ -33,7 +33,7 @@ export default function Dashboard() {
     <div className="page dashpage">
       <PageHead title="Dashboard"
         sub={projects.data ? (county.length ? `${plural(county.length, "application")} waiting on the county.` : "Nothing is waiting on the county.") : undefined}
-        actions={closedToRoot ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
+        actions={closedToRoot || !may("project.create") ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
 
       {closedToRoot && (
         <Notice tone="blue" title={`You can set up ${active?.name}, not open its applications.`}
