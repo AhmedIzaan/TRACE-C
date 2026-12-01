@@ -350,7 +350,7 @@ a.btn, a.sidenav__link, a.menu__item, a.topbar__brand, a.queue__item, a.portal__
 .sidenav__list { padding: 0 8px; }
 .sidenav__link { border-radius: var(--r); }
 .chip, .tag { font-weight: 500; }
-.sev, .seg__thumb { border-radius: var(--r-pill); }
+.sev { border-radius: var(--r-pill); }
 .input:disabled, .select:disabled, .textarea:disabled { background: transparent; border-color: var(--hairline-soft); }
 .menu__panel { border-top: 1px solid var(--hairline); }
 .page-title { letter-spacing: -0.32px; }
@@ -386,10 +386,11 @@ a:hover { color: var(--action-blue); text-decoration-color: var(--action-blue); 
 .sidenav__count { border-radius: var(--r-pill); }
 
 /* Tabs are outlined pills; the selected one is the near-black pill */
-.tabs { flex-wrap: wrap; gap: 8px; overflow: visible; border-bottom: 0; padding-bottom: 16px; }
-.tab { padding: 8px 18px; min-height: 40px; margin: 0; border: 1px solid var(--hairline); border-radius: var(--r-xl); background: transparent; color: var(--ink); font-weight: 500; }
-.tab:hover { background: var(--surface-1); }
-.tab[aria-selected="true"] { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+.tabs { flex-wrap: nowrap; gap: 24px; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--hairline); padding-bottom: 0; }
+.tab { padding: 10px 0; min-height: 44px; margin: 0 0 -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink-muted); font-weight: 500; }
+.tab:hover { background: transparent; color: var(--ink); }
+.tab[aria-selected="true"] { background: transparent; color: var(--ink); border-bottom-color: var(--ink); }
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* Banners are quiet: a soft-stone box with a state-coloured icon (errors keep their tint) */
 .notice { border-color: transparent; border-radius: var(--r); background: var(--surface-2); }
@@ -620,8 +621,6 @@ a:hover { color: var(--action-blue); text-decoration-color: var(--action-blue); 
 .restricted > svg { flex: none; color: var(--ink-muted); margin-top: 2px; }
 .restricted p { margin: 4px 0 16px; color: var(--ink-muted); }
 .seg__option .seg__count { opacity: 1; }
-/* Narrow screens: the switcher's options differ in width, so the selected one carries its own pill */
-@media (max-width: 560px) { .tools .seg .seg__thumb { display: none; } .tools .seg .seg__option[aria-checked="true"] { background: var(--cta); color: #fff; border-radius: var(--r-pill); } }
 /* The project menu as a bottom bar: one row, whatever the groups; it scrolls sideways when it does not fit */
 @media (max-width: 640px) {
   .workspace .sidenav { overflow-x: auto; overflow-y: hidden; align-items: stretch; }

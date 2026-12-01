@@ -5,7 +5,6 @@ import Link from "next/link";
 import JourneyStrip from "@/components/JourneyStrip";
 import { Tag } from "@/components/ui";
 import { STATE_WORD, type ApplicationSummary } from "@/lib/api";
-import { turnWords } from "@/lib/applicant";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 
@@ -37,7 +36,7 @@ export default function ApplicationTable({ slug, rows, label }: { slug: string; 
               <Link href={hrefOf(slug, a)} className="apptable__name">{a.name}</Link>
               <span className="apptable__meta">{[a.permit_type, a.record_number].filter(Boolean).join(" · ")}</span>
             </th>
-            <td><Tag tone={toneOf(a)}>{STATE_WORD[a.state]}</Tag><span className="apptable__meta">{turnWords(a.state, a.turn)}</span></td>
+            <td><Tag tone={toneOf(a)}>{STATE_WORD[a.state]}</Tag></td>
             <td className="apptable__progress"><JourneyStrip state={a.state} turn={a.turn} compact /></td>
             <td className="apptable__when">{fmtDateTime(a.updated_at ?? a.created_at)}</td>
             <td className="apptable__act">

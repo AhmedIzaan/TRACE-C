@@ -232,3 +232,81 @@
 .pfoot__staff { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; }
 .signin__staff { margin: 0; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 14px; text-align: center; color: var(--ink-muted); }
 .signin__staff a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ================= Polish: one rhythm across the dashboard screens ================= */
+.dashhead, .dashpage .page-head { align-items: flex-start; }
+.dashhead__actions, .dashpage .page-head__actions { padding-top: 4px; }
+.dash .tools, .dashpage .tools { align-items: center; gap: 12px 16px; }
+.dash .tools > .input-wrap { margin-left: auto; min-width: min(100%, 280px); }
+.dashpage .tools > .count-line { margin-left: auto; }
+.dash .tools > .seg { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+@media (max-width: 760px) { .dash .tools > .input-wrap { margin-left: 0; width: 100%; } }
+
+/* One panel deep: what sits inside a panel is divided by a rule or a soft block, never a second panel */
+.dashpage .subnav__body .section, .dashpage .section .section, .panel .section { margin: 24px 0 0; padding: 24px 0 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; }
+.dashpage .subnav__body .rowcard, .dashpage .section .rowcard { border: 0; border-radius: var(--r-md); background: var(--surface-1); }
+.dashpage .subnav__body .rowcard .input, .dashpage .subnav__body .rowcard .select { background-color: var(--card); }
+.dashpage .subnav__body .tablewrap { border: 0; border-radius: 0; }
+.dashpage .subnav__body .dt th:first-child, .dashpage .subnav__body .dt td:first-child { padding-left: 0; }
+.dashpage .tablewrap + .section { margin-top: 16px; }
+
+/* Loose content gets its panel */
+.dashpage .slotlist, .dashpage .wftab, .dashpage .formtab__edit { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dashpage .slotlist > .slotrow:first-child { padding-top: 0; }
+.dashpage .slotlist > .slotrow:last-child { border-bottom: 0; padding-bottom: 0; }
+.dashpage > .empty, .dash > .empty { padding: 32px 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+@media (max-width: 560px) { .dashpage .slotlist, .dashpage .wftab, .dashpage .formtab__edit { padding: 16px; } }
+
+/* Fields that were cut off */
+.cells .field--narrow:has(> .select) { min-width: 168px; }
+.dashpage .dt .mono { white-space: nowrap; }
+
+/* Bars in the product colour */
+.rbar { background: linear-gradient(var(--green-deep), var(--green-deep)) left / calc(var(--share, 0) * 100%) 100% no-repeat, var(--surface-2); border-radius: var(--r-pill); }
+
+/* Activity: the application once, its events under it */
+.feed li { gap: 8px; }
+.feed ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.feed ol li { display: grid; gap: 2px; padding: 0; border: 0; }
+.feed h3.feed__where { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink); }
+.permits--compact .permits__item { grid-template-columns: minmax(0, 1fr) auto !important; }
+.panel .permits--compact .permits__name { font-size: 14px; }
+.panel .permits--compact .permits__item { padding: 12px 0; }
+.panel .permits--compact .permits__item:first-child { padding-top: 0; }
+
+/* One application: tabs sit at the top of their panel, the first list under them has no second rule, and the side menu already says whom to ask */
+.apppanel > .apptab { padding-top: 0; }
+.apptab > .timeline, .apptab > .applist, .apptab > :first-child > .timeline:first-child, .apptab .review > .review__section:first-child { border-top: 0; }
+.apptab > .form-actions:first-child, .apptab > :first-child > .form-actions:first-child { border-top: 0; padding-top: 0; }
+@media (min-width: 1001px) { .dash .appside__help { display: none; } }
+
+/* The form: a readable width, and steps that show where you are as a soft pill */
+.dash.wizard-page { max-width: 1000px; }
+.dash .steps__item { border-top: 0; }
+.dash .steps__list { gap: 4px; }
+.dash .steps__btn { align-items: center; padding: 10px 12px; border-radius: var(--r); }
+.dash .steps__btn:hover { background: var(--surface-1); }
+.dash .steps__btn:hover .steps__title { text-decoration: none; }
+.dash .steps__item.is-current .steps__btn { background: var(--surface-2); }
+.dashpage > .empty, .dash > .empty { max-width: none; }
+.logo-box { overflow: hidden; }
+.logo-box img { max-width: 144px; max-height: 80px; }
+.dashpage .cells:not([style]), .dashpage .rowcard .cells { align-items: flex-end; }
+
+/* Phones: every filter option stays on screen, tabs sit closer, and short staff tables stack so their actions are not off to the side */
+@media (max-width: 560px) {
+  .dash .tools > .seg, .dashpage .tools > .seg, .dashpage .tools .seg { display: flex; flex-wrap: wrap; width: 100%; height: auto; gap: 4px; padding: 4px; border-radius: var(--r-lg); overflow: visible; }
+  .dash .tools .seg .seg__option, .dashpage .tools .seg .seg__option { flex: 1 0 auto; min-height: 36px; padding-inline: 12px; }
+  .tabs { gap: 18px; }
+}
+@media (max-width: 640px) {
+  .dashpage .tablewrap .dt--stack, .dashpage .tablewrap .dt--stack tbody { display: block; min-width: 0; }
+  .dashpage .tablewrap .dt--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dashpage .tablewrap .dt--stack tbody tr { display: grid; gap: 8px; justify-items: start; padding: 16px; border-bottom: 1px solid var(--hairline-soft); }
+  .dashpage .tablewrap .dt--stack tbody tr:last-child { border-bottom: 0; }
+  .dashpage .tablewrap .dt--stack td { display: block; width: auto; height: auto; padding: 0; border: 0; white-space: normal; }
+  .dashpage .tablewrap .dt--stack td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-muted); }
+  .dashpage .tablewrap .dt--stack .rowflags { justify-content: flex-start !important; flex-wrap: wrap !important; }
+  .dashpage .section .tablewrap .dt--stack tbody tr { padding-inline: 0; }
+}
+@media (max-width: 560px) { .dash .tabs, .dashpage .tabs { flex-wrap: wrap; overflow: visible; } }

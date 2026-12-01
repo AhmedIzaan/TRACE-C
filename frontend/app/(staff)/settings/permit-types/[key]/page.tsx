@@ -320,7 +320,7 @@ function Diff({ from, to }: { from: ConfigContent; to: ConfigContent }) {
   return (
     <>
       <p className="helper" style={{ marginBottom: 8 }}>{plural(added, "line")} added, {plural(removed, "line")} removed.</p>
-      <pre className="diff" aria-label="Difference between the two versions">
+      <pre className="diff" tabIndex={0} role="region" aria-label="Difference between the two versions">
         {shown.map((l, i) => "gap" in l
           ? <div key={i} className="diff__gap">… {plural(l.gap, "unchanged line")}</div>
           : <div key={i} className={`diff__line diff__line--${l.kind}`}><span aria-hidden>{l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}</span>{l.text}</div>)}

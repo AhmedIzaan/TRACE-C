@@ -62,7 +62,7 @@ export default function QueuePage() {
             </Empty>
           ) : (
             <div className="tablewrap" onKeyDown={rowKeys}>
-              <table className="dt">
+              <table className="dt dt--stack">
                 <thead><tr><th>Application</th><th>Task</th><th className="shrink">Due</th><th>With</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {shown.map((t, i) => <Row key={t.id} t={t} i={i} lead={lead} busy={busy} act={act} />)}
@@ -86,11 +86,11 @@ function Row({ t, i, lead, busy, act }: { t: TaskRow; i: number; lead: boolean; 
         <div className="helper">{t.project.record_number && <span className="mono">{t.project.record_number}</span>}{t.project.address ? ` · ${t.project.address}` : ""}</div>
       </td>
       <td>{t.title}{t.queue && <div className="helper">{queueName(t.queue)} queue</div>}</td>
-      <td className="shrink">
+      <td className="shrink" data-label="Due">
         {t.due_on ? fmtDate(t.due_on) : <span className="muted">–</span>}
         {t.overdue && <div><Tag tone="red" icon={ErrorFilled}>Overdue</Tag></div>}
       </td>
-      <td>{t.assignee ? (t.mine ? "You" : t.assignee.name ?? "Someone") : <span className="muted">Nobody yet</span>}</td>
+      <td data-label="With">{t.assignee ? (t.mine ? "You" : t.assignee.name ?? "Someone") : <span className="muted">Nobody yet</span>}</td>
       <td className="shrink">
         <div className="rowflags" style={{ justifyContent: "flex-end", flexWrap: "nowrap", whiteSpace: "nowrap" }}>
           {!t.assignee && t.can_claim && <button className="btn btn--primary btn--sm" disabled={!!busy} onClick={() => act(t.id, () => api.claimTask(t.id))}>Take it</button>}

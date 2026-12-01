@@ -86,7 +86,8 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 
 - **Buttons**: 40px pill, 14px/500. Primary near-black; secondary soft stone; tertiary outlined in ink; ghost transparent. A second action in a hero is an underlined text link (`wl-textlink`). Small is 32px.
 - **Fields**: white, 1px hairline, 4px radius, 40px high. Focus is a violet border with a translucent ring.
-- **Segmented switcher** (`seg`): a soft pill track with an ink pill thumb and white text on the selected option.
+- **Segmented switcher** (`seg`): a pill track; each option is as wide as its words, the chosen one an ink pill with white text. On phones the options wrap inside the track.
+- **Tabs**: words on a hairline rule, the chosen one ink and underlined; they wrap on phones. Switchers filter a list; tabs change what a page shows.
 - **Tables**: a white card with a hairline, a soft head row, hairline row rules, a pale-blue selected row.
 - **Side nav** (240px): the current link is a soft pill with a blue icon. It shrinks to a 56px icon rail while the viewer is open.
 - **Journey strip, form steps, review steps**: small rounded squares on a rail; done is ink with a check, current is a blue frame and blue dot, to do is empty.
@@ -108,6 +109,10 @@ Signed in, both sides of the product are the same kind of screen: a deep-green s
 - **Panels** (`Panel`): a title, a "see all" text link, rows inside. Never a panel inside a panel.
 - **Rows** (`.apptable`): what it is, where it stands, how far, one action; columns drop as the panel narrows, and rows stack on a phone.
 - **Two columns**: the work on the left, a 320px column for activity, help and numbers; one column below 1180px.
+- **One panel deep**: inside a panel, parts are divided by a rule or a soft block, never a second panel. Loose content (a list, an editor, an empty state) gets one panel.
+- **Head actions** line up with the page name. A filter row has the switcher first, then search, the count at the far end.
+- **Short tables stack on phones** (`.dt--stack`, with `data-label`) so their actions are not off to the side.
+- **Say it once**: a status tag in a row needs no sentence beside it; events that follow each other on one application share its name; contact details already in the side menu are not repeated on the page.
 
 ## Applicant portal
 

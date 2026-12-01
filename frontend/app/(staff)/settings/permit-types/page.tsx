@@ -117,14 +117,14 @@ export default function PermitTypes() {
       )}
       {rows.length > 0 && (
         <div className="tablewrap" tabIndex={0} role="region" aria-label="Permit types">
-          <table className="dt">
+          <table className="dt dt--stack">
             <thead><tr><th>Permit type</th><th>Published</th><th>Draft</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.id} style={{ "--i": i } as React.CSSProperties}>
                   <td><Link href={`/settings/permit-types/${r.key}`}>{r.name}</Link><div className="helper mono">{r.key}</div></td>
-                  <td>{r.current ? <>Version {r.current.number}<div className="helper">{fmtDate(r.current.published_at)}</div></> : <span className="muted">Not published</span>}</td>
-                  <td>{r.draft ? <Tag tone="yellow">Draft {r.draft.number}</Tag> : <span className="muted">No changes waiting</span>}</td>
+                  <td data-label="Published">{r.current ? <>Version {r.current.number}<div className="helper">{fmtDate(r.current.published_at)}</div></> : <span className="muted">Not published</span>}</td>
+                  <td data-label="Draft">{r.draft ? <Tag tone="yellow">Draft {r.draft.number}</Tag> : <span className="muted">No changes waiting</span>}</td>
                   <td>{r.active ? <Tag tone="green">Accepting applications</Tag> : <Tag>Switched off</Tag>}</td>
                 </tr>
               ))}

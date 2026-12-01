@@ -117,7 +117,6 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     <div className="seg" role="radiogroup" aria-label={label}
       style={{ "--n": options.length, "--at": at } as CSSProperties}
       onKeyDown={(e) => roving(e, options.length, at, (i) => onChange(options[i].value))}>
-      <span className="seg__thumb" aria-hidden />
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1}
           className="seg__option" onClick={() => onChange(o.value)}>

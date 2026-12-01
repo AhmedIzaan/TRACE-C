@@ -7,7 +7,7 @@ import JourneyStrip from "@/components/JourneyStrip";
 import PermitList from "@/components/PermitList";
 import { usePortal } from "@/components/PortalShell";
 import { LoadError, Skeleton, Tag } from "@/components/ui";
-import { api, STATE_WORD, type ApplicationSummary } from "@/lib/api";
+import { api, STATE_WORD, type AppEvent, type ApplicationSummary } from "@/lib/api";
 import { byAttention, eventWords, turnWords } from "@/lib/applicant";
 import { fmtDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -60,8 +60,8 @@ export default function PortalDashboard({ slug, userId }: { slug: string; userId
             </div>
             <div className="dgrid__side">
               <Activity slug={slug} apps={here} />
-              <Panel title={t("county.types.what.title")}>
-                <PermitList slug={slug} level="h3" />
+              <Panel title={t("dash.start")}>
+                <PermitList slug={slug} level="h3" compact />
               </Panel>
               <Contact />
             </div>
@@ -88,12 +88,14 @@ function Contact() {
 }
 
 function Next({ slug, a }: { slug: string; a: ApplicationSummary }) {
+  const asked = useApi(a.state === "corrections_sent" ? `comments:${a.id}` : null, () => api.applicationComments(slug, a.id));
+  const n = asked.data?.length ?? 0;
   return (
     <section className="nextstep nextstep--you nextup" aria-labelledby="nextup-title">
       <div className="nextup__top">
         <div className="nextup__words">
           <h2 id="nextup-title" className="nextup__title">{a.name}</h2>
-          <p className="nextup__say"><Tag tone={toneOf(a)}>{STATE_WORD[a.state]}</Tag> <span>{turnWords(a.state, a.turn)}</span></p>
+          <p className="nextup__say"><Tag tone={toneOf(a)}>{STATE_WORD[a.state]}</Tag> <span>{turnWords(a.state, a.turn)}{n > 0 ? ` ${n === 1 ? t("dash.comments.one") : t("dash.comments.many", { n })}` : ""}</span></p>
         </div>
         <Link href={hrefOf(slug, a)} className="btn btn--primary">{actionOf(a)} <ArrowRight size={16} aria-hidden /></Link>
       </div>
@@ -108,7 +110,12 @@ function Activity({ slug, apps }: { slug: string; apps: ApplicationSummary[] }) 
   const key = watched.map((a) => `${a.id}:${a.updated_at ?? ""}`).join(",");
   const feed = useApi(key ? `portal-activity:${key}` : null, async () => {
     const lists = await Promise.all(watched.map(async (a) => (await api.applicationHistory(slug, a.id)).map((e) => ({ e, a }))));
-    return lists.flat().sort((x, y) => (y.e.at > x.e.at ? 1 : -1)).slice(0, 6);
+    // Newest first; events that follow each other on one application share its name.
+    return lists.flat().sort((x, y) => (y.e.at > x.e.at ? 1 : -1)).slice(0, 6).reduce<{ a: ApplicationSummary; events: AppEvent[] }[]>((groups, { e, a }) => {
+      const last = groups[groups.length - 1];
+      if (last && last.a.id === a.id) last.events.push(e); else groups.push({ a, events: [e] });
+      return groups;
+    }, []);
   });
   return (
     <Panel title={t("dash.activity")}>
@@ -117,11 +124,17 @@ function Activity({ slug, apps }: { slug: string; apps: ApplicationSummary[] }) 
         : !feed.data ? <Skeleton h={160} />
         : (
           <ol className="feed">
-            {feed.data.map(({ e, a }) => (
-              <li key={e.id}>
-                <span className="feed__what">{eventWords(e, (k) => k.replace(/_/g, " "))}</span>
-                <span className="feed__where"><Link href={hrefOf(slug, a)}>{a.name}</Link></span>
-                <span className="feed__when">{fmtDateTime(e.at)}</span>
+            {feed.data.map(({ a, events }) => (
+              <li key={events[0].id}>
+                <h3 className="feed__where"><Link href={hrefOf(slug, a)}>{a.name}</Link></h3>
+                <ol>
+                  {events.map((e) => (
+                    <li key={e.id}>
+                      <span className="feed__what">{eventWords(e, (k) => k.replace(/_/g, " "))}</span>
+                      <span className="feed__when">{fmtDateTime(e.at)}</span>
+                    </li>
+                  ))}
+                </ol>
               </li>
             ))}
           </ol>
