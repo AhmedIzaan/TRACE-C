@@ -85,6 +85,7 @@ function User() {
   const pages: NavLink[] = groups.flatMap((g) => g.links.map((l) => ({ href: l.href, label: l.label, icon: l.icon })));
   return (
     <div className="topbar__user">
+      {me.data.view_only && <span className="viewonly" title={t("demo.viewonly.help")}>{t("demo.viewonly")}</span>}
       <CountyPicker />
       <NavMenu className="topbar__menu" label="Menu" links={pages} />
       <NavMenu label={<><span className="topbar__who-name">{me.data.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.data.email} ariaLabel={t("account.menu", { name: me.data.name })} links={account} className="topbar__who" />

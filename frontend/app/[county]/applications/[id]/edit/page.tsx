@@ -103,8 +103,9 @@ export default function EditApplication() {
   }, [sections]);
   const problemsAt = (i: number) => errors.filter((e) => stepOf(e.path) === i);
 
+  const viewOnly = !!me?.view_only;      // a demo login walks through the form; nothing is sent to be refused
   const flush = useCallback(async (next: Answers, nextStep?: number) => {
-    if (!app) return;
+    if (!app || viewOnly) return;
     const changed = diff(saved.current, next);
     if (!Object.keys(changed).length && nextStep === undefined) return;
     setSave({ state: "saving" });
@@ -115,7 +116,7 @@ export default function EditApplication() {
     } catch (e) {
       setSave({ state: "failed", message: (e as Error).message });
     }
-  }, [app, slug]);
+  }, [app, slug, viewOnly]);
 
   function change(next: Answers) {
     setAnswers(next);
@@ -216,7 +217,7 @@ export default function EditApplication() {
   }
 
   const titleOf = (i: number) => (i === reviewStep ? t("edit.step.review") : i === docsStep ? t("edit.step.documents") : sections[i]?.title || t("app.more"));
-  const status = save.state === "saving" ? t("app.answer.saving") : save.state === "failed" ? t("edit.save.failed") : save.at ? t("edit.save.at", { when: fmtDateTime(save.at) }) : "";
+  const status = viewOnly ? t("demo.viewonly.form") : save.state === "saving" ? t("app.answer.saving") : save.state === "failed" ? t("edit.save.failed") : save.at ? t("edit.save.at", { when: fmtDateTime(save.at) }) : "";
   const onReview = step >= reviewStep;
   const pending = app.files.some((f) => f.status === "uploading" || f.status === "checking");
   const unusable = app.files.some((f) => f.status === "blocked");

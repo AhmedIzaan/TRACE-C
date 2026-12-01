@@ -102,6 +102,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         <div className="topbar__spacer" />
         <div className="topbar__user">
+          {me?.view_only && <span className="viewonly" title={t("demo.viewonly.help")}>{t("demo.viewonly")}</span>}
           {me === null && load.state === "ok" && !onLogin && <Link href="/login" className="portal__stafflink">{t("portal.staff.signin")}</Link>}
           {me === null && load.state === "ok" && !onLogin && <Link href={`/${slug}/login`} className="btn btn--tertiary btn--sm portal__login">{t("login.submit.login")}</Link>}
           {me && <NavMenu className="portal__account" label={<><span className="topbar__who-name">{me.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.email} ariaLabel={t("account.menu", { name: me.name })} links={account} />}

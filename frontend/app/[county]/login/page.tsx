@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Illustration from "@/components/brand/Illustration";
+import DemoLogin from "@/components/DemoLogin";
 import { CountyBadge } from "@/components/brand/Mark";
 import PasswordField from "@/components/PasswordField";
 import { usePortal } from "@/components/PortalShell";
@@ -160,6 +161,7 @@ function Form() {
       <div className="signin__form">
         <div className="auth signin__card enter">
           {card}
+          {!me && !sent && mode !== "forgot" && <DemoLogin door="applicant" next={next} />}
           {!me && <p className="signin__staff">{t("signin.staff")} <Link href="/login">{t("portal.staff.signin")}</Link></p>}
         </div>
       </div>

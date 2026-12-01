@@ -46,7 +46,20 @@ async def csrf_origin_check(request: Request, call_next):
     return await call_next(request)
 
 
+# What a view-only demo session may still send: leaving, and logging in again.
+VIEW_ONLY_MAY = {"/auth/logout", "/auth/login", "/auth/demo"}
+
+
+async def view_only_guard(request: Request, call_next):
+    """A one-click demo session reads and does nothing else (`auth.view_only`): every unsafe request is refused here, before any route,
+    so no screen or script can change, submit, upload or run anything with it."""
+    if request.method not in ("GET", "HEAD", "OPTIONS") and auth.view_only(request) and request.url.path not in VIEW_ONLY_MAY:
+        return JSONResponse({"detail": "This is a view-only demo login. Nothing can be changed or run."}, status_code=403)
+    return await call_next(request)
+
+
 # Added first so it runs inside CORS (the last one added is the outermost). Credentials are allowed only for the listed origins.
+app.add_middleware(BaseHTTPMiddleware, dispatch=view_only_guard)
 app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
 app.add_middleware(BaseHTTPMiddleware, dispatch=security.write_limit)          # T10.6: changes per minute, refused with 429
 app.add_middleware(BaseHTTPMiddleware, dispatch=security.security_headers)     # T10.6: headers on every answer, outermost but for CORS

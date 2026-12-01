@@ -369,6 +369,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     forgot-password and signup always answer 202 (signup of an existing email emails that person `account_exists`).
     Both are also limited per hour in Redis (`mail_rate:*`): 5 per email and 20 per client address; over the limit they answer the
     same 202 and do nothing (no mail, no account), so the limit does not show either; Redis down: 503 whatever the email.
+  - **Demo logins (view only; off unless `DEMO_LOGIN=1`).** `GET /auth/demo` lists the buttons the sign-in pages show;
+    `POST /auth/demo {account}` logs in without a password. Only accounts named in `DEMO_ACCOUNTS` (`key:email`), only `.invalid`
+    addresses, never a platform root. The session token starts with `view.` (it cannot be removed: the session is found by the
+    whole token's hash), and `view_only_guard` (`app/main.py`) answers 403 to every unsafe request of such a session except
+    logout and logging in again, so it can read what its account reads and can change or run nothing. `/auth/me` carries
+    `view_only`. A password login of the same account is a normal one. Test: `validation/test81_demo_login.py`.
   - **Sessions.** Cookie `session` = 32 random bytes, `HttpOnly; SameSite=Lax; Path=/`, `Secure` unless
     `COOKIE_SECURE=0` (dev.env). Idle timeout 12 h, absolute 7 days; each login makes a new token; logout, password change
     and reset end the other sessions (reset: all). The `access` dependency (T1.3, `main.py`) answers 401 without a valid

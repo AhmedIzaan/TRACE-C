@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import AuthCard from "@/components/AuthCard";
+import DemoLogin from "@/components/DemoLogin";
 import PasswordField from "@/components/PasswordField";
 import { api, safeNext } from "@/lib/api";
 import { t } from "@/lib/i18n";
@@ -72,6 +73,7 @@ function LoginForm() {
         <button className="btn btn--primary signin__wide" disabled={busy}>{forgot ? t("login.submit.forgot") : t("login.submit.login")} <ArrowRight size={16} aria-hidden /></button>
       </form>
       {forgot && <p className="signin__alt"><Link href={href(false)}>{t("login.back")}</Link></p>}
+      {!forgot && <DemoLogin door="staff" next={safeNext(next, "/")} />}
     </AuthCard>
   );
 }
