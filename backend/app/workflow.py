@@ -31,7 +31,7 @@ from sqlalchemy.exc import IntegrityError
 
 from pipeline import agents
 
-from . import activity, config, county_settings, custom_checks, jsonlogic, settingscontent, states, workflow_conditions
+from . import activity, config, county_settings, custom_checks, jsonlogic, settingscontent, states, workflow_conditions, workflow_notify
 from .db import Session, use_jurisdiction
 from .models import Project, StepRun, Version, WorkflowRun, now
 
@@ -44,7 +44,7 @@ MAX_NODES = 100
 MAX_ATTEMPTS = 3
 STALE_RUNNING = timedelta(minutes=15)
 STALE_QUEUED = timedelta(minutes=5)
-TYPES = ("agent", "human", "condition", "custom")
+TYPES = ("agent", "human", "condition", "custom", "notify")
 
 
 # ---------- templates ----------
@@ -70,6 +70,8 @@ def validate(graph):
             errors.append(f"Step {n.get('id')!r}: there is no agent {n.get('agent')!r}.")
         elif kind == "custom" and not custom_checks.valid(n):
             errors.append(f"Step {n.get('id')!r}: enter an instruction and choose approved data reads.")
+        elif kind == "notify" and not workflow_notify.valid(n):
+            errors.append(f"Step {n.get('id')!r}: choose a recipient target, subject, and message.")
         elif kind == "human" and not n.get("queue"):
             errors.append(f"Step {n.get('id')!r}: a human step needs a queue.")
         elif kind == "condition" and jsonlogic.check(n.get("rule")):
@@ -178,38 +180,51 @@ def _lock(session, run):
 
 
 def advance(session, run):
-    """Start whatever can start, and close the run when it is over. Returns the ids of the steps newly `queued` (to `dispatch` after the
-    commit). Does not commit."""
+    """Start whatever can start, run ready notifications inline, and close the run when it is over. Returns the ids of the steps newly `queued`
+    (to `dispatch` after the commit). Does not commit."""
     _lock(session, run)
     if run.status != "running":
         return []
     steps = {s.node_id: s for s in run.steps}
+    by_id = {n["id"]: n for n in run.graph["nodes"]}
     before = _predecessors(run.graph)
     gates = workflow_conditions.targets(run.graph)
     skipped = {target: gate for target, gate in gates.items()
                if steps[target].status == "pending" and steps[gate].result.get("outcome") == "not_matched"}
-    # A skipped check still waits for its own prerequisites. Walk past consecutive skips before scheduling their followers.
-    while skipped:
-        ready = [target for target in skipped if all(steps[p].status in ("done", "skipped") for p in before[target])]
-        if not ready:
-            break
-        for target in ready:
+    queued = []
+    # A skipped step still waits for its own prerequisites, and a ready notify completes inline; loop so followers advance together.
+    while True:
+        progressed = False
+        for target in [t for t in skipped if all(steps[p].status in ("done", "skipped") for p in before[t])]:
             step = steps[target]
             step.status, step.finished_at = "skipped", now()
-            step.result = {"condition_id": skipped.pop(target), "outcome": "not_matched"}
+            step.result = {**(step.result or {}), "condition_id": skipped.pop(target), "outcome": "not_matched"}
+            progressed = True
 
-    queued = []
-    for node_id, step in steps.items():
-        if step.status != "pending":
-            continue
-        earlier = [steps[p] for p in before[node_id]]
-        if all(p.status in ("done", "skipped") for p in earlier):
+        for node_id, step in steps.items():
+            if step.status != "pending":
+                continue
+            earlier = [steps[p] for p in before[node_id]]
+            if not all(p.status in ("done", "skipped") for p in earlier):
+                continue
             if step.kind == "agent":
                 step.status, step.queued_at = "queued", now()
                 queued.append(step.id)
             elif step.kind == "human":
                 step.status, step.started_at = "waiting", now()
                 step.due_on = due_on(session, run)
+            elif step.kind == "notify":
+                result = workflow_notify.send(session, run, step, by_id[node_id])
+                moment = now()
+                step.status, step.started_at, step.finished_at, step.result = "done", moment, moment, result
+                activity.record(session, None, "workflow.notify_sent", project_id=run.project_id, version_id=run.version_id,
+                                target=("step_run", step.id),
+                                payload={"step": step.node_id, "target": result["target"], "queued": result["queued"],
+                                         **({"queue": result["queue"]} if "queue" in result else {})})
+                progressed = True
+        if not progressed:
+            break
+
     states = [s.status for s in steps.values()]
     if all(s in ("done", "skipped") for s in states):
         _close(session, run, "done")
@@ -270,10 +285,12 @@ def start(session, who, project, version_id, template_key=None, *, replace=False
     for n in graph["nodes"]:
         result = outcomes.get(n["id"])
         evaluated_at = now() if result is not None else None
+        queue = (n.get("queue") or None) if (n["type"] == "human" or (n["type"] == "notify" and n.get("target") == "queue")) else None
+        base_result = {"target": n["target"]} if n["type"] == "notify" else {}
         session.add(StepRun(run_id=run.id, node_id=n["id"], kind="agent" if n["type"] == "custom" else n["type"],
-                            agent=n["id"] if n["type"] == "custom" else n.get("agent"), queue=n.get("queue"),
+                            agent=n["id"] if n["type"] == "custom" else n.get("agent"), queue=queue,
                             title=n.get("title") or n.get("agent") or n["id"], status="done" if result is not None else "pending",
-                            result=result or {}, started_at=evaluated_at, finished_at=evaluated_at))
+                            result=result or base_result, started_at=evaluated_at, finished_at=evaluated_at))
     session.flush()
     activity.record(session, who, "workflow.started", project_id=project.id, version_id=version_id, target=("workflow_run", run.id),
                     payload={"template": template_key, "steps": len(graph["nodes"]), "replaced": bool(running),
