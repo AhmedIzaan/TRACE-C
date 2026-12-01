@@ -6,10 +6,12 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
+import { stableJson } from "@/components/WorkflowTestPanel";
 import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
 import { api, ApiError, type AnswersCheck, type ConfigContent, type WorkflowChoice, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
 import { initialAnswers, validate as validateAnswers, type Answers, type FieldSpec, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
+import { useCounty } from "@/lib/county";
 import { invalidate, useApi } from "@/lib/useApi";
 
 type Tab = "slots" | "form" | "workflow" | "settings" | "versions";
@@ -434,6 +436,9 @@ function PermitTypeView() {
   const read = actions.includes("config.read");
   const manage = actions.includes("config.manage");
   const detail = useApi(read ? `permit-types/${key}` : null, () => api.permitType(key));
+  const { active } = useCounty();
+  const canTest = manage && active?.role !== "platform";
+  const tests = useApi(canTest ? `workflow-tests:${key}` : null, () => api.workflowTests(key));
   const [tab, setTab] = useState<Tab>("slots");
   const [builder, setBuilder] = useState(false);
   const [content, setContent] = useState<ConfigContent | null>(null);
@@ -496,6 +501,12 @@ function PermitTypeView() {
   const d = detail.data;
   const hasDraft = !!d?.draft;
   const canPublish = manage && !!content && (dirty || hasDraft);
+  // Testing is advisory (T11.5): Publish says when this working copy was last tested.
+  const workingGraph = content ? workflowChoice(content).graph : undefined;
+  const lastTest = tests.data?.find((t) => t.status === "done" && !!workingGraph && stableJson(t.graph) === stableJson(workingGraph));
+  const testHint = !workingGraph || !canTest ? null
+    : lastTest ? `Last tested on ${lastTest.project_name ?? "an application"} · ${fmtDateTime(lastTest.finished_at ?? lastTest.created_at)}`
+      : "Not tested since your last change";
 
   return (
     <div className="page" style={{ maxWidth: builder ? 1600 : 1056, margin: "0 auto" }}>
@@ -511,6 +522,7 @@ function PermitTypeView() {
         ) : undefined}
         actions={builder ? <>
           <button className="btn btn--tertiary" disabled={busy} onClick={() => setBuilder(false)}>Back to Review workflow</button>
+          {testHint && <span className="helper">{testHint}</span>}
           {manage && <button className="btn btn--primary" disabled={busy || !dirty} onClick={save}>Save draft</button>}
         </> : manage && d ? (
           <>
@@ -519,6 +531,7 @@ function PermitTypeView() {
             </button>
             {hasDraft && <button className="btn btn--ghost" disabled={busy} onClick={discard}>Discard draft</button>}
             <button className="btn btn--tertiary" disabled={busy || !dirty} onClick={save}>Save draft</button>
+            {testHint && canPublish && <span className="helper">{testHint}</span>}
             <button className="btn btn--primary" disabled={busy || !canPublish} onClick={publish}>Publish</button>
           </>
         ) : undefined} />
@@ -534,7 +547,7 @@ function PermitTypeView() {
       {(access.loading || detail.loading) && !d && <TableSkeleton rows={4} cols={4} />}
 
       {builder && d && content && <WorkflowBuilder key={key} permitKey={key} choice={workflowChoice(content)} disabled={!manage || busy}
-        formFields={(content.form.schema.properties ?? {}) as Record<string, FieldSpec>} problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} />}
+        formFields={(content.form.schema.properties ?? {}) as Record<string, FieldSpec>} problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} canTest={canTest} />}
       {!builder && d && content && (
         <>
           <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[

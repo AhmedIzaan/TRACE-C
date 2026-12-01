@@ -84,42 +84,32 @@ def recipients(session, project, node):
     return out
 
 
+def emails(session, project, node, step_title):
+    """The emails a Notify node sends on `project`: [(email, context)] with the subject and message filled. Sends nothing."""
+    county = session.get(Jurisdiction, project.jurisdiction_id)
+    permit = session.get(PermitType, project.permit_type_id) if project.permit_type_id else None
+    record_number = project.record_number or project.name
+    permit_type = permit.name if permit else project.name
+    link = (f"{config.APP_URL}/{county.slug}/applications/{project.id}"
+            if node["target"] == "applicant" else f"{config.APP_URL}/projects/{project.id}")
+    out = []
+    for name, email in recipients(session, project, node):
+        ctx = {"name": name, "county": county.name, "record_number": record_number, "permit_type": permit_type,
+               "project": project.name, "step": step_title}
+        subject = fill(node["subject"], ctx, multiline=False).strip()[:MAX_SUBJECT] or step_title[:MAX_SUBJECT]
+        message = fill(node["message"], ctx, multiline=True).strip()[:MAX_MESSAGE]
+        out.append((email, {"name": name, "county": county.name, "record_number": record_number,
+                            "subject": subject, "message": message, "link": link}))
+    return out
+
+
 def send(session, run, step, node):
     """Queue `workflow_notify` emails in the caller's transaction and return step result metadata."""
     project = session.get(Project, run.project_id)
-    county = session.get(Jurisdiction, project.jurisdiction_id)
-    permit = session.get(PermitType, project.permit_type_id) if project.permit_type_id else None
     target = node["target"]
-    people = recipients(session, project, node)
-    record_number = project.record_number or project.name
-    permit_type = permit.name if permit else project.name
-    step_title = step.title or step.node_id
-    link = (f"{config.APP_URL}/{county.slug}/applications/{project.id}"
-            if target == "applicant" else f"{config.APP_URL}/projects/{project.id}")
-
-    for name, email in people:
-        ctx = {
-            "name": name,
-            "county": county.name,
-            "record_number": record_number,
-            "permit_type": permit_type,
-            "project": project.name,
-            "step": step_title,
-        }
-        subject = fill(node["subject"], ctx, multiline=False).strip()[:MAX_SUBJECT] or step_title[:MAX_SUBJECT]
-        message = fill(node["message"], ctx, multiline=True).strip()[:MAX_MESSAGE]
-        outbox.add(session, "email", {
-            "to": email,
-            "template": "workflow_notify",
-            "context": {
-                "name": name,
-                "county": county.name,
-                "record_number": record_number,
-                "subject": subject,
-                "message": message,
-                "link": link,
-            },
-        })
+    people = emails(session, project, node, step.title or step.node_id)
+    for email, context in people:
+        outbox.add(session, "email", {"to": email, "template": "workflow_notify", "context": context})
 
     result = {"target": target, "queued": len(people)}
     if target == "queue":

@@ -502,7 +502,9 @@ def run_custom_check(session, run, step, node):
                            "building", found, step.id, commit=False)
 
 
-def _store_findings(session, project_id, version_id, agent_id, version, discipline, found, step_run_id, *, commit=True):
+def collect_findings(found):
+    """The findings an agent would store: those without evidence dropped, those with one fingerprint merged. Returns ({fingerprint:
+    finding}, dropped). Shared by `_store_findings` and the side-effect-free workflow test (T11.5)."""
     rows, dropped = {}, 0
     for f in found:
         if not f.evidence:
@@ -511,6 +513,11 @@ def _store_findings(session, project_id, version_id, agent_id, version, discipli
             rows[f.fingerprint].evidence += [e for e in f.evidence if e not in rows[f.fingerprint].evidence]
         else:
             rows[f.fingerprint] = f
+    return rows, dropped
+
+
+def _store_findings(session, project_id, version_id, agent_id, version, discipline, found, step_run_id, *, commit=True):
+    rows, dropped = collect_findings(found)
     session.execute(delete(Finding).where(Finding.version_id == version_id, Finding.agent == agent_id))
     made = decisions.latest(session, project_id)       # a person's decision on a finding stays when the agent runs again (T6.2)
     for fingerprint, f in rows.items():

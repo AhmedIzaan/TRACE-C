@@ -288,6 +288,25 @@ export type WorkflowNode = { id: string; title: string } & (
 export type WorkflowEdge = { from: string; to: string };
 export type WorkflowGraph = { key: string; name: string; description: string; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
 export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string>; graph?: WorkflowGraph };
+/** A test run of the builder's working copy on an application (T11.5): each step's outcome, nothing written to the application. */
+export type WorkflowTestStatus = "done" | "skipped" | "failed" | "blocked" | "would_wait" | "would_send";
+export type WorkflowTestFinding = { fingerprint: string; severity: string; kind: string; sentence: string; quote: string | null; page_id: string | null };
+export type WorkflowTestStep = {
+  node_id: string; kind: WorkflowNode["type"]; title: string; status: WorkflowTestStatus; error: string | null; after: string[];
+  result: {
+    outcome?: "matched" | "not_matched" | "unavailable"; missing_fields?: string[]; condition_id?: string; blocked_by?: string; queue?: string | null;
+    findings?: number; live?: number; new?: number; gone?: number; same?: number; items?: WorkflowTestFinding[];
+    target?: NotifyTarget; count?: number; emails?: { to: string; name: string; subject: string }[];
+  };
+};
+export type WorkflowTestRun = {
+  id: string; project_id: string; version_id: string; project_name: string | null; status: "running" | "done" | "failed"; error: string | null;
+  created_at: string; finished_at: string | null; graph: WorkflowGraph;
+  summary: { steps: Partial<Record<WorkflowTestStatus, number>>; findings: number; new: number; gone: number; emails: number } | null;
+  steps?: WorkflowTestStep[];
+};
+export type WorkflowTestSample = { id: string; name: string; record_number: string | null; permit_type: string | null; state: string; version: number };
+export type WorkflowTestEstimate = { custom_checks: number; model_calls_max: number; model_access: boolean; budget: { blocked: boolean; limit: number; used: number; remaining: number | null } };
 export type WorkflowPreview = { graph: WorkflowGraph; catalog: { id: string; title: string; discipline: string; version: string }[]; queues: string[]; editable: boolean };
 export type ConfigContent = { form: { schema: Record<string, unknown>; ui: Record<string, unknown> }; slots: ConfigSlot[]; settings: Record<string, unknown> };
 export type ConfigVersionSummary = {
@@ -524,6 +543,11 @@ export const api = {
   discardDraft: (key: string, expected: string) => call<void>(cfg(`/permit-types/${key}/draft?expected=${encodeURIComponent(expected)}`), { method: "DELETE" }),
   publish: (key: string, expected: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/publish?expected=${encodeURIComponent(expected)}`), { method: "POST" }),
   workflowPreview: (key: string, workflow: WorkflowChoice) => call<WorkflowPreview>(cfg(`/permit-types/${key}/workflow-preview`), json({ workflow })),
+  workflowTestSamples: (key: string) => call<WorkflowTestSample[]>(`/permit-types/${key}/workflow-tests/samples`),
+  workflowTestEstimate: (key: string, workflow: WorkflowChoice, project_id: string) => call<WorkflowTestEstimate>(`/permit-types/${key}/workflow-tests/estimate`, json({ workflow, project_id })),
+  startWorkflowTest: (key: string, workflow: WorkflowChoice, project_id: string) => call<WorkflowTestRun>(`/permit-types/${key}/workflow-tests`, json({ workflow, project_id })),
+  workflowTests: (key: string) => call<WorkflowTestRun[]>(`/permit-types/${key}/workflow-tests`),
+  workflowTest: (key: string, id: string) => call<WorkflowTestRun>(`/permit-types/${key}/workflow-tests/${id}`),
   /** Check answers on the server. With `form`, the form being edited (unsaved) is used; else the draft, else the current version. */
   validateAnswers: (key: string, answers: Record<string, unknown>, form?: ConfigContent["form"]) =>
     call<AnswersCheck>(cfg(`/permit-types/${key}/validate-answers`), json(form ? { answers, form } : { answers })),

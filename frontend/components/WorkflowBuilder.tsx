@@ -1,17 +1,18 @@
 "use client";
 
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Connection, type Node, type NodeProps } from "@xyflow/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Add, ArrowRight, Checkmark, Close, Compare, Email, Task, TrashCan, UserAvatar } from "@/components/icons";
 import { Checkbox, LoadError, Notice, Skeleton, Tag } from "@/components/ui";
-import { api, type ConfigProblem, type NotifyTarget, type WorkflowChoice, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "@/lib/api";
+import { api, type ConfigProblem, type NotifyTarget, type WorkflowChoice, type WorkflowEdge, type WorkflowGraph, type WorkflowNode, type WorkflowTestRun, type WorkflowTestStep } from "@/lib/api";
 import type { FieldSpec } from "@/lib/forms";
 import { useApi } from "@/lib/useApi";
 import WorkflowConditionRule, { defaultConditionValue } from "./WorkflowConditionRule";
+import WorkflowTestPanel, { OUTCOME, outcomeLine } from "./WorkflowTestPanel";
 import "@xyflow/react/dist/style.css";
 import styles from "./workflow-builder.module.css";
 
-type CanvasStep = Node<{ step: WorkflowNode; invalid: boolean }, "step">;
+type CanvasStep = Node<{ step: WorkflowNode; invalid: boolean; tested?: WorkflowTestStep; testedLine?: string }, "step">;
 const edgeId = (edge: WorkflowEdge) => `${edge.from}-${edge.to}`;
 const kindLabels = {agent: "Automatic check", human: "Human review", condition: "Condition", custom: "Custom AI check", notify: "Notification"};
 const kindIcons = {agent: Task, human: UserAvatar, condition: Compare, custom: Task, notify: Email};
@@ -24,14 +25,15 @@ const notifySummary = (step: Extract<WorkflowNode, { type: "notify" }>) =>
   step.target === "queue" ? `Emails ${step.queue ? displayQueue(step.queue) : "a"} queue` : `Emails ${notifyTargets[step.target].toLowerCase()}`;
 
 function StepCard({ data, selected, isConnectable }: NodeProps<CanvasStep>) {
-  const { step, invalid } = data;
+  const { step, invalid, tested, testedLine } = data;
   const Icon = kindIcons[step.type];
-  return <div className={styles.step} data-kind={step.type} data-selected={selected} data-invalid={invalid}>
+  return <div className={styles.step} data-kind={step.type} data-selected={selected} data-invalid={invalid} data-outcome={tested?.status}>
     {step.type !== "condition" && <Handle type="target" position={Position.Left} isConnectable={isConnectable} />}
     <span className={styles.kind}><Icon aria-hidden />{kindLabel(step)}</span>
     <strong>{step.title}</strong>
     {step.type === "human" && <small>{displayQueue(step.queue)} queue</small>}
     {step.type === "notify" && <small>{notifySummary(step)}</small>}
+    {tested && <span className={styles.outcome} title={testedLine}>Test: {OUTCOME[tested.status].word}{testedLine && tested.kind !== "human" ? ` · ${testedLine}` : ""}</span>}
     <Handle type="source" position={Position.Right} isConnectable={isConnectable && step.type !== "human"} />
   </div>;
 }
@@ -57,8 +59,9 @@ function positions(graph: WorkflowGraph) {
   return positions;
 }
 
-export default function WorkflowBuilder({ permitKey, choice, formFields, disabled, onChange, problems }: {
+export default function WorkflowBuilder({ permitKey, choice, formFields, disabled, onChange, problems, canTest = false }: {
   permitKey: string;
+  canTest?: boolean;
   choice: WorkflowChoice;
   formFields: Record<string, FieldSpec>;
   disabled: boolean;
@@ -72,6 +75,9 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
   const [inspector, setInspector] = useState(false);
   const [targetId, setTargetId] = useState("");
   const [notice, setNotice] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [tested, setTested] = useState<WorkflowTestRun | null>(null);
+  const showResult = useCallback((test: WorkflowTestRun | null) => setTested(test), []);
   if (preview.error && !preview.data) return <LoadError what="the workflow" message={preview.error} onRetry={preview.reload} />;
   if (!preview.data) return <Skeleton h={450} />;
 
@@ -96,6 +102,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
   const invalidConnections = problems.some(({ path }) => path === `${graphPath}/edges`);
   const layout = positions(graph);
   const label = (id: string) => byId.get(id)?.title ?? id;
+  const testedSteps = new Map((tested?.steps ?? []).map((s) => [s.node_id, s]));
   const replace = (next: Partial<Pick<WorkflowGraph, "nodes" | "edges">>) => onChange({ template: graph.key, graph: { ...graph, ...next } });
   const select = (id: string) => { setSelectedId(id); setTargetId(""); setPalette(false); setInspector(true); };
   function canConnect(from: string, to: string) {
@@ -161,6 +168,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
       <div className={styles.tools}>
         <button className={`btn btn--tertiary btn--sm ${styles.paletteToggle}`} aria-expanded={palette} onClick={() => { setPalette(!palette); setInspector(false); }}>Check library</button>
         <button className={`btn btn--tertiary btn--sm ${styles.inspectorToggle}`} aria-expanded={inspector} onClick={() => { setInspector(!inspector); setPalette(false); }}>Step details</button>
+        {canTest && preview.data.editable && <button className="btn btn--tertiary btn--sm" aria-expanded={testing} onClick={() => { setTesting(!testing); setPalette(false); setInspector(false); }}>Test run</button>}
       </div>
     </div>
     <span className="sr-only" role="status">{notice}</span>
@@ -187,7 +195,8 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
       <div className={styles.canvas}>
         <ReactFlow<CanvasStep>
           aria-label="Workflow dependency graph"
-          nodes={graph.nodes.map((step, index) => ({ id: step.id, type: "step", data: { step, invalid: invalidNodes.has(String(index)) }, position: layout.get(step.id)!, selected: step.id === selected.id, ariaLabel: `${step.title}, ${kindLabel(step)}` }))}
+          nodes={graph.nodes.map((step, index) => ({ id: step.id, type: "step", data: { step, invalid: invalidNodes.has(String(index)), tested: testedSteps.get(step.id),
+            testedLine: testedSteps.has(step.id) ? outcomeLine(testedSteps.get(step.id)!, label) : undefined }, position: layout.get(step.id)!, selected: step.id === selected.id, ariaLabel: `${step.title}, ${kindLabel(step)}` }))}
           edges={graph.edges.map((edge, index) => {
             const invalid = invalidConnections || invalidEdges.has(String(index));
             const color = invalid ? "var(--red-ink)" : "var(--ink-helper)";
@@ -310,6 +319,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
           }}><TrashCan aria-hidden /> {selected.type === "condition" ? "Remove condition" : selected.type === "notify" ? "Remove notification" : "Remove check"}</button>
         </>}
       </aside>
+      {canTest && preview.data.editable && <WorkflowTestPanel permitKey={permitKey} graph={graph} open={testing} onClose={() => setTesting(false)} onResult={showResult} />}
     </div>
   </section>;
 }

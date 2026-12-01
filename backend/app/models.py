@@ -707,6 +707,24 @@ class PermitType(Tenant, Base):
     __table_args__ = (Index("ix_permit_types_key", "jurisdiction_id", "key", unique=True),)
 
 
+class WorkflowTest(Tenant, Base):
+    """A test run of a permit type's working-copy workflow on one application (T11.5, F12). Side-effect free: it never writes findings,
+    workflow runs, step runs, tasks or emails for the application; the outcome of each step is kept in `result`. `graph` is the graph
+    tested. One `running` test per permit type (a partial unique index); the last few per permit type are kept."""
+    __tablename__ = "workflow_tests"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    permit_type_id: Mapped[str] = mapped_column(ForeignKey("permit_types.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("versions.id", ondelete="CASCADE"))
+    graph: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(10), default="running")      # running | done | failed
+    result: Mapped[dict] = mapped_column(JSONB, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    started_by: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ConfigVersion(Tenant, Base):
     """One version of a permit type's configuration (T2.1): `draft` (editable, one per permit type) or `published` (immutable: a
     trigger refuses any change to its content, hash, number or state, and its deletion; only `used_at` may be set, once, when an

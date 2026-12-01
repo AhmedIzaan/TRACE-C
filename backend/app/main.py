@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, settingscontent, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, settingscontent, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow, workflow_test  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (ConfigVersion, PermitType, Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -170,6 +170,8 @@ comment_templates.register(app, need, get_session)
 code_editions.register(app, need, get_session)
 # The corrections report (T7.1; app/corrections_report.py): comment.read.
 corrections_report.register(app, need, get_session)
+# Workflow test runs on an application (T11.5; app/workflow_test.py): config.manage.
+workflow_test.register(app, need, get_session)
 # Approval and the stamped copy (T7.5; app/approval.py): application.approve.
 approval.register(app, need, get_session)
 # What changed between two versions (T7.3; app/version_compare.py): extraction.read.
