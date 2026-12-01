@@ -276,7 +276,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
           <label className="field"><span className="field__label">Message</span>
             <textarea className="textarea" rows={4} value={selected.message} maxLength={2000} disabled={!canEdit}
               onChange={(event) => replace({ nodes: graph.nodes.map((node) => node.id === selected.id ? { ...selected, message: event.target.value } : node) })} />
-            <span className="helper">You can use {"{name}"}, {"{county}"}, {"{record_number}"}, {"{permit_type}"}, {"{project}"} and {"{step}"}. A link to the application is added.</span>
+            <span className="helper">You can use {"{name}"}, {"{county}"}, {"{record_number}"}, {"{permit_type}"}, {"{project}"} and {"{step}"}. The email already starts with “Hello” and the person’s name and ends with a link to the application.</span>
           </label>
         </>}
         {selected.type === "condition" && <>
