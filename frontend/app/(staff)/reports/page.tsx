@@ -81,7 +81,7 @@ export default function ReportsPage() {
                 </li>
               ))}
             </ul>
-            <p className="helper" style={{ marginTop: 8 }}>A whole application, with its files, is a ZIP: open the application, Files and processing.</p>
+            <p className="helper" style={{ marginTop: 8 }}>A whole application, with its files, is a ZIP: open the application, then Files.</p>
           </section>
         </>
       )}

@@ -60,7 +60,7 @@ export default function ValuesPage() {
       {facts.loading && !facts.data && <TableSkeleton rows={8} cols={5} />}
       {facts.error && !facts.data && <LoadError what="design values" message={facts.error} onRetry={facts.reload} />}
       {facts.data && !facts.data.length && (
-        <Empty title="No design values were read">{ran ? "The facts step has not found any, or has not been run for this project." : "Run extraction first."}</Empty>
+        <Empty title="No design values were read">{ran ? "The facts step has not found any, or has not been run for this application." : "The files have not been processed yet."}</Empty>
       )}
 
       {facts.data && facts.data.length > 0 && (

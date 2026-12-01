@@ -54,7 +54,7 @@ export default function ProcessingNotice() {
         ))}
       </ul>
       {error && <p role="alert" className="form-error" style={{ marginTop: 8 }}>{error}</p>}
-      <p className="helper" style={{ marginTop: 8 }}><Link href={`/projects/${id}/setup`}>See each step on the Setup page</Link></p>
+      <p className="helper" style={{ marginTop: 8 }}><Link href={`/projects/${id}/setup`}>See each step on the Files page</Link></p>
     </Notice>
   );
 }

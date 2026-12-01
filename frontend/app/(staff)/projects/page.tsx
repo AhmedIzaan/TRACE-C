@@ -32,7 +32,7 @@ function Projects() {
   return (
     <div className="page dashpage">
       <PageHead title="Applications"
-        sub="Each project is one permit application: the application form and the documents submitted with it."
+        sub="Each application is one permit request: its form and the documents submitted with it."
         actions={closedToRoot || !may("project.create") ? undefined : <Link href="/projects/new" className="btn btn--primary">New application <Add size={16} aria-hidden /></Link>} />
 
       {closedToRoot && (
