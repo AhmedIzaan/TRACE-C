@@ -2,7 +2,7 @@
 
 import {
   CheckmarkFilled, Download, ErrorFilled, InformationFilled, WarningAltFilled, CircleDash, InProgress, Time,
-} from "@/components/icons";
+  Unlocked } from "@/components/icons";
 import { useEffect, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { Icon } from "@/components/icons";
 import type { Confidence } from "@/lib/api";
@@ -89,6 +89,23 @@ export function PageHead({ title, sub, actions, docTitle }: { title: ReactNode; 
   );
 }
 
+/** A page the person may open but not use: it says who can, and offers the way back. Not an error, and nothing to retry. */
+export function Restricted({ title, who, county }: { title: string; who: string; county?: string }) {
+  return (
+    <div className="page" style={{ maxWidth: 720, margin: "0 auto" }}>
+      <PageHead title={title} />
+      <div className="restricted" role="status">
+        <Unlocked size={20} aria-hidden />
+        <div>
+          <strong>{who}</strong>
+          <p>{county ? t("restricted.ask", { county }) : t("restricted.ask.own")}</p>
+          <a href="/" className="btn btn--tertiary btn--sm">{t("restricted.back")}</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export type SegOption<T extends string> = { value: T; label: string; count?: number };
 
 /** Segmented switcher (a soft pill with a sliding ink selection). */
@@ -120,6 +137,22 @@ export function Tabs<T extends string>({ value, onChange, options, label }: {
       onKeyDown={(e) => roving(e, options.length, at, (i) => onChange(options[i].value))}>
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" className="tab" aria-selected={o.value === value} tabIndex={o.value === value ? 0 : -1}
+          onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** The sections of a settings page, listed down the side (across the top on narrow screens). */
+export function SubNav<T extends string>({ value, onChange, options, label }: {
+  value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string;
+}) {
+  const at = Math.max(0, options.findIndex((o) => o.value === value));
+  return (
+    <div className="subnav__list" role="tablist" aria-label={label} aria-orientation="vertical"
+      onKeyDown={(e) => roving(e, options.length, at, (i) => onChange(options[i].value))}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="tab" className="subnav__item" aria-selected={o.value === value} tabIndex={o.value === value ? 0 : -1}
           onClick={() => onChange(o.value)}>{o.label}</button>
       ))}
     </div>

@@ -11,8 +11,10 @@ import { api, ApiError, type AnswersCheck, type ConfigContent, type WorkflowChoi
 import { initialAnswers, validate as validateAnswers, type Answers, type FieldSpec, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
+import { useUrlTab } from "@/lib/useUrlTab";
 
-type Tab = "slots" | "form" | "workflow" | "settings" | "versions";
+const TABS = ["slots", "form", "workflow", "settings", "versions"] as const;
+type Tab = (typeof TABS)[number];
 const KINDS: Record<SlotKind, string> = { drawings: "Drawing set", report: "Report", other: "Other document" };
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
@@ -434,7 +436,7 @@ function PermitTypeView() {
   const read = actions.includes("config.read");
   const manage = actions.includes("config.manage");
   const detail = useApi(read ? `permit-types/${key}` : null, () => api.permitType(key));
-  const [tab, setTab] = useState<Tab>("slots");
+  const [tab, setTab] = useUrlTab<Tab>(TABS);
   const [builder, setBuilder] = useState(false);
   const [content, setContent] = useState<ConfigContent | null>(null);
   const [revision, setRevision] = useState("empty");
@@ -538,7 +540,7 @@ function PermitTypeView() {
       {!builder && d && content && (
         <>
           <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[
-            { value: "slots", label: `Slots (${content.slots.length})` }, { value: "form", label: "Form" }, { value: "workflow", label: "Review workflow" }, { value: "settings", label: "Settings" }, { value: "versions", label: `Versions (${d.versions.length})` }]} />
+            { value: "slots", label: `Documents (${content.slots.length})` }, { value: "form", label: "Form" }, { value: "workflow", label: "Review workflow" }, { value: "settings", label: "Settings" }, { value: "versions", label: `Versions (${d.versions.length})` }]} />
           <div style={{ marginTop: 24 }}>
             {tab === "slots" && <SlotsEditor content={content} disabled={!manage || busy} onChange={edit} />}
             {tab === "form" && (

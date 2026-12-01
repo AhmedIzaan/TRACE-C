@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { CountyProvider, NO_COUNTY_PAGES, useCounty } from "@/lib/county";
 import { LoadError, Notice, PageHead, TableSkeleton } from "./ui";
+import StaffNav from "./StaffNav";
 import TopBar from "./TopBar";
 
 /** Holds the page back until the workspace knows its county (every request names it), and says so when the account has no staff role anywhere. */
@@ -27,12 +28,22 @@ function Gate({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** The staff workspace's frame: top bar with the county, and the page (T3.1). */
+/** The side menu, narrowed to icons inside a project; none on the second-step page, which comes before the workspace opens. */
+function Side() {
+  const path = usePathname();
+  if (path === "/mfa") return null;
+  return <StaffNav rail={/^\/projects\/(?!new)[^/]+/.test(path)} />;
+}
+
+/** The staff workspace's frame: top bar with the county, the side menu, and the page (T3.1). */
 export default function StaffShell({ children }: { children: ReactNode }) {
   return (
     <CountyProvider>
       <TopBar />
-      <main className="app-body" id="main" tabIndex={-1}><Suspense fallback={<div className="page"><TableSkeleton rows={3} cols={3} /></div>}><Gate>{children}</Gate></Suspense></main>
+      <div className="staff">
+        <Suspense fallback={null}><Side /></Suspense>
+        <main className="app-body" id="main" tabIndex={-1}><Suspense fallback={<div className="page"><TableSkeleton rows={3} cols={3} /></div>}><Gate>{children}</Gate></Suspense></main>
+      </div>
     </CountyProvider>
   );
 }

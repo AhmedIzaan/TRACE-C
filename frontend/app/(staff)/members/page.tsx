@@ -3,7 +3,7 @@
 import { Add, Close, Edit, Renew, TrashCan, Unlocked } from "@/components/icons";
 import { useState } from "react";
 import Modal from "@/components/Modal";
-import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
+import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag, Restricted } from "@/components/ui";
 import {
   api, MAX_GRANT_HOURS, ROLE_LABELS, type Invitation, type Limits, type Member, type MemberInput, type Project, type StaffRole, type SupportGrant,
 } from "@/lib/api";
@@ -209,14 +209,7 @@ export default function Members() {
     try { await api.resendInvite(invite.id); done(`A new link was sent to ${invite.email}. The old one stopped working.`); } catch (e) { setNotice(""); setError((e as Error).message); }
   }
 
-  if (access.data && !manage) {
-    return (
-      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
-        <PageHead title="Members" />
-        <Notice tone="yellow" title="Only county admins manage members.">Ask an admin of {access.data.county.name} to invite or change people.</Notice>
-      </div>
-    );
-  }
+  if (access.data && !manage) return <Restricted title="Members" who="Only county admins manage members." county={access.data.county.name} />;
   const members = list.data?.members ?? [];
   const invites = list.data?.invitations ?? [];
 

@@ -2,14 +2,16 @@
 
 import { Add, TrashCan, Upload } from "@/components/icons";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
+import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Restricted, SubNav, Tag } from "@/components/ui";
 import {
   api, ApiError, type AdoptedCode, type ConfigProblem, type DueRound, type DueRounds, type NumberPreview, type SettingsContent, type SettingsMeta,
 } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
+import { useUrlTab } from "@/lib/useUrlTab";
 
-type Tab = "codes" | "numbering" | "due" | "branding" | "emails" | "data" | "history";
+const TABS = ["codes", "numbering", "due", "branding", "emails", "data", "history"] as const;
+type Tab = (typeof TABS)[number];
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -431,7 +433,7 @@ function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
 /** The switch for reuse of the county's decisions to improve our checks. Off unless the county agreed in writing; says who and when; shows exactly what would be copied. */
 function DataUseTab({ c, set, disabled, bad }: EditorProps) {
   const d = c.data_use ?? {};
-  const preview = useApi("data-use/preview", api.dataUsePreview);
+  const preview = useApi(disabled ? null : "data-use/preview", api.dataUsePreview);
   const patch = (p: Partial<NonNullable<SettingsContent["data_use"]>>) => set((x) => { x.data_use = { ...x.data_use, ...p }; });
   return (
     <>
@@ -460,7 +462,8 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
           </div>
         )}
       </div>
-      <h3 className="section__title" style={{ marginTop: 32 }}>What would be copied</h3>
+      <h2 className="section__title" style={{ marginTop: 32 }}>What would be copied</h2>
+      {disabled && <p className="muted">Only county admins see what would be copied.</p>}
       {preview.error && !preview.data && <LoadError what="the preview" message={preview.error} onRetry={preview.reload} />}
       {preview.data && (
         <>
@@ -517,7 +520,7 @@ function CountySettings() {
   const read = actions.includes("settings.read");
   const manage = actions.includes("settings.manage");
   const state = useApi(read ? "settings" : null, api.settings);
-  const [tab, setTab] = useState<Tab>("codes");
+  const [tab, setTab] = useUrlTab<Tab>(TABS);
   const [content, setContent] = useState<SettingsContent | null>(null);
   const [dirty, setDirty] = useState(false);
   const [problems, setProblems] = useState<ConfigProblem[]>([]);
@@ -558,14 +561,7 @@ function CountySettings() {
     setBusy(false);
   }
 
-  if (access.data && !read) {
-    return (
-      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
-        <PageHead title="County settings" />
-        <Notice tone="yellow" title="You cannot see the county settings.">Staff of {access.data.county.name} can read them; county admins change them.</Notice>
-      </div>
-    );
-  }
+  if (access.data && !read) return <Restricted title="County settings" who="Only county staff read the county settings." county={access.data.county.name} />;
   const meta = loaded?.meta;
   const warnings = loaded?.warnings ?? [];
   const props = content && meta ? { c: content, set, meta, disabled: !manage, bad } : null;
@@ -602,10 +598,11 @@ function CountySettings() {
       {(access.loading || state.loading) && !loaded && <TableSkeleton rows={4} cols={4} />}
       {props && (
         <>
-          <Tabs<Tab> label="County settings" value={tab} onChange={setTab} options={[
+          <div className="subnav">
+          <SubNav<Tab> label="County settings" value={tab} onChange={setTab} options={[
             { value: "codes", label: `Codes (${content!.codes?.length ?? 0})` }, { value: "numbering", label: "Numbering" }, { value: "due", label: "Due days" },
             { value: "branding", label: "Branding" }, { value: "emails", label: "Emails" }, { value: "data", label: "Data use" }, { value: "history", label: "History" }]} />
-          <div style={{ marginTop: 24 }}>
+          <div className="subnav__body">
             {tab === "codes" && <CodesTab {...props} />}
             {tab === "numbering" && <NumberingTab {...props} />}
             {tab === "due" && <DueTab {...props} />}
@@ -616,6 +613,7 @@ function CountySettings() {
             {tab === "emails" && <EmailsTab {...props} />}
             {tab === "data" && <DataUseTab {...props} />}
             {tab === "history" && <History />}
+          </div>
           </div>
         </>
       )}
