@@ -55,7 +55,30 @@ def steps_of(body):
     return {s["node_id"]: s for s in body["steps"]}
 
 
+def model_errors():
+    """Custom checks ask the model up to three times and say why there was no answer."""
+    from app import custom_checks
+
+    class Busy:
+        last_error = "503 UNAVAILABLE. This model is currently experiencing high demand."
+
+        def ask(self, prompt, **kwargs):
+            self.attempts = kwargs["attempts"]
+            return None
+
+    node = {"id": CHECK, "instruction": "Check bearing values.", "reads": ["facts"]}
+    model = Busy()
+    try:
+        custom_checks.evaluate(model, node, "v", [{"evidence": 1}], {1: {}})
+    except ValueError as e:
+        message = str(e)
+    check(model.attempts == 3 and "busy" in message and "3 tries" in message, "a busy model is asked three times and the error says it was busy")
+    check("did not answer in time" in custom_checks.no_answer("504 DEADLINE_EXCEEDED.") and "off here" in custom_checks.no_answer("offline: not in the cache")
+          and "out of credit" in custom_checks.no_answer("402 credits are depleted"), "timeouts, offline and no credit get their own explanation")
+
+
 def main():
+    model_errors()
     w = t.build()
     try:
         lead = authkit.new_user(t.owner, "lead", name="Lee Lead")

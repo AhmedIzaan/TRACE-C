@@ -104,6 +104,23 @@ def collect(session, project_id, version_id, reads):
     return data, evidence
 
 
+ATTEMPTS = 3      # a busy or slow model gets two more tries, 10 s then 20 s later (pipeline/gemini.py)
+
+
+def no_answer(error):
+    """Why a custom check got no answer, in words an admin can act on."""
+    text = (error or "").upper()
+    if text.startswith("OFFLINE"):
+        return "The custom check needs the AI service, which is off here, and has no earlier answer in the cache."
+    if "503" in text or "UNAVAILABLE" in text or "429" in text or "RESOURCE_EXHAUSTED" in text:
+        return f"The AI service was busy and did not answer after {ATTEMPTS} tries. Try again in a few minutes."
+    if "504" in text or "DEADLINE" in text or "TIMEOUT" in text or "TIMED OUT" in text:
+        return f"The AI service did not answer in time after {ATTEMPTS} tries. Try again in a few minutes."
+    if "402" in text or "CREDITS" in text:
+        return "The AI service account is out of credit. Ask the platform team to top it up."
+    return f"The custom check got no answer from the AI service after {ATTEMPTS} tries{': ' + error[:160] if error else ''}."
+
+
 def evaluate(model, node, version_id, data, evidence):
     if not data:
         return []
@@ -120,10 +137,10 @@ def evaluate(model, node, version_id, data, evidence):
             raise ValueError("The custom check returned a finding without verifiable evidence from this revision.")
         return suggestions
 
-    answer = model.ask(prompt, schema=Answer, label="custom_check", attempts=1, pause=0,
+    answer = model.ask(prompt, schema=Answer, label="custom_check", attempts=ATTEMPTS, pause=0,
                        max_output_tokens=2200, validate=validate)
     if answer is None:
-        raise ValueError("The custom check has no model response. Check availability or the offline cache.")
+        raise ValueError(no_answer(getattr(model, "last_error", None)))
     found = []
     for item in validate(answer):
         found.append(Finding("custom.check", item.severity, item.sentence.strip(),
