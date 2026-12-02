@@ -36,3 +36,9 @@ Stopping them first frees memory for the build.
 - No email is sent by default (`MAILER=log`: mails are files in `cache/mail` on the instance). To send real mail, put `MAILER=smtp`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` in `.env` and run `docker compose up -d worker scheduler`. Use a sender address your provider has verified.
 - The database, storage and Redis keep the development passwords; they are not reachable from outside.
 - To remove it all: terminate the instance.
+
+## CI and CD (GitHub Actions)
+- `.github/workflows/ci.yml`: on every pull request and push to `main`: frontend (`check:text`, `tsc`, production build) and backend (the stack under docker compose, then `test82`, `test83`, `test84`). No Gemini calls.
+- `.github/workflows/deploy.yml`: when CI passes on `main` (or by hand from the Actions tab), packs `main`, uploads it to the instance and runs `deploy/aws/update.sh` there (saves the database, keeps the previous code and images, then `~/deploy.sh`: build, start, health check, automatic rollback). The workflow waits for `~/deploy.state` to say `done` or `failed`.
+- Repository secrets (environment `demo`): `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. The security group must allow port 22 from GitHub's runners (they have no fixed address), or deploy by hand instead.
+- Rollback after a failed deploy is automatic. After a good deploy that turns out wrong: `~/tracec-old` and the `before-update` images.

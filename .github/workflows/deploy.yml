@@ -1,0 +1,45 @@
+# CD: after CI passes on main, update the demo server. Needs three repository secrets:
+#   DEPLOY_HOST (the server address), DEPLOY_USER (ubuntu), DEPLOY_SSH_KEY (the private key, whole file).
+# Runs only on main; a manual run (Actions tab) deploys main too. Rolls back on the server if the build or health check fails.
+name: Deploy
+on:
+  workflow_run: {workflows: [CI], types: [completed], branches: [main]}
+  workflow_dispatch:
+concurrency: {group: deploy, cancel-in-progress: false}
+permissions: {contents: read}
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: demo
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - name: SSH setup
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/key && chmod 600 ~/.ssh/key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+      - name: Upload code and update
+        run: |
+          S="ssh -i ~/.ssh/key ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          $S 'rm -rf ~/tracec-new && mkdir ~/tracec-new'
+          git archive HEAD | $S 'tar -x -C ~/tracec-new'
+          $S 'nohup bash ~/tracec-new/deploy/aws/update.sh > ~/update.log 2>&1 < /dev/null &'
+          sleep 30
+          for i in $(seq 1 80); do                      # up to ~25 minutes; the server may be too busy to answer SSH for a while
+            state=$($S 'cat ~/deploy.state 2>/dev/null' || true)
+            [ "$state" = done ] && exit 0
+            [ "$state" = failed ] && { $S 'tail -30 ~/update.log' || true; echo "server update failed and rolled back"; exit 1; }
+            sleep 20
+          done
+          echo "timed out waiting for the server"; exit 1
+      - name: Check the site
+        run: |
+          for i in $(seq 1 20); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://${{ secrets.DEPLOY_HOST }}/api-proxy/health)" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "site not healthy"; exit 1

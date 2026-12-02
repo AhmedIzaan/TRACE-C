@@ -1,0 +1,42 @@
+# CI: runs on every pull request and every push to main. No Gemini calls, no secrets.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+permissions: {contents: read}
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: frontend}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - run: npm run check:text
+      - run: npx tsc --noEmit
+      - run: npm run build
+        env: {NEXT_TELEMETRY_DISABLED: "1"}
+
+  backend:
+    # The API against its real database, Redis and object store (docker compose), then the server tests that need no Gemini.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the stack
+        run: |
+          docker compose build api
+          docker compose up -d db redis storage
+          docker compose run --rm -T api alembic upgrade head
+      - name: Server tests
+        run: |
+          for t in test82_demo_login test83_withdraw test84_smtp_mailer; do
+            echo "== $t"
+            docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" -v "$PWD/config:/code/config" api python /code/validation/$t.py
+          done
+      - if: failure()
+        run: docker compose logs --no-color --tail=100
