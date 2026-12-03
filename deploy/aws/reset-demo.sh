@@ -15,4 +15,5 @@ docker compose exec -T db psql -U fyp -d fyp -v ON_ERROR_STOP=1 \
   -c "update users set disabled_at = now() where is_platform_root or email = 'admin@demo.invalid'" \
   -c "delete from sessions"
 test -f cache/demo_samples/manifest.json || echo "WARNING: no cache/demo_samples/manifest.json: the bundle has no sample files (scripts/make_demo_samples.py)."
+test -f cache/demo_samples/replay.json.gz || echo "WARNING: no cache/demo_samples/replay.json.gz: samples take minutes, not seconds (python -m app.demo_replay save)."
 echo "Demo reset from $BUNDLE"

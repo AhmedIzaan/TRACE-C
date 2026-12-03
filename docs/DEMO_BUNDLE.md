@@ -53,7 +53,10 @@ again).
 
 **Sample files.** `python scripts/make_demo_samples.py <folder>` puts the samples and their `manifest.json` in `cache/demo_samples/`
 (the whole Oaks drawing set and its geotechnical report, checked byte for byte; every model answer for them is already in `cache/`).
-A bundle exported afterwards carries them, since it carries `cache/`.
+Then process them once in full (upload both into a project in their slots, `Drawing set` and `Geotechnical report or addendum`, and
+run the extraction) and keep the result as the sample shortcut: `docker compose exec -T -w /code/backend api python -m app.demo_replay
+save <project id>` (the api needs `./cache` mounted). Later uploads of the same two files are then ready in seconds. Delete that project
+afterwards if you like: the snapshot keeps its results. A bundle exported afterwards carries all of it, since it carries `cache/`.
 
 ## Notes
 

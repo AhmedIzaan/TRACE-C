@@ -12,7 +12,7 @@ from sqlalchemy import delete, insert, select, update
 from pipeline import (agents, doctype, fact_read, grounding, ingest, intake, region_read, report_structure, sheet_read,
                       sheet_structure, signatures)
 
-from . import activity, antivirus, budget, config, decisions, slots, states, storage
+from . import activity, antivirus, budget, config, decisions, demo_replay, demo_samples, slots, states, storage
 from .context import Context
 from .db import Session, use_jurisdiction
 from .models import Block, Document, Fact, Finding, Job, Link, LlmCall, Page, Project, Region, Section, Sheet, Statement, SubmittedFile, Version, now
@@ -589,8 +589,6 @@ MODEL_STEPS = {"sheets", "facts"}          # the steps that send pages to the mo
 def _demo_pause(session, job):
     """Seconds this extraction waits in all (T10.8): `config.DEMO_PROCESSING_SECONDS` when every file of the version is a demo sample, whose
     answers all come from the cache in moments, so a demo application takes about as long as a real one. 0 otherwise."""
-    from . import demo_samples
-
     files = stored_files(session, job.version_id)
     if not config.DEMO_PROCESSING_SECONDS or not files or not all(demo_samples.is_sample(f.sha256) for f in files):
         return 0
@@ -605,11 +603,18 @@ def run_extraction(job_id, jurisdiction_id):
         chosen = [s for s in STEPS if not job.steps or s[0] in job.steps]
         summary = {}
         pause = _demo_pause(session, job) / len(chosen)
+        # The demo's sample shortcut (T10.8): exactly a set of sample files -> the stored results of steps 1-5 for them (app/demo_replay.py).
+        snapshot = None if job.steps else demo_replay.find(stored_files(session, job.version_id))
+        copied = demo_replay.replay(session, job, project, stored_files(session, job.version_id), snapshot) if snapshot else {}
         for n, (key, label, step) in enumerate(chosen):
-            if key in MODEL_STEPS and os.environ.get("GEMINI_VISION") == "1" and os.environ.get("GEMINI_OFFLINE") != "1":
-                budget.check_before_run(session)          # G3: the county's monthly model calls; a cache-only or model-free run is never held
-            _update(session, job, step=label)
-            summary[key] = step(session, job, project, (n / len(chosen), (n + 1) / len(chosen)))
+            if key in copied:
+                _update(session, job, step=label, progress=(n + 1) / len(chosen))
+                summary[key] = copied[key]
+            else:
+                if key in MODEL_STEPS and os.environ.get("GEMINI_VISION") == "1" and os.environ.get("GEMINI_OFFLINE") != "1":
+                    budget.check_before_run(session)          # G3: the county's monthly model calls; a cache-only or model-free run is never held
+                _update(session, job, step=label)
+                summary[key] = step(session, job, project, (n / len(chosen), (n + 1) / len(chosen)))
             job.summary = dict(summary)
             session.commit()
             if pause:

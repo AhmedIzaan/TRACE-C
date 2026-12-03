@@ -1514,7 +1514,16 @@ approve.
     application → the two samples downloaded from the page and uploaded (a non-sample file refused with its message) → submitted
     (BLD-2026-00014) → processed with 117 model questions, all from the cache, 31 findings → at intake, listed for the reviewer, the lead
     and the county admin. Oaks: refs 45/45, facts 76/76.
-  - Left: export a new bundle from the main demo machine after `seed_demo.py accounts` and `make_demo_samples.py`; deployment itself.
+  - **Sample shortcut (2026-12-03, same day).** Even with every model answer cached, the samples took about 5 minutes: drawing 44
+    large sheets as images (OCR, previews, and the images inside each cache key) was the cost, not the model. `app/demo_replay.py`:
+    `python -m app.demo_replay save <project>` keeps a full extraction of the samples as a snapshot (`cache/demo_samples/replay.json.gz`,
+    870 KB: 66 pages, 7,399 text blocks, 447 notes, 354 links, 57 facts); a version whose files are exactly that set of (sample,
+    slot) gets steps 1-5 copied from it (new ids, references and ids inside JSON remapped) and only the checks run: 13 to 16 seconds.
+    Anything else, or a run that names its steps, takes the normal path. test83 (23 checks): same row counts in every table, no id of
+    the source left, references inside the new version, the same 31 findings from the document checks (`completeness` left out: it reads
+    the application's answers). `demo_check.py` now expects the shortcut; `--full` bypasses it and still demands zero cache misses.
+  - Left: on the main demo machine run `seed_demo.py accounts`, `make_demo_samples.py`, one full extraction of the samples and
+    `demo_replay save`, then export a new bundle; deployment itself.
 ---
 
 # Phase 2 (titles; detail them when phase 2 starts)

@@ -28,12 +28,14 @@ cannot change the accounts themselves (password, name, second factor) or the cou
 `up -d api` again) to switch it off.
 
 **No model calls.** This override sets `GEMINI_OFFLINE=1` on the API, worker and scheduler, and there is no key on the instance: every
-answer comes from `cache/` or is not given. The samples' answers are all there, so they are processed fully. Optional:
-`DEMO_PROCESSING_SECONDS=<n>` in `.env` makes a demo application wait about n seconds while processing (the samples take about six minutes
-on their own on a small instance, so 0 is fine).
+answer comes from `cache/` or is not given. The samples' answers are all there, so they are processed fully, and with the sample
+snapshot (`cache/demo_samples/replay.json.gz`, in the bundle) a demo application of the two samples is ready in about 15 seconds instead
+of several minutes. `DEMO_PROCESSING_SECONDS=<n>` in `.env` makes it wait about n seconds more, so it looks like real processing
+(60 is a good demo value).
 
 **Check it:** `docker compose run --rm --no-deps -T -v "$PWD/scripts:/code/scripts" -e DEMO_LOGIN=1 api python /code/scripts/demo_check.py`
-(a few minutes): it uploads the samples as the county admin, processes them and fails if any model question was not in the cache.
+(under a minute): it uploads the samples as the county admin and fails unless they take the shortcut and the checks find something.
+Add `--full` (several minutes) to bypass the shortcut: it then fails if any model question was not in the cache.
 
 **Reset between demos:** `bash deploy/aws/reset-demo.sh ~/demo_bundle-<date>.zip` re-imports the bundle (a minute or two of downtime),
 then turns off the dev admin and the platform root again and ends every session.

@@ -378,8 +378,12 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     Everything else works as for a password login. A demo session uploads only the sample files (`app/demo_samples.py`,
     `DEMO_SAMPLES_DIR` with `manifest.json`): a multipart upload is hashed at once, a direct upload must have a sample's size to start
     and is hashed at completion; anything else is kept as a blocked file (`not_a_sample`). The samples' model answers are all in the
-    cache, so with `GEMINI_OFFLINE=1` they are processed with no model call; `DEMO_PROCESSING_SECONDS` can make such a run wait, to
-    feel like a real one. The sign-in page with demo logins on is only the buttons. Test: `validation/test82_demo_login.py`; on a
+    cache, so with `GEMINI_OFFLINE=1` they are processed with no model call. **Sample shortcut** (`app/demo_replay.py`): when a
+    version's stored files are exactly the (sample, slot) set of a snapshot (`replay.json.gz`, made with `python -m app.demo_replay
+    save <project>` from a full extraction of the samples), `run_extraction` copies the results of steps 1-5 from it (new ids, every
+    reference and id inside JSON remapped, files' outlines set) and runs only the checks: seconds instead of minutes (drawing 44
+    large sheets for OCR, previews and cache keys was the cost, not the model). A run that asks for steps never takes it.
+    `DEMO_PROCESSING_SECONDS` makes an all-sample run wait, to feel like a real one. The sign-in page with demo logins on is only the buttons. Test: `validation/test82_demo_login.py`; on a
     server: `scripts/demo_check.py`.
   - **Sessions.** Cookie `session` = 32 random bytes, `HttpOnly; SameSite=Lax; Path=/`, `Secure` unless
     `COOKIE_SECURE=0` (dev.env). Idle timeout 12 h, absolute 7 days; each login makes a new token; logout, password change
