@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
 import SlotUploads from "@/components/SlotUploads";
+import { DemoSamples } from "@/components/DemoLogin";
 import { DashHead } from "@/components/Dash";
 import { usePortal } from "@/components/PortalShell";
 import { Empty, LoadError, Notice, Skeleton } from "@/components/ui";
@@ -103,9 +104,8 @@ export default function EditApplication() {
   }, [sections]);
   const problemsAt = (i: number) => errors.filter((e) => stepOf(e.path) === i);
 
-  const viewOnly = !!me?.view_only;      // a demo login walks through the form; nothing is sent to be refused
   const flush = useCallback(async (next: Answers, nextStep?: number) => {
-    if (!app || viewOnly) return;
+    if (!app) return;
     const changed = diff(saved.current, next);
     if (!Object.keys(changed).length && nextStep === undefined) return;
     setSave({ state: "saving" });
@@ -116,7 +116,7 @@ export default function EditApplication() {
     } catch (e) {
       setSave({ state: "failed", message: (e as Error).message });
     }
-  }, [app, slug, viewOnly]);
+  }, [app, slug]);
 
   function change(next: Answers) {
     setAnswers(next);
@@ -217,7 +217,7 @@ export default function EditApplication() {
   }
 
   const titleOf = (i: number) => (i === reviewStep ? t("edit.step.review") : i === docsStep ? t("edit.step.documents") : sections[i]?.title || t("app.more"));
-  const status = viewOnly ? t("demo.viewonly.form") : save.state === "saving" ? t("app.answer.saving") : save.state === "failed" ? t("edit.save.failed") : save.at ? t("edit.save.at", { when: fmtDateTime(save.at) }) : "";
+  const status = save.state === "saving" ? t("app.answer.saving") : save.state === "failed" ? t("edit.save.failed") : save.at ? t("edit.save.at", { when: fmtDateTime(save.at) }) : "";
   const onReview = step >= reviewStep;
   const pending = app.files.some((f) => f.status === "uploading" || f.status === "checking");
   const unusable = app.files.some((f) => f.status === "blocked");
@@ -269,7 +269,7 @@ export default function EditApplication() {
           ) : step === docsStep ? (
             <>
               <p className="page-sub">{t("edit.upload.help")}</p>
-              <Documents slug={slug} app={app} onChange={refresh} />
+              <Documents slug={slug} app={app} onChange={refresh} demo={!!me?.demo} />
             </>
           ) : current ? (
             <FormRenderer form={only(app.form, { ...current, title: "" })} answers={answers} onChange={change}
@@ -326,12 +326,13 @@ function missingDocs(slots: ProjectSlot[], files: SubmittedFile[]): ProjectSlot[
 const fileWord = (status: SubmittedFile["status"]): string => t(`edit.file.${status}`);
 
 /** The documents step: what this application needs now (and anything already added) first; the rest folded away. */
-function Documents({ slug, app, onChange }: { slug: string; app: Application; onChange: () => void }) {
+function Documents({ slug, app, onChange, demo }: { slug: string; app: Application; onChange: () => void; demo: boolean }) {
   const needed = app.slots.filter((s) => s.required || app.files.some((f) => f.slot === s.key));
   const others = app.slots.filter((s) => !needed.includes(s));
-  if (!needed.length) return <SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={onChange} />;
+  if (!needed.length) return <>{demo && <DemoSamples />}<SlotUploads slug={slug} projectId={app.id} slots={app.slots} files={app.files} onChange={onChange} /></>;
   return (
     <>
+      {demo && <DemoSamples />}
       <SlotUploads slug={slug} projectId={app.id} slots={needed} files={app.files} onChange={onChange} />
       {others.length > 0 && (
         <details className="moredocs">

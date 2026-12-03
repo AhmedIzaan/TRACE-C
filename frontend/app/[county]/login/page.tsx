@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Illustration from "@/components/brand/Illustration";
-import DemoLogin from "@/components/DemoLogin";
+import { useDemoAccounts } from "@/components/DemoLogin";
 import { CountyBadge } from "@/components/brand/Mark";
 import PasswordField from "@/components/PasswordField";
 import { usePortal } from "@/components/PortalShell";
@@ -54,6 +54,10 @@ function Form() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<"signup" | "forgot" | null>(null);
   useEffect(() => { setError(""); setPassword(""); setAgain(""); setSent(null); }, [mode]);
+  // With demo logins on (T10.8) there is one sign-in page, the demo accounts: go there, keeping where the visitor was going.
+  const demo = useDemoAccounts();
+  const toDemo = !me && !!demo?.accounts.length;
+  useEffect(() => { if (toDemo) window.location.replace(`/login?next=${encodeURIComponent(next)}`); }, [toDemo, next]);
 
   const b = county.branding;
   const countyName = b.display_name || county.name;
@@ -95,6 +99,7 @@ function Form() {
     setBusy(false);
   }
 
+  if (!me && (demo === null || toDemo)) return null;
   let card: React.ReactNode;
   if (me) {
     card = (
@@ -164,7 +169,6 @@ function Form() {
       <div className="signin__form">
         <div className="auth signin__card enter">
           {card}
-          {!me && !sent && mode !== "forgot" && <DemoLogin door="applicant" next={next} />}
           {!me && <p className="signin__staff">{t("signin.staff")} <Link href="/login">{t("portal.staff.signin")}</Link></p>}
         </div>
       </div>

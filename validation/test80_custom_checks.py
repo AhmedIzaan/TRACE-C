@@ -239,7 +239,7 @@ def main():
                 workflow.run_step(step, w.id)
             workflow.run_step(custom_step, w.id)
             by_id = steps_of(w.admin.get(url).json())
-            check(by_id[NODE["id"]]["status"] == "failed" and "offline cache" in (by_id[NODE["id"]]["error"] or "").lower()
+            check(by_id[NODE["id"]]["status"] == "failed" and "no earlier answer in the cache" in (by_id[NODE["id"]]["error"] or "").lower()
                   and by_id[NODE["id"]]["attempts"] == 1,
                   "GEMINI_OFFLINE=1 cache miss fails the step cleanly with no auto-retry")
 
@@ -291,8 +291,8 @@ def main():
             by_id = steps_of(w.admin.get(url).json())
             check(by_id["structural_review"]["status"] == "waiting" and by_id["geotech_review"]["status"] == "waiting",
                   "successful retry opens both structural and geotech reviews in parallel")
-            check(model.ask.call_args.kwargs["attempts"] == 1 and "OTHER REVISION" not in model.ask.call_args.args[0],
-                  "makes one bounded request without other revision data")
+            check(model.ask.call_args.kwargs["attempts"] == custom_checks.ATTEMPTS == 3 and "OTHER REVISION" not in model.ask.call_args.args[0],
+                  "makes one bounded request (up to 3 tries when the service is busy) without other revision data")
 
         for review_node, lead_status in (("structural_review", "pending"), ("geotech_review", "waiting")):
             done = w.admin.post(f"{url}/steps/{by_id[review_node]['id']}/complete")

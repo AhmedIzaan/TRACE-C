@@ -9,7 +9,7 @@ A 15-minute walk through TRACE-C / Airproof v2 for the FYP committee. It uses th
 1. Start the stack (`docker compose up -d`) and the frontend dev server (port 3002 in our setup; `npm run dev` in `frontend/`).
 2. Seed the demo: `docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" -v "$PWD/config:/code/config" -v "$PWD/cache:/code/cache" api python /code/validation/seed_demo.py`
    (about two minutes; `... seed_demo.py reset` removes it again). It makes **no Gemini call**.
-3. The three logins and their password are in `cache/demo_logins.txt` (git-ignored): **Dana Applicant**, **Sam Reviewer**, **Lee Lead** (all `@demo.invalid`). The demo county's admin is the dev admin from `backend/dev.env`.
+3. The logins and their password are in `cache/demo_logins.txt` (git-ignored): **Dana Applicant**, **Sam Reviewer**, **Lee Lead**, **Ada Admin** (county admin; all `@demo.invalid`). With `DEMO_LOGIN=1` the sign-in page is one button per account instead, no password (T10.8): the applicant can start an application and upload the sample files listed on the documents step.
 4. Use two browser windows (or one private window): one signed in as Dana at `http://localhost:3002/demo`, one as staff at `http://localhost:3002/`.
 
 The applications (all Dana's, house permits): a **draft**, one **at intake**, one **in review** (Sam's task waiting), one with **corrections sent** (two comments), one **approved** (stamped copy).

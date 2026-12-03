@@ -20,8 +20,8 @@ services:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /code/backend/app --reload-dir /code/pipeline"
     env_file: [backend/dev.env]
-    # One-click, view-only demo logins on the sign-in pages (backend/app/config.py). Set DEMO_LOGIN=0 to hide them.
-    environment: {DEMO_LOGIN: "${DEMO_LOGIN:-1}"}
+    # One-click demo logins (backend/app/config.py, T10.8): shared, writable accounts with no password, so off unless DEMO_LOGIN=1.
+    environment: {DEMO_LOGIN: "${DEMO_LOGIN:-0}"}
     ports: ["8000:8000"]
     volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./config:/code/config:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
