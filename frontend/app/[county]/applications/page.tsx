@@ -1,45 +1,64 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "@/components/icons";
+import { Add, Search } from "@/components/icons";
 import Link from "next/link";
-import JourneyStrip from "@/components/JourneyStrip";
-import { usePortal } from "@/components/PortalShell";
-import { Empty, LoadError, Skeleton, Tag } from "@/components/ui";
-import { api, STATE_WORD } from "@/lib/api";
-import { byAttention, turnWords } from "@/lib/applicant";
-import { fmtDateTime } from "@/lib/format";
+import { Suspense, useState } from "react";
+import { DashHead } from "@/components/Dash";
+import ApplicationTable, { groupOf, type Group } from "@/components/portal/ApplicationTable";
+import { usePortal, useRequireLogin } from "@/components/PortalShell";
+import { Empty, LoadError, Segmented, Skeleton } from "@/components/ui";
+import { api } from "@/lib/api";
+import { byAttention } from "@/lib/applicant";
 import { t } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
+import { useUrlTab } from "@/lib/useUrlTab";
 
-/** The applicant's applications to this county (T3.7), newest first, each with its status and whose move it is. All text goes through `t` (T3.9). */
-export default function Applications() {
-  const { slug, county, me } = usePortal();
-  const mine = useApi(me ? `my-applications:${me.id}` : null, () => api.myApplications());
+const TABS = ["all", "you", "draft", "county", "closed"] as const;
+type Tab = (typeof TABS)[number];
+
+/** Every application of this person in this county, by list, with a filter. The list is in the address, so the dashboard's counts lead here. */
+function List({ userId }: { userId: string }) {
+  const { slug } = usePortal();
+  const mine = useApi(`my-applications:${userId}`, () => api.myApplications());
+  const [tab, setTab] = useUrlTab<Tab>(TABS);
+  const [q, setQ] = useState("");
   const here = byAttention((mine.data ?? []).filter((a) => a.county.slug === slug));
+  const count = (g: Group) => here.filter((a) => groupOf(a) === g).length;
+  const needle = q.trim().toLowerCase();
+  const rows = here.filter((a) => tab === "all" || groupOf(a) === tab).filter((a) => !needle || `${a.name} ${a.record_number ?? ""} ${a.permit_type ?? ""}`.toLowerCase().includes(needle));
+  const none = !!mine.data && here.length === 0;
+
   return (
-    <div className="portal portal--narrow enter">
-      <Link href={`/${slug}`} className="portal__back"><ArrowLeft size={16} aria-hidden /> {county.branding.display_name || county.name}</Link>
-      <h1 className="page-title">{t("applications.title")}</h1>
-      {me === null && <Empty scene="sheets" title={t("applications.login")} action={<Link className="btn btn--primary" href={`/${slug}/login`}>{t("applications.login.button")}</Link>} />}
+    <div className="dash enter">
+      <DashHead title={t("pnav.applications")} actions={<Link href={`/${slug}/apply`} className="btn btn--primary">{t("home.new")} <Add size={16} aria-hidden /></Link>} />
       {mine.error && !mine.data && <LoadError what={t("applications.error.what")} message={mine.error} onRetry={mine.reload} />}
-      {me && mine.loading && !mine.data && <Skeleton h={120} style={{ marginTop: 24 }} />}
-      {mine.data && here.length === 0 && <Empty title={t("applications.empty.title")} action={<Link className="btn btn--primary" href={`/${slug}`}>{t("applications.empty.button")}</Link>}>{t("applications.empty.text")}</Empty>}
-      <ul className="applist" style={{ marginTop: 24 }}>
-        {here.map((a) => (
-          <li key={a.id} className="applist__item">
-            <div className="applist__text">
-              <span className="applist__name">{a.name}</span>
-              <span className="applist__meta">{t("applications.meta", { record: a.record_number ? `${a.record_number} · ` : "", when: a.state === "draft" ? t("applications.last_saved") : t("applications.updated"), time: fmtDateTime(a.updated_at ?? a.created_at) })}</span>
-              <span className="applist__meta">{turnWords(a.state, a.turn)}</span>
-              <JourneyStrip state={a.state} turn={a.turn} compact />
+      {!mine.data && !mine.error && <div className="dash__loading" aria-busy="true"><Skeleton h={48} /><Skeleton h={280} /></div>}
+      {none && <div className="panel panel--empty"><Empty scene="sheets" title={t("apps.empty.title")}>{t("apps.empty.text")}</Empty></div>}
+      {mine.data && !none && (
+        <>
+          <div className="tools">
+            <Segmented label={t("apps.filter")} value={tab} onChange={setTab} options={[
+              { value: "all", label: t("apps.filter.all"), count: here.length }, { value: "you", label: t("dash.stat.you"), count: count("you") },
+              { value: "draft", label: t("dash.stat.draft"), count: count("draft") }, { value: "county", label: t("dash.stat.county"), count: count("county") },
+              { value: "closed", label: t("dash.stat.closed"), count: count("closed") }]} />
+            <div className="input-wrap">
+              <Search size={16} aria-hidden />
+              <input className="input input--search" placeholder={t("apps.search")} aria-label={t("apps.search.label")} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <Tag tone={a.state === "approved" ? "green" : a.turn === "applicant" ? "yellow" : "blue"}>{STATE_WORD[a.state]}</Tag>
-            <Link href={a.state === "draft" ? `/${slug}/applications/${a.id}/edit` : `/${slug}/applications/${a.id}`} className="btn btn--tertiary">
-              {a.state === "draft" ? t("applications.continue") : t("applications.open")} <ArrowRight size={16} aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+          </div>
+          <div className="panel panel--flush">
+            {rows.length ? <ApplicationTable slug={slug} rows={rows} label={t("pnav.applications")} />
+              : <div className="panel--empty"><Empty scene="search" title={t("apps.none.title")}>{t("apps.none.text")}</Empty></div>}
+          </div>
+        </>
+      )}
     </div>
   );
+}
+
+export default function Applications() {
+  const me = useRequireLogin();
+  const wait = <div className="dash" aria-busy="true"><Skeleton w="40%" h={32} /><Skeleton h={280} /></div>;
+  if (!me) return wait;
+  return <Suspense fallback={wait}><List userId={me.id} /></Suspense>;
 }

@@ -36,6 +36,10 @@
     "components/welcome/SheetCut.tsx",
     "components/welcome/ChecksGrid.tsx",
     "components/welcome/ReviewDesk.tsx",
-    "components/welcome/Mismatch.tsx"
+    "components/welcome/Mismatch.tsx",
+    "components/PasswordField.tsx",
+    "components/AuthCard.tsx",
+    "components/PermitList.tsx",
+        "app/[county]/apply/page.tsx", "components/DemoLogin.tsx", "components/Dash.tsx", "components/portal/PortalNav.tsx", "components/portal/PortalDashboard.tsx", "components/portal/ApplicationTable.tsx"
   ]
 }

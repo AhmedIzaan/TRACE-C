@@ -2,14 +2,17 @@
 
 import { Add, TrashCan, Upload } from "@/components/icons";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tabs, Tag } from "@/components/ui";
+import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Restricted, SubNav, Tag } from "@/components/ui";
 import {
   api, ApiError, type AdoptedCode, type ConfigProblem, type DueRound, type DueRounds, type NumberPreview, type SettingsContent, type SettingsMeta,
 } from "@/lib/api";
+import EmailSettings from "@/components/EmailSettings";
 import { fmtDateTime } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
+import { useUrlTab } from "@/lib/useUrlTab";
 
-type Tab = "codes" | "numbering" | "due" | "branding" | "emails" | "data" | "history";
+const TABS = ["codes", "numbering", "due", "branding", "emails", "data", "history"] as const;
+type Tab = (typeof TABS)[number];
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -113,7 +116,7 @@ function CodesTab({ c, set, meta, disabled, bad }: EditorProps) {
         </div>
         {adopted.data && adopted.data.codes.length === 0 && <p className="muted">No code was in force on {date}.</p>}
         {adopted.data && adopted.data.codes.length > 0 && (
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0} role="region" aria-label="Codes in force, table">
             <table className="dt">
               <thead><tr><th>Code</th><th>Edition</th><th>In force</th><th>Amendments</th></tr></thead>
               <tbody>
@@ -185,7 +188,7 @@ function NumberingTab({ c, set, meta, disabled, bad }: EditorProps) {
         <div className="section__head"><h2 className="section__title">By permit type</h2></div>
         {keys.length === 0 && <Empty title="No permit types yet">Create a permit type first; its prefix and numbering are set here.</Empty>}
         {keys.length > 0 && (
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0} role="region" aria-label="Numbering by permit type, table">
             <table className="dt">
               <thead><tr><th>Permit type</th><th>Prefix</th><th>Own format (optional)</th><th>Next number</th></tr></thead>
               <tbody>
@@ -368,70 +371,12 @@ function BrandingTab({ c, set, meta, disabled, bad, dirty, onUploaded, onError }
   );
 }
 
-// ---------- Emails ----------
-
-const SAMPLE: Record<string, string> = { county: "Your County", inviter: "Alex Example", role: "reviewer", days: "7", name: "Pat Admin", grantee_name: "Sam Support", left: "3 hours" };
-const fillSample = (text: string, allowed: string[]) => text.replace(/\{([a-z_]+)\}/g, (m, k: string) => (allowed.includes(k) && SAMPLE[k] ? SAMPLE[k] : m));
-
-const STAFF_MAILS: [keyof NonNullable<SettingsContent["notifications"]>, string][] = [
-  ["task_assigned", "A task is given to someone: they are emailed"],
-  ["task_due_soon", "A task is due today or tomorrow: the person who has it is emailed, once"],
-  ["task_overdue", "A task becomes overdue: the person who has it (or its queue) is emailed, once"],
-  ["overdue_digest", "While any task is overdue: the county admins and review leads get one email a day listing them"],
-];
-
-function EmailsTab({ c, set, meta, disabled, bad }: EditorProps) {
-  const patch = (name: string, p: { subject?: string; intro?: string }) => set((d) => { d.emails ??= {}; d.emails[name] = { ...d.emails[name], ...p }; });
-  return (
-    <>
-      <h2 className="section__title">Staff emails</h2>
-      <p className="muted" style={{ maxWidth: 720, margin: "8px 0 16px" }}>Which reminders your staff get. All are on unless you switch them off. A task that has no one assigned goes to its queue&apos;s members, or, when the queue is open to everyone, only to the leads.</p>
-      <div className="checks" style={{ marginBottom: 32 }}>
-        {STAFF_MAILS.map(([key, label]) => (
-          <Checkbox key={key} label={label} checked={c.notifications?.[key] !== false} onChange={() => { if (!disabled) set((d) => { d.notifications = { ...d.notifications, [key]: d.notifications?.[key] === false }; }); }} />
-        ))}
-      </div>
-      <h2 className="section__title">Wording of the emails</h2>
-      <p className="muted intro">
-        Reword the subject and add an introduction line to the emails sent in your county&apos;s name. Only the placeholders listed under a mail are filled in; the rest of the mail stays as it is.
-        Leave a field empty to keep the standard wording.
-      </p>
-      {meta.email_templates.map((t) => {
-        const o = c.emails?.[t.name] ?? {};
-        return (
-          <div className="rowcard" key={t.name}>
-            <strong className="mono">{t.name}</strong>
-            <div className="settings-grid" style={{ marginTop: 16 }}>
-              <Field label="Subject" invalid={bad(`emails/${t.name}/subject`)} helper={`Standard: ${t.default_subject}`} className="span-2">
-                <input className="input" value={o.subject ?? ""} disabled={disabled} maxLength={150} placeholder={t.default_subject} onChange={(e) => patch(t.name, { subject: e.target.value })} />
-              </Field>
-              <Field label="Introduction line (after the greeting)" invalid={bad(`emails/${t.name}/intro`)} className="span-2">
-                <input className="input" value={o.intro ?? ""} disabled={disabled} maxLength={500} onChange={(e) => patch(t.name, { intro: e.target.value })} />
-              </Field>
-            </div>
-            <div className="chips" aria-label="Placeholders you can use">
-              {t.placeholders.map((p) => (
-                <button type="button" key={p} className="chip" disabled={disabled} onClick={() => patch(t.name, { intro: `${o.intro ?? ""}{${p}}` })}>{`{${p}}`}</button>
-              ))}
-            </div>
-            {(o.subject || o.intro) && (
-              <div className="helper" style={{ marginTop: 12 }}>
-                Example: {o.subject ? <strong>{fillSample(o.subject, t.placeholders)}</strong> : "standard subject"}{o.intro && <> · {fillSample(o.intro, t.placeholders)}</>}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
 // ---------- Data use (B6) ----------
 
 /** The switch for reuse of the county's decisions to improve our checks. Off unless the county agreed in writing; says who and when; shows exactly what would be copied. */
 function DataUseTab({ c, set, disabled, bad }: EditorProps) {
   const d = c.data_use ?? {};
-  const preview = useApi("data-use/preview", api.dataUsePreview);
+  const preview = useApi(disabled ? null : "data-use/preview", api.dataUsePreview);
   const patch = (p: Partial<NonNullable<SettingsContent["data_use"]>>) => set((x) => { x.data_use = { ...x.data_use, ...p }; });
   return (
     <>
@@ -460,7 +405,8 @@ function DataUseTab({ c, set, disabled, bad }: EditorProps) {
           </div>
         )}
       </div>
-      <h3 className="section__title" style={{ marginTop: 32 }}>What would be copied</h3>
+      <h2 className="section__title" style={{ marginTop: 32 }}>What would be copied</h2>
+      {disabled && <p className="muted">Only county admins see what would be copied.</p>}
       {preview.error && !preview.data && <LoadError what="the preview" message={preview.error} onRetry={preview.reload} />}
       {preview.data && (
         <>
@@ -492,7 +438,7 @@ function History() {
   if (!list.data) return <TableSkeleton rows={4} cols={4} />;
   if (list.data.length === 0) return <Empty title="Nothing saved yet">The first save of these settings starts the history.</Empty>;
   return (
-    <div className="tablewrap">
+    <div className="tablewrap" tabIndex={0} role="region" aria-label="Settings history, table">
       <table className="dt">
         <thead><tr><th>Version</th><th>When</th><th>Who</th><th>Changed</th></tr></thead>
         <tbody>
@@ -517,7 +463,7 @@ function CountySettings() {
   const read = actions.includes("settings.read");
   const manage = actions.includes("settings.manage");
   const state = useApi(read ? "settings" : null, api.settings);
-  const [tab, setTab] = useState<Tab>("codes");
+  const [tab, setTab] = useUrlTab<Tab>(TABS);
   const [content, setContent] = useState<SettingsContent | null>(null);
   const [dirty, setDirty] = useState(false);
   const [problems, setProblems] = useState<ConfigProblem[]>([]);
@@ -558,20 +504,13 @@ function CountySettings() {
     setBusy(false);
   }
 
-  if (access.data && !read) {
-    return (
-      <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
-        <PageHead title="County settings" />
-        <Notice tone="yellow" title="You cannot see the county settings.">Staff of {access.data.county.name} can read them; county admins change them.</Notice>
-      </div>
-    );
-  }
+  if (access.data && !read) return <Restricted title="County settings" who="Only county staff read the county settings." county={access.data.county.name} />;
   const meta = loaded?.meta;
   const warnings = loaded?.warnings ?? [];
   const props = content && meta ? { c: content, set, meta, disabled: !manage, bad } : null;
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="County settings" docTitle="County settings"
         sub={access.data ? (
           <>
@@ -602,10 +541,11 @@ function CountySettings() {
       {(access.loading || state.loading) && !loaded && <TableSkeleton rows={4} cols={4} />}
       {props && (
         <>
-          <Tabs<Tab> label="County settings" value={tab} onChange={setTab} options={[
+          <div className="subnav">
+          <SubNav<Tab> label="County settings" value={tab} onChange={setTab} options={[
             { value: "codes", label: `Codes (${content!.codes?.length ?? 0})` }, { value: "numbering", label: "Numbering" }, { value: "due", label: "Due days" },
             { value: "branding", label: "Branding" }, { value: "emails", label: "Emails" }, { value: "data", label: "Data use" }, { value: "history", label: "History" }]} />
-          <div style={{ marginTop: 24 }}>
+          <div className="subnav__body">
             {tab === "codes" && <CodesTab {...props} />}
             {tab === "numbering" && <NumberingTab {...props} />}
             {tab === "due" && <DueTab {...props} />}
@@ -613,9 +553,10 @@ function CountySettings() {
               <BrandingTab {...props} dirty={dirty} onError={(m) => { setError(m); setProblems([]); }}
                 onUploaded={() => { invalidate("settings"); invalidate("access"); setError(""); setNotice("Logo saved as a new version."); }} />
             )}
-            {tab === "emails" && <EmailsTab {...props} />}
+            {tab === "emails" && <EmailSettings {...props} />}
             {tab === "data" && <DataUseTab {...props} />}
             {tab === "history" && <History />}
+          </div>
           </div>
         </>
       )}

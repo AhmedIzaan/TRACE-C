@@ -14,7 +14,7 @@ export default function ReportsPage() {
   const n = (v: number | null | undefined, unit = "") => (v === null || v === undefined ? "–" : `${v}${unit}`);
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="Reports" docTitle="Reports" sub="How review is going. Counts for the county as a whole; nothing is shown per person." />
       <div className="tools">
         <Segmented label="Period" value={days} onChange={setDays} options={[{ value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "365", label: "Year" }]} />
@@ -23,6 +23,7 @@ export default function ReportsPage() {
       {data.loading && !d && <TableSkeleton rows={6} cols={3} />}
       {d && (
         <>
+          <div className="repsum">
           <section className="section" aria-labelledby="rp-backlog">
             <div className="section__head"><h2 id="rp-backlog" className="section__title">Backlog</h2><span className="section__aside">{plural(d.backlog.open_total, "open application")}</span></div>
             <ul className="applist">
@@ -51,6 +52,8 @@ export default function ReportsPage() {
               <li className="applist__item"><span className="applist__name">Average</span><span className="mono">{n(d.rounds_per_application.average_rounds)}</span></li>
             </ul>
           </section>
+
+          </div>
 
           <section className="section" aria-labelledby="rp-find">
             <div className="section__head"><h2 id="rp-find" className="section__title">What reviewers did with the findings</h2><span className="section__aside">{plural(d.findings.decided, "decision")} · {d.findings.dismissed} dismissed</span></div>

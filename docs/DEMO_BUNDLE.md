@@ -44,6 +44,11 @@ Your own database is only read. Upload the zip to a shared drive and send the li
 
 Never use this password, or this seeding, on a real deployment.
 
+**One-click demo logins.** Both sign-in pages also show "Try a demo account": one press, no password, and **view only** (everything can be
+looked at; nothing can be changed or run). They are on when `DEMO_LOGIN=1`, which `docker-compose.yml` sets for local use
+(`DEMO_LOGIN=0` hides them). Which accounts have a button is `DEMO_ACCOUNTS`; the default is the three above. If your API container
+was made before this, recreate it so it picks the setting up (`docker compose up -d api`).
+
 ## Notes
 
 - Import replaces data; it never merges. To get a newer demo, import a newer bundle.

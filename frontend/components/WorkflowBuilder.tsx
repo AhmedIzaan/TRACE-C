@@ -1,5 +1,6 @@
 "use client";
 
+import { queueName } from "@/lib/format";
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Connection, type Node, type NodeProps } from "@xyflow/react";
 import { useCallback, useState } from "react";
 import { Add, ArrowRight, Checkmark, Close, Compare, Email, Task, TrashCan, UserAvatar } from "@/components/icons";
@@ -19,7 +20,7 @@ const kindIcons = {agent: Task, human: UserAvatar, condition: Compare, custom: T
 const notifyTargets: Record<NotifyTarget, string> = { leads: "Review leads and admins", queue: "Review queue", applicant: "Applicant" };
 const checks = ["agent", "custom", "notify"];
 const kindLabel = (step: WorkflowNode) => kindLabels[step.type];
-const displayQueue = (queue: string) => queue.replaceAll("_", " ");
+const displayQueue = (queue: string) => queueName(queue);
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const notifySummary = (step: Extract<WorkflowNode, { type: "notify" }>) =>
   step.target === "queue" ? `Emails ${step.queue ? displayQueue(step.queue) : "a"} queue` : `Emails ${notifyTargets[step.target].toLowerCase()}`;

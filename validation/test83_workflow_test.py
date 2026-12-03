@@ -2,7 +2,7 @@
 findings compared with the live ones, a failed step blocking only its followers, limits and permissions, and above all that the
 application is left exactly as it was. No Gemini calls.
 
-    docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" -v "$PWD/config:/code/config" api python /code/validation/test82_workflow_test.py
+    docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" -v "$PWD/config:/code/config" api python /code/validation/test83_workflow_test.py
 """
 import sys
 from pathlib import Path

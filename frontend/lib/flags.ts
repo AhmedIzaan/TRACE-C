@@ -25,7 +25,7 @@ export function describeFlag(flag: string): FlagText {
   if ((m = flag.match(/^possible missed references \((\d+)\): ([\s\S]+)$/))) {
     const n = Number(m[1]);
     return {
-      text: `The tool may have missed ${n === 1 ? "one callout" : `${n} callouts`} on this sheet, so ${n === 1 ? "it was" : "they were"} not checked. This is a gap in the tool's reading, not a problem with the sheet.`,
+      text: `The tool may have missed ${n === 1 ? "one callout" : `${n} callouts`} here, so ${n === 1 ? "it was" : "they were"} not checked.`,
       items: m[2].split("; "),
     };
   }

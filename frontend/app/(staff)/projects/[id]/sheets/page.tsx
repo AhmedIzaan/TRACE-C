@@ -99,7 +99,7 @@ export default function SheetsPage() {
                         <td className="keep"><ConfidenceTag level={s.confidence} /></td>
                         <td className="shrink"><Mono>{s.number ?? "–"}</Mono>{s.corrected?.number && <div><Tag tone="blue" title={`Read as ${String(s.corrected.number.old ?? "nothing")}`}>Corrected</Tag></div>}</td>
                         <td>{s.title ?? <span className="muted">Untitled</span>}{s.corrected?.title && <> <Tag tone="blue" title={`Read as ${String(s.corrected.title.old ?? "nothing")}`}>Corrected</Tag></>}
-                          <div><button className="btn btn--ghost btn--sm" onClick={(e) => { e.stopPropagation(); setFixing(s); }}>Correct</button></div>
+                          {" "}<button className="link-btn rowfix" aria-label={`Correct sheet ${s.number ?? s.page}`} onClick={(e) => { e.stopPropagation(); setFixing(s); }}>Correct</button>
                           {(() => {
                             const flags = sheetFlags(s.flags);
                             return flags.length > 0 && (

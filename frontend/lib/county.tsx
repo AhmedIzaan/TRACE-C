@@ -42,7 +42,7 @@ export function CountyProvider({ children }: { children: ReactNode }) {
       remember(slug);
       const path = window.location.pathname;
       // A project belongs to one county, and the platform pages are not about one: go to the workspace's start; elsewhere stay on the page.
-      window.location.assign(path.startsWith("/projects") || NO_COUNTY_PAGES.includes(path) ? "/" : path + window.location.search);
+      window.location.assign(path.startsWith("/projects/") || NO_COUNTY_PAGES.includes(path) ? "/" : path + window.location.search);
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

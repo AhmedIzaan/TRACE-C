@@ -174,9 +174,18 @@ def client_ip(request):
     return request.client.host if request.client else "unknown"
 
 
-def start_session(session, request, response, user):
+# The start of a one-click demo session's token. The session row is found by the whole token's hash, so the mark cannot be taken off.
+VIEW_ONLY = "view."
+
+
+def view_only(request):
+    """Whether this request comes with a one-click demo session: it may read and nothing else (the guard is in app/main.py)."""
+    return request.cookies.get(COOKIE, "").startswith(VIEW_ONLY)
+
+
+def start_session(session, request, response, user, prefix=""):
     """A new session (always a new token) and the cookie for it."""
-    token = new_token()
+    token = prefix + new_token()
     session.add(AuthSession(id=digest(token), user_id=user.id, expires_at=now() + ABSOLUTE_LIFETIME, ip=client_ip(request),
                             user_agent=(request.headers.get("user-agent") or "")[:300]))
     session.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at < now()))
@@ -327,10 +336,10 @@ class ChangeIn(BaseModel):
     new_password: str
 
 
-def user_out(user, mfa="none"):
+def user_out(user, mfa="none", view=False):
     """`mfa`: "none" | "ok" | "required" | "setup_required" (`mfa_status`); the frontend sends a root to the code page unless "ok"."""
     return {"id": user.id, "email": user.email, "name": user.name, "email_verified": user.email_verified_at is not None,
-            "is_platform_root": bool(user.is_platform_root), "mfa": mfa}
+            "is_platform_root": bool(user.is_platform_root), "mfa": mfa, "view_only": view}
 
 
 def clean_email(value):
@@ -411,7 +420,46 @@ def me(request: Request, session=Depends(db)):
     user, row = session_user(session, request.cookies.get(COOKIE))
     if user is None:
         raise HTTPException(401, "Not logged in")
-    return user_out(user, mfa_status(session, user, row))
+    return user_out(user, mfa_status(session, user, row), view_only(request))
+
+
+# ---------- one-click demo logins ----------
+
+class DemoIn(BaseModel):
+    account: str
+
+
+def demo_user(session, key):
+    """The account behind a demo button, or None: demo logins are on, the key is configured, the address can belong to no real person,
+    and the account exists, is not disabled and is not a platform root."""
+    email = clean_email(config.DEMO_ACCOUNTS.get(key)) if config.DEMO_LOGIN else None
+    if email is None or not email.endswith(".invalid"):
+        return None
+    user = session.scalar(select(User).where(User.email == email))
+    return user if user is not None and user.disabled_at is None and not user.is_platform_root else None
+
+
+@router.get("/demo")
+def demo_accounts(session=Depends(db)):
+    """The demo buttons a sign-in page may show (none when demo logins are off)."""
+    users = [(key, demo_user(session, key)) for key in config.DEMO_ACCOUNTS] if config.DEMO_LOGIN else []
+    return {"accounts": [{"key": key, "name": user.name} for key, user in users if user is not None]}
+
+
+@router.post("/demo")
+def demo_login(body: DemoIn, request: Request, response: Response, session=Depends(db)):
+    """Log in to a demo account without its password. The session is view only for as long as it lives."""
+    user = demo_user(session, body.account)
+    if user is None:
+        raise HTTPException(404, "Demo logins are not available.")
+    ip = client_ip(request)
+    old = request.cookies.get(COOKIE)
+    if old:
+        session.execute(delete(AuthSession).where(AuthSession.id == digest(old)))
+    start_session(session, request, response, user, prefix=VIEW_ONLY)
+    audit.record(session, "login.demo", actor=user.id, ip=ip)
+    session.commit()
+    return user_out(user, view=True)
 
 
 class ProfileIn(BaseModel):

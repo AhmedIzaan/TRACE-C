@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Checkbox, Empty, LoadError, Notice, PageHead, Segmented, TableSkeleton, Tag } from "@/components/ui";
 import { api, type TaskRow } from "@/lib/api";
 import { useCounty } from "@/lib/county";
-import { fmtDate, plural } from "@/lib/format";
+import { fmtDate, plural, queueName } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
 import { useApi } from "@/lib/useApi";
 
@@ -39,7 +39,7 @@ export default function QueuePage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="My work" docTitle="My work" sub="Review tasks waiting for a person. Expedited applications and overdue tasks come first." />
       {tasks.error && !tasks.data && <LoadError what="your work" message={tasks.error} onRetry={tasks.reload} />}
       {tasks.loading && !tasks.data && <TableSkeleton rows={5} cols={5} />}
@@ -62,7 +62,7 @@ export default function QueuePage() {
             </Empty>
           ) : (
             <div className="tablewrap" onKeyDown={rowKeys}>
-              <table className="dt">
+              <table className="dt dt--stack">
                 <thead><tr><th>Application</th><th>Task</th><th className="shrink">Due</th><th>With</th><th className="shrink"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {shown.map((t, i) => <Row key={t.id} t={t} i={i} lead={lead} busy={busy} act={act} />)}
@@ -85,12 +85,12 @@ function Row({ t, i, lead, busy, act }: { t: TaskRow; i: number; lead: boolean; 
         {rush && <> <Tag tone="red" icon={FlagFilled}>Expedited</Tag></>}
         <div className="helper">{t.project.record_number && <span className="mono">{t.project.record_number}</span>}{t.project.address ? ` · ${t.project.address}` : ""}</div>
       </td>
-      <td>{t.title}<div className="helper">{t.queue?.replace(/_/g, " ")} queue</div></td>
-      <td className="shrink">
+      <td>{t.title}{t.queue && <div className="helper">{queueName(t.queue)} queue</div>}</td>
+      <td className="shrink" data-label="Due">
         {t.due_on ? fmtDate(t.due_on) : <span className="muted">–</span>}
         {t.overdue && <div><Tag tone="red" icon={ErrorFilled}>Overdue</Tag></div>}
       </td>
-      <td>{t.assignee ? (t.mine ? "You" : t.assignee.name ?? "Someone") : <span className="muted">Nobody yet</span>}</td>
+      <td data-label="With">{t.assignee ? (t.mine ? "You" : t.assignee.name ?? "Someone") : <span className="muted">Nobody yet</span>}</td>
       <td className="shrink">
         <div className="rowflags" style={{ justifyContent: "flex-end", flexWrap: "nowrap", whiteSpace: "nowrap" }}>
           {!t.assignee && t.can_claim && <button className="btn btn--primary btn--sm" disabled={!!busy} onClick={() => act(t.id, () => api.claimTask(t.id))}>Take it</button>}

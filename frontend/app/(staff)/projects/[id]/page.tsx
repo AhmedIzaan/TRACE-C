@@ -23,7 +23,7 @@ export default function Overview() {
   const base = `/projects/${id}`;
 
   if (project.error && !p) return <div className="page"><LoadError what="the project" message={project.error} onRetry={project.reload} /></div>;
-  if (!p || !state) return <div className="page" style={{ maxWidth: 1056 }}><Skeleton h={32} w="40%" /><Skeleton h={180} style={{ marginTop: 24 }} /></div>;
+  if (!p || !state) return <div className="page dashpage"><Skeleton h={32} w="40%" /><Skeleton h={180} style={{ marginTop: 24 }} /></div>;
 
   const total = findings.length;
   const left = findings.filter((f) => !checked.has(f.id)).length;
@@ -77,10 +77,9 @@ export default function Overview() {
   ];
 
   return (
-    <div className="page" style={{ maxWidth: 1056 }}>
-      <PageHead title="Overview" docTitle={`${p.name} overview`}
+    <div className="page dashpage">
+      <PageHead title={p.name} docTitle={`${p.name} overview`}
         sub={<><Tag tone={state === "approved" ? "green" : state === "corrections_sent" || state === "returned" ? "yellow" : state === "intake" ? "blue" : "gray"}>{STAFF_STATE[state]}</Tag>{p.priority === "expedited" && <> <Tag tone="red">Expedited</Tag></>}{p.processing_failed && <> <Tag tone="red">Processing failed</Tag></>}</>} />
-
       <dl className="ovfacts">
         {facts.filter(([, v]) => v !== "–").map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>

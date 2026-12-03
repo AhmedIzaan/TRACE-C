@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import AuthCard from "@/components/AuthCard";
-import { Notice } from "@/components/ui";
 import { api, loginHref } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
@@ -26,12 +25,12 @@ function Verify() {
     );
   }, [token]);
 
+  if (state.status === "working") return <AuthCard title={t("verify.title")} sub={t("verify.checking")} />;
+  const ok = state.status === "ok";
   return (
-    <AuthCard title={t("verify.title")}>
-      {state.status === "working" && <p className="helper">{t("verify.checking")}</p>}
-      {state.status === "ok" && <Notice tone="green" title={t("verify.ok")} />}
-      {state.status === "failed" && <Notice tone="red" title={state.message ?? t("verify.invalid")}>{t("verify.again")}</Notice>}
-      {state.status !== "working" && <Link href={login} className="btn btn--primary">{t("login.submit.login")} <ArrowRight size={16} aria-hidden /></Link>}
+    <AuthCard scene={ok ? "done" : "error"} title={ok ? t("verify.ok.title") : t("auth.broken.title")}
+      sub={ok ? t("verify.ok.text") : `${state.message ?? t("verify.invalid")} ${t("verify.again")}`}>
+      <Link href={login} className="btn btn--primary signin__wide">{t("login.submit.login")} <ArrowRight size={16} aria-hidden /></Link>
     </AuthCard>
   );
 }

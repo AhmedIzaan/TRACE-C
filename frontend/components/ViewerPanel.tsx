@@ -66,9 +66,14 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
     LAYERS.map((l) => [l.layer, !OFF_BY_DEFAULT.includes(l.layer) && !(onRefs && (l.layer === "reference" || l.layer === "citation"))])) as Record<Layer, boolean>);
   const [zoom, setZoom] = useState(1);
   const [fitW, setFitW] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(0);
+  // Which image has arrived, and which one failed, by address. An already-downloaded page can finish before any effect runs, so a
+  // "loaded" flag cleared on page change would stay false for ever; comparing addresses has no order to get wrong.
+  const [arrived, setArrived] = useState("");
+  const [broken, setBroken] = useState("");
   const [retry, setRetry] = useState(0);
+  const src = `${api.previewUrl(pageId)}${retry ? `&retry=${retry}` : ""}`;
+  const loaded = arrived === src;
+  const failed = broken === src;
   const [hover, setHover] = useState<string | null>(null);
   const [reveal, setReveal] = useState(0);
   const [showKey, setShowKey] = useState(false);
@@ -196,7 +201,7 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   const goZoom = useCallback((z: number) => setZoom(clamp(Number(z.toFixed(2)), MIN_ZOOM, MAX_ZOOM)), []);
   const aim = useRef<Box | null>(null);
 
-  useEffect(() => { setLoaded(false); setFailed(0); setZoom(1); setHover(null); stage.current?.scrollTo({ left: 0, top: 0 }); }, [pageId]);
+  useEffect(() => { setZoom(1); setHover(null); stage.current?.scrollTo({ left: 0, top: 0 }); }, [pageId]);
 
   /** Come in close on the focused box: it fills about a third of the stage width. */
   const zoomToItem = useCallback(() => {
@@ -422,14 +427,14 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
         {page ? (
           <div className="stage__inner" ref={inner} style={{ width: fitW ? `${fitW * zoom}px` : "100%", aspectRatio: `${aspect}` }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${api.previewUrl(pageId)}${retry ? `&retry=${retry}` : ""}`} alt={`${fileName} page ${page.number}`} draggable={false}
-              className="stage__img" data-loaded={loaded} onLoad={() => setLoaded(true)} onError={() => setFailed(retry + 1)} />
+            <img key={src} src={src} alt={`${fileName} page ${page.number}`} draggable={false}
+              className="stage__img" data-loaded={loaded} onLoad={() => setArrived(src)} onError={() => setBroken(src)} />
             {!loaded && !failed && <div className="skeleton stage__skel" aria-hidden />}
-            {failed > 0 && !loaded && (
+            {failed && !loaded && (
               <div className="stage-error" role="alert">
                 <strong>The page image did not load.</strong>
                 <span className="helper">The list on this page still works. Check that the backend is running.</span>
-                <button className="btn btn--tertiary btn--sm" onClick={() => { setFailed(0); setRetry((n) => n + 1); }}>Try again</button>
+                <button className="btn btn--tertiary btn--sm" onClick={() => setRetry((n) => n + 1)}>Try again</button>
               </div>
             )}
             {loaded && here.map((c) => {

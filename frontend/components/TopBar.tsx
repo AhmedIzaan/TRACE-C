@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/i18n";
-import { Building, Chat, Document, Logout, Search, Settings, Task, UserAvatar, UserMultiple, Analytics } from "@/components/icons";
+import { Logout, Search, UserAvatar } from "@/components/icons";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { CountyBadge, Lockup } from "@/components/brand/Mark";
 import NavMenu, { type NavLink } from "@/components/NavMenu";
 import { api } from "@/lib/api";
 import { useCounty } from "@/lib/county";
+import { useStaffGroups } from "@/lib/staffNav";
 import { useApi } from "@/lib/useApi";
 
 function ProjectSearch({ id }: { id: string }) {
@@ -68,43 +69,26 @@ function CountyPicker() {
   );
 }
 
-/** Who is logged in, the county and the way out. The request also sends a visitor with no session to /login (api.ts). */
+/** Who is logged in, the county, and (on narrow screens) the workspace's pages. The request also sends a visitor with no session to /login (api.ts). */
 function User() {
   const me = useApi("me", api.me);
-  const { active } = useCounty();
-  const access = useApi(me.data && active ? `access:${active.slug}` : null, api.access);   // a user with no role in the county gets an error here: no links
-  const admin = !!access.data?.actions.includes("member.manage");
-  const config = !!access.data?.actions.includes("config.read");
-  const countySettings = !!access.data?.actions.includes("settings.read");
-  const queues = !!access.data?.actions.includes("queue.manage");
-  const templates = !!access.data?.actions.includes("template.read");
-  const reports = !!access.data?.actions.includes("report.read");
-  const usage = !!access.data?.actions.includes("usage.read");
-  const myWork = !!access.data?.actions.includes("task.read");
+  const groups = useStaffGroups();
   async function logout() {
     await api.logout().catch(() => {});
     window.location.assign("/login");       // a full load: nothing of this user stays in memory
   }
   if (!me.data) return null;
-  const more: NavLink[] = [
-    ...(me.data.is_platform_root ? [{ href: "/platform", label: "Platform", icon: <Building size={16} aria-hidden /> }, { href: "/platform/usage", label: "AI usage, all counties", icon: <Analytics size={16} aria-hidden /> }] : []),
-    ...(reports ? [{ href: "/reports", label: "Reports", icon: <Task size={16} aria-hidden /> }] : []),
-    ...(usage ? [{ href: "/usage", label: "AI usage", icon: <Analytics size={16} aria-hidden /> }] : []),
-    ...(config ? [{ href: "/settings/permit-types", label: "Permit types", icon: <Document size={16} aria-hidden /> }] : []),
-    ...(templates ? [{ href: "/settings/templates", label: "Standard comments", icon: <Chat size={16} aria-hidden /> }] : []),
-    ...(queues ? [{ href: "/settings/queues", label: "Queues", icon: <UserMultiple size={16} aria-hidden /> }] : []),
-    ...(admin ? [{ href: "/members", label: "Members", icon: <UserMultiple size={16} aria-hidden /> }] : []),
-    ...(countySettings ? [{ href: "/settings/county", label: "County settings", icon: <Settings size={16} aria-hidden /> }] : []),
+  const account: NavLink[] = [
+    { href: "/account", label: t("account.title"), icon: <UserAvatar size={16} aria-hidden /> },
+    { label: t("portal.logout"), icon: <Logout size={16} aria-hidden />, onSelect: logout },
   ];
+  const pages: NavLink[] = groups.flatMap((g) => g.links.map((l) => ({ href: l.href, label: l.label, icon: l.icon })));
   return (
     <div className="topbar__user">
+      {me.data.view_only && <span className="viewonly" title={t("demo.viewonly.help")}>{t("demo.viewonly")}</span>}
       <CountyPicker />
-      <nav className="topbar__nav" aria-label="Workspace">
-        {myWork && <Link href="/queue" className="btn btn--ghost btn--sm">My work <Task size={16} aria-hidden /></Link>}
-        <NavMenu label="More" links={more} />
-      </nav>
-      <NavMenu label={<><span className="topbar__who-name">{me.data.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.data.email} ariaLabel={t("account.menu", { name: me.data.name })} links={[{ href: "/account", label: t("account.title"), icon: <UserAvatar size={16} aria-hidden /> }]} className="topbar__who" />
-      <button className="btn btn--ghost btn--sm topbar__out" onClick={logout} aria-label="Log out"><span className="topbar__out-word">Log out</span> <Logout size={16} aria-hidden /></button>
+      <NavMenu className="topbar__menu" label="Menu" links={pages} />
+      <NavMenu label={<><span className="topbar__who-name">{me.data.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.data.email} ariaLabel={t("account.menu", { name: me.data.name })} links={account} className="topbar__who" />
     </div>
   );
 }
@@ -114,7 +98,7 @@ function TopBarInner() {
   const inProject = !!id && id !== "new";
   return (
     <header className="topbar">
-      <Link href="/" className={`topbar__brand${inProject ? " topbar__brand--wide" : ""}`} aria-label={t("brand.name")}>
+      <Link href="/" className={`topbar__brand topbar__brand--staff${inProject ? " topbar__brand--wide" : ""}`} aria-label={t("brand.name")}>
         <Lockup />
       </Link>
       <div className="topbar__spacer" />

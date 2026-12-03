@@ -1,66 +1,101 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Checkbox, Empty, LoadError, Notice, PageHead, TableSkeleton, Tag } from "@/components/ui";
+import { useState } from "react";
+import { Checkbox, Empty, LoadError, Notice, PageHead, Restricted, TableSkeleton } from "@/components/ui";
 import { api, type QueueRow } from "@/lib/api";
-import { plural } from "@/lib/format";
+import { plural, queueName } from "@/lib/format";
 import { invalidate, useApi } from "@/lib/useApi";
 
 const ROLE: Record<string, string> = { county_admin: "County admin", review_lead: "Review lead", reviewer: "Reviewer" };
 
-/** Who is in each discipline queue (T5.3, F4): a queue with nobody in it is open to all staff; with people in it, only they can take its work. */
+/** Who is in each discipline queue (T5.3, F4), as one table: people down the side, queues across. A queue with nobody in it is open to all
+ *  staff; with people in it, only they can take its work. Changes are saved together. */
 export default function QueuesPage() {
-  const queues = useApi("queues", api.queues);
-  const staff = useApi("queue-staff", api.queueStaff);
-  return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
-      <PageHead title="Queues" docTitle="Queues"
-        sub="Review work waits in queues, one for each discipline a workflow names. Put the staff who do that work in the queue; a review lead can then assign tasks to them. A queue with nobody in it is open to all staff." />
-      {queues.error && !queues.data && <LoadError what="the queues" message={queues.error} onRetry={queues.reload} />}
-      {(!queues.data || !staff.data) && !queues.error && <TableSkeleton rows={3} cols={2} />}
-      {queues.data && staff.data && queues.data.length === 0 && <Empty title="No queues yet">Queues appear when a workflow has a step for a person.</Empty>}
-      {queues.data && staff.data && queues.data.map((q) => <Queue key={q.queue} row={q} staff={staff.data!} />)}
-    </div>
-  );
-}
-
-function Queue({ row, staff }: { row: QueueRow; staff: { user_id: string; name: string; email: string; role: string }[] }) {
-  const [chosen, setChosen] = useState<Set<string>>(new Set(row.members.map((m) => m.user_id)));
+  const access = useApi("access", api.access);
+  const may = !!access.data?.actions.includes("queue.manage");
+  const queues = useApi(may ? "queues" : null, api.queues);
+  const staff = useApi(may ? "queue-staff" : null, api.queueStaff);
+  // Only the queues someone has changed here; the rest follow the server.
+  const [edits, setEdits] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  useEffect(() => { setChosen(new Set(row.members.map((m) => m.user_id))); }, [row]);
-  const same = chosen.size === row.members.length && row.members.every((m) => chosen.has(m.user_id));
+
+  if (access.data && !may) return <Restricted title="Queues" who="Only county admins and review leads manage queues." county={access.data.county.name} />;
+
+  const rows = queues.data ?? [];
+  const inQueue = (q: QueueRow) => edits[q.queue] ?? q.members.map((m) => m.user_id);
+  const changed = rows.filter((q) => {
+    const now = inQueue(q);
+    return now.length !== q.members.length || q.members.some((m) => !now.includes(m.user_id));
+  });
+  const toggle = (q: QueueRow, user: string) => {
+    setSaved(false);
+    setEdits((e) => { const now = e[q.queue] ?? q.members.map((m) => m.user_id); return { ...e, [q.queue]: now.includes(user) ? now.filter((u) => u !== user) : [...now, user] }; });
+  };
+  const who = (q: QueueRow) => (inQueue(q).length === 0 ? "Open to all staff" : plural(inQueue(q).length, "person", "people"));
 
   async function save() {
     setBusy(true); setError(""); setSaved(false);
-    try { await api.setQueueMembers(row.queue, [...chosen]); invalidate("queues"); setSaved(true); }
-    catch (e) { setError((e as Error).message); }
-    finally { setBusy(false); }
+    for (const q of changed) {
+      try {
+        await api.setQueueMembers(q.queue, inQueue(q));
+      } catch (e) {
+        setError(`${queueName(q.queue)}: ${(e as Error).message}`);
+        invalidate("queues"); setBusy(false);
+        return;
+      }
+    }
+    invalidate("queues"); setEdits({}); setSaved(true); setBusy(false);
   }
 
+  const loading = !error && !queues.error && !staff.error && (!queues.data || !staff.data);
   return (
-    <section className="section" aria-labelledby={`q-${row.queue}`}>
-      <div className="section__head">
-        <h2 id={`q-${row.queue}`} className="section__title">{row.queue.replace(/_/g, " ")}</h2>
-        <span className="section__aside">
-          {row.open ? <Tag>Open to all staff</Tag> : <Tag tone="blue">{plural(row.members.length, "member")}</Tag>} · {plural(row.open_tasks, "task")} waiting
-        </span>
-      </div>
-      <ul className="applist">
-        {staff.map((s) => (
-          <li key={s.user_id} className="applist__item">
-            <div className="applist__text"><span className="applist__name">{s.name}</span><span className="applist__meta">{ROLE[s.role] ?? s.role} · {s.email}</span></div>
-            <Checkbox label={`${s.name} is in the ${row.queue} queue`} hideLabel checked={chosen.has(s.user_id)}
-              onChange={() => setChosen((c) => { const n = new Set(c); if (n.has(s.user_id)) n.delete(s.user_id); else n.add(s.user_id); return n; })} />
-          </li>
-        ))}
-      </ul>
-      {error && <Notice tone="red" title="The queue was not saved">{error}</Notice>}
-      <div className="form-actions" style={{ marginTop: 16 }}>
-        <button className="btn btn--primary" disabled={busy || same} onClick={save}>{busy ? "Saving…" : "Save members"}</button>
-        {saved && same && <span className="helper" role="status">Saved.</span>}
-      </div>
-    </section>
+    <div className="page dashpage">
+      <PageHead title="Queues"
+        sub="Review work waits in a queue for each discipline. Tick who does that work: only they can take its tasks. A queue with nobody ticked is open to all staff." />
+      {queues.error && !queues.data && <LoadError what="the queues" message={queues.error} onRetry={queues.reload} />}
+      {staff.error && !staff.data && <LoadError what="the staff list" message={staff.error} onRetry={staff.reload} />}
+      {loading && <TableSkeleton rows={4} cols={4} />}
+      {queues.data && staff.data && rows.length === 0 && <Empty title="No queues yet">Queues appear when a workflow has a step for a person.</Empty>}
+      {staff.data && rows.length > 0 && (
+        <>
+          <ul className="queuesum">
+            {rows.map((q) => (
+              <li key={q.queue}>
+                <span className="queuesum__name">{queueName(q.queue)}</span>
+                <span>{who(q)}</span>
+                <span className="queuesum__tasks">{plural(q.open_tasks, "task")} waiting</span>
+              </li>
+            ))}
+          </ul>
+          <div className="matrixwrap" tabIndex={0} role="region" aria-label="Who is in each queue">
+            <table className="matrix">
+              <thead>
+                <tr><th scope="col">Staff member</th>{rows.map((q) => <th key={q.queue} scope="col" className="matrix__col">{queueName(q.queue)}</th>)}</tr>
+              </thead>
+              <tbody>
+                {staff.data.map((s) => (
+                  <tr key={s.user_id}>
+                    <th scope="row"><span className="matrix__name">{s.name}</span><span className="matrix__meta">{ROLE[s.role] ?? s.role} · {s.email}</span></th>
+                    {rows.map((q) => (
+                      <td key={q.queue} data-queue={queueName(q.queue)}>
+                        <Checkbox label={`${s.name} is in the ${queueName(q.queue)} queue`} hideLabel checked={inQueue(q).includes(s.user_id)} onChange={() => toggle(q, s.user_id)} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {error && <Notice tone="red" title="Not everything was saved">{error}</Notice>}
+          <div className="form-actions savebar">
+            <button className="btn btn--primary" disabled={busy || changed.length === 0} onClick={save}>{busy ? "Saving…" : "Save changes"}</button>
+            <button className="btn btn--ghost" disabled={busy || changed.length === 0} onClick={() => { setEdits({}); setError(""); }}>Discard</button>
+            <span className="helper" role="status">{changed.length > 0 ? `Not saved yet: ${changed.map((q) => queueName(q.queue)).join(", ")}` : saved ? "Saved." : ""}</span>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

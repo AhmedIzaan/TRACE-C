@@ -1,0 +1,325 @@
+/* The dashboard (DESIGN.md "Dashboards"): a soft working surface, white panels with a hairline, counts that lead to their list, and one
+   deep-green panel for what to do next. Used by the signed-in applicant portal and the staff workspace. */
+
+/* ---------- The applicant's frame: side menu and page ---------- */
+.pframe { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
+.pframe:has(> .pnav--rail) { grid-template-columns: 64px minmax(0, 1fr); }
+.pframe .portal__account { display: block; margin-right: 8px; }
+.app-body--dash { background: var(--surface-1); }
+
+.pnav { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; overflow-y: auto; min-height: 0; padding: 16px 8px; background: var(--green-deep); color: #fff; }
+.pnav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pnav__link { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--r-pill); color: #fff; font-size: 14px; text-decoration: none !important; }
+.pnav__link svg { flex: none; color: rgb(255 255 255 / .78); }
+.pnav__link:hover { background: rgb(255 255 255 / .12); color: #fff; }
+.pnav__link[aria-current="page"] { background: #fff; color: var(--green-deep); font-weight: 500; }
+.pnav__link[aria-current="page"] svg { color: var(--green-deep); }
+.pnav__link[aria-current="page"] .pnav__label::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 2px; background: var(--coral); vertical-align: middle; }
+.pnav__label { flex: 1; min-width: 0; }
+.pnav__short { display: none; }
+.pnav__count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-pill); background: #fff; color: var(--green-deep); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pnav__link[aria-current="page"] .pnav__count { background: var(--green-deep); color: #fff; }
+.pnav :focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.pnav__link[aria-current="page"]:focus-visible { outline-color: var(--coral); }
+.pnav__foot { display: grid; gap: 16px; padding: 0 12px 4px; font-size: 13px; }
+.pnav__foot a { color: #fff; overflow-wrap: anywhere; }
+.pnav__staff { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+.pnav__help { display: grid; gap: 4px; justify-items: start; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / .25); }
+.pnav__help p { margin: 0; color: rgb(255 255 255 / .75); }
+.pnav__by .lockup__word, .pnav__by .lockup__sub, .pnav__by .mark { color: #fff; }
+
+.pnav--rail { padding: 16px 8px; }
+.pnav--rail .pnav__label, .pnav--rail .pnav__foot { display: none; }
+.pnav--rail .pnav__link { justify-content: center; padding: 0; }
+.pnav--rail .pnav__count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; font-size: 10px; }
+.pnav--rail .pnav__link::before { content: ""; }
+@media (max-width: 1000px) {
+  .pframe { grid-template-columns: 64px minmax(0, 1fr); }
+  .pnav .pnav__foot { display: none; }
+  .pnav .pnav__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pnav .pnav__link { justify-content: center; padding: 0; }
+  .pnav .pnav__count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; font-size: 10px; }
+}
+@media (max-width: 760px) {
+  .pframe, .pframe:has(> .pnav--rail) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .pnav, .pnav--rail { order: 2; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); overflow: visible; }
+  .pnav ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pnav .pnav__link, .pnav--rail .pnav__link { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; border-radius: var(--r-md); }
+  .pnav__short { display: block; font-size: 11px; line-height: 1.2; }
+  .pnav .pnav__count, .pnav--rail .pnav__count { top: 2px; right: calc(50% - 22px); }
+}
+
+/* ---------- Page, head, counts, panels ---------- */
+.dash { max-width: 1200px; margin: 0 auto; padding: 32px 32px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+.dash--narrow { max-width: 720px; }
+.dash__loading { display: grid; gap: 16px; }
+.dashhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
+.dashhead__text { display: grid; gap: 8px; min-width: 0; flex: 1 1 280px; }
+.dashhead__title { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 400; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; text-wrap: balance; }
+.dashhead__sub { color: var(--ink-muted); max-width: 68ch; }
+.dashhead__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dashhead .portal__back { font-size: 14px; }
+
+.stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stats li { display: grid; }
+.stat { display: grid; gap: 8px; align-content: start; padding: 20px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); color: var(--ink); text-decoration: none !important; transition: border-color var(--t-fast) var(--ease); }
+.stat:hover { border-color: var(--ink); color: var(--ink); }
+.stat__label { font-size: 14px; color: var(--ink-muted); }
+.stat__value { font-family: var(--font-display); font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat__note { font-size: 13px; color: var(--ink-muted); }
+.stat[data-strong] { background: var(--green-deep); border-color: var(--green-deep); color: #fff; }
+.stat[data-strong] .stat__label, .stat[data-strong] .stat__note { color: rgb(255 255 255 / .82); }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+@media (max-width: 560px) { .stat { padding: 16px; } .stat__value { font-size: 32px; } }
+
+.dgrid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.dgrid__main, .dgrid__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
+@media (max-width: 1180px) { .dgrid { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { container: panel / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.panel__title { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.3; }
+.panel__body { min-width: 0; }
+.panel--flush > .panel__body { margin: 0 -24px -24px; }
+.panel--flush:not(:has(> .panel__head)) { padding: 0; overflow: hidden; }
+.panel--empty { padding: 32px 24px; }
+.panel--phone { display: none; }
+@media (max-width: 760px) { .panel--phone { display: grid; } }
+.textlink { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 560px) { .dash { padding: 20px 16px 48px; gap: 16px; } .dashhead__title { font-size: 28px; } .panel { padding: 16px; } .panel--flush > .panel__body { margin: 0 -16px -16px; } .dgrid, .dgrid__main, .dgrid__side { gap: 16px; } }
+
+/* The next thing to do: the one deep-green panel */
+.nextup { gap: 24px; }
+.nextup__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
+.nextup__words { display: grid; gap: 8px; min-width: 0; flex: 1 1 260px; }
+.nextup__title { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 400; line-height: 1.2; overflow-wrap: anywhere; }
+.nextup__say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: rgb(255 255 255 / .86); }
+
+/* ---------- Applications as rows ---------- */
+.apptable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.apptable th, .apptable td { padding: 14px 12px; border-bottom: 1px solid var(--hairline-soft); text-align: left; vertical-align: middle; }
+.apptable th:first-child, .apptable td:first-child { padding-left: 24px; }
+.apptable th:last-child, .apptable td:last-child { padding-right: 24px; }
+.apptable thead th { border-bottom-color: var(--hairline); font-size: 12px; font-weight: 500; color: var(--ink-muted); white-space: nowrap; }
+.apptable tbody tr:last-child > * { border-bottom: 0; }
+.apptable tbody tr:hover { background: var(--row-hover); }
+.apptable tbody th { font-weight: 400; }
+.apptable__name { display: block; font-weight: 500; overflow-wrap: anywhere; text-decoration-color: transparent; }
+.apptable__name:hover { text-decoration-color: currentColor; }
+.apptable__meta { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-muted); }
+.apptable__progress { width: 168px; }
+.apptable__progress .journey { min-width: 144px; }
+.apptable__when { white-space: nowrap; color: var(--ink-muted); }
+.apptable__act { text-align: right; width: 1%; white-space: nowrap; }
+@container panel (max-width: 860px) { .apptable__when { display: none; } }
+@container panel (max-width: 700px) { .apptable__progress { display: none; } }
+@container panel (max-width: 480px) {
+  .apptable, .apptable tbody { display: block; }
+  .apptable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .apptable tr { display: grid; gap: 8px; justify-items: start; padding: 16px; border-bottom: 1px solid var(--hairline-soft); }
+  .apptable th, .apptable td { display: block; border: 0; }
+  .apptable tr > * { padding: 0 !important; width: auto; text-align: left; }
+}
+
+/* ---------- Activity, how it goes, permit rows inside a panel ---------- */
+.feed { list-style: none; margin: 0; padding: 0; display: grid; }
+.feed li { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--hairline-soft); font-size: 14px; }
+.feed li:first-child { padding-top: 0; }
+.feed li:last-child { border-bottom: 0; padding-bottom: 0; }
+.feed__what { overflow-wrap: anywhere; }
+.feed__where, .feed__when { font-size: 12px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.howlist { margin: 0; padding: 0; list-style: none; counter-reset: how; display: grid; gap: 16px; }
+.howlist li { counter-increment: how; display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; font-size: 14px; }
+.howlist li::before { content: counter(how); grid-row: span 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--r-sm); background: var(--green-deep); color: #fff; font-size: 12px; }
+.howlist span { color: var(--ink-muted); }
+.panel .permits { border-top: 0; }
+.panel .permits__item { padding: 16px 0; }
+.panel .permits__item:first-child { padding-top: 0; }
+.panel .permits__item:last-child { border-bottom: 0; padding-bottom: 0; }
+.panel .permits__name { font-size: 16px; font-weight: 500; }
+.panel .permits__desc { font-size: 14px; }
+@container panel (max-width: 520px) { .panel .permits__item { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+/* ---------- One application, the form, a permit, the account: the same surface ---------- */
+.dash .appcols { gap: 24px; }
+.dash .appcols__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+.dash .appside { gap: 16px; }
+.dash .appside__facts, .dash .appside__help { padding: 8px 20px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dash .appside__facts div:last-child { border-bottom: 0; }
+.dash .appside__help { padding-block: 16px; }
+@media (min-width: 900px) { .dash .appcols { grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; } }
+.dash .nextstep:not(.nextstep--you) { background: var(--card); border: 1px solid var(--hairline); }
+.apppanel { gap: 24px; scroll-margin-top: 16px; }
+
+.dash.wizard-page { max-width: 1200px; gap: 24px; }
+.dash .wizard { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dash .wizard__actions { background: var(--card); }
+@media (max-width: 560px) { .dash .wizard { padding: 16px; } }
+
+.dash .permit__main { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dash .permit__start { margin-top: 0; border: 1px solid var(--hairline); outline: 0; background: var(--card); }
+.dash .countyhome__h { font-size: 18px; font-weight: 500; }
+@media (max-width: 560px) { .dash .permit__main { padding: 16px; } }
+
+.account-panels .account { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 24px; align-items: start; margin: 0; }
+.account-panels .account__card { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.contact { margin: 0; display: grid; gap: 4px; justify-items: start; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Phone fixes: the account menu stays in the bar; stacked rows keep to what matters; the filter scrolls inside itself */
+.topbar__user .portal__account { display: block; }
+@media (max-width: 760px) { .topbar__user .portal__account .menu__button span:not(.topbar__who-name) { display: inline-flex; } }
+@container panel (max-width: 480px) { .apptable td.apptable__progress, .apptable td.apptable__when { display: none; } }
+.dash .tools > .seg { max-width: 100%; overflow-x: auto; }
+.dash .tools { margin: 0; }
+
+/* ---------- Staff pages on the dashboard surface ---------- */
+.staff > .app-body:has(.dashpage), .workspace .main:has(.dashpage) { background: var(--surface-1); }
+.page.dashpage, .main .page.dashpage { max-width: 1200px; margin: 0 auto; padding: 32px 32px 64px; }
+.page.dashpage--narrow { max-width: 760px; }
+.page.dashpage--wide { max-width: 1320px; }
+.page.dashpage--full { max-width: 1600px; }
+.dashpage .page-head { margin-bottom: 24px; }
+.dashpage .page-title { font-size: 32px; line-height: 1.15; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .page.dashpage, .main .page.dashpage { padding: 20px 16px 96px; } .dashpage .page-title { font-size: 28px; } }
+.dash__stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.dashpage .dash__stack + * { margin-top: 24px; }
+
+/* Tables, lists and blocks sit on white panels */
+.dashpage .tablewrap, .dashpage .matrixwrap { border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dashpage .section { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); margin: 0 0 24px; }
+.dashpage .section .tablewrap, .dashpage .section .matrixwrap { border: 0; border-radius: 0; }
+.dashpage > .applist { padding: 0 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dashpage .seg { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+.dashpage .tools { flex-wrap: wrap; }
+.dashpage .tools > .seg { max-width: 100%; overflow-x: auto; }
+.dashpage .queuesum li { background: var(--card); border: 1px solid var(--hairline); }
+.dashpage .matrixwrap { padding: 0 8px; margin-bottom: 8px; }
+.dashpage .savebar { background: var(--surface-1); }
+.dashpage .restricted { background: var(--card); border: 1px solid var(--hairline); }
+.dashpage .counties__item { background: var(--card); }
+.dashpage .repsum > .section { background: var(--card); margin: 0; }
+.dashpage .repsum .applist__item { border-bottom-color: var(--hairline-soft); }
+.dashpage .repsum + .section { margin-top: 24px; }
+.dashpage .subnav { border-top: 0; padding-top: 0; }
+.dashpage .subnav__body { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dashpage .subnav__item[aria-selected="true"] { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+.dashpage .account__card { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dashpage .account { gap: 24px; }
+.dashpage.formpage .frow, .dashpage .frow { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); margin-bottom: 16px; }
+.dashpage .wizard__actions { background: var(--surface-1); }
+.dashpage .ovfacts { margin: 0 0 24px; padding: 20px 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.workspace .main .dashpage .section + * { margin-top: 0; }
+@media (max-width: 560px) { .dashpage .section, .dashpage .frow, .dashpage .subnav__body, .dashpage.formpage .frow { padding: 16px; } }
+
+/* Dashboard side column: bars of one scale, and plain facts */
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 14px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+.bars__n { font-variant-numeric: tabular-nums; font-weight: 500; }
+.bars i { grid-column: 1 / -1; display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); position: relative; overflow: hidden; }
+.bars i::after { content: ""; position: absolute; inset: 0; background: var(--green-deep); transform: scaleX(var(--share)); transform-origin: left; border-radius: var(--r-pill); }
+.facts { margin: 0; display: grid; font-size: 14px; }
+.facts div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--hairline-soft); }
+.facts div:last-child { border-bottom: 0; padding-bottom: 0; }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A table too wide for a phone scrolls inside its panel; words are not broken letter by letter */
+@media (max-width: 640px) { .dashpage .tablewrap .dt td, .dashpage .tablewrap .dt th { overflow-wrap: break-word; } }
+
+/* The staff door on the county's public pages: quiet beside the applicant's Log in; on a phone it is in the footer */
+.portal__stafflink { display: inline-flex; align-items: center; min-height: 44px; margin-right: 8px; padding: 0 8px; color: var(--ink-muted); font-size: 14px; white-space: nowrap; }
+.portal__stafflink:hover { color: var(--ink); }
+@media (max-width: 560px) { .portal__stafflink { display: none; } }
+.pfoot__staff { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; }
+.signin__staff { margin: 0; padding-top: 16px; border-top: 1px solid var(--hairline); font-size: 14px; text-align: center; color: var(--ink-muted); }
+.signin__staff a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ================= Polish: one rhythm across the dashboard screens ================= */
+.dashhead, .dashpage .page-head { align-items: flex-start; }
+.dashhead__actions, .dashpage .page-head__actions { padding-top: 4px; }
+.dash .tools, .dashpage .tools { align-items: center; gap: 12px 16px; }
+.dash .tools > .input-wrap { margin-left: auto; min-width: min(100%, 280px); }
+.dashpage .tools > .count-line { margin-left: auto; }
+.dash .tools > .seg { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+@media (max-width: 760px) { .dash .tools > .input-wrap { margin-left: 0; width: 100%; } }
+
+/* One panel deep: what sits inside a panel is divided by a rule or a soft block, never a second panel */
+.dashpage .subnav__body .section, .dashpage .section .section, .panel .section { margin: 24px 0 0; padding: 24px 0 0; border: 0; border-top: 1px solid var(--hairline); border-radius: 0; background: transparent; }
+.dashpage .subnav__body .rowcard, .dashpage .section .rowcard { border: 0; border-radius: var(--r-md); background: var(--surface-1); }
+.dashpage .subnav__body .rowcard .input, .dashpage .subnav__body .rowcard .select { background-color: var(--card); }
+.dashpage .subnav__body .tablewrap { border: 0; border-radius: 0; }
+.dashpage .subnav__body .dt th:first-child, .dashpage .subnav__body .dt td:first-child { padding-left: 0; }
+.dashpage .tablewrap + .section { margin-top: 16px; }
+
+/* Loose content gets its panel */
+.dashpage .slotlist, .dashpage .wftab, .dashpage .formtab__edit { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+.dashpage .slotlist > .slotrow:first-child { padding-top: 0; }
+.dashpage .slotlist > .slotrow:last-child { border-bottom: 0; padding-bottom: 0; }
+.dashpage > .empty, .dash > .empty { padding: 32px 24px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--card); }
+@media (max-width: 560px) { .dashpage .slotlist, .dashpage .wftab, .dashpage .formtab__edit { padding: 16px; } }
+
+/* Fields that were cut off */
+.cells .field--narrow:has(> .select) { min-width: 168px; }
+.dashpage .dt .mono { white-space: nowrap; }
+
+/* Bars in the product colour */
+.rbar { background: linear-gradient(var(--green-deep), var(--green-deep)) left / calc(var(--share, 0) * 100%) 100% no-repeat, var(--surface-2); border-radius: var(--r-pill); }
+
+/* Activity: the application once, its events under it */
+.feed li { gap: 8px; }
+.feed ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.feed ol li { display: grid; gap: 2px; padding: 0; border: 0; }
+.feed h3.feed__where { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink); }
+.permits--compact .permits__item { grid-template-columns: minmax(0, 1fr) auto !important; }
+.panel .permits--compact .permits__name { font-size: 14px; }
+.panel .permits--compact .permits__item { padding: 12px 0; }
+.panel .permits--compact .permits__item:first-child { padding-top: 0; }
+
+/* One application: tabs sit at the top of their panel, the first list under them has no second rule, and the side menu already says whom to ask */
+.apppanel > .apptab { padding-top: 0; }
+.apptab > .timeline, .apptab > .applist, .apptab > :first-child > .timeline:first-child, .apptab .review > .review__section:first-child { border-top: 0; }
+.apptab > .form-actions:first-child, .apptab > :first-child > .form-actions:first-child { border-top: 0; padding-top: 0; }
+@media (min-width: 1001px) { .dash .appside__help { display: none; } }
+
+/* The form: a readable width, and steps that show where you are as a soft pill */
+.dash.wizard-page { max-width: 1000px; }
+.dash .steps__item { border-top: 0; }
+.dash .steps__list { gap: 4px; }
+.dash .steps__btn { align-items: center; padding: 10px 12px; border-radius: var(--r); }
+.dash .steps__btn:hover { background: var(--surface-1); }
+.dash .steps__btn:hover .steps__title { text-decoration: none; }
+.dash .steps__item.is-current .steps__btn { background: var(--surface-2); }
+.dashpage > .empty, .dash > .empty { max-width: none; }
+.logo-box { overflow: hidden; }
+.logo-box img { max-width: 144px; max-height: 80px; }
+.dashpage .cells:not([style]), .dashpage .rowcard .cells { align-items: flex-end; }
+
+/* Phones: every filter option stays on screen, tabs sit closer, and short staff tables stack so their actions are not off to the side */
+@media (max-width: 560px) {
+  .dash .tools > .seg, .dashpage .tools > .seg, .dashpage .tools .seg { display: flex; flex-wrap: wrap; width: 100%; height: auto; gap: 4px; padding: 4px; border-radius: var(--r-lg); overflow: visible; }
+  .dash .tools .seg .seg__option, .dashpage .tools .seg .seg__option { flex: 1 0 auto; min-height: 36px; padding-inline: 12px; }
+  .tabs { gap: 18px; }
+}
+@media (max-width: 640px) {
+  .dashpage .tablewrap .dt--stack, .dashpage .tablewrap .dt--stack tbody { display: block; min-width: 0; }
+  .dashpage .tablewrap .dt--stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dashpage .tablewrap .dt--stack tbody tr { display: grid; gap: 8px; justify-items: start; padding: 16px; border-bottom: 1px solid var(--hairline-soft); }
+  .dashpage .tablewrap .dt--stack tbody tr:last-child { border-bottom: 0; }
+  .dashpage .tablewrap .dt--stack td { display: block; width: auto; height: auto; padding: 0; border: 0; white-space: normal; }
+  .dashpage .tablewrap .dt--stack td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-muted); }
+  .dashpage .tablewrap .dt--stack .rowflags { justify-content: flex-start !important; flex-wrap: wrap !important; }
+  .dashpage .section .tablewrap .dt--stack tbody tr { padding-inline: 0; }
+}
+@media (max-width: 560px) { .dash .tabs, .dashpage .tabs { flex-wrap: wrap; overflow: visible; } }
+
+/* ---------- Demo accounts: one-press, view-only logins under the sign-in forms, and the label while inside one ---------- */
+.demologin { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.demologin__title { margin: 0; font-size: 16px; font-weight: 500; }
+.demologin__sub { margin: 0 0 4px; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.viewonly { display: inline-flex; align-items: center; height: 24px; margin-right: 8px; padding: 0 10px; border-radius: var(--r-pill); background: var(--yellow-bg); color: var(--yellow-ink); font-size: 12px; font-weight: 500; white-space: nowrap; align-self: center; }
+.topbar__user .viewonly { max-width: none; }
+@media (max-width: 720px) { .topbar__user span.viewonly { display: inline-flex; } }
+.topbar__user span.viewonly { flex: none; overflow: visible; }
+.topbar__user:has(.viewonly) { flex: none; }
+/* With the label in the bar, the county's name gives way so the account menu stays on screen */
+@media (max-width: 560px) { .topbar:has(.viewonly) .topbar__brand.portal__brand { min-width: 0; flex: 0 1 auto; } .topbar:has(.viewonly) .portal__name { max-width: calc(100vw - 232px); font-size: 13px; overflow-wrap: anywhere; } }
+@media (max-width: 360px) { .viewonly { margin-right: 2px; padding: 0 8px; } .topbar:has(.viewonly) .topbar__brand.portal__brand { gap: 8px; } }

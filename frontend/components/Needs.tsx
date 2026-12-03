@@ -5,7 +5,7 @@ import { Tag } from "./ui";
 const LABEL = { required: () => t("upload.required"), conditional: () => t("needs.conditional"), optional: () => t("upload.optional") } as const;
 
 /** "What you'll need": the documents a permit type asks for, each with whether it is always, sometimes or never required (and why, in words). */
-export default function Needs({ slots }: { slots: PublicSlot[] }) {
+export default function Needs({ slots, tags = true }: { slots: PublicSlot[]; tags?: boolean }) {
   return (
     <ul className="needs">
       {slots.map((s) => (
@@ -15,7 +15,7 @@ export default function Needs({ slots }: { slots: PublicSlot[] }) {
             {s.reason && <span className="needs__why">{s.reason}</span>}
             {s.help && <span className="helper">{s.help}</span>}
           </div>
-          <Tag tone={s.requirement === "required" ? "blue" : "gray"}>{LABEL[s.requirement]()}</Tag>
+          {tags && <Tag tone={s.requirement === "required" ? "blue" : "gray"}>{LABEL[s.requirement]()}</Tag>}
         </li>
       ))}
     </ul>

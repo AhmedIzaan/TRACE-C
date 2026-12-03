@@ -61,7 +61,7 @@ The rulebook is the founders' Cohere-derived file, kept in `docs/design/cohere-r
 | Applicant portal (`/[county]/...`) | Persuade at the county landing, Operate in forms and status pages | Architects, engineers, owners; often on a phone | The county's name and logo lead. TRACE-C sits in the footer. |
 | Review workspace (`/`, `/projects/...`) | Operate | County reviewers at a desk, long sessions | Dense and calm: 240px sidebar, white table cards, the drawing and the checking list stay on screen. |
 | County admin and platform screens | Operate | County admins, platform staff | Plain forms and tables. |
-| Sign-in, invitation, reset | Persuade (briefly) | Anyone | Form on the left, the drawn idea on the right at 1000px and up. |
+| Sign-in, reset, verify, invitation | Operate | Anyone | See Sign-in below. No product sales line or drawing beside a form. |
 
 ## Colour roles
 
@@ -86,12 +86,64 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 
 - **Buttons**: 40px pill, 14px/500. Primary near-black; secondary soft stone; tertiary outlined in ink; ghost transparent. A second action in a hero is an underlined text link (`wl-textlink`). Small is 32px.
 - **Fields**: white, 1px hairline, 4px radius, 40px high. Focus is a violet border with a translucent ring.
-- **Segmented switcher** (`seg`): a soft pill track with an ink pill thumb and white text on the selected option.
+- **Segmented switcher** (`seg`): a pill track; each option is as wide as its words, the chosen one an ink pill with white text. On phones the options wrap inside the track.
+- **Tabs**: words on a hairline rule, the chosen one ink and underlined; they wrap on phones. Switchers filter a list; tabs change what a page shows.
 - **Tables**: a white card with a hairline, a soft head row, hairline row rules, a pale-blue selected row.
 - **Side nav** (240px): the current link is a soft pill with a blue icon. It shrinks to a 56px icon rail while the viewer is open.
 - **Journey strip, form steps, review steps**: small rounded squares on a rail; done is ink with a check, current is a blue frame and blue dot, to do is empty.
 - **Evidence thumbnail and viewer boxes**: the boxed region in blue on the page image.
 - **Checking bar**: one cell per finding, ink once checked.
+
+## Sign-in
+
+- **A county's sign-in** (`/[county]/login`): the county is the host. At 900px and up a deep-green county panel (22px, inset) on the left (badge, name in the display face, three plain facts about what an account does, contact, a link to the permit types) and the form on the right; below 900px the form comes first. No TRACE-C mark in the body.
+- **Pages with no county** (staff sign-in, reset, verify, invitation, second step; `AuthCard`): one white card, 440px, 22px, centred on deep green. A broken or finished link draws `error` or `done` above a plain title, says what happened, and offers one primary action.
+- Log in, create account and forgot password are separate addresses (`?mode=`), switched by text links, never tabs. A full-width primary button. Passwords have a Show/Hide toggle (`PasswordField`); "Forgot password?" sits beside the password label.
+- A page that needs a login redirects to sign-in with `next` and returns there; no page renders only a "log in" placeholder. Sent to sign-in on the way to a permit, the page names it.
+
+## Dashboards
+
+Signed in, both sides of the product are the same kind of screen: a deep-green side menu, a soft working surface (`--surface-1`), white panels with a hairline and 16px corners, and one near-black action.
+- **Head** (`DashHead` / `PageHead`): the page name in the display face at 32px, one line under it, the action on the right. No colour band inside the signed-in app.
+- **Counts** (`Stats`): four tiles, each leading to its list (`?tab=`). The one that is waiting for this person turns deep green when it is above zero.
+- **Panels** (`Panel`): a title, a "see all" text link, rows inside. Never a panel inside a panel.
+- **Rows** (`.apptable`): what it is, where it stands, how far, one action; columns drop as the panel narrows, and rows stack on a phone.
+- **Two columns**: the work on the left, a 320px column for activity, help and numbers; one column below 1180px.
+- **One panel deep**: inside a panel, parts are divided by a rule or a soft block, never a second panel. Loose content (a list, an editor, an empty state) gets one panel.
+- **Head actions** line up with the page name. A filter row has the switcher first, then search, the count at the far end.
+- **Short tables stack on phones** (`.dt--stack`, with `data-label`) so their actions are not off to the side.
+- **Say it once**: a status tag in a row needs no sentence beside it; events that follow each other on one application share its name; contact details already in the side menu are not repeated on the page.
+
+## Applicant portal
+
+- **Signed out** the portal is public pages: the county bar, a deep-green header (county home, permit list, one permit), the near-black footer. Sign-in is asked on Start. County staff have their own door on these pages: "Staff sign in" in the bar (in the footer on phones) and a line under the county sign-in form.
+- **Signed in** it is a dashboard (`PortalNav`): Dashboard, My applications (with the number waiting), New application, Account; the county's contact at the foot of the menu. Icons only while the form is open and on tablets; a bottom bar on phones.
+- **Dashboard** (`/[county]`): counts (Needs your action, Drafts, With the county, Closed), the next thing to do as the one deep-green panel (journey and button), the other applications, recent activity, permit types. A new person sees the permit types and how it goes.
+- **My applications** (`/[county]/applications`): every application, filtered by list, searchable.
+- **One application**: titled by its name; the next-step panel (deep green when it is the applicant's turn), tabs in a panel, a summary column. The corrections tab lists what to answer before the button that starts.
+- **The form**: in one panel; Back and Next stay at the bottom of the window; the documents step shows what is needed now and folds the rest under "Other documents you can add"; the review lists only answered sections and names the unanswered ones in one line.
+
+## Colour in the product (portal and staff frame)
+
+The same surfaces as the landing page, used by job:
+- **Deep green** is the product colour: the public headers (county home, permit and permit list, signed out), the error and unknown-address pages, the county panel on sign-in, the background of sign-in and link pages, the side menus, the count that is waiting for this person, and the next-step panel when it is the applicant's turn. White text; the primary flips to a white pill, secondary to a white outline; focus rings white.
+- **Soft stone** holds secondary blocks: How it works, a next step that is the county's turn, the approval, a restricted page.
+- **Near-black** closes the portal (footer) and is the one action on light surfaces.
+- **Coral** marks where you are (journey node, the dot beside the current side-menu item). Never a surface.
+- **22px** radius on these blocks and the white card that sits on or overlaps a band; **Space Grotesk** for band titles and page titles; Source Code Pro uppercase only for the side menu's group labels.
+- No pale blue or pale green washes.
+
+## Staff pages
+
+- **Side menu** (deep green, 232px; icons only inside a project; one "Menu" on phones), grouped Work (Dashboard, Projects, My work, Reports), Administration, Platform. A page the person may open but not use says who can, with the way back.
+- **Dashboard** (`/`): counts of what is at intake, in progress, waiting on the applicant and mine; my tasks; applications waiting on the county, oldest first; open applications by state; review times for those who may read them. The projects list is `/projects`.
+- **Surface:** list, settings and overview pages sit on the soft surface with white panels. The review screens (findings, the viewer, evidence tables) stay white.
+- **Forms** are rows (`.frow`): what the part is on the left, its fields on the right, a rule between parts, the actions pinned at the bottom.
+- **Choosing among a few things** with explanations: radio rows (`.choice`); the chosen row sits on stone.
+- **People by group** (queues): one table, people down the side, groups across, one save for all changes; stacked per person on phones.
+- **Many similar items to word** (emails): a list on the left (a drop-down on phones), one editor, a stone preview.
+- **Configuration** is built from the thing itself (questions, conditions picked from questions). Stored names and raw JSON sit under "advanced"; they are never the first way in.
+- Internal ids are never shown as labels: queues, emails and checks have words (`queueName`, the email names).
 
 ## The idea we draw
 

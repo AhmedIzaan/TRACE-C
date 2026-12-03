@@ -3,7 +3,7 @@ import {
   ChartColumn, CircleCheck, CircleDashed, CircleDot, CircleUser, CircleX, ClipboardCheck, Download as LDownload, Ellipsis, ExternalLink, FileText, Flag as LFlag, Info, LoaderCircle,
   LockOpen, LogOut, Menu as LMenu, MessageSquare, Minus, Pencil, Play as LPlay, Plus, RefreshCw, Search as LSearch, Settings as LSettings, Trash2, TriangleAlert, Upload as LUpload,
   UserPlus, Users, X,
-  Clock, Expand, FileCheck2, Files, GitCompare, History, Keyboard as LKeyboard, LayoutDashboard, Library, Link2, Mail, Maximize2, MessageSquarePlus, Minimize2, NotebookPen, ScanSearch, Table as LTable, ZoomIn as LZoomIn, ZoomOut as LZoomOut,
+  Clock, Expand, FileCheck2, Files, GitCompare, History, Keyboard as LKeyboard, FolderOpen, LayoutDashboard, Library, Link2, Mail, Maximize2, MessageSquarePlus, Minimize2, NotebookPen, ScanSearch, Table as LTable, ZoomIn as LZoomIn, ZoomOut as LZoomOut,
   type LucideProps,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -61,6 +61,7 @@ export const AddComment = make(MessageSquarePlus);
 export const Catalog = make(Library);
 export const Compare = make(GitCompare);
 export const Dashboard = make(LayoutDashboard);
+export const Folder = make(FolderOpen);
 export const DocumentMultiple_01 = make(Files);
 export const Keyboard = make(LKeyboard);
 export const Link = make(Link2);

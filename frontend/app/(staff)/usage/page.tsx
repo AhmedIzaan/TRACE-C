@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { LoadError, PageHead, Segmented, TableSkeleton } from "@/components/ui";
+import { LoadError, PageHead, Restricted, Segmented, TableSkeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useCounty } from "@/lib/county";
 import { plural } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
@@ -11,14 +12,18 @@ const num = (n: number) => n.toLocaleString();
 /** AI usage for the county (T10.1, G3): calls, tokens, how much the cache answered, what failed, by step and day. Money only when a price is configured. */
 export default function UsagePage() {
   const [days, setDays] = useState("30");
-  const data = useApi(`usage:${days}`, () => api.usage(Number(days)));
+  const { active } = useCounty();
+  const access = useApi(active ? `access:${active.slug}` : null, api.access);
+  const may = !!access.data?.actions.includes("usage.read");
+  const data = useApi(may ? `usage:${days}` : null, () => api.usage(Number(days)));
   const d = data.data;
+  if (access.data && !may) return <Restricted title="AI usage" who="Only county admins see AI usage." county={access.data.county.name} />;
   return (
-    <div className="page" style={{ maxWidth: 1056, margin: "0 auto" }}>
+    <div className="page dashpage">
       <PageHead title="AI usage" docTitle="AI usage" sub="How much the model was asked to read for this county. An answer from the cache costs nothing." />
       <div className="tools"><Segmented label="Period" value={days} onChange={setDays} options={[{ value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }]} /></div>
       {data.error && !d && <LoadError what="the usage" message={data.error} onRetry={data.reload} />}
-      {data.loading && !d && <TableSkeleton rows={5} cols={4} />}
+      {!d && !data.error && <TableSkeleton rows={5} cols={4} />}
       {d && (
         <>
           <section className="section" aria-labelledby="us-budget">
