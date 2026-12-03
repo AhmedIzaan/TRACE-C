@@ -195,6 +195,7 @@ export default function WorkflowBuilder({ permitKey, choice, formFields, disable
       </aside>
       <div className={styles.canvas}>
         <ReactFlow<CanvasStep>
+          forceColorMode="light"
           aria-label="Workflow dependency graph"
           nodes={graph.nodes.map((step, index) => ({ id: step.id, type: "step", data: { step, invalid: invalidNodes.has(String(index)), tested: testedSteps.get(step.id),
             testedLine: testedSteps.has(step.id) ? outcomeLine(testedSteps.get(step.id)!, label) : undefined }, position: layout.get(step.id)!, selected: step.id === selected.id, ariaLabel: `${step.title}, ${kindLabel(step)}` }))}

@@ -2,6 +2,8 @@
    light weights, ONE near-black pill action. Blue is for what was found and where you are. Coral appears only on the small taxonomy chips. One idea runs through the page: a Monday morning changing. */
 
 .wl-main { scroll-behavior: smooth; display: flex; flex-direction: column; }
+/* The page scrolls inside .wl-main, so its sections must keep their full height: a shrinkable section with overflow hidden (the pilot band) was squeezed under the footer. */
+.wl-main > * { flex-shrink: 0; }
 .wl-main section[id] { scroll-margin-top: 16px; }
 .wl-wrap { max-width: 1400px; margin: 0 auto; padding: 0 32px; }
 .wl-wrap--std { max-width: 1120px; }

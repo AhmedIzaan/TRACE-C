@@ -476,11 +476,11 @@ function PermitTypeView() {
             {hasDraft && <> · <Tag tone="yellow">{dirty ? "Unsaved changes" : `Draft ${d.draft!.number}`}</Tag></>}
             {!hasDraft && dirty && <> · <Tag tone="yellow">Unsaved changes</Tag></>}
             {!d.active && <> · <Tag>Switched off</Tag></>}
+            {testHint && (builder || canPublish) && <> · {testHint}</>}
           </>
         ) : undefined}
         actions={builder ? <>
           <button className="btn btn--tertiary" disabled={busy} onClick={() => setBuilder(false)}>Back to Review workflow</button>
-          {testHint && <span className="helper">{testHint}</span>}
           {manage && <button className="btn btn--primary" disabled={busy || !dirty} onClick={save}>Save draft</button>}
         </> : manage && d ? (
           <>
@@ -489,7 +489,6 @@ function PermitTypeView() {
             </button>
             {hasDraft && <button className="btn btn--ghost" disabled={busy} onClick={discard}>Discard draft</button>}
             <button className="btn btn--tertiary" disabled={busy || !dirty} onClick={save}>Save draft</button>
-            {testHint && canPublish && <span className="helper">{testHint}</span>}
             <button className="btn btn--primary" disabled={busy || !canPublish} onClick={publish}>Publish</button>
           </>
         ) : undefined} />
