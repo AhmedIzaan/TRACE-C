@@ -30,7 +30,7 @@ Then repeat step 3, and `docker compose stop web worker && docker compose build 
 Stopping them first frees memory for the build.
 
 ## Limits of this setup
-- **http only**: passwords travel unencrypted, and browsers show "Not secure". With a domain name, set it in the Caddyfile instead of `:80`, set `PUBLIC_URL=https://...` and `COOKIE_SECURE=1` in `.env`, and rebuild `web`.
+- **https without a domain** (since 3 Dec): `SITE_ADDRESS=52-63-221-173.sslip.io` (the IP written with dashes; sslip.io answers with that IP), `REDIRECT_FROM=52.63.221.173`, `COOKIE_SECURE=1` in `.env`, then `bash deploy/aws/set-url.sh https://52-63-221-173.sslip.io`. Caddy gets and renews a Let's Encrypt certificate by itself. Leave `SITE_ADDRESS` unset for plain http on port 80. With a real domain, put it in `SITE_ADDRESS` instead.
 - The address changes if the instance is stopped and started, unless an Elastic IP is attached. After any change of address, on the instance: `bash deploy/aws/set-url.sh http://<new address>` (a few minutes, site down meanwhile).
 - No Gemini key on the instance: new documents that need the model fail at extraction. Adding a key spends credit, and anyone with a demo login could trigger it.
 - No email is sent by default (`MAILER=log`: mails are files in `cache/mail` on the instance). To send real mail, put `MAILER=smtp`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` in `.env` and run `docker compose up -d worker scheduler`. Use a sender address your provider has verified.
