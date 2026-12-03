@@ -38,7 +38,11 @@ on their own on a small instance, so 0 is fine).
 **Reset between demos:** `bash deploy/aws/reset-demo.sh ~/demo_bundle-<date>.zip` re-imports the bundle (a minute or two of downtime),
 then turns off the dev admin and the platform root again and ends every session.
 
-## Update after a code change
+## Update after a code change (git: push here, pull there)
+`~/tracec` on the instance is a git checkout of this repo, read through a **read-only deploy key** (`~/.ssh/github_deploy`; its public half is under the repo's Settings, Deploy keys). Push the branch from your machine, then on the instance:
+`cd ~/tracec && bash deploy/aws/pull-deploy.sh <branch>`. It saves the database, pulls, rebuilds, checks the API and frontend, and goes back to the previous commit if anything fails. `.env`, `deploy/aws/s3.json` and `cache/` are git-ignored, so a pull never touches them. The Deploy workflow runs the same script for `main`.
+
+## Update after a code change (old way, without git)
 First save the database: `docker compose exec -T db pg_dump -U fyp fyp | gzip > ~/db-before-update.sql.gz`.
 Then repeat step 3, and `docker compose stop web worker && docker compose build web api worker scheduler && docker compose up -d`.
 Stopping them first frees memory for the build.

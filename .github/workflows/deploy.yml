@@ -1,4 +1,4 @@
-# CD: after CI passes on main, update the demo server. Needs three repository secrets:
+# CD: after CI passes on main, the demo server pulls main from GitHub (its own read-only deploy key) and rebuilds. Needs three repository secrets:
 #   DEPLOY_HOST (the server address), DEPLOY_USER (ubuntu), DEPLOY_SSH_KEY (the private key, whole file).
 # Runs only on main; a manual run (Actions tab) deploys main too. Rolls back on the server if the build or health check fails.
 name: Deploy
@@ -22,12 +22,10 @@ jobs:
           install -m 700 -d ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/key && chmod 600 ~/.ssh/key
           ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
-      - name: Upload code and update
+      - name: Pull main on the server and update
         run: |
           S="ssh -i ~/.ssh/key ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
-          $S 'rm -rf ~/tracec-new && mkdir ~/tracec-new'
-          git archive HEAD | $S 'tar -x -C ~/tracec-new'
-          $S 'nohup bash ~/tracec-new/deploy/aws/update.sh > ~/update.log 2>&1 < /dev/null &'
+          $S 'rm -f ~/deploy.state; cd ~/tracec && nohup bash deploy/aws/pull-deploy.sh main > ~/update.log 2>&1 < /dev/null &'
           sleep 30
           for i in $(seq 1 80); do                      # up to ~25 minutes; the server may be too busy to answer SSH for a while
             state=$($S 'cat ~/deploy.state 2>/dev/null' || true)
