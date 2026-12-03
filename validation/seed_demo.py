@@ -2,8 +2,9 @@
 
     docker compose run --rm --no-deps -T -v "$PWD/validation:/code/validation" -v "$PWD/config:/code/config" -v "$PWD/cache:/code/cache" api python /code/validation/seed_demo.py
     ... seed_demo.py reset      # remove the demo cast and their applications again
+    ... seed_demo.py accounts   # only make sure the four demo accounts exist (T10.8: the one-click logins), nothing else
 
-Makes three people in the demo county (an applicant, a reviewer, a review lead; `@demo.invalid` addresses, a random password written to `cache/demo_logins.txt`, which is git-ignored) and
+Makes four people in the demo county (an applicant, a reviewer, a review lead, a county admin; `@demo.invalid` addresses, a random password written to `cache/demo_logins.txt`, which is git-ignored) and
 five applications of the applicant's, each stopped at a different point of the journey: a draft; submitted and waiting at intake; in review with the reviewer's task waiting; corrections sent
 (two comments the applicant can answer); approved with the stamped copy. The files are small generated sheets, so no Gemini call is made: the extraction job each submit queues is not sent to the worker
 (the demo's Oaks and SGRCG applications already hold real extraction). The checks the workflow runs are rule code and run on the worker as usual.
@@ -27,7 +28,7 @@ from app import auth, config, jobs, storage  # noqa: E402
 
 owner = create_engine(config.MIGRATION_DATABASE_URL)
 PEOPLE = {"applicant": ("demo-applicant@demo.invalid", "Dana Applicant", None), "reviewer": ("demo-reviewer@demo.invalid", "Sam Reviewer", "reviewer"),
-          "lead": ("demo-lead@demo.invalid", "Lee Lead", "review_lead")}
+          "lead": ("demo-lead@demo.invalid", "Lee Lead", "review_lead"), "admin": ("demo-admin@demo.invalid", "Ada Admin", "county_admin")}
 OUT = REPO / "cache" / "demo_logins.txt"
 
 
@@ -67,7 +68,7 @@ def people(jid):
                 c.execute(text("insert into memberships (id, jurisdiction_id, user_id, role, limits) values (:i, :j, :u, :r, '{}'::jsonb)"), {"i": str(uuid.uuid4()), "j": jid, "u": row, "r": role})
         made[key] = (email, row)
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text("Demo county logins (password is the same for all three)\n" + f"password: {password}\n" + "".join(f"{PEOPLE[k][1]}: {made[k][0]}\n" for k in PEOPLE), encoding="utf-8")
+    OUT.write_text("Demo county logins (password is the same for all of them)\n" + f"password: {password}\n" + "".join(f"{PEOPLE[k][1]}: {made[k][0]}\n" for k in PEOPLE), encoding="utf-8")
     return made, password
 
 
@@ -150,6 +151,10 @@ def main():
     global jid
     if len(sys.argv) > 1 and sys.argv[1] == "reset":
         reset()
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "accounts":
+        people(county_id())
+        print("demo accounts ready; logins are in cache/demo_logins.txt")
         return
     jid = county_id()
     made, _ = people(jid)

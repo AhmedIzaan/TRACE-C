@@ -34,20 +34,26 @@ Your own database is only read. Upload the zip to a shared drive and send the li
 
 ## The logins
 
-`import` sets one known password for the three demo accounts (all `@demo.invalid`, local only): **`Trace-C-demo-2026`**, or the one you give with `--password`. It also writes `cache/demo_logins.txt` and ends every old session.
+`import` sets one known password for the demo accounts (all `@demo.invalid`, local only): **`Trace-C-demo-2026`**, or the one you give with `--password`. It also writes `cache/demo_logins.txt` and ends every old session.
 
 | Who | Email | Sign in at |
 |---|---|---|
 | Dana Applicant | `demo-applicant@demo.invalid` | `http://localhost:3002/demo/login` |
 | Sam Reviewer | `demo-reviewer@demo.invalid` | `http://localhost:3002/login` |
 | Lee Lead | `demo-lead@demo.invalid` | `http://localhost:3002/login` |
+| Ada Admin (county admin) | `demo-admin@demo.invalid` | `http://localhost:3002/login` |
 
 Never use this password, or this seeding, on a real deployment.
 
-**One-click demo logins.** Both sign-in pages also show "Try a demo account": one press, no password, and **view only** (everything can be
-looked at; nothing can be changed or run). They are on when `DEMO_LOGIN=1`, which `docker-compose.yml` sets for local use
-(`DEMO_LOGIN=0` hides them). Which accounts have a button is `DEMO_ACCOUNTS`; the default is the three above. If your API container
-was made before this, recreate it so it picks the setting up (`docker compose up -d api`).
+**One-click demo logins (T10.8).** With `DEMO_LOGIN=1` (off by default; `DEMO_LOGIN=1 docker compose up -d api`) the sign-in page is
+four buttons: applicant, reviewer, lead reviewer, county admin. One press, no password, and the accounts are **writable and shared**: the
+applicant can start and submit an application, staff review it. They upload only the sample files. Which accounts have a button is
+`DEMO_ACCOUNTS`; the county admin is made by `validation/seed_demo.py accounts` (run it once on a bundle made before 2026-12-03, then export
+again).
+
+**Sample files.** `python scripts/make_demo_samples.py <folder>` puts the samples and their `manifest.json` in `cache/demo_samples/`
+(the whole Oaks drawing set and its geotechnical report, checked byte for byte; every model answer for them is already in `cache/`).
+A bundle exported afterwards carries them, since it carries `cache/`.
 
 ## Notes
 

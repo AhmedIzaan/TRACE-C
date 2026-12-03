@@ -1481,6 +1481,40 @@ approve.
 - Outcome (2026-11-18, partly): `docs/DATA_TERMS_DRAFT.md`: the four decisions the founders must make (B6 opt-in or opt-out, G4 provider terms, M7 leaving, M4 records), draft plain-words terms for counties with both versions of the data-use paragraph marked, and a table of which promises the product already keeps. Not legal advice; a lawyer must read it. B6, G4, M3, M4, M7 and G3 are now decided (`DECISIONS.md`). **The per-county data-use switch is built (2026-11-18)**: `data_use` in the county settings (`improve_checks`, who agreed in writing, the date; off by default; on needs both; a date in the future is refused); every change is a settings version and an activity event; `app/improvement.py` and `GET /data-use/preview` (county admin) show what would be copied: the latest confirmed, edited and dismissed decisions, with the application's name, address, people, licence, record and permit numbers, emails and phone numbers removed, and no ids; nothing is copied anywhere automatically yet. UI: County settings, **Data use** tab. Checks: test66 (30), test39 (237; one test line fixed for T8.1), test29. **County exit (M7) is built (2026-11-18)**: `app/county_exit.py`, an operator tool run with the owner database URL (no web route): `python -m app.county_exit export <slug> <folder>` (CSVs, one ZIP per application, settings, members, README), `plan <slug>` (counts, changes nothing), `delete <slug> --confirm <slug> --returned "<who received the export, when>"` (refuses without both; one transaction over every table with a `jurisdiction_id`, found in the database; a failure rolls everything back; then storage; a `county.exited` platform event; prints the certificate). People's accounts stay; backups age out. test67 (23 checks). Still open: breach-notice time, a lawyer's reading, the G3 budget.
 - **Gap analysis (2026-11-18), the switch copies nothing yet.** The county can switch reuse on and see a preview, but no tool collects the examples, so the promise "improve our checks with your decisions" is not kept in practice. The platform cannot read a county's decisions (row-level security) and must not do it through a web route. Design: an operator tool run with the owner URL (like `county_exit`), `python -m app.improvement_export export|status|remove`. Rules the tool must keep, from what the county agreed to: only counties whose switch is on at that moment; only decisions made on or after the agreement date (never retroactive); identifying text removed (`improvement.scrub`); no person or record ids; each example has a stable id so a second run adds only what is new; examples carry the county's slug so that **withdrawal can be honoured** (`remove <slug>` takes that county's examples out of the set); every run is logged in the platform audit log with counts only. Done when: a test shows an opted-in county's new decisions land in the set once, an opted-out county's never do, nothing from before the agreement date, and `remove` leaves other counties' examples untouched.
 - **Gap closed (2026-11-18):** `app/improvement_export.py`, an operator tool (`python -m app.improvement_export export|status|remove <slug>`, set kept in `cache/improvement/examples.jsonl`, not in git). Each `export` rebuilds, for every county whose switch is on, that county's lines from its own records: decisions made on or after the agreement date only, one line per finding with the latest decision, identifying text removed, no ids, the county's slug as `source`; a changed decision replaces its line, a reopened finding leaves the set, a second run changes nothing, other counties' lines are never touched. A county that switched off keeps what it gave until `remove`. Every run and removal is in the platform audit log with counts only. test72 (25 checks), test66 (30).
+
+### T10.8 Writable demo logins and sample dataset
+- Status: done (2026-12-03), on branch `demo-logins-and-samples` (not merged into main)
+- Goal: a simpler demo. The landing page's Log in opens one page of four accounts (applicant, reviewer, lead reviewer, county admin);
+  one press and you are in, no password. The accounts are writable and shared; the existing demo data stays. The applicant can start an
+  application and upload sample files whose model answers are already cached, so nothing calls the model; the new application reaches
+  the reviewer, the lead and the county admin like any other.
+- Decided with the founder: replace the view-only demo logins (T10.5 follow-up by Safee) on this branch; the sign-in page with demo on is
+  only the buttons; no new Gemini spend, so samples must hit the existing cache, else use the whole documents; reset by hand.
+- Outcome (2026-12-03):
+  - **Logins.** `DEMO_LOGIN=1` (off by default now, locally and on AWS): `/auth/demo` lists `DEMO_ACCOUNTS` in order (default
+    applicant, reviewer, lead, admin) and the applicant's county; the session is marked `demo.` and is writable. `demo_guard`
+    (`app/main.py`) refuses only what would spoil the shared accounts for the next visitor: `/auth/*` changes but login, logout and demo,
+    `/members`, `/support/grants`. New account `demo-admin@demo.invalid` (Ada Admin, county admin): `validation/seed_demo.py accounts`.
+    Frontend: `/login` is the four buttons when demo is on (`components/DemoLogin.tsx`), the county's login forwards there, the landing
+    link reads "Log in", the view-only label is gone.
+  - **Samples, measured.** A 20-page cut of the Oaks drawing set, processed offline: sheet reads all hit the cache (52/52), but 5 of 6
+    fact reads missed: each note's id counts through the whole set and its text depends on the set's other sheet numbers, so any cut
+    changes the prompts. The whole files hit everything (117 model questions, 0 misses). So the samples are the whole Oaks drawing set
+    (44 pages, 42 MB) and its geotechnical report (22 pages): `scripts/make_demo_samples.py` copies them, checked byte for byte, into
+    `cache/demo_samples/` with `manifest.json`; they travel in the demo bundle. SGRCG is left out (89 pages, 86 MB, and its exact files
+    were not at hand to verify).
+  - **Samples only.** `app/demo_samples.py`: a demo session's multipart upload is hashed at once; a direct upload must have a sample's
+    size to start and is hashed at completion; anything else is a blocked file `not_a_sample` with a message pointing at the list. The
+    documents step lists the samples with download links. `DEMO_PROCESSING_SECONDS` (default 0) can make an all-sample extraction wait.
+  - **Deploy.** `deploy/aws/docker-compose.aws.yml`: `GEMINI_OFFLINE=1` on api, worker and scheduler (no key there), cache mounted in the
+    api. `deploy/aws/reset-demo.sh <bundle>` re-imports the bundle and disables the dev admin and the platform root;
+    `scripts/demo_check.py` processes the samples on a server and fails on any cache miss. Docs: DEPLOY_AWS, DEMO_BUNDLE, DEMO, ARCHITECTURE.
+  - **Checks.** test82 rewritten (27 checks; it now also walks the routes of included routers, which the old version missed), test42
+    (26), test43 (33). End to end in the QA stack with the worker offline, in the browser: Log in → Applicant → new commercial
+    application → the two samples downloaded from the page and uploaded (a non-sample file refused with its message) → submitted
+    (BLD-2026-00014) → processed with 117 model questions, all from the cache, 31 findings → at intake, listed for the reviewer, the lead
+    and the county admin. Oaks: refs 45/45, facts 76/76.
+  - Left: export a new bundle from the main demo machine after `seed_demo.py accounts` and `make_demo_samples.py`; deployment itself.
 ---
 
 # Phase 2 (titles; detail them when phase 2 starts)

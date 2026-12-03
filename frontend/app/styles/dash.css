@@ -311,15 +311,20 @@
 }
 @media (max-width: 560px) { .dash .tabs, .dashpage .tabs { flex-wrap: wrap; overflow: visible; } }
 
-/* ---------- Demo accounts: one-press, view-only logins under the sign-in forms, and the label while inside one ---------- */
-.demologin { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--hairline); }
-.demologin__title { margin: 0; font-size: 16px; font-weight: 500; }
-.demologin__sub { margin: 0 0 4px; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
-.viewonly { display: inline-flex; align-items: center; height: 24px; margin-right: 8px; padding: 0 10px; border-radius: var(--r-pill); background: var(--yellow-bg); color: var(--yellow-ink); font-size: 12px; font-weight: 500; white-space: nowrap; align-self: center; }
-.topbar__user .viewonly { max-width: none; }
-@media (max-width: 720px) { .topbar__user span.viewonly { display: inline-flex; } }
-.topbar__user span.viewonly { flex: none; overflow: visible; }
-.topbar__user:has(.viewonly) { flex: none; }
-/* With the label in the bar, the county's name gives way so the account menu stays on screen */
-@media (max-width: 560px) { .topbar:has(.viewonly) .topbar__brand.portal__brand { min-width: 0; flex: 0 1 auto; } .topbar:has(.viewonly) .portal__name { max-width: calc(100vw - 232px); font-size: 13px; overflow-wrap: anywhere; } }
-@media (max-width: 360px) { .viewonly { margin-right: 2px; padding: 0 8px; } .topbar:has(.viewonly) .topbar__brand.portal__brand { gap: 8px; } }
+/* ---------- Demo accounts (T10.8): the sign-in page's one-press accounts, and the sample files on the documents step ---------- */
+.demologin { display: grid; border-top: 1px solid var(--hairline); }
+.demologin__account { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 14px 8px; border: 0; border-bottom: 1px solid var(--hairline);
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color 160ms var(--ease-expo); }
+.demologin__account:hover:not(:disabled) { background: var(--surface-2); }
+.demologin__account:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.demologin__account:disabled { cursor: progress; color: var(--ink-muted); }
+.demologin__text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.demologin__role { font-size: 16px; font-weight: 500; }
+.demologin__what { font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.demosamples { display: grid; gap: 8px; margin-bottom: 24px; padding: 16px; border-radius: var(--r); background: var(--surface-2); }
+.demosamples__title { margin: 0; font-size: 16px; font-weight: 500; }
+.demosamples__sub { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.demosamples__list { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.demosamples__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.demosamples__list a { display: inline-flex; align-items: center; gap: 6px; }
+.demosamples__meta { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }

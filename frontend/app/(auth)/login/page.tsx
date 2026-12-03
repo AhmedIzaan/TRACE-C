@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import AuthCard from "@/components/AuthCard";
-import DemoLogin from "@/components/DemoLogin";
+import DemoLogin, { useDemoAccounts } from "@/components/DemoLogin";
 import PasswordField from "@/components/PasswordField";
 import { api, safeNext } from "@/lib/api";
 import { t } from "@/lib/i18n";
 
-/** Staff sign in, and "forgot password" at `?mode=forgot`. */
+/** Sign in. With demo logins on (T10.8) the page is only the demo accounts, one button each; otherwise staff sign in, and "forgot password"
+ *  at `?mode=forgot`. */
 function LoginForm() {
   const params = useSearchParams();
   const next = params.get("next");
@@ -20,6 +21,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const demo = useDemoAccounts();
   useEffect(() => { setError(""); setPassword(""); setSent(false); }, [forgot]);
   const href = (toForgot: boolean) => {
     const q = new URLSearchParams();
@@ -50,6 +52,14 @@ function LoginForm() {
     setBusy(false);
   }
 
+  if (demo === null) return null;              // a moment, while the server says whether this is the demo
+  if (demo.accounts.length) {
+    return (
+      <AuthCard title={t("demo.title")} sub={t("demo.sub")}>
+        <DemoLogin found={demo} next={next} />
+      </AuthCard>
+    );
+  }
   if (forgot && sent) {
     return (
       <AuthCard scene="done" title={t("login.mail.title")} sub={t("login.reset_sent.title")}>
@@ -73,7 +83,6 @@ function LoginForm() {
         <button className="btn btn--primary signin__wide" disabled={busy}>{forgot ? t("login.submit.forgot") : t("login.submit.login")} <ArrowRight size={16} aria-hidden /></button>
       </form>
       {forgot && <p className="signin__alt"><Link href={href(false)}>{t("login.back")}</Link></p>}
-      {!forgot && <DemoLogin door="staff" next={safeNext(next, "/")} />}
     </AuthCard>
   );
 }

@@ -586,6 +586,17 @@ def unfinished_steps(job):
 MODEL_STEPS = {"sheets", "facts"}          # the steps that send pages to the model provider (the rest read PDFs and run rule code)
 
 
+def _demo_pause(session, job):
+    """Seconds this extraction waits in all (T10.8): `config.DEMO_PROCESSING_SECONDS` when every file of the version is a demo sample, whose
+    answers all come from the cache in moments, so a demo application takes about as long as a real one. 0 otherwise."""
+    from . import demo_samples
+
+    files = stored_files(session, job.version_id)
+    if not config.DEMO_PROCESSING_SECONDS or not files or not all(demo_samples.is_sample(f.sha256) for f in files):
+        return 0
+    return config.DEMO_PROCESSING_SECONDS
+
+
 def run_extraction(job_id, jurisdiction_id):
     """Run the asked steps in order (all when none were asked). Each step replaces only its own rows,
     so a later step can be rerun without repeating OCR."""
@@ -593,6 +604,7 @@ def run_extraction(job_id, jurisdiction_id):
         project = session.get(Project, job.project_id)
         chosen = [s for s in STEPS if not job.steps or s[0] in job.steps]
         summary = {}
+        pause = _demo_pause(session, job) / len(chosen)
         for n, (key, label, step) in enumerate(chosen):
             if key in MODEL_STEPS and os.environ.get("GEMINI_VISION") == "1" and os.environ.get("GEMINI_OFFLINE") != "1":
                 budget.check_before_run(session)          # G3: the county's monthly model calls; a cache-only or model-free run is never held
@@ -600,4 +612,6 @@ def run_extraction(job_id, jurisdiction_id):
             summary[key] = step(session, job, project, (n / len(chosen), (n + 1) / len(chosen)))
             job.summary = dict(summary)
             session.commit()
+            if pause:
+                time.sleep(pause)
     _run(job_id, jurisdiction_id, body)

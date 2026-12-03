@@ -369,12 +369,18 @@ any open state → withdrawn ;  draft/corrections_sent idle too long → expired
     forgot-password and signup always answer 202 (signup of an existing email emails that person `account_exists`).
     Both are also limited per hour in Redis (`mail_rate:*`): 5 per email and 20 per client address; over the limit they answer the
     same 202 and do nothing (no mail, no account), so the limit does not show either; Redis down: 503 whatever the email.
-  - **Demo logins (view only; off unless `DEMO_LOGIN=1`).** `GET /auth/demo` lists the buttons the sign-in pages show;
-    `POST /auth/demo {account}` logs in without a password. Only accounts named in `DEMO_ACCOUNTS` (`key:email`), only `.invalid`
-    addresses, never a platform root. The session token starts with `view.` (it cannot be removed: the session is found by the
-    whole token's hash), and `view_only_guard` (`app/main.py`) answers 403 to every unsafe request of such a session except
-    logout and logging in again, so it can read what its account reads and can change or run nothing. `/auth/me` carries
-    `view_only`. A password login of the same account is a normal one. Test: `validation/test82_demo_login.py`.
+  - **Demo logins (T10.8; writable; off unless `DEMO_LOGIN=1`).** `GET /auth/demo` lists the buttons the sign-in page shows (and
+    `county`, the portal the applicant opens); `POST /auth/demo {account}` logs in without a password. Only accounts named in
+    `DEMO_ACCOUNTS` (`key:email`, in order; default applicant, reviewer, lead, admin), only `.invalid` addresses, never a platform root.
+    The session token starts with `demo.` (it cannot be removed: the session is found by the whole token's hash) and `/auth/me` carries
+    `demo`. The accounts are shared by every visitor, so `demo_guard` (`app/main.py`) refuses what would spoil them for the next one:
+    every `/auth/*` change but login, logout and demo (name, password, second factor, invitations), `/members` and `/support/grants`.
+    Everything else works as for a password login. A demo session uploads only the sample files (`app/demo_samples.py`,
+    `DEMO_SAMPLES_DIR` with `manifest.json`): a multipart upload is hashed at once, a direct upload must have a sample's size to start
+    and is hashed at completion; anything else is kept as a blocked file (`not_a_sample`). The samples' model answers are all in the
+    cache, so with `GEMINI_OFFLINE=1` they are processed with no model call; `DEMO_PROCESSING_SECONDS` can make such a run wait, to
+    feel like a real one. The sign-in page with demo logins on is only the buttons. Test: `validation/test82_demo_login.py`; on a
+    server: `scripts/demo_check.py`.
   - **Sessions.** Cookie `session` = 32 random bytes, `HttpOnly; SameSite=Lax; Path=/`, `Secure` unless
     `COOKIE_SECURE=0` (dev.env). Idle timeout 12 h, absolute 7 days; each login makes a new token; logout, password change
     and reset end the other sessions (reset: all). The `access` dependency (T1.3, `main.py`) answers 401 without a valid

@@ -212,7 +212,9 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
 /** The /auth calls: a 401 here is an answer (wrong password), not a reason to leave the page. */
 const authCall = <T,>(path: string, init?: RequestInit) => call<T>(path, init, { auth: true });
 /** `mfa`: "none" (not a platform root), "ok" (second factor passed in this session), "required" (enter a code) or "setup_required" (enrol first). */
-export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean; mfa: "none" | "ok" | "required" | "setup_required"; view_only: boolean };
+/** A sample file of the demo (T10.8): the only files a demo account may upload; download at `${API}/demo/samples/<file>`. */
+export type DemoSample = { file: string; title: string; slot: string; project: string; pages: number; size: number };
+export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean; mfa: "none" | "ok" | "required" | "setup_required"; demo: boolean };
 export type MfaSetup = { secret: string; otpauth_uri: string; issuer: string; account: string };
 
 export type StaffRole = "county_admin" | "review_lead" | "reviewer" | "outside_reviewer";
@@ -474,8 +476,9 @@ export const api = {
   me: () => call<Me>("/auth/me"),
   login: (email: string, password: string) => authCall<Me>("/auth/login", json({ email, password })),
   logout: () => authCall<void>("/auth/logout", { method: "POST" }),
-  /** One-click demo logins: the accounts offered (none when off), and the login itself, which is view only. */
-  demoAccounts: () => authCall<{ accounts: { key: string; name: string }[] }>("/auth/demo"),
+  /** One-click demo logins (T10.8): the accounts offered (none when off) and the county the applicant opens, and the login itself. */
+  demoAccounts: () => authCall<{ county: string; accounts: { key: string; name: string }[] }>("/auth/demo"),
+  demoSamples: () => authCall<{ samples: DemoSample[] }>("/demo/samples"),
   demoLogin: (account: string) => authCall<Me>("/auth/demo", json({ account })),
   updateMe: (name: string) => authCall<{ ok: true; name: string }>("/auth/me", { ...json({ name }), method: "PUT" }),
   changePassword: (current_password: string, new_password: string) => authCall<{ ok: true }>("/auth/password/change", json({ current_password, new_password })),
