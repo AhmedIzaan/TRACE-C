@@ -1,4 +1,4 @@
-# One address for everything. SITE_ADDRESS in .env: unset = plain http on port 80; a host name (e.g. 52-63-221-173.sslip.io) = https,
+# One address for everything. SITE_ADDRESS in .env: unset = plain http on port 80; a host name (e.g. tracec-52-63-221-173.sslip.io) = https,
 # with a free certificate Caddy gets and renews by itself (ports 80 and 443 must be open).
 #   /api-proxy/*   -> the API (the prefix is removed)
 #   /submissions/* -> the object store, for the signed upload and download links (the bucket name is the first path segment, so nothing is stripped and the signatures stay valid)
