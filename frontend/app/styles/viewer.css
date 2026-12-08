@@ -138,3 +138,6 @@ kbd { font: 400 12px var(--mono); padding: 1px 5px; border: 1px solid #93939f; b
 .markcross::before, .markcross::after { content: ""; position: absolute; background: var(--primary); box-shadow: 0 0 0 1px #fff; }
 .markcross::before { width: 28px; height: 2px; left: -14px; top: -1px; }
 .markcross::after { width: 2px; height: 28px; left: -1px; top: -14px; }
+/* Images and other areas: large boxes, drawn quietly so the marks inside them stay readable */
+.ov[data-layer="image"] { border-width: 1px; border-style: dashed; opacity: .7; }
+.ov[data-layer="area"] { border-width: 1px; border-style: dotted; opacity: .55; }

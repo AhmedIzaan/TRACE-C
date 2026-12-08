@@ -25,6 +25,8 @@ const LAYERS: { layer: Layer; label: string }[] = [
   { layer: "fact", label: "Design values" },
   { layer: "view", label: "Views" },
   { layer: "table", label: "Tables" },
+  { layer: "image", label: "Images" },
+  { layer: "area", label: "Other areas" },
   { layer: "reference", label: "References" },
   { layer: "citation", label: "Citations" },
   { layer: "sheet", label: "Sheet label" },
@@ -33,9 +35,13 @@ const LAYERS: { layer: Layer; label: string }[] = [
   { layer: "hit", label: "Search hits" },
   { layer: "unread", label: "Unread text" },
 ];
+// Region kinds drawn as images or plain areas (views, tables, notes and seals have their own layers).
+const AREA: Record<string, string> = {
+  image: "Image", title_block: "Title block", legend: "Legend", key_plan: "Key plan", revision_block: "Revisions", other: "Area",
+};
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 10;
-const OFF_BY_DEFAULT: Layer[] = ["unread", "view", "table"];
+const OFF_BY_DEFAULT: Layer[] = ["unread", "table", "area"];
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const glide = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 const short = (text: string, n = 90) => (text.length > n ? `${text.slice(0, n).trimEnd()}…` : text);
@@ -116,6 +122,16 @@ export default function ViewerPanel({ pageId }: { pageId: string }) {
   // ---- everything drawn on this page ----
   const { overlays, outgoing, incoming } = useMemo(() => {
     const list: Overlay[] = [];
+    // Images and the sheet's other areas first, so the smaller boxes drawn later sit on top of them and stay clickable.
+    for (const r of regions.data ?? []) {
+      if (r.page_id !== pageId || !r.box || !(r.kind in AREA)) continue;
+      const title = typeof r.info.title === "string" && r.info.title ? r.info.title : r.label;
+      const what = typeof r.info.description === "string" ? r.info.description : undefined;
+      list.push({
+        key: `area:${r.id}`, layer: r.kind === "image" ? "image" : "area", box: r.box, tone: "ink",
+        label: title ? `${AREA[r.kind]}: ${title}` : AREA[r.kind], sub: what,
+      });
+    }
     if (sheet) {
       if (sheet.number_box) list.push({ key: `number:${sheet.id}`, layer: "sheet", box: sheet.number_box, label: `Sheet number ${sheet.number ?? ""}`.trim(), tone: "ink" });
       if (sheet.title_box) list.push({ key: `title:${sheet.id}`, layer: "sheet", box: sheet.title_box, label: `Sheet title`, sub: sheet.title ?? undefined, tone: "ink" });

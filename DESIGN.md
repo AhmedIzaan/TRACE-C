@@ -92,6 +92,7 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 - **Side nav** (240px): the current link is a soft pill with a blue icon. It shrinks to a 56px icon rail while the viewer is open.
 - **Journey strip, form steps, review steps**: small rounded squares on a rail; done is ink with a check, current is a blue frame and blue dot, to do is empty.
 - **Evidence thumbnail and viewer boxes**: the boxed region in blue on the page image.
+- **Viewer layers**: one chip per kind of box. Views (drawn plans, sections, details: dotted) and Images (pasted photos, maps, scans: dashed, thin) are on by default; Other areas (title blocks, legends, key plans, revision blocks: dotted, faint) start off. Both are drawn under every other box so the smaller marks inside them stay clickable; a click shows the model's title and description.
 - **Checking bar**: one cell per finding, ink once checked.
 
 ## Sign-in
