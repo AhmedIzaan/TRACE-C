@@ -37,7 +37,7 @@ jobs:
       - name: Check the site
         run: |
           for i in $(seq 1 20); do
-            [ "$(curl -s -o /dev/null -w '%{http_code}' http://${{ secrets.DEPLOY_HOST }}/api-proxy/health)" = 200 ] && exit 0
+            [ "$(curl -sL -o /dev/null -w '%{http_code}' http://${{ secrets.DEPLOY_HOST }}/api-proxy/health)" = 200 ] && exit 0
             sleep 10
           done
           echo "site not healthy"; exit 1
