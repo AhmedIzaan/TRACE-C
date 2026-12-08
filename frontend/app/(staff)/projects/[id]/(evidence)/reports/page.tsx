@@ -89,13 +89,13 @@ export default function ReportsPage() {
 
   return (
     <div className="page">
-      <PageHead title="Reports"
+      <PageHead title="Report outlines"
         sub="The outline of each geotechnical report. Open a heading to see it boxed on its page." />
 
       {loadingDocs && <TableSkeleton rows={10} cols={2} />}
       {documents.error && !documents.data && <LoadError what="reports" message={documents.error} onRetry={documents.reload} />}
       {documents.data && reports.length === 0 && (
-        <Empty title="No reports in this submission">Upload a geotechnical report under Files and processing, then run the documents step.</Empty>
+        <Empty title="No reports in this submission">Add a geotechnical report on the Files page; its outline appears here once the files are processed.</Empty>
       )}
 
       {doc && (

@@ -9,6 +9,10 @@ x-app-env: &app-env
   CORS_ORIGINS: ${PUBLIC_URL}
   APP_URL: ${PUBLIC_URL}
   COOKIE_SECURE: ${COOKIE_SECURE:-0}      # plain http on a bare IP address: a Secure cookie would never be sent. Set 1 once there is https.
+  # No model calls on this server, ever (T10.8): every answer comes from cache/ (shipped in the demo bundle) or is not given. There is no key here.
+  GEMINI_OFFLINE: "1"
+  # Seconds a demo application of sample files waits while processing, so it feels like a real one (0 = as fast as the cache allows).
+  DEMO_PROCESSING_SECONDS: ${DEMO_PROCESSING_SECONDS:-0}
 services:
   db:
     ports: !reset []
@@ -27,9 +31,12 @@ services:
     restart: unless-stopped
     # The API is reachable only from the proxy, so its X-Forwarded-For is trusted: the login rate limit then counts each visitor, not the proxy.
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips='*'"
+    # The cache (model answers for workflow test runs) and the demo's sample files (cache/demo_samples).
+    volumes: ["./cache:/code/cache"]
     environment:
       <<: *app-env
-      # One-click, view-only demo logins: anyone who can reach the site can then look around it. Off unless `.env` says DEMO_LOGIN=1.
+      # One-click demo logins (T10.8): four shared, writable accounts with no password, and uploads limited to the sample files. Anyone who
+      # can reach the site can use them. Off unless `.env` says DEMO_LOGIN=1.
       DEMO_LOGIN: ${DEMO_LOGIN:-0}
   worker:
     restart: unless-stopped
@@ -51,6 +58,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     ports: ["80:80", "443:443"]
+    environment: {SITE_ADDRESS: "${SITE_ADDRESS:-}", REDIRECT_FROM: "${REDIRECT_FROM:-}"}
     volumes: ["./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
     depends_on: [api, web, storage]
 volumes:

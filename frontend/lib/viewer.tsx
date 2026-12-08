@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { Box } from "./api";
 
-export type Layer = "sheet" | "seal" | "reference" | "citation" | "unresolved" | "view" | "table" | "fact" | "note" | "section" | "hit" | "unread";
+export type Layer = "sheet" | "seal" | "reference" | "citation" | "unresolved" | "view" | "table" | "fact" | "note" | "section" | "hit" | "unread" | "image" | "area";
 export type Tone = "ink" | "blue" | "red" | "green" | "amber";
 
 /** One thing drawn on a page, in PDF points. */

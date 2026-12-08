@@ -29,6 +29,7 @@ class Gemini:
         self.on_call, self.limiter = on_call, limiter
         self.asks = 0     # every ask, answered from the cache or not
         self.misses = 0   # asks the cache could not answer: unanswered when offline, API calls when online
+        self.last_error = None   # why the last unanswered ask failed (key removed), for the caller's message
         CACHE.mkdir(parents=True, exist_ok=True)
 
     _lock = threading.Lock()
@@ -92,6 +93,7 @@ class Gemini:
             self.misses += 1
         if self.offline:
             self._log(label, False, error="offline: not in the cache")
+            self.last_error = "offline: not in the cache"
             return None
         if self.before_request:
             self.before_request()
@@ -117,6 +119,7 @@ class Gemini:
                 message = str(error).replace(self.key, "[key]") if self.key else str(error)
                 print(f"  gemini {label} attempt {attempt + 1}:", message[:140])
                 self._log(label, False, seconds=time.time() - start, error=message)
+                self.last_error = message
                 if message.startswith("402") or "credits are depleted" in message:
                     print("  gemini: out of credit, answering only from the cache from now on")
                     self.offline = True

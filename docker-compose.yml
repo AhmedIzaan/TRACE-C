@@ -20,8 +20,8 @@ services:
     build: {context: ., dockerfile: backend/Dockerfile}
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /code/backend/app --reload-dir /code/pipeline"
     env_file: [backend/dev.env]
-    # One-click, view-only demo logins on the sign-in pages (backend/app/config.py). Set DEMO_LOGIN=0 to hide them.
-    environment: {DEMO_LOGIN: "${DEMO_LOGIN:-1}"}
+    # One-click demo logins (backend/app/config.py, T10.8): shared, writable accounts with no password, so off unless DEMO_LOGIN=1.
+    environment: {DEMO_LOGIN: "${DEMO_LOGIN:-0}"}
     ports: ["8000:8000"]
     volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./config:/code/config:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}
@@ -31,6 +31,8 @@ services:
     # Two workers share the queues and the Gemini rate limit (GEMINI_RPM in backend/dev.env). No container_name, so replicas work.
     deploy: {replicas: 2}
     env_file: [backend/dev.env]
+    # Email goes out from here (the outbox). MAILER=smtp plus SMTP_HOST/PORT/USER/PASSWORD and MAIL_FROM in .env; the default writes files instead.
+    environment: {MAILER: "${MAILER:-log}", MAIL_FROM: "${MAIL_FROM:-noreply@example.invalid}", SMTP_HOST: "${SMTP_HOST:-}", SMTP_PORT: "${SMTP_PORT:-587}", SMTP_USER: "${SMTP_USER:-}", SMTP_PASSWORD: "${SMTP_PASSWORD:-}"}
     # The Gemini key file is mounted read-only (never baked into the image); answers are cached in ./cache.
     volumes: ["./backend:/code/backend", "./pipeline:/code/pipeline", "./cache:/code/cache", "./config:/code/config:ro", "./.env:/code/.env:ro"]
     depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}, storage: {condition: service_started}}

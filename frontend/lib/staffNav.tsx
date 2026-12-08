@@ -22,16 +22,19 @@ export function useStaffGroups(): StaffGroup[] {
   const groups: StaffGroup[] = [
     { id: "work", label: "Work", links: [
       ...link(!!access.data, "/", "Dashboard", <Dashboard size={20} aria-hidden />, path === "/"),
-      ...link(!!access.data, "/projects", "Projects", <Folder size={20} aria-hidden />),
+      ...link(!!access.data, "/projects", "Applications", <Folder size={20} aria-hidden />),
       ...link(may("task.read"), "/queue", "My work", <Task size={20} aria-hidden />),
       ...link(may("report.read"), "/reports", "Reports", <Analytics size={20} aria-hidden />),
     ] },
-    { id: "admin", label: "Administration", links: [
-      ...link(may("config.read"), "/settings/permit-types", "Permit types", <Document size={20} aria-hidden />),
-      ...link(may("template.read"), "/settings/templates", "Standard comments", <Chat size={20} aria-hidden />),
+    // Only what this person can change: a page they could only look at is not in their menu.
+    { id: "setup", label: "Review setup", links: [
+      ...link(may("config.manage"), "/settings/permit-types", "Permit types", <Document size={20} aria-hidden />),
       ...link(may("queue.manage"), "/settings/queues", "Queues", <UserMultiple size={20} aria-hidden />),
+      ...link(may("template.manage"), "/settings/templates", "Standard comments", <Chat size={20} aria-hidden />),
+    ] },
+    { id: "admin", label: "County", links: [
       ...link(may("member.manage"), "/members", "Members", <UserFollow size={20} aria-hidden />),
-      ...link(may("settings.read"), "/settings/county", "County settings", <Settings size={20} aria-hidden />),
+      ...link(may("settings.manage"), "/settings/county", "County settings", <Settings size={20} aria-hidden />),
       ...link(may("usage.read"), "/usage", "AI usage", <Catalog size={20} aria-hidden />),
     ] },
     { id: "platform", label: "Platform", links: [

@@ -1884,6 +1884,7 @@ Rules that follow from this:
 ## Part 4. Decision log
 | Date | Decision | Choice |
 |---|---|---|
+| 2026-12-03 | Demo logins (T10.8) | One-click demo accounts become writable and shared (applicant, reviewer, lead, county admin); the sign-in page with demo on is only the buttons; view-only mode removed on this branch. Demo uploads only the sample files: the WHOLE Oaks drawing set and geotech report, fully cached (20-page cuts miss the fact-read cache); demo server runs `GEMINI_OFFLINE=1`; reset by re-importing the bundle |
 | 2026-11-29 | F3 Condition block scope | Use pinned form answers to gate automatic checks. Revisit broader routing after T11.9. |
 | 2026-11-29 | F5 Builder library | React Flow for the permit-type editor, with TRACE-C JSON for storage and execution |
 | 2026-11-08 | A1 Scope | Plan-review platform; other modules maybe later |

@@ -18,7 +18,7 @@ from sqlalchemy.orm import aliased
 
 from pipeline import fact_read, intake
 
-from . import activity, antivirus, applications, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, settingscontent, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow  # noqa: F401 (mfa adds its routes to auth.router)
+from . import activity, antivirus, applications, demo_samples, approval, auth, authz, codelib, comment_templates, recheck, comments, config, security, data_export, code_editions, corrections, corrections_report, county_settings, settingscontent, jobs, members, mfa, notify, permit_config, decisions, platform_root, portal, progress, rounds, slots, states, storage, supervisor_reports, usage, improvement, support, tasks, version_compare, versioning, workflow, workflow_test  # noqa: F401 (mfa adds its routes to auth.router)
 from .context import Context
 from .db import Session, current_jurisdiction, jurisdiction_id_for
 from .models import (ConfigVersion, PermitType, Comment, StepRun, WorkflowRun, Activity, CodeSection, Block, Correction, Document, Fact, Finding, Job, Jurisdiction, Link, Membership, Page, Project, Region, Section, Sheet, Statement,
@@ -46,20 +46,26 @@ async def csrf_origin_check(request: Request, call_next):
     return await call_next(request)
 
 
-# What a view-only demo session may still send: leaving, and logging in again.
-VIEW_ONLY_MAY = {"/auth/logout", "/auth/login", "/auth/demo"}
+# What a one-click demo session may not change (T10.8): the shared account itself (name, password, second factor, invitations) and who
+# belongs to the county. Everything else is allowed; `deploy/aws/reset-demo.sh` puts the demo back between demos.
+DEMO_MAY_AUTH = {"/auth/logout", "/auth/login", "/auth/demo"}
+DEMO_REFUSED = ("/members", "/support/grants")
 
 
-async def view_only_guard(request: Request, call_next):
-    """A one-click demo session reads and does nothing else (`auth.view_only`): every unsafe request is refused here, before any route,
-    so no screen or script can change, submit, upload or run anything with it."""
-    if request.method not in ("GET", "HEAD", "OPTIONS") and auth.view_only(request) and request.url.path not in VIEW_ONLY_MAY:
-        return JSONResponse({"detail": "This is a view-only demo login. Nothing can be changed or run."}, status_code=403)
+def demo_refused(path):
+    return (path.startswith("/auth/") and path not in DEMO_MAY_AUTH) or path.startswith(DEMO_REFUSED)
+
+
+async def demo_guard(request: Request, call_next):
+    """A one-click demo session is shared by every visitor: what would spoil the account or the county's members for the next one is
+    refused here, before any route."""
+    if request.method not in ("GET", "HEAD", "OPTIONS") and auth.demo_session(request) and demo_refused(request.url.path):
+        return JSONResponse({"detail": "Demo accounts are shared, so this cannot be changed with one."}, status_code=403)
     return await call_next(request)
 
 
 # Added first so it runs inside CORS (the last one added is the outermost). Credentials are allowed only for the listed origins.
-app.add_middleware(BaseHTTPMiddleware, dispatch=view_only_guard)
+app.add_middleware(BaseHTTPMiddleware, dispatch=demo_guard)
 app.add_middleware(BaseHTTPMiddleware, dispatch=csrf_origin_check)
 app.add_middleware(BaseHTTPMiddleware, dispatch=security.write_limit)          # T10.6: changes per minute, refused with 429
 app.add_middleware(BaseHTTPMiddleware, dispatch=security.security_headers)     # T10.6: headers on every answer, outermost but for CORS
@@ -72,6 +78,7 @@ app.include_router(auth.router)
 app.include_router(platform_root.router)
 app.include_router(portal.router)          # /public/* (no login) and /me/counties (login, no county): app/portal.py
 app.include_router(applications.router)    # /portal/*: the applicant's own drafts (login, no county role; owner only): app/applications.py
+app.include_router(demo_samples.router)    # /demo/samples: the demo's sample files (T10.8)
 
 
 def _session_user(token):
@@ -183,6 +190,8 @@ comment_templates.register(app, need, get_session)
 code_editions.register(app, need, get_session)
 # The corrections report (T7.1; app/corrections_report.py): comment.read.
 corrections_report.register(app, need, get_session)
+# Workflow test runs on an application (T11.5; app/workflow_test.py): config.manage.
+workflow_test.register(app, need, get_session)
 # Approval and the stamped copy (T7.5; app/approval.py): application.approve.
 approval.register(app, need, get_session)
 # What changed between two versions (T7.3; app/version_compare.py): extraction.read.
@@ -391,7 +400,7 @@ def project_slots(project_id: str, who=Depends(need("slots.read")), session=Depe
 
 
 @app.post("/projects/{project_id}/files", response_model=FileOut, status_code=201)
-async def upload(project_id: str, slot: str = Form(...), note: str | None = Form(None),
+async def upload(project_id: str, request: Request, slot: str = Form(...), note: str | None = Form(None),
                  file: UploadFile = File(...), who=Depends(need("file.upload")), session=Depends(get_session)):
     project = get_project(session, project_id)
     version = open_version(session, project_id)
@@ -399,6 +408,8 @@ async def upload(project_id: str, slot: str = Form(...), note: str | None = Form
     data = await file.read()
     doc, digest, checks = intake.open_upload(data, file.filename or "upload", config.MAX_UPLOAD_MB)
     checks += antivirus.checks(data)
+    if auth.demo_session(request) and not demo_samples.is_sample(digest):
+        checks.append(demo_samples.refused_check())        # a demo account uploads only the sample files (T10.8)
     blocked = intake.status(checks) == "blocked"
     row = SubmittedFile(project_id=project.id, version_id=version.id, slot=slot, note=note, name=file.filename or "upload", sha256=digest,
                         size=len(data), checks=checks, status="blocked" if blocked else "checking",
@@ -431,7 +442,7 @@ def _slot_for_upload(session, project, version, slot):
 
 
 @app.post("/projects/{project_id}/uploads", response_model=UploadTicket, status_code=201)
-def start_upload(project_id: str, body: UploadIn, who=Depends(need("file.upload")), session=Depends(get_session)):
+def start_upload(project_id: str, body: UploadIn, request: Request, who=Depends(need("file.upload")), session=Depends(get_session)):
     """A direct upload (T3.4), for large files: the browser sends the bytes straight to storage with the signed URL returned here, then
     calls POST /files/{id}/complete. The file is listed as `uploading` until then. The size the browser states is checked against the limit
     now and against the stored object at completion."""
@@ -440,6 +451,8 @@ def start_upload(project_id: str, body: UploadIn, who=Depends(need("file.upload"
     _slot_for_upload(session, project, version, body.slot)
     if body.size > config.MAX_UPLOAD_MB * 1_000_000:
         raise HTTPException(413, f"The file is {body.size / 1e6:.0f} MB; the limit is {config.MAX_UPLOAD_MB} MB.")
+    if auth.demo_session(request) and body.size not in demo_samples.sizes():
+        raise HTTPException(422, demo_samples.refused_check()["message"])       # not a sample file: refused before any byte is sent (T10.8)
     row = SubmittedFile(project_id=project.id, version_id=version.id, slot=body.slot, note=body.note, name=body.name, sha256="",
                         size=body.size, checks=[], status="uploading")
     session.add(row)
@@ -455,7 +468,7 @@ def start_upload(project_id: str, body: UploadIn, who=Depends(need("file.upload"
 
 
 @app.post("/files/{file_id}/complete", response_model=FileOut)
-def complete_upload(file_id: str, who=Depends(need("file.upload")), session=Depends(get_session)):
+def complete_upload(file_id: str, request: Request, who=Depends(need("file.upload")), session=Depends(get_session)):
     """The browser has sent the bytes: check they are all there and queue the checks (the worker hashes the file, runs the intake checks
     and files it under its content). 409 when nothing or a different size arrived; the browser can send again with a new URL from
     the same URL again while it is valid, or remove the file and start over."""
@@ -470,6 +483,14 @@ def complete_upload(file_id: str, who=Depends(need("file.upload")), session=Depe
         raise HTTPException(409, "The file has not arrived. Send it again.")
     if stored != row.size:
         raise HTTPException(409, f"Only {stored / 1e6:.1f} of {row.size / 1e6:.1f} MB arrived. Send it again.")
+    if auth.demo_session(request) and not demo_samples.is_sample(demo_samples.sha256(storage.get(row.object_key))):
+        storage.delete(row.object_key)                     # the same size as a sample, other bytes (T10.8): kept as a blocked file
+        row.object_key, row.status, row.checks = None, "blocked", [demo_samples.refused_check()]
+        activity.record(session, who, "file.uploaded", project_id=row.project_id, version_id=row.version_id, target=("file", row.id),
+                        payload={"slot": row.slot, "name": activity.clip(row.name), "size": row.size, "version": version.number, "blocked": True, "direct": True})
+        session.commit()
+        session.refresh(row)
+        return row
     row.status = "checking"
     job = Job(project_id=row.project_id, version_id=row.version_id, file_id=row.id, kind="intake")
     session.add(job)

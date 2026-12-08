@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import FormRenderer from "@/components/FormRenderer";
-import { Checkbox, Notice, PageHead, Skeleton } from "@/components/ui";
+import { Empty, Notice, PageHead, Skeleton } from "@/components/ui";
 import { api, ProjectForm, type NewApplicationForm, type StaffCertification } from "@/lib/api";
 import { useCounty } from "@/lib/county";
 import { validate, type Answers, type FormError } from "@/lib/forms";
@@ -26,7 +26,7 @@ export default function NewProject() {
   const [saving, setSaving] = useState(false);
   const { active } = useCounty();
   const types = useApi(active ? `public-types:${active.slug}` : null, () => api.publicPermitTypes(active!.slug));
-  // null: not chosen yet. "": no permit type. Otherwise the key of one of the county's permit types (T3.8).
+  // The key of the permit type chosen (T3.8); null until one is.
   const [typeKey, setTypeKey] = useState<string | null>(null);
   const [def, setDef] = useState<NewApplicationForm | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
@@ -40,13 +40,11 @@ export default function NewProject() {
     api.newApplicationForm(typeKey).then((d) => { if (live) setDef(d); }, (e: Error) => { if (live) setError(e.message); });
     return () => { live = false; };
   }, [typeKey]);
-  // A county with no permit types has nothing to choose.
-  useEffect(() => { if (types.data && types.data.length === 0) setTypeKey(""); }, [types.data]);
   useEffect(() => { if (active) setForm((f) => (f.jurisdiction ? f : { ...f, jurisdiction: active.name })); }, [active]);
 
   const forSomeone = !!(form.applicant_name?.trim() || form.applicant_email?.trim());
   const set = <K extends keyof ProjectForm>(key: K, value: ProjectForm[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const ready = typeKey === "" || !!def;
+  const ready = !!def;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -80,13 +78,16 @@ export default function NewProject() {
 
   return (
     <form className="page dashpage formpage" onSubmit={save}>
-      <PageHead title="New project" sub="Record an application the county received. You add the drawings and reports on the next page." />
+      <PageHead title="New application" sub="Record an application that reached the county on paper, by email or at the counter. Applicants submit their own online. You add the drawings and reports on the next page." />
         <Row title="Permit type" help="It decides which questions are asked and which documents are expected.">
           {!types.data && !types.error && <Skeleton h={160} />}
           {types.error && !types.data && <Notice tone="red" title="The permit types did not load">{types.error} <button type="button" className="linkbtn" onClick={types.reload}>Try again</button></Notice>}
-          {types.data && (
+          {types.data && types.data.length === 0 && (
+            <Empty title="No permit types yet">An application is always for one of the county&apos;s permit types. <Link href="/settings/permit-types">Set one up first</Link>.</Empty>
+          )}
+          {types.data && types.data.length > 0 && (
             <div className="choices" role="radiogroup" aria-label="Permit type">
-              {[...types.data.map((p) => ({ key: p.key, name: p.name, about: p.description })), { key: "", name: "No permit type", about: "Enter the project details yourself." }].map((o) => (
+              {types.data.map((p) => ({ key: p.key, name: p.name, about: p.description })).map((o) => (
                 <label key={o.key || "none"} className="radio choice">
                   <input type="radio" name="permit-type" value={o.key} checked={typeKey === o.key} onChange={() => { setError(""); setTypeKey(o.key); }} />
                   <span className="radio__dot" aria-hidden />
@@ -103,56 +104,6 @@ export default function NewProject() {
             <h3 className="sr-only">{def.name}</h3>
             <FormRenderer form={def.form} answers={answers} onChange={setAnswers} errors={problems} prefix="staff" focusSummary={tries} />
           </Row>
-        )}
-
-        {typeKey === "" && (
-          <>
-            <Row title="Project" help="What it is and where it is.">
-              <div className="form-grid">
-                {text("name", "Project name", { required: true })}
-                {text("jurisdiction", "Jurisdiction (county or city)", { required: true })}
-                {text("address", "Site address")}
-                {text("parcel", "Parcel number (APN)")}
-              </div>
-              <label className="field">
-                <span className="field__label">Scope of work<span className="fr-optional"> (optional)</span></span>
-                <textarea className="textarea" rows={3} value={form.scope ?? ""} onChange={(e) => set("scope", e.target.value)} />
-              </label>
-            </Row>
-            <Row title="Design" help="As stated on the application. All of it can be left empty.">
-              <div className="form-grid">
-                {text("code_edition", "Code edition claimed", { hint: "For example 2022 CBC" })}
-                {text("occupancy", "Occupancy group")}
-                {text("risk_category", "Risk category")}
-                {text("engineer_name", "Engineer of record")}
-                {text("engineer_license", "License number")}
-              </div>
-            </Row>
-            <Row title="Submission" help="Which documents the county expects with it.">
-              <div className="form-grid">
-                <label className="field">
-                  <span className="field__label">Submission type</span>
-                  <select className="select" value={form.submission_type} onChange={(e) => {
-                    const kind = e.target.value as ProjectForm["submission_type"];
-                    setForm((f) => ({ ...f, submission_type: kind, cycle: kind === "initial" ? 1 : Math.max(2, f.cycle) }));
-                  }}>
-                    <option value="initial">Initial submission</option>
-                    <option value="resubmittal">Resubmittal</option>
-                  </select>
-                </label>
-                {form.submission_type === "resubmittal" && (
-                  <label className="field">
-                    <span className="field__label">Review cycle</span>
-                    <input className="input" type="number" min={1} value={form.cycle} onChange={(e) => set("cycle", Number(e.target.value))} />
-                  </label>
-                )}
-              </div>
-              <div className="checks">
-                <Checkbox label="New foundations (a geotechnical report is required)" checked={form.new_foundations} onChange={() => set("new_foundations", !form.new_foundations)} />
-                <Checkbox label="Structural work (calculations are expected)" checked={form.structural_work} onChange={() => set("structural_work", !form.structural_work)} />
-              </div>
-            </Row>
-          </>
         )}
 
         {ready && (
@@ -190,11 +141,11 @@ export default function NewProject() {
           </Row>
         )}
 
-        {error && <Notice tone="red" title="The project was not created">{error}</Notice>}
+        {error && <Notice tone="red" title="The application was not created">{error}</Notice>}
         <div className="form-actions wizard__actions">
-          {ready && <button className="btn btn--primary" disabled={saving}>{saving ? "Creating…" : "Create project"} <ArrowRight size={16} aria-hidden /></button>}
+          {ready && <button className="btn btn--primary" disabled={saving}>{saving ? "Creating…" : "Create application"} <ArrowRight size={16} aria-hidden /></button>}
           <Link href="/projects" className="btn btn--ghost">Cancel</Link>
-          {!ready && typeKey === null && <span className="helper">Choose a permit type to continue.</span>}
+          {!ready && <span className="helper">{typeKey ? "Loading the form…" : "Choose a permit type to continue."}</span>}
         </div>
     </form>
   );

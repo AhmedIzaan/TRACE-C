@@ -10,6 +10,7 @@ import { api, StepKey } from "@/lib/api";
 import { StepState, useProjectData } from "@/lib/data";
 import { fmtBytes, fmtDate, fmtDateTime, kindLabel, pageRange } from "@/lib/format";
 import { rowKeys } from "@/lib/rows";
+import { useMay } from "@/lib/may";
 import { useApi } from "@/lib/useApi";
 import { useViewer } from "@/lib/viewer";
 
@@ -81,6 +82,7 @@ export default function SetupPage() {
   const viewer = useViewer();
   const p = project.data;
   const anyDone = steps.some((s) => s.status === "done");
+  const advanced = useMay()("task.assign");      // leads and admins: the steps one by one
 
   const budget = useApi(`project-budget:${id}:${steps.map((s) => s.status).join("")}`, () => api.projectBudget(id));
   const b = budget.data;
@@ -104,7 +106,7 @@ export default function SetupPage() {
     <section className="section" key="docs" id="documents">
       <div className="section__head"><h2 className="section__title">Documents</h2><span className="section__aside">What each submitted file contains.</span></div>
       {!documents.data && <Skeleton h={120} />}
-      {documents.data && documents.data.length === 0 && <Empty title="No documents analysed yet">Run the documents step above to find the drawing sets and reports inside each file.</Empty>}
+      {documents.data && documents.data.length === 0 && <Empty title="No documents analysed yet">They appear here once the files have been processed.</Empty>}
       {documents.data && documents.data.length > 0 && docsByFile.filter((g) => g.docs.length).map(({ file, docs: list }) => (
         <div className="filegroup" key={file.id}>
           <div className="filegroup__head">
@@ -140,8 +142,8 @@ export default function SetupPage() {
 
   const files = (
     <section className="section" key="files" id="files">
-      <div className="section__head"><h2 className="section__title">Files and intake</h2>{p && p.state !== "draft" && <a className="btn btn--ghost btn--sm" href={api.exportZipUrl(p.id)} download>Download everything (ZIP)</a>}</div>
-      <FilesPanel />
+      <div className="section__head"><h2 className="section__title">Submitted files</h2>{p && p.state !== "draft" && <a className="btn btn--ghost btn--sm" href={api.exportZipUrl(p.id)} download>Download everything (ZIP)</a>}</div>
+      <FilesPanel startable={!anyDone} />
     </section>
   );
 
@@ -153,9 +155,9 @@ export default function SetupPage() {
 
   return (
     <div className="page" style={{ maxWidth: 1056 }}>
-      <PageHead title="Files and processing" docTitle={p?.name ? `${p.name} files` : undefined} sub={p ? subline : <Skeleton w={420} h={16} />} />
+      <PageHead title="Files" docTitle={p?.name ? `${p.name} files` : undefined} sub={p ? subline : <Skeleton w={420} h={16} />} />
       {p && p.scope && <p className="muted" style={{ maxWidth: "72ch", marginTop: -16, marginBottom: 32 }}>{p.scope}</p>}
-      {files}{extraction}{p && p.state !== "draft" && <CodeEditionsPanel projectId={p.id} locked={["approved", "withdrawn", "expired"].includes(p.state ?? "")} />}{p && p.state !== "draft" && <WorkflowPanel projectId={p.id} state={p.state} />}{anyDone && docs}
+      {files}{advanced && extraction}{p && p.state !== "draft" && <CodeEditionsPanel projectId={p.id} locked={["approved", "withdrawn", "expired"].includes(p.state ?? "")} />}{p && p.state !== "draft" && <WorkflowPanel projectId={p.id} state={p.state} />}{anyDone && docs}
       {project.error && !p && <p className="muted">Could not load this project: {project.error}</p>}
     </div>
   );

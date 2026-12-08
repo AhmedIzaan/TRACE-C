@@ -174,13 +174,14 @@ def client_ip(request):
     return request.client.host if request.client else "unknown"
 
 
-# The start of a one-click demo session's token. The session row is found by the whole token's hash, so the mark cannot be taken off.
-VIEW_ONLY = "view."
+# The start of a one-click demo session's token (T10.8). The session row is found by the whole token's hash, so the mark cannot be taken off.
+DEMO = "demo."
 
 
-def view_only(request):
-    """Whether this request comes with a one-click demo session: it may read and nothing else (the guard is in app/main.py)."""
-    return request.cookies.get(COOKIE, "").startswith(VIEW_ONLY)
+def demo_session(request):
+    """Whether this request comes with a one-click demo session: a writable session of a shared demo account (the guard is in
+    app/main.py; its uploads must be sample files, app/demo_samples.py)."""
+    return request.cookies.get(COOKIE, "").startswith(DEMO)
 
 
 def start_session(session, request, response, user, prefix=""):
@@ -336,10 +337,10 @@ class ChangeIn(BaseModel):
     new_password: str
 
 
-def user_out(user, mfa="none", view=False):
+def user_out(user, mfa="none", demo=False):
     """`mfa`: "none" | "ok" | "required" | "setup_required" (`mfa_status`); the frontend sends a root to the code page unless "ok"."""
     return {"id": user.id, "email": user.email, "name": user.name, "email_verified": user.email_verified_at is not None,
-            "is_platform_root": bool(user.is_platform_root), "mfa": mfa, "view_only": view}
+            "is_platform_root": bool(user.is_platform_root), "mfa": mfa, "demo": demo}
 
 
 def clean_email(value):
@@ -420,7 +421,7 @@ def me(request: Request, session=Depends(db)):
     user, row = session_user(session, request.cookies.get(COOKIE))
     if user is None:
         raise HTTPException(401, "Not logged in")
-    return user_out(user, mfa_status(session, user, row), view_only(request))
+    return user_out(user, mfa_status(session, user, row), demo_session(request))
 
 
 # ---------- one-click demo logins ----------
@@ -443,12 +444,12 @@ def demo_user(session, key):
 def demo_accounts(session=Depends(db)):
     """The demo buttons a sign-in page may show (none when demo logins are off)."""
     users = [(key, demo_user(session, key)) for key in config.DEMO_ACCOUNTS] if config.DEMO_LOGIN else []
-    return {"accounts": [{"key": key, "name": user.name} for key, user in users if user is not None]}
+    return {"county": config.DEMO_COUNTY, "accounts": [{"key": key, "name": user.name} for key, user in users if user is not None]}
 
 
 @router.post("/demo")
 def demo_login(body: DemoIn, request: Request, response: Response, session=Depends(db)):
-    """Log in to a demo account without its password. The session is view only for as long as it lives."""
+    """Log in to a demo account without its password. The session is marked `DEMO` for as long as it lives."""
     user = demo_user(session, body.account)
     if user is None:
         raise HTTPException(404, "Demo logins are not available.")
@@ -456,10 +457,10 @@ def demo_login(body: DemoIn, request: Request, response: Response, session=Depen
     old = request.cookies.get(COOKIE)
     if old:
         session.execute(delete(AuthSession).where(AuthSession.id == digest(old)))
-    start_session(session, request, response, user, prefix=VIEW_ONLY)
+    start_session(session, request, response, user, prefix=DEMO)
     audit.record(session, "login.demo", actor=user.id, ip=ip)
     session.commit()
-    return user_out(user, view=True)
+    return user_out(user, demo=True)
 
 
 class ProfileIn(BaseModel):

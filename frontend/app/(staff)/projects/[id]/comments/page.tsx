@@ -9,6 +9,7 @@ import { api, ApiError, type CommentRevision, type CommentRow } from "@/lib/api"
 import { invalidate, useApi } from "@/lib/useApi";
 import { fmtDateTime, plural } from "@/lib/format";
 import { useProjectData } from "@/lib/data";
+import { useMay } from "@/lib/may";
 import { useViewer } from "@/lib/viewer";
 
 /** Corrections (comments to the applicant) and internal notes (T6.3, I1, I11): what the county will tell the applicant (sent when the round is released) and what stays among staff. */
@@ -22,6 +23,7 @@ export default function CommentsPage() {
   const [editing, setEditing] = useState<CommentRow | null>(null);
   const [history, setHistory] = useState<CommentRow | null>(null);
   const round = useApi(`p:${id}:round`, () => api.roundInfo(id));
+  const mayRelease = useMay()("round.release");
   const library = useApi("templates:", () => api.commentTemplates().catch(() => []));
   const [templateId, setTemplateId] = useState("");
   const rows = comments.data ?? [];
@@ -47,6 +49,14 @@ export default function CommentsPage() {
     <div className="page" style={{ maxWidth: 1056 }}>
       <PageHead title="Corrections" docTitle={project.data?.name ? `${project.data.name} corrections` : "Corrections"}
         sub="What the county will tell the applicant: a comment goes to them when the round is released. An internal note stays with the county and is never sent. Make a comment from a finding on the Findings page." />
+      {round.data && !round.data.released && (
+        <div className="sendstrip" role="status">
+          <p>{round.data.ready === 0 ? "Nothing is ready to send to the applicant yet." : `${plural(round.data.ready, "comment")} will go to the applicant when round ${round.data.round} is released.`}</p>
+          {round.data.ready === 0 ? null : mayRelease
+            ? <Link href={`/projects/${id}#release`} className="btn btn--primary btn--sm">Review and release round {round.data.round} <ArrowRight size={16} aria-hidden /></Link>
+            : <span className="helper">A review lead releases the round.</span>}
+        </div>
+      )}
       {comments.error && !comments.data && <LoadError what="the comments" message={comments.error} onRetry={comments.reload} />}
       {error && <Notice tone="red" title="That did not go through">{error}</Notice>}
 

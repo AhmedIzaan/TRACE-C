@@ -31,12 +31,12 @@ function ProjectSearch({ id }: { id: string }) {
   useEffect(() => { if (onSearch) setQ(params.get("q") ?? ""); }, [onSearch, params]);
 
   return (
-    <form className="topbar__search" role="search" aria-label="Search this project" onSubmit={(e) => {
+    <form className="topbar__search" role="search" aria-label="Search this application" onSubmit={(e) => {
       e.preventDefault();
       if (q.trim()) router.push(`/projects/${id}/search?q=${encodeURIComponent(q.trim())}`);
     }}>
       <Search size={16} aria-hidden />
-      <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search every page (press /)" aria-label="Search every page of this project" />
+      <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search every page (press /)" aria-label="Search every page of this application" />
     </form>
   );
 }
@@ -85,7 +85,6 @@ function User() {
   const pages: NavLink[] = groups.flatMap((g) => g.links.map((l) => ({ href: l.href, label: l.label, icon: l.icon })));
   return (
     <div className="topbar__user">
-      {me.data.view_only && <span className="viewonly" title={t("demo.viewonly.help")}>{t("demo.viewonly")}</span>}
       <CountyPicker />
       <NavMenu className="topbar__menu" label="Menu" links={pages} />
       <NavMenu label={<><span className="topbar__who-name">{me.data.name}</span><UserAvatar size={16} aria-hidden /></>} title={me.data.email} ariaLabel={t("account.menu", { name: me.data.name })} links={account} className="topbar__who" />

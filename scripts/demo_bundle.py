@@ -172,8 +172,8 @@ def import_(args):
         container_script(work, "set-password", args.password)
         (ROOT / "cache").mkdir(exist_ok=True)
         (ROOT / "cache" / "demo_logins.txt").write_text(
-            f"Demo county logins (password is the same for all three)\npassword: {args.password}\n"
-            "Dana Applicant: demo-applicant@demo.invalid\nSam Reviewer: demo-reviewer@demo.invalid\nLee Lead: demo-lead@demo.invalid\n", encoding="utf-8")
+            f"Demo county logins (password is the same for all of them)\npassword: {args.password}\n"
+            "Dana Applicant: demo-applicant@demo.invalid\nSam Reviewer: demo-reviewer@demo.invalid\nLee Lead: demo-lead@demo.invalid\nAda Admin: demo-admin@demo.invalid\n", encoding="utf-8")
         sh("docker", "compose", "up", "-d")
         print(f"\nDone. Applicant: http://localhost:3002/demo/login   Staff: http://localhost:3002/login\nPassword for all three demo accounts: {args.password}")
         print("If the app is not running yet: cd frontend; npm install; NEXT_PUBLIC_API_URL=http://localhost:8002 NEXT_DIST_DIR=.next-3002 npx next dev -p 3002  (see docs/RUNNING.md)")

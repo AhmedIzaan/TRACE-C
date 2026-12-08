@@ -1,8 +1,9 @@
-# One address for everything (plain http on port 80 of the instance):
+# One address for everything. SITE_ADDRESS in .env: unset = plain http on port 80; a host name (e.g. tracec-52-63-221-173.sslip.io) = https,
+# with a free certificate Caddy gets and renews by itself (ports 80 and 443 must be open).
 #   /api-proxy/*   -> the API (the prefix is removed)
 #   /submissions/* -> the object store, for the signed upload and download links (the bucket name is the first path segment, so nothing is stripped and the signatures stay valid)
 #   everything else -> the frontend
-:80 {
+{$SITE_ADDRESS::80} {
 	handle_path /api-proxy/* {
 		reverse_proxy api:8000
 	}
@@ -12,4 +13,9 @@
 	handle {
 		reverse_proxy web:3000
 	}
+}
+
+# The old bare-IP address (REDIRECT_FROM, e.g. 52.63.221.173) sends people to the https name, so old links keep working.
+http://{$REDIRECT_FROM:redirect.invalid} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
 }

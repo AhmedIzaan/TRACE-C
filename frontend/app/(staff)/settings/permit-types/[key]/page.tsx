@@ -7,12 +7,14 @@ import { useParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import FormRenderer from "@/components/FormRenderer";
 import FormBuilder from "@/components/permit/FormBuilder";
+import { stableJson } from "@/components/WorkflowTestPanel";
 import JsonEditor from "@/components/permit/JsonEditor";
 import RuleEditor from "@/components/permit/RuleEditor";
 import { Checkbox, Empty, LoadError, Notice, PageHead, Segmented, TableSkeleton, Tabs, Tag } from "@/components/ui";
 import { api, ApiError, type AnswersCheck, type ConfigContent, type WorkflowChoice, type ConfigProblem, type ConfigSlot, type PermitTypeDetail, type SlotKind } from "@/lib/api";
 import { initialAnswers, validate as validateAnswers, type Answers, type FieldSpec, type FormDef } from "@/lib/forms";
 import { fmtDate, fmtDateTime, plural } from "@/lib/format";
+import { useCounty } from "@/lib/county";
 import { invalidate, useApi } from "@/lib/useApi";
 import { useUrlTab } from "@/lib/useUrlTab";
 
@@ -392,6 +394,9 @@ function PermitTypeView() {
   const read = actions.includes("config.read");
   const manage = actions.includes("config.manage");
   const detail = useApi(read ? `permit-types/${key}` : null, () => api.permitType(key));
+  const { active } = useCounty();
+  const canTest = manage && active?.role !== "platform";
+  const tests = useApi(canTest ? `workflow-tests:${key}` : null, () => api.workflowTests(key));
   const [tab, setTab] = useUrlTab<Tab>(TABS);
   const [builder, setBuilder] = useState(false);
   const [content, setContent] = useState<ConfigContent | null>(null);
@@ -454,6 +459,12 @@ function PermitTypeView() {
   const d = detail.data;
   const hasDraft = !!d?.draft;
   const canPublish = manage && !!content && (dirty || hasDraft);
+  // Testing is advisory (T11.5): Publish says when this working copy was last tested.
+  const workingGraph = content ? workflowChoice(content).graph : undefined;
+  const lastTest = tests.data?.find((t) => t.status === "done" && !!workingGraph && stableJson(t.graph) === stableJson(workingGraph));
+  const testHint = !workingGraph || !canTest ? null
+    : lastTest ? `Last tested on ${lastTest.project_name ?? "an application"} · ${fmtDateTime(lastTest.finished_at ?? lastTest.created_at)}`
+      : "Not tested since your last change";
 
   return (
     <div className={`page dashpage${builder ? " dashpage--full" : tab === "form" ? " dashpage--wide" : ""}`}>
@@ -465,6 +476,7 @@ function PermitTypeView() {
             {hasDraft && <> · <Tag tone="yellow">{dirty ? "Unsaved changes" : `Draft ${d.draft!.number}`}</Tag></>}
             {!hasDraft && dirty && <> · <Tag tone="yellow">Unsaved changes</Tag></>}
             {!d.active && <> · <Tag>Switched off</Tag></>}
+            {testHint && (builder || canPublish) && <> · {testHint}</>}
           </>
         ) : undefined}
         actions={builder ? <>
@@ -492,7 +504,7 @@ function PermitTypeView() {
       {(access.loading || detail.loading) && !d && <TableSkeleton rows={4} cols={4} />}
 
       {builder && d && content && <WorkflowBuilder key={key} permitKey={key} choice={workflowChoice(content)} disabled={!manage || busy}
-        formFields={(content.form.schema.properties ?? {}) as Record<string, FieldSpec>} problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} />}
+        formFields={(content.form.schema.properties ?? {}) as Record<string, FieldSpec>} problems={problems} onChange={(choice) => edit(withWorkflow(content, choice))} canTest={canTest} />}
       {!builder && d && content && (
         <>
           <Tabs<Tab> label="Permit type" value={tab} onChange={setTab} options={[

@@ -9,6 +9,7 @@ import { usePortal } from "@/components/PortalShell";
 import Illustration from "@/components/brand/Illustration";
 import JourneyStrip from "@/components/JourneyStrip";
 import SlotUploads from "@/components/SlotUploads";
+import Modal from "@/components/Modal";
 import { Checkbox, Empty, LoadError, Notice, Skeleton, Tabs, Tag } from "@/components/ui";
 import { api, STATE_WORD, type ApprovalInfo, type AppComment, type AppEvent, type ApplicantProgress, type Application } from "@/lib/api";
 import { eventWords, turnWords } from "@/lib/applicant";
@@ -34,6 +35,7 @@ export default function ApplicationPage() {
   const { slug, county } = usePortal();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("details");
+  const [withdrawing, setWithdrawing] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const app = useApi<Application>(`application:${id}`, () => api.application(slug, id));
   const sentComments = useApi<AppComment[]>(`comments:${id}`, () => api.applicationComments(slug, id));
@@ -93,12 +95,16 @@ export default function ApplicationPage() {
                 </>}
           </div>
         )}
+        {["intake", "in_review", "corrections_sent", "returned"].includes(a.state) && (
+          <p className="nextstep__more"><button type="button" className="textlink textlink--quiet" onClick={() => setWithdrawing(true)}>{t("app.withdraw.open")}</button></p>
+        )}
         {a.state === "returned" && <p className="intake__said">{a.return_message ?? t("app.returned.default")}</p>}
       </section>
 
+      {withdrawing && <WithdrawDialog slug={slug} id={id} onClose={() => setWithdrawing(false)} onDone={() => { setWithdrawing(false); app.reload(); }} />}
       <div className="panel apppanel" ref={panel}>
       <Tabs label={t("app.tabs")} value={tab} onChange={setTab} options={[
-        { value: "details", label: t("app.tab.details") }, ...(approvedInfo.data ? [{ value: "approved" as const, label: t("app.tab.approved") }] : []), ...(responding ? [{ value: "respond" as const, label: t("app.tab.respond") }] : []), ...((sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: `Comments (${sentComments.data!.length})` }] : []),
+        { value: "details", label: t("app.tab.details") }, ...(approvedInfo.data ? [{ value: "approved" as const, label: t("app.tab.approved") }] : []), ...(responding ? [{ value: "respond" as const, label: t("app.tab.respond") }] : []), ...(!responding && (sentComments.data?.length ?? 0) > 0 ? [{ value: "comments" as const, label: t("app.tab.comments", { n: sentComments.data!.length }) }] : []),
         { value: "files", label: t("app.tab.files") }, { value: "activity", label: t("app.tab.activity") },
       ]} />
       <div role="tabpanel" className="apptab">
@@ -227,6 +233,24 @@ function Activity({ events, slotLabel }: { events: AppEvent[]; slotLabel: (key: 
   );
 }
 
+
+function WithdrawDialog({ slug, id, onClose, onDone }: { slug: string; id: string; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const go = () => { setBusy(true); setError(""); api.withdrawApplication(slug, id, reason.trim()).then(onDone).catch((e) => { setError(e.message); setBusy(false); }); };
+  return (
+    <Modal title={t("app.withdraw.title")} onClose={onClose}
+      footer={<><button className="btn btn--ghost" onClick={onClose}>{t("app.withdraw.keep")}</button><button className="btn btn--danger" disabled={busy} onClick={go}>{t("app.withdraw.confirm")}</button></>}>
+      <p>{t("app.withdraw.body")}</p>
+      <label className="field" style={{ marginTop: 12 }}>
+        <span className="field__label">{t("app.withdraw.reason")}</span>
+        <textarea className="textarea" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {error && <Notice tone="red" title={"That did not go through"}>{error}</Notice>}
+    </Modal>
+  );
+}
 
 function Comments({ rows, reportHref }: { rows: AppComment[]; reportHref: (round: number) => string }) {
   if (!rows.length) return <Empty title={t("app.comments.none.title")}>{t("app.comments.none.text")}</Empty>;

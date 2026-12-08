@@ -34,7 +34,7 @@ export default function DecisionPanel({ id }: { id: string }) {
   return (
     <>
       {lead && round.data && (round.data.can_release || round.data.released) && (
-        <section className="section decide" aria-labelledby="dc-release">
+        <section className="section decide" id="release" aria-labelledby="dc-release">
           <h2 id="dc-release" className="section__title">{round.data.released ? `Round ${round.data.round} sent` : `Release round ${round.data.round}`}</h2>
           {round.data.released
             ? <><p className="helper">This round was sent to the applicant. Its comments are fixed.</p>

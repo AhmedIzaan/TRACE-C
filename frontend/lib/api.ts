@@ -212,7 +212,9 @@ async function call<T>(path: string, init?: RequestInit, opts: { auth?: boolean 
 /** The /auth calls: a 401 here is an answer (wrong password), not a reason to leave the page. */
 const authCall = <T,>(path: string, init?: RequestInit) => call<T>(path, init, { auth: true });
 /** `mfa`: "none" (not a platform root), "ok" (second factor passed in this session), "required" (enter a code) or "setup_required" (enrol first). */
-export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean; mfa: "none" | "ok" | "required" | "setup_required"; view_only: boolean };
+/** A sample file of the demo (T10.8): the only files a demo account may upload; download at `${API}/demo/samples/<file>`. */
+export type DemoSample = { file: string; title: string; slot: string; project: string; pages: number; size: number };
+export type Me = { id: string; email: string; name: string; email_verified: boolean; is_platform_root: boolean; mfa: "none" | "ok" | "required" | "setup_required"; demo: boolean };
 export type MfaSetup = { secret: string; otpauth_uri: string; issuer: string; account: string };
 
 export type StaffRole = "county_admin" | "review_lead" | "reviewer" | "outside_reviewer";
@@ -288,6 +290,25 @@ export type WorkflowNode = { id: string; title: string } & (
 export type WorkflowEdge = { from: string; to: string };
 export type WorkflowGraph = { key: string; name: string; description: string; nodes: WorkflowNode[]; edges: WorkflowEdge[] };
 export type WorkflowChoice = { template?: string; agents?: Record<string, boolean>; queues?: Record<string, string>; graph?: WorkflowGraph };
+/** A test run of the builder's working copy on an application (T11.5): each step's outcome, nothing written to the application. */
+export type WorkflowTestStatus = "done" | "skipped" | "failed" | "blocked" | "would_wait" | "would_send";
+export type WorkflowTestFinding = { fingerprint: string; severity: string; kind: string; sentence: string; quote: string | null; page_id: string | null };
+export type WorkflowTestStep = {
+  node_id: string; kind: WorkflowNode["type"]; title: string; status: WorkflowTestStatus; error: string | null; after: string[];
+  result: {
+    outcome?: "matched" | "not_matched" | "unavailable"; missing_fields?: string[]; condition_id?: string; blocked_by?: string; queue?: string | null;
+    findings?: number; live?: number; new?: number; gone?: number; same?: number; items?: WorkflowTestFinding[];
+    target?: NotifyTarget; count?: number; emails?: { to: string; name: string; subject: string }[];
+  };
+};
+export type WorkflowTestRun = {
+  id: string; project_id: string; version_id: string; project_name: string | null; status: "running" | "done" | "failed"; error: string | null;
+  created_at: string; finished_at: string | null; graph: WorkflowGraph;
+  summary: { steps: Partial<Record<WorkflowTestStatus, number>>; findings: number; new: number; gone: number; emails: number } | null;
+  steps?: WorkflowTestStep[];
+};
+export type WorkflowTestSample = { id: string; name: string; record_number: string | null; permit_type: string | null; state: string; version: number };
+export type WorkflowTestEstimate = { custom_checks: number; model_calls_max: number; model_access: boolean; budget: { blocked: boolean; limit: number; used: number; remaining: number | null } };
 export type WorkflowPreview = { graph: WorkflowGraph; catalog: { id: string; title: string; discipline: string; version: string }[]; queues: string[]; editable: boolean };
 export type ConfigContent = { form: { schema: Record<string, unknown>; ui: Record<string, unknown> }; slots: ConfigSlot[]; settings: Record<string, unknown> };
 export type ConfigVersionSummary = {
@@ -455,8 +476,9 @@ export const api = {
   me: () => call<Me>("/auth/me"),
   login: (email: string, password: string) => authCall<Me>("/auth/login", json({ email, password })),
   logout: () => authCall<void>("/auth/logout", { method: "POST" }),
-  /** One-click demo logins: the accounts offered (none when off), and the login itself, which is view only. */
-  demoAccounts: () => authCall<{ accounts: { key: string; name: string }[] }>("/auth/demo"),
+  /** One-click demo logins (T10.8): the accounts offered (none when off) and the county the applicant opens, and the login itself. */
+  demoAccounts: () => authCall<{ county: string; accounts: { key: string; name: string }[] }>("/auth/demo"),
+  demoSamples: () => authCall<{ samples: DemoSample[] }>("/demo/samples"),
   demoLogin: (account: string) => authCall<Me>("/auth/demo", json({ account })),
   updateMe: (name: string) => authCall<{ ok: true; name: string }>("/auth/me", { ...json({ name }), method: "PUT" }),
   changePassword: (current_password: string, new_password: string) => authCall<{ ok: true }>("/auth/password/change", json({ current_password, new_password })),
@@ -483,6 +505,7 @@ export const api = {
   removeFile: (slug: string, fileId: string) => call<void>(`/files/${fileId}`, { method: "DELETE", headers: { "X-Jurisdiction": slug } }),
   submitApplication: (slug: string, id: string, body: { certify: boolean; name: string }) =>
     call<Application>(`/portal/${slug}/applications/${id}/submit`, json(body)),
+  withdrawApplication: (slug: string, id: string, reason: string) => call<{ state: string }>(`/portal/${slug}/applications/${id}/withdraw`, json({ reason })),
   deleteApplication: (slug: string, id: string) => call<void>(`/portal/${slug}/applications/${id}`, { method: "DELETE" }),
   /** A county's logo on its public pages (no login needed). `sha` busts the cache when the logo changes. */
   /** Server-sent-event streams (T4.1). A stream cannot send the county header, so it goes in the query. */
@@ -527,6 +550,11 @@ export const api = {
   discardDraft: (key: string, expected: string) => call<void>(cfg(`/permit-types/${key}/draft?expected=${encodeURIComponent(expected)}`), { method: "DELETE" }),
   publish: (key: string, expected: string) => call<PermitTypeDetail>(cfg(`/permit-types/${key}/publish?expected=${encodeURIComponent(expected)}`), { method: "POST" }),
   workflowPreview: (key: string, workflow: WorkflowChoice) => call<WorkflowPreview>(cfg(`/permit-types/${key}/workflow-preview`), json({ workflow })),
+  workflowTestSamples: (key: string) => call<WorkflowTestSample[]>(`/permit-types/${key}/workflow-tests/samples`),
+  workflowTestEstimate: (key: string, workflow: WorkflowChoice, project_id: string) => call<WorkflowTestEstimate>(`/permit-types/${key}/workflow-tests/estimate`, json({ workflow, project_id })),
+  startWorkflowTest: (key: string, workflow: WorkflowChoice, project_id: string) => call<WorkflowTestRun>(`/permit-types/${key}/workflow-tests`, json({ workflow, project_id })),
+  workflowTests: (key: string) => call<WorkflowTestRun[]>(`/permit-types/${key}/workflow-tests`),
+  workflowTest: (key: string, id: string) => call<WorkflowTestRun>(`/permit-types/${key}/workflow-tests/${id}`),
   /** Check answers on the server. With `form`, the form being edited (unsaved) is used; else the draft, else the current version. */
   validateAnswers: (key: string, answers: Record<string, unknown>, form?: ConfigContent["form"]) =>
     call<AnswersCheck>(cfg(`/permit-types/${key}/validate-answers`), json(form ? { answers, form } : { answers })),

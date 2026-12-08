@@ -92,6 +92,7 @@ Inter for the interface and Space Grotesk for display (hero, closing heading, co
 - **Side nav** (240px): the current link is a soft pill with a blue icon. It shrinks to a 56px icon rail while the viewer is open.
 - **Journey strip, form steps, review steps**: small rounded squares on a rail; done is ink with a check, current is a blue frame and blue dot, to do is empty.
 - **Evidence thumbnail and viewer boxes**: the boxed region in blue on the page image.
+- **Viewer layers**: one chip per kind of box. Views (drawn plans, sections, details: dotted) and Images (pasted photos, maps, scans: dashed, thin) are on by default; Other areas (title blocks, legends, key plans, revision blocks: dotted, faint) start off. Both are drawn under every other box so the smaller marks inside them stay clickable; a click shows the model's title and description.
 - **Checking bar**: one cell per finding, ink once checked.
 
 ## Sign-in
@@ -135,7 +136,9 @@ The same surfaces as the landing page, used by job:
 
 ## Staff pages
 
-- **Side menu** (deep green, 232px; icons only inside a project; one "Menu" on phones), grouped Work (Dashboard, Projects, My work, Reports), Administration, Platform. A page the person may open but not use says who can, with the way back.
+- **Side menu** (deep green, 232px; icons only inside a project; one "Menu" on phones), grouped Work (Dashboard, Applications, My work, Reports), Review setup (Permit types, Queues, Standard comments), County (Members, County settings, AI usage), Platform. A link is in the menu only when the person's role can use the page behind it (`useStaffGroups`, `useMay`); a page they could only look at is not listed.
+- **Inside an application** the side menu holds the review in order (Overview, Findings, Corrections) and one **Evidence** entry; Evidence opens a strip of tabs (`EvidenceTabs`: Sheets, References, Drawing notes, Design values, Report outlines, Compare, Versions) over its pages. Files is the footer link: the submitted files for everyone, the step-by-step processing controls for leads and admins only. The intake decision is on the Overview while an application waits at intake; the Corrections page carries a strip saying what goes to the applicant and where to release the round.
+- **Applicant** (application page): one next step on top, the quiet "Withdraw this application" link under it (confirmation dialog, closed record afterwards), county comments in one place (inside Your response while it is the applicant's turn, a tab afterwards). A page the person may open but not use says who can, with the way back.
 - **Dashboard** (`/`): counts of what is at intake, in progress, waiting on the applicant and mine; my tasks; applications waiting on the county, oldest first; open applications by state; review times for those who may read them. The projects list is `/projects`.
 - **Surface:** list, settings and overview pages sit on the soft surface with white panels. The review screens (findings, the viewer, evidence tables) stay white.
 - **Forms** are rows (`.frow`): what the part is on the left, its fields on the right, a rule between parts, the actions pinned at the bottom.
